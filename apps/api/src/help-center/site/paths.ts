@@ -184,6 +184,24 @@ export class SiteLinks {
     return `${this.base}/tickets/${encodeURIComponent(reference)}?lang=${locale}`;
   }
 
+  /** The New ticket form; `about` is a closed ticket's reference ("New ticket about this"). */
+  portalNewTicket(locale: HcLocale, about?: string): string {
+    const params = new URLSearchParams({ lang: locale });
+    if (about !== undefined) {
+      params.set('about', about);
+    }
+    return `${this.base}/tickets/new?${params.toString()}`;
+  }
+
+  portalNewTicketPost(): string {
+    return `${this.base}/tickets/new`;
+  }
+
+  /** What a ticket page's forms post to (M21-04). */
+  portalTicketAction(reference: string, action: 'reply' | 'solve' | 'rating'): string {
+    return `${this.base}/tickets/${encodeURIComponent(reference)}/${action}`;
+  }
+
   /** One file of a ticket: it answers with a redirect to a short-lived address. */
   portalAttachment(reference: string, attachmentId: string): string {
     return `${this.base}/tickets/${encodeURIComponent(reference)}/attachments/${encodeURIComponent(attachmentId)}`;

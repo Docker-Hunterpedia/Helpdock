@@ -81,6 +81,20 @@ export class TicketLifecycleRepository {
     return rows[0];
   }
 
+  /**
+   * The status a customer's "Mark as solved" moves a ticket to (M21-04): the
+   * seeded Closed status, found by its key; a brand may rename it.
+   */
+  async closedStatus(tx: DbTransaction): Promise<TicketStatusRow | undefined> {
+    const rows = await tx
+      .select()
+      .from(ticketStatuses)
+      .where(eq(ticketStatuses.systemKey, 'closed'))
+      .limit(1);
+
+    return rows[0];
+  }
+
   /** The Snoozed system status (M14-02), found by its key; a brand may rename it. */
   async snoozedStatus(tx: DbTransaction): Promise<TicketStatusRow | undefined> {
     const rows = await tx
@@ -432,7 +446,7 @@ export class TicketLifecycleRepository {
     tx: DbTransaction,
     entry: {
       readonly brandId: string;
-      readonly actorType: 'staff' | 'apikey' | 'system' | 'visitor';
+      readonly actorType: 'staff' | 'apikey' | 'system' | 'visitor' | 'customer';
       readonly actorId: string;
       readonly action: string;
       readonly targetType: string;

@@ -1,4 +1,4 @@
-import type { HcLocale } from '@helpdock/schemas';
+import { type HcLocale, PORTAL_REPLY_MAX } from '@helpdock/schemas';
 import { icon } from '../help-center/site/render/icons.js';
 import { esc, formatDate, type Translate } from '../help-center/site/render/text.js';
 import { plainTextToHtml } from '../widget/plain-text.js';
@@ -21,8 +21,11 @@ import type {
  * else, so there is no field here to leak. Every string the shapes carry goes
  * through `esc`; a message body goes through `plainTextToHtml`, which escapes it.
  *
- * Reply, Attach files, Mark as solved, the rating and New ticket are M21-04's:
- * where the board draws them these pages draw nothing.
+ * M21-04 adds what the board draws around the thread: Mark as solved, the reply box
+ * with Attach files, the solved card with the rating, the closed card with
+ * "New ticket about this", and the New ticket button of the list. Each control is drawn
+ * only when the ticket's `actions` allow it, and every one is a plain form that posts
+ * and redirects, so none needs a script.
  */
 
 const SEARCH_ICON = icon('search', 16);
@@ -42,6 +45,8 @@ export interface ListView {
   readonly q: string;
   readonly list: PortalTicketList;
   readonly notice: 'all' | 'manager' | null;
+  /** The New ticket form's address. A brand that shows no department answers there with a note. */
+  readonly newTicketHref: string;
 }
 
 const listHref = (
@@ -94,13 +99,14 @@ const pill = (t: Translate, status: PortalTicketRow['status']): string =>
 
 const empty = (view: ListView): string => {
   const { t } = view;
+  const newTicket = `<a class="hd-button hd-button-lg" href="${esc(view.newTicketHref)}">${icon('plus', 16)}${esc(view.t('portal.list.newTicket'))}</a>`;
   const [title, body] =
     view.q !== ''
       ? [t('portal.list.emptySearchTitle', { q: view.q }), t('portal.list.emptySearchBody')]
       : view.state === 'solved'
         ? [t('portal.list.emptySolvedTitle'), t('portal.list.emptySolvedBody')]
         : [t('portal.list.emptyOpenTitle'), t('portal.list.emptyOpenBody')];
-  return `<section class="hd-pt-empty"><span class="hd-tile" aria-hidden="true">${icon('ticket', 20)}</span><h2 class="hd-pt-empty-title">${esc(title)}</h2><p class="hd-pt-empty-body">${esc(body)}</p></section>`;
+  return `<section class="hd-pt-empty"><span class="hd-tile" aria-hidden="true">${icon('ticket', 20)}</span><h2 class="hd-pt-empty-title">${esc(title)}</h2><p class="hd-pt-empty-body">${esc(body)}</p>${view.q === '' && view.state === 'open' ? newTicket : ''}</section>`;
 };
 
 export const ticketListMain = (view: ListView): string => {
@@ -128,10 +134,28 @@ export const ticketListMain = (view: ListView): string => {
     list.rows.length === 0
       ? empty(view)
       : `<ul class="hd-pt-list" aria-label="${esc(t('portal.list.listLabel'))}">${list.rows.map((entry) => row(view, entry)).join('')}</ul>${more}`;
-  return `<main class="hd-portal-page" id="hd-main" tabindex="-1"><div class="hd-pt-head">${heading(t('portal.nav.tickets'))}</div><div class="hd-pt-bar">${scopes}${states}${search}</div>${notice}${rows}</main>`;
+  return `<main class="hd-portal-page" id="hd-main" tabindex="-1"><div class="hd-pt-head">${heading(t('portal.nav.tickets'))}<a class="hd-button hd-button-lg hd-pt-new" href="${esc(view.newTicketHref)}">${icon('plus', 16)}${esc(t('portal.list.newTicket'))}</a></div><div class="hd-pt-bar">${scopes}${states}${search}</div>${notice}${rows}</main>`;
 };
 
 // ---------------------------------------------------------------- one ticket
+
+/** What the reply box carries back after a refusal: the text kept, and the one error. */
+export type ReplyError =
+  | { readonly kind: 'required' }
+  | { readonly kind: 'too_long' }
+  | { readonly kind: 'stale' }
+  | {
+      readonly kind: 'file';
+      readonly code: 'too_many_files' | 'file_type' | 'file_too_large';
+      readonly name: string | null;
+    };
+
+export interface ReplyDraft {
+  /** The form's hidden one-time key: a double submit with it stores one message. */
+  readonly key: string;
+  readonly text: string;
+  readonly error: ReplyError | null;
+}
 
 export interface TicketView {
   readonly t: Translate;
@@ -141,6 +165,16 @@ export interface TicketView {
   readonly listHref: string;
   readonly attachmentPath: (reference: string, attachmentId: string) => string;
   readonly ticket: PortalTicket;
+  /** The signed-in forms' CSRF token, masked for this response. */
+  readonly csrf: string;
+  readonly actions: {
+    readonly reply: string;
+    readonly solve: string;
+    readonly rating: string;
+    /** `/tickets/new?about=<reference>`: the closed card's button. */
+    readonly newAbout: string;
+  };
+  readonly draft: ReplyDraft;
 }
 
 const authorLine = (
@@ -181,7 +215,102 @@ const message = (view: TicketView, entry: PortalMessage): string => {
               `<li><a class="hd-pt-file" href="${esc(view.attachmentPath(view.ticket.reference, file.id))}">${FILE_ICON}<bdi dir="ltr">${esc(file.name)}</bdi></a></li>`,
           )
           .join('')}</ul>`;
-  return `<article class="hd-pt-msg" aria-label="${esc(t('portal.ticket.articleLabel', { sender: who.name, time }))}"><div class="hd-pt-who"><strong><bdi>${esc(who.name)}</bdi></strong>${who.tag === null ? '' : `<span class="hd-pt-tag">${esc(who.tag)}</span>`}<time datetime="${esc(entry.at)}">${esc(time)}</time></div><div class="hd-pt-bubble${team ? ' hd-pt-bubble-team' : ''}" dir="auto">${plainTextToHtml(entry.text)}${entry.truncated ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.truncated'))}</p>` : ''}${files}${entry.moreFiles > 0 ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.moreFiles', { count: entry.moreFiles }))}</p>` : ''}</div></article>`;
+  return `<article class="hd-pt-msg" id="m-${esc(entry.id)}" tabindex="-1" aria-label="${esc(t('portal.ticket.articleLabel', { sender: who.name, time }))}"><div class="hd-pt-who"><strong><bdi>${esc(who.name)}</bdi></strong>${who.tag === null ? '' : `<span class="hd-pt-tag">${esc(who.tag)}</span>`}<time datetime="${esc(entry.at)}">${esc(time)}</time></div><div class="hd-pt-bubble${team ? ' hd-pt-bubble-team' : ''}" dir="auto">${plainTextToHtml(entry.text)}${entry.truncated ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.truncated'))}</p>` : ''}${files}${entry.moreFiles > 0 ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.moreFiles', { count: entry.moreFiles }))}</p>` : ''}</div></article>`;
+};
+
+const hiddenFields = (view: TicketView): string =>
+  `<input type="hidden" name="csrf" value="${esc(view.csrf)}"><input type="hidden" name="lang" value="${view.locale}">`;
+
+const firstWord = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
+
+const replyErrorText = (view: TicketView, error: ReplyError, max: number): string => {
+  const { t } = view;
+  switch (error.kind) {
+    case 'required':
+      return t('portal.ticket.reply.errorRequired');
+    case 'too_long':
+      return t('portal.ticket.reply.errorTooLong', { max: String(PORTAL_REPLY_MAX) });
+    case 'stale':
+      return t('portal.ticket.reply.stale');
+    case 'file':
+      if (error.code === 'too_many_files') {
+        return t('portal.ticket.files.too_many_files', { max: String(max) });
+      }
+      return error.name === null
+        ? t(`portal.ticket.files.${error.code}_any`)
+        : t(`portal.ticket.files.${error.code}`, {
+            name: `<bdi dir="ltr">${esc(error.name)}</bdi>`,
+          });
+  }
+};
+
+const ATTACH_ICON = icon('paperclip', 16);
+
+/** The attach control: a label styled as the board's secondary button over the native file input. */
+const attachControl = (
+  view: TicketView,
+  attachments: NonNullable<PortalTicket['actions']['attachments']>,
+  error: ReplyError | null,
+): string => {
+  const { t } = view;
+  const hint = 'hd-reply-files-hint';
+  const fileError = error?.kind === 'file' ? error : null;
+  const described = [hint, ...(fileError === null ? [] : ['hd-reply-files-error'])].join(' ');
+  return `<div class="hd-pt-attach"><label class="hd-button-secondary hd-button-lg hd-pt-attach-btn">${ATTACH_ICON}<span>${esc(t('portal.ticket.reply.attach'))}</span><input class="hd-pt-file-input" type="file" name="attachments" id="hd-reply-files"${attachments.max > 1 ? ' multiple' : ''} accept="${esc(attachments.accept.join(','))}" aria-describedby="${described}"${fileError === null ? '' : ' aria-invalid="true"'} data-files-label="${esc(t('portal.ticket.files.chosen', { names: '{names}' }))}"></label><span class="hd-pt-hint" id="${hint}">${esc(attachments.hint)}</span><span class="hd-pt-chosen" id="hd-reply-files-chosen" role="status"></span></div>`;
+};
+
+const replyForm = (view: TicketView, open: boolean): string => {
+  const { t, ticket, draft } = view;
+  const attachments = ticket.actions.attachments;
+  const coworker = ticket.openedBy.kind === 'person' ? ticket.openedBy.name : null;
+  const note =
+    coworker === null
+      ? ''
+      : `<p class="hd-pt-quiet">${esc(t('portal.ticket.reply.coworkerNote', { name: coworker, first: firstWord(coworker) }))}</p>`;
+  const textError = draft.error !== null && draft.error.kind !== 'file' ? draft.error : null;
+  const fileError = draft.error?.kind === 'file' ? draft.error : null;
+  const errorLine = (id: string, text: string): string =>
+    `<p class="hd-error" id="${id}" role="alert">${icon('alert', 14)}<span>${text}</span></p>`;
+  return `<form class="hd-pt-form" method="post" action="${esc(view.actions.reply)}" enctype="multipart/form-data" novalidate${open ? '' : ' hidden'}>${hiddenFields(view)}<input type="hidden" name="key" value="${esc(draft.key)}">${note}<div class="hd-field"><label class="hd-label" for="hd-reply-text">${esc(t('portal.ticket.reply.label'))}</label><textarea class="hd-input hd-pt-text" id="hd-reply-text" name="text" rows="5" dir="auto"${textError === null ? '' : ' aria-invalid="true" aria-describedby="hd-reply-text-error"'}>${esc(draft.text)}</textarea>${textError === null ? '' : errorLine('hd-reply-text-error', esc(replyErrorText(view, textError, 0)))}</div><div class="hd-pt-actions">${attachments === null ? '<span></span>' : attachControl(view, attachments, draft.error)}<button class="hd-button hd-button-lg" type="submit">${esc(t('portal.ticket.reply.send'))}</button></div>${fileError === null ? '' : errorLine('hd-reply-files-error', replyErrorText(view, fileError, attachments?.max ?? 0))}</form>`;
+};
+
+const stars = (view: TicketView): string => {
+  const { t, ticket } = view;
+  const rating = ticket.actions.rating;
+  if (rating === null) {
+    return '';
+  }
+  if (rating.state === 'rated') {
+    return `<p class="hd-pt-quiet hd-pt-thanks" role="status">${esc(t('portal.ticket.rating.thanks', { n: String(rating.rating) }))}</p>`;
+  }
+  const buttons = [1, 2, 3, 4, 5]
+    .map(
+      (n) =>
+        `<button class="hd-pt-star" type="submit" name="rating" value="${String(n)}" aria-label="${esc(t('portal.ticket.rating.star', { n: String(n) }))}">${icon('star', 20)}</button>`,
+    )
+    .join('');
+  return `<form class="hd-pt-rating" method="post" action="${esc(view.actions.rating)}">${hiddenFields(view)}<span class="hd-pt-rating-label" id="hd-rating-label">${esc(t('portal.ticket.rating.label'))}</span><div class="hd-pt-stars" role="group" aria-labelledby="hd-rating-label">${buttons}</div></form>`;
+};
+
+/** The card under the thread: the reply box, the solved card, or the closed card (artboard `HelpCenter/Portal-Ticket`). */
+const footerCard = (view: TicketView): string => {
+  const { t, ticket } = view;
+  const { reply } = ticket.actions;
+  if (reply.kind === 'closed') {
+    const body =
+      reply.days === null
+        ? t('portal.ticket.closed.bodyNever')
+        : t('portal.ticket.closed.body', { count: reply.days });
+    const button = ticket.actions.newAbout
+      ? `<a class="hd-button hd-button-lg" href="${esc(view.actions.newAbout)}">${esc(t('portal.ticket.closed.new'))}</a>`
+      : '';
+    return `<section class="hd-pt-card" aria-labelledby="hd-closed-h"><h2 class="hd-pt-card-title" id="hd-closed-h">${esc(t('portal.ticket.closed.title'))}</h2><p class="hd-pt-quiet">${esc(body)}</p>${button}</section>`;
+  }
+  if (reply.kind === 'reopens') {
+    // A reply reopens it: native disclosure, so the Reply button opens the box without a script.
+    return `<section class="hd-pt-card" aria-labelledby="hd-solved-h"><h2 class="hd-pt-card-title" id="hd-solved-h">${icon('check', 18)}${esc(t('portal.ticket.solved.title'))}</h2><p class="hd-pt-quiet">${esc(t('portal.ticket.solved.body'))}</p><div class="hd-pt-solved-row">${stars(view)}<details class="hd-pt-reopen" id="reply"${view.draft.error === null ? '' : ' open'}><summary class="hd-button-secondary hd-button-lg">${esc(t('portal.ticket.solved.reply'))}</summary>${replyForm(view, true)}</details></div></section>`;
+  }
+  return `<section class="hd-pt-card" id="reply" aria-labelledby="hd-reply-h"><h2 class="hd-pt-card-title" id="hd-reply-h">${esc(t('portal.ticket.reply.heading'))}</h2>${replyForm(view, true)}</section>`;
 };
 
 export const ticketMain = (view: TicketView): string => {
@@ -198,7 +327,10 @@ export const ticketMain = (view: TicketView): string => {
     ticket.messages.length === 0
       ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.noMessages'))}</p>`
       : ticket.messages.map((entry) => message(view, entry)).join('');
-  return `<main class="hd-portal-page" id="hd-main" tabindex="-1"><div class="hd-pt-ticket"><a class="hd-pt-back" href="${esc(view.listHref)}">${icon('chevronLeft', 14, true)}${esc(t('portal.ticket.back'))}</a><header class="hd-pt-title"><h1 class="hd-display hd-portal-h1 hd-pt-h1" id="hd-h1" tabindex="-1" dir="auto">${esc(ticket.subject)}</h1><div class="hd-pt-meta"><span class="hd-pt-ref" dir="ltr">${esc(ticket.reference)}</span>${pill(t, ticket.status)}<span>${esc(opened)}</span></div></header><section class="hd-pt-thread" aria-label="${esc(t('portal.ticket.thread'))}">${thread}</section></div></main>`;
+  const solve = ticket.actions.solve
+    ? `<form class="hd-pt-solve" method="post" action="${esc(view.actions.solve)}">${hiddenFields(view)}<button class="hd-button-secondary hd-button-lg" type="submit">${icon('check', 16)}${esc(t('portal.ticket.solve.button'))}</button></form>`
+    : '';
+  return `<main class="hd-portal-page" id="hd-main" tabindex="-1"><div class="hd-pt-ticket"><a class="hd-pt-back" href="${esc(view.listHref)}">${icon('chevronLeft', 14, true)}${esc(t('portal.ticket.back'))}</a><header class="hd-pt-title"><div class="hd-pt-title-row"><h1 class="hd-display hd-portal-h1 hd-pt-h1" id="hd-h1" tabindex="-1" dir="auto">${esc(ticket.subject)}</h1>${solve}</div><div class="hd-pt-meta"><span class="hd-pt-ref" dir="ltr">${esc(ticket.reference)}</span>${pill(t, ticket.status)}<span>${esc(opened)}</span></div></header><section class="hd-pt-thread" aria-label="${esc(t('portal.ticket.thread'))}">${thread}</section>${footerCard(view)}</div></main>`;
 };
 
 /** The two pages' rules, after the sign-in pages'; every value a token or a DESIGN scale step. */
@@ -242,6 +374,32 @@ export const TICKET_CSS = `
 .hd-pt-h1 { overflow-wrap: anywhere; }
 .hd-pt-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 14px; color: var(--hd-text-secondary); }
 .hd-pt-thread { display: flex; flex-direction: column; gap: 16px; }
+.hd-pt-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.hd-pt-solve { margin: 0; }
+.hd-pt-new { margin-inline-start: auto; }
+.hd-pt-card { padding: 20px; border-radius: var(--hd-radius-lg); border: 1px solid var(--hd-border-default); background: var(--hd-bg-surface); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.hd-pt-card-title { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px; line-height: 24px; font-weight: 600; }
+.hd-pt-form { inline-size: 100%; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.hd-pt-text { block-size: auto; min-block-size: 120px; padding-block: 10px; resize: vertical; font-family: inherit; }
+.hd-pt-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.hd-pt-attach { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.hd-pt-attach-btn { position: relative; }
+.hd-pt-attach-btn:focus-within { outline: 2px solid var(--hd-border-focus); outline-offset: 2px; }
+.hd-pt-file-input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; cursor: pointer; }
+.hd-pt-hint, .hd-pt-chosen { font-size: 12px; line-height: 16px; color: var(--hd-text-secondary); }
+.hd-pt-solved-row { inline-size: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.hd-pt-rating { margin: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.hd-pt-rating-label { font-size: 14px; font-weight: 500; }
+.hd-pt-stars { display: inline-flex; gap: 4px; }
+.hd-pt-star { inline-size: 44px; block-size: 44px; border-radius: var(--hd-radius-md); border: 1px solid var(--hd-border-strong); background: var(--hd-bg-surface); color: var(--hd-text-secondary); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.hd-pt-star:hover, .hd-pt-star:focus-visible { background: var(--hd-bg-muted); color: var(--hd-text-primary); }
+.hd-pt-reopen { display: flex; flex-direction: column; gap: 12px; margin-inline-start: auto; }
+.hd-pt-reopen[open] { inline-size: 100%; margin-inline-start: 0; }
+.hd-pt-reopen > summary { list-style: none; cursor: pointer; inline-size: fit-content; margin-inline-start: auto; }
+.hd-pt-reopen > summary::-webkit-details-marker { display: none; }
+.hd-pt-reopen[open] > summary { display: none; }
+.hd-pt-msg:target .hd-pt-bubble { border-color: var(--hd-border-focus); }
+.hd-pt-msg:focus { outline: none; }
 .hd-pt-quiet { margin: 0; font-size: 14px; color: var(--hd-text-secondary); }
 .hd-pt-msg { display: flex; flex-direction: column; gap: 6px; }
 .hd-pt-who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: var(--hd-text-secondary); }

@@ -228,7 +228,7 @@ export type SystemAiSpend = z.infer<typeof systemAiSpendSchema>;
 
 export const auditEntrySchema = z.object({
   id: z.uuid(),
-  actorType: z.enum(['staff', 'visitor', 'apikey', 'system']),
+  actorType: z.enum(['staff', 'visitor', 'apikey', 'system', 'customer']),
   actorId: z.string().min(1),
   action: z.string().min(1),
   targetType: z.string().min(1),

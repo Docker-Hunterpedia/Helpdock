@@ -32,6 +32,7 @@ import { loadOrCreateSigningKeys, type SigningKeys } from './auth/session/signin
 import { BrandAvailability } from './brands/brand-availability.js';
 import { INBOUND_PARSE_ROUTE, registerFormBodies } from './channels/inbound/inbound-parse-body.js';
 import { registerClientFacts } from './context/client-facts.js';
+import { PORTAL_FORM_ROUTE } from './help-center/site/site.controller.js';
 import { registerJsonDisposition } from './http/json-disposition.js';
 import { registerPermissionsPolicy, securityHeaderOptions } from './http/security-headers.js';
 import { createLogger, type Logger, NestPinoLogger } from './logging/logger.js';
@@ -377,6 +378,7 @@ export const createApiApp = async ({
     SAML_ACS_ROUTE,
     PROFILE_PHOTO_ROUTE,
     UNSUBSCRIBE_ROUTE,
+    PORTAL_FORM_ROUTE,
   ]);
 
   // M18, #424. Passkey bodies are under 40 KB, so these routes take 64 KiB, not 1 MB.

@@ -49,7 +49,7 @@ export type CsatState = z.infer<typeof csatStateSchema>;
  * leaves the link open for a comment; an answer through the page or the widget
  * card is final.
  */
-export const csatAnswerChannelSchema = z.enum(['link', 'widget', 'telegram']);
+export const csatAnswerChannelSchema = z.enum(['link', 'widget', 'telegram', 'portal']);
 export type CsatAnswerChannel = z.infer<typeof csatAnswerChannelSchema>;
 
 export const csatOriginalAnswerSchema = z.object({

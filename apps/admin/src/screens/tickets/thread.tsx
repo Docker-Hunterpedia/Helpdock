@@ -690,6 +690,11 @@ export const describeEvent = (
     return `${t('tickets:event.sourceArticle', { title: String(entry.to?.title ?? '') })} · ${at}`;
   }
 
+  // M21-04: a customer solved their own ticket in the portal.
+  if (entry.action === 'ticket.closed' && entry.via === 'portal') {
+    return `${t('tickets:event.solvedFromPortal', { actor })} · ${at}`;
+  }
+
   // M14-17: a close the system made through empty required-to-close fields —
   // by a rule, a merge or spam — says which. The keys are the field's own
   // spelling, the one exports and rule conditions use.

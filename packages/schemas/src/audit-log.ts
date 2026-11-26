@@ -18,7 +18,7 @@ export const AUDIT_PAGE_SIZE = 50;
 /** What a redacted value reads as, in both languages; it is a marker, not prose. */
 export const AUDIT_REDACTED = '[redacted]';
 
-export const auditActorTypeSchema = z.enum(['staff', 'visitor', 'apikey', 'system']);
+export const auditActorTypeSchema = z.enum(['staff', 'visitor', 'apikey', 'system', 'customer']);
 
 export const auditChangeSchema = z.object({
   /** A dotted path into what changed, e.g. `smtp.host` or `to.role`. */

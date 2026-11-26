@@ -1,5 +1,6 @@
 import type { Keyring } from '@helpdock/config';
 import type { Db } from '@helpdock/db';
+import type { HcLocale } from '@helpdock/schemas';
 import type { MediaService } from '../media/media.service.js';
 import { CustomerContextError, type CustomerScope, loadCustomerScope } from './customer-context.js';
 import { attachmentUrl, listTickets, readTicket } from './db-ticket-reader.js';
@@ -20,6 +21,7 @@ import {
   spendSignInToken,
   type TokenState,
 } from './portal-store.js';
+import type { PortalWrites } from './portal-writes.js';
 import { signInExpiry } from './session-rules.js';
 import { queueSignInEmail } from './sign-in-email.js';
 import type { TicketListQuery } from './ticket-list-rules.js';
@@ -43,15 +45,19 @@ export class DbPortalStore implements PortalStore {
   readonly #db: Db;
   readonly #keyring: Keyring;
   readonly #media: Pick<MediaService, 'download'>;
+  readonly #writes: PortalWrites;
 
   constructor(options: {
     readonly db: Db;
     readonly keyring: Keyring;
     readonly media: Pick<MediaService, 'download'>;
+    /** The customer's writes (M21-04), on the system path: `DbTicketWriter`. */
+    readonly writes: PortalWrites;
   }) {
     this.#db = options.db;
     this.#keyring = options.keyring;
     this.#media = options.media;
+    this.#writes = options.writes;
   }
 
   issueLink(input: Parameters<PortalStore['issueLink']>[0]): Promise<'issued' | 'skipped'> {
@@ -163,9 +169,27 @@ export class DbPortalStore implements PortalStore {
     return listTickets(this.#db, scopeOf(session), query);
   }
 
-  ticket(session: LiveSession, reference: TicketReference): Promise<TicketLookup> {
-    return readTicket(this.#db, scopeOf(session), reference);
+  ticket(
+    session: LiveSession,
+    reference: TicketReference,
+    locale: HcLocale,
+  ): Promise<TicketLookup> {
+    return readTicket(this.#db, scopeOf(session), reference, { locale });
   }
+
+  reply: PortalWrites['reply'] = (session, reference, input) =>
+    this.#writes.reply(session, reference, input);
+
+  solve: PortalWrites['solve'] = (session, reference) => this.#writes.solve(session, reference);
+
+  rate: PortalWrites['rate'] = (session, reference, rating) =>
+    this.#writes.rate(session, reference, rating);
+
+  newTicketForm: PortalWrites['newTicketForm'] = (session, locale, about) =>
+    this.#writes.newTicketForm(session, locale, about);
+
+  createTicket: PortalWrites['createTicket'] = (session, locale, input) =>
+    this.#writes.createTicket(session, locale, input);
 
   attachment(
     session: LiveSession,

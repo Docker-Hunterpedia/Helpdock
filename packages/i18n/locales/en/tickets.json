@@ -121,7 +121,8 @@
     "manual": "Manual",
     "whatsapp": "WhatsApp",
     "messenger": "Messenger",
-    "instagram": "Instagram"
+    "instagram": "Instagram",
+    "portal": "Portal"
   },
   "status": {
     "label": "Status"
@@ -181,9 +182,11 @@
       "ai": "by AI",
       "system": "by the system",
       "bulk": "in a bulk change",
-      "bulk_undo": "by undoing a bulk change"
+      "bulk_undo": "by undoing a bulk change",
+      "portal": "from the portal"
     },
     "sourceArticle": "Came from the help center article “{{title}}”",
+    "solvedFromPortal": "{{actor}} marked this solved from the portal",
     "replyMailboxSet": "{{actor}} chose the mailbox replies leave from",
     "replyMailboxCleared": "{{actor}} put replies back on the department’s sender",
     "articleProposed": "{{actor}} proposed an article · waiting for approval",
@@ -1098,7 +1101,8 @@
       "meta_account": "{{channel}}",
       "api_key": "API",
       "staff": "Filed by a person",
-      "assigned": "assigned"
+      "assigned": "assigned",
+      "portal": "Customer portal"
     },
     "arrived": {
       "mailbox": "Arrived at <bdi>{{address}}</bdi>",
@@ -1108,7 +1112,8 @@
       "telegram_bot": "Arrived on Telegram",
       "meta_account": "Arrived on {{channel}}",
       "api_key": "Filed through the API",
-      "staff": "Filed by a person"
+      "staff": "Filed by a person",
+      "portal": "Arrived through the customer portal"
     },
     "reason": {
       "entry_department": {
@@ -1123,7 +1128,8 @@
       "chosen_by_staff": "chosen when it was filed",
       "continued_from": "continues a closed ticket",
       "referenced_ticket": "the department of the ticket it named",
-      "import_mapping": "mapped by the import"
+      "import_mapping": "mapped by the import",
+      "chosen_by_customer": "chosen by the customer"
     },
     "unrecorded": {
       "email": "Arrived by email",
@@ -1135,6 +1141,7 @@
       "whatsapp": "Arrived on WhatsApp",
       "messenger": "Arrived on Messenger",
       "instagram": "Arrived on Instagram",
+      "portal": "Arrived through the customer portal",
       "detail": "Before 1.1, the entry point wasn't recorded."
     },
     "imported": {

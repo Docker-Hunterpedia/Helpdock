@@ -89,3 +89,57 @@ export const portalSessionFormSchema = z.object({
   lang: z.string().max(10).optional(),
 });
 export type PortalSessionForm = z.infer<typeof portalSessionFormSchema>;
+
+// --------------------------------------------------------------------------
+// What a customer writes (M21-04)
+// --------------------------------------------------------------------------
+
+/** The longest reply, in characters; the web form's message cap (REQUIREMENTS §4.1). */
+export const PORTAL_REPLY_MAX = 20_000;
+
+/**
+ * How much text a form field is read up to before the page counts it: well past
+ * {@link PORTAL_REPLY_MAX} so an over-long reply is a field error that keeps the
+ * text, but bounded so a body cannot be arbitrarily large.
+ */
+const PORTAL_TEXT_READ_MAX = 200_000;
+
+/** The hidden one-time key of a form: a double submit with the same key stores one. */
+const formKey = z.string().max(64).default('');
+
+/** What the reply box posts; the files travel beside it as `attachments`. */
+export const portalReplyFormSchema = z.object({
+  csrf: z.string().max(200).default(''),
+  lang: z.string().max(10).optional(),
+  key: formKey,
+  text: z.string().max(PORTAL_TEXT_READ_MAX).default(''),
+});
+export type PortalReplyForm = z.infer<typeof portalReplyFormSchema>;
+
+/** The rating's star buttons each post their own value. */
+export const portalRatingFormSchema = z.object({
+  csrf: z.string().max(200).default(''),
+  lang: z.string().max(10).optional(),
+  rating: z.string().max(10).default(''),
+});
+export type PortalRatingForm = z.infer<typeof portalRatingFormSchema>;
+
+/**
+ * The fixed fields of the new-ticket form. The brand's own fields (subject, message
+ * and any custom fields) are read by the web form's `readSubmission` from the same
+ * posted fields, because which of them are shown is the brand's choice.
+ */
+export const portalNewTicketFormSchema = z.object({
+  csrf: z.string().max(200).default(''),
+  lang: z.string().max(10).optional(),
+  key: formKey,
+  department: z.string().max(64).default(''),
+  /** "New ticket about this": the closed ticket's reference. Checked against the customer's own tickets. */
+  about: z.string().max(64).default(''),
+  /** The checkbox: `on` when ticked, absent otherwise. */
+  private: z.string().max(10).default(''),
+});
+export type PortalNewTicketForm = z.infer<typeof portalNewTicketFormSchema>;
+
+/** The five star values; anything else is refused. */
+export const portalRatingSchema = z.coerce.number().int().min(1).max(5);

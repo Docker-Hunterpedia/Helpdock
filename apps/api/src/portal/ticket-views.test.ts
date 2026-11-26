@@ -116,6 +116,13 @@ const ticket = {
   createdAt: AT,
   channel: 'email',
   mine: true,
+  actions: {
+    reply: { kind: 'open' },
+    solve: true,
+    newAbout: false,
+    rating: null,
+    attachments: { max: 5, accept: ['image/png'], hint: 'Up to 5 files' },
+  },
   messages: [message],
 };
 const row = {

@@ -1,0 +1,33 @@
+{
+  "title": "Évaluez notre assistance",
+  "heading": "Comment avez-vous trouvé notre aide pour votre demande ?",
+  "ratingLegend": "Votre note",
+  "ratings": {
+    "1": "Très mauvais",
+    "2": "Mauvais",
+    "3": "Correct",
+    "4": "Bien",
+    "5": "Excellent"
+  },
+  "comment": "Quelque chose à nous signaler ?",
+  "optional": "(facultatif)",
+  "commentPlaceholder": "Ce qui s’est bien passé, ou ce que nous pourrions améliorer",
+  "submit": "Envoyer la note",
+  "chooseRating": "Choisissez une note de 1 à 5.",
+  "footnote": "Ce lien ne fonctionne qu’une fois et expire dans 30 jours. Votre note est transmise à l’équipe qui a traité votre demande.",
+  "thanks": "Merci, votre note a été envoyée.",
+  "ratedHeading": "Vous avez noté cette demande {{rating}} · {{label}}",
+  "ratedBody": "Si quelque chose n’est toujours pas résolu, répondez au dernier message de {{brand}} et nous rouvrirons la demande.",
+  "spent": "Ce lien d’évaluation a expiré ou a déjà été utilisé.",
+  "browseHelpCenter": "Parcourir le centre d’aide",
+  "unavailable": "Cette page n’a pas pu être chargée. Réessayez dans quelques minutes.",
+  "failed": "Votre note n’a pas pu être envoyée. Réessayez.",
+  "loading": "Chargement",
+  "closedBy": "clôturée par {{name}}",
+  "preview": {
+    "notice": "Aperçu : voici la page qu’un client voit après la clôture d’un ticket. Rien de ce que vous envoyez ici n’est enregistré.",
+    "brand": "Votre marque",
+    "subject": "Exemple de demande au sujet d’une commande",
+    "agent": "Lina"
+  }
+}

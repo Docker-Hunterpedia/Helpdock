@@ -1,0 +1,218 @@
+{
+  "window": {
+    "label": "Chat d’assistance",
+    "minimise": "Réduire le chat",
+    "poweredBy": "Propulsé par Helpdock"
+  },
+  "launcher": {
+    "open": "Ouvrir le chat d’assistance",
+    "close": "Réduire le chat d’assistance",
+    "text": "Discuter avec nous",
+    "unread_one": "{{count}} message non lu",
+    "unread_many": "{{count}} messages non lus",
+    "unread_other": "{{count}} messages non lus"
+  },
+  "header": {
+    "chatTitle": "Assistance {{brand}}",
+    "helpTitle": "Aide {{brand}}",
+    "formTitle": "Contacter {{brand}}",
+    "agentCaption": "{{department}} · {{team}}",
+    "caption": {
+      "online": "Répond généralement en quelques minutes",
+      "openOffline": "Nous vous répondrons par e-mail",
+      "closed": "De retour {{day}} à {{time}}",
+      "queued": "Nous cherchons quelqu’un pour vous",
+      "ended": "Conversation terminée",
+      "form": "Nous répondons par e-mail, généralement sous un jour",
+      "help": "Rechercher dans nos articles"
+    }
+  },
+  "presence": {
+    "single": "{{names}} est en ligne",
+    "several": "{{names}} sont en ligne"
+  },
+  "queue": {
+    "position": "Vous êtes en {{position}} position dans la file",
+    "eta_one": "environ {{count}} min",
+    "eta_many": "environ {{count}} min",
+    "eta_other": "environ {{count}} min",
+    "ordinal": {
+      "one": "{{n}}re",
+      "two": "{{n}}e",
+      "few": "{{n}}e",
+      "other": "{{n}}e"
+    }
+  },
+  "hours": {
+    "closedTitle": "Nous sommes fermés pour le moment",
+    "closedBody": "Nous ouvrons {{day}} à {{time}} ({{zone}}). Laissez un message et nous vous répondrons par e-mail."
+  },
+  "connection": {
+    "reconnectingTitle": "Reconnexion…",
+    "reconnectingBody": "Vous pouvez continuer à écrire. Les messages partiront dès le retour de la connexion.",
+    "back": "De nouveau en ligne. Vous êtes à jour.",
+    "newMessages_one": "{{count}} nouveau message",
+    "newMessages_many": "{{count}} nouveaux messages",
+    "newMessages_other": "{{count}} nouveaux messages"
+  },
+  "thread": {
+    "label": "Messages",
+    "today": "Aujourd’hui",
+    "yesterday": "Hier",
+    "agentJoined": "{{name}} a rejoint la conversation",
+    "ended": "{{name}} a terminé la conversation",
+    "endedAnonymous": "La conversation est terminée",
+    "talkingTo": "Vous échangez avec {{team}}. Nous répondrons ici et à {{email}}.",
+    "replyAfterOpening": "Merci. Nous répondrons à {{email}} dès l’ouverture.",
+    "typing": "{{name}} est en train d’écrire…"
+  },
+  "message": {
+    "sending": "Envoi…",
+    "sent": "Envoyé",
+    "seen": "Lu",
+    "notSent": "Non envoyé",
+    "retry": "Réessayer"
+  },
+  "composer": {
+    "attach": "Joindre un fichier",
+    "label": "Message",
+    "placeholder": "Écrivez un message…",
+    "voice": "Enregistrer un message vocal",
+    "send": "Envoyer"
+  },
+  "voice": {
+    "form": "Message vocal",
+    "cancel": "Annuler l’enregistrement",
+    "recording": "Enregistrement",
+    "timer": "Durée d’enregistrement {{elapsed}} sur {{max}}",
+    "stop": "Arrêter et envoyer le message vocal",
+    "play": "Écouter le message vocal, {{duration}}",
+    "pause": "Mettre en pause le message vocal, {{duration}}",
+    "denied": "Autorisez l’accès au micro pour enregistrer un message vocal."
+  },
+  "attachment": {
+    "openImage": "Ouvrir la photo {{name}}",
+    "openVideo": "Ouvrir la vidéo {{name}}",
+    "download": "Télécharger {{name}}",
+    "tooLarge": {
+      "image": "{{name}} pèse {{size}}. Les images peuvent peser jusqu’à {{max}}.",
+      "video": "{{name}} pèse {{size}}. Les vidéos peuvent peser jusqu’à {{max}}.",
+      "voice": "{{name}} pèse {{size}}. Les messages vocaux peuvent peser jusqu’à {{max}}.",
+      "file": "{{name}} pèse {{size}}. Les fichiers peuvent peser jusqu’à {{max}}."
+    },
+    "typeRejected": "{{name}} est d’un type de fichier que nous ne pouvons pas accepter.",
+    "tooMany": "Vous pouvez envoyer jusqu’à {{max}} fichiers par message.",
+    "dismiss": "Fermer",
+    "uploadFailed": "{{name}} n’a pas pu être envoyé. Réessayez."
+  },
+  "prechat": {
+    "title": "Démarrer une conversation",
+    "name": "Nom",
+    "email": "E-mail",
+    "emailHint": "Si vous quittez le chat, nous vous répondrons à cette adresse.",
+    "message": "Comment pouvons-nous vous aider ?",
+    "optional": "(facultatif)",
+    "submit": "Démarrer le chat",
+    "invalidEmail": "Saisissez un e-mail de la forme nom@exemple.com.",
+    "required": "Remplissez ce champ.",
+    "failed": "Nous n’avons pas pu démarrer le chat. Réessayez.",
+    "rateLimited": "Trop de tentatives. Patientez une minute, puis réessayez."
+  },
+  "captcha": {
+    "group": "Vérification de sécurité",
+    "checking": "Vérification de votre navigateur…",
+    "verified": "Vérifié. Vous pouvez continuer.",
+    "failed": "La vérification de sécurité n’a pas pu se charger. Rechargez la page et réessayez.",
+    "rejected": "La vérification de sécurité a échoué. Réessayez.",
+    "pow": {
+      "checking": "Vérification de votre connexion…",
+      "verified": "Vérifié",
+      "failed": "Nous n’avons pas pu vérifier votre connexion.",
+      "retry": "Réessayer",
+      "builtIn": "Intégrée"
+    }
+  },
+  "ended": {
+    "title": "Cette conversation est terminée",
+    "transcriptLabel": "M’envoyer la transcription par e-mail",
+    "transcriptHint": "Seule cette conversation est envoyée. L’e-mail ne contient aucun lien de connexion.",
+    "send": "Envoyer",
+    "sent": "Transcription envoyée à {{email}}.",
+    "failed": "Nous n’avons pas pu envoyer la transcription. Réessayez.",
+    "newConversation": "Démarrer une nouvelle conversation"
+  },
+  "articles": {
+    "suggested": "Articles qui pourraient vous aider",
+    "searchLabel": "Rechercher dans les articles d’aide",
+    "popular": "Articles populaires",
+    "resultsLabel": "Résultats de recherche",
+    "results_one": "{{count}} article pour « {{query}} »",
+    "results_many": "{{count}} articles pour « {{query}} »",
+    "results_other": "{{count}} articles pour « {{query}} »",
+    "none": "Aucun article ne correspond. Essayez d’autres mots.",
+    "openHelpCenter": "Ouvrir le centre d’aide complet",
+    "back": "Retour aux articles",
+    "backToChat": "Retour au chat",
+    "updated": "Mis à jour le {{date}}",
+    "readingTime_one": "{{count}} min de lecture",
+    "readingTime_many": "{{count}} min de lecture",
+    "readingTime_other": "{{count}} min de lecture",
+    "openInHelpCenter": "Ouvrir dans le centre d’aide",
+    "loadFailed": "Cet article n’a pas pu être chargé. Réessayez."
+  },
+  "form": {
+    "offline": "Personne n’est en ligne pour le moment. Laissez un message et nous vous répondrons par e-mail.",
+    "message": "Message",
+    "attach": "Joindre",
+    "submit": "Envoyer le message",
+    "sentTitle": "Message envoyé",
+    "sentBody": "Votre référence est {{ref}}. Nous répondrons à {{email}}.",
+    "another": "Envoyer un autre message",
+    "failed": "Nous n’avons pas pu envoyer votre message. Réessayez."
+  },
+  "ai": {
+    "author": "Assistant {{brand}}",
+    "badge": "IA",
+    "sources": "Sources",
+    "source": "Source {{n}}, {{title}}",
+    "helpful": "Cette réponse vous a-t-elle aidé ?",
+    "yes": "Oui, utile",
+    "no": "Non, pas utile",
+    "thanks": "Merci, cela nous aide à nous améliorer.",
+    "talkToHuman": "Parler à une personne",
+    "connecting": "Mise en relation avec l’équipe…",
+    "steppedBack": "L’assistant s’est retiré. Une personne vous répondra ici.",
+    "steppedBackEmail": "L’assistant s’est retiré. Une personne vous répondra ici et à {{email}}.",
+    "awayToday": "L’équipe est absente jusqu’à {{time}} aujourd’hui ({{zone}})",
+    "awayTomorrow": "L’équipe est absente jusqu’à demain à {{time}} ({{zone}})",
+    "awayWeekday": "L’équipe est absente jusqu’à {{day}} à {{time}} ({{zone}})",
+    "awayDate": "L’équipe est absente jusqu’au {{date}} à {{time}} ({{zone}})",
+    "awayNow": "L’équipe est absente pour le moment",
+    "awaySaved": "Votre message est enregistré. Une personne vous répondra ici au retour de l’équipe.",
+    "awaySavedEmail": "Votre message est enregistré. Une personne vous répondra ici et à {{email}} au retour de l’équipe."
+  },
+  "csat": {
+    "question": "Comment s’est passée cette conversation ?",
+    "legend": "Votre note, de 1 (très mauvais) à 5 (excellent)",
+    "choice": "{{rating}}, {{label}}",
+    "ratings": {
+      "1": "Très mauvais",
+      "2": "Mauvais",
+      "3": "Correct",
+      "4": "Bien",
+      "5": "Excellent"
+    },
+    "low": "1 · Très mauvais",
+    "high": "5 · Excellent",
+    "comment": "Quelque chose à nous signaler ?",
+    "optional": "(facultatif)",
+    "skip": "Passer",
+    "send": "Envoyer la note",
+    "failed": "Votre note n’a pas pu être envoyée. Réessayez.",
+    "thanks": "Merci, votre note a été envoyée.",
+    "rated": "Vous avez noté cette conversation {{rating}} · {{label}}",
+    "skipped": "Vous n’avez pas noté la conversation",
+    "closedTitle": "Cette évaluation est close",
+    "closedBody": "Les évaluations restent ouvertes 30 jours après la fin d’une conversation."
+  }
+}

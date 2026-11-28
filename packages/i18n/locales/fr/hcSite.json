@@ -1,0 +1,197 @@
+{
+  "siteName": {
+    "public": "Aide {{brand}}",
+    "internal": "Base de connaissances de l’équipe {{brand}}"
+  },
+  "otherLanguage": "English",
+  "languageName": {
+    "en": "anglais",
+    "ar": "arabe"
+  },
+  "nav": {
+    "label": "Centre d’aide",
+    "footer": "Pied de page",
+    "breadcrumb": "Fil d’Ariane",
+    "home": "Aide",
+    "homeInternal": "Base de l’équipe",
+    "otherTopics": "Autres thèmes",
+    "inSection": "Dans cette rubrique",
+    "skip": "Aller au contenu"
+  },
+  "search": {
+    "label": "Rechercher dans les articles d’aide",
+    "submit": "Rechercher",
+    "clear": "Effacer la recherche",
+    "title": "Résultats de recherche",
+    "count_one": "{{count}} résultat en {{language}}",
+    "count_many": "{{count}} résultats en {{language}}",
+    "count_other": "{{count}} résultats en {{language}}",
+    "filter": "Filtrer par thème",
+    "allTopics": "Tous les thèmes",
+    "prompt": "Saisissez ci-dessus ce que vous cherchez.",
+    "empty": {
+      "heading": "Aucun résultat pour « {{q}} »",
+      "body": "Vérifiez l’orthographe, ou essayez avec moins de mots ou d’autres mots.",
+      "browse": "Parcourez plutôt un thème :"
+    }
+  },
+  "home": {
+    "title": "Comment pouvons-nous vous aider ?",
+    "intro": "Recherchez dans nos guides ou parcourez-les par thème.",
+    "browse": "Parcourir par thème",
+    "featured": "À la une",
+    "popular": "Articles populaires",
+    "empty": "Rien n’a encore été publié ici."
+  },
+  "counts": {
+    "sections_one": "{{count}} rubrique",
+    "sections_many": "{{count}} rubriques",
+    "sections_other": "{{count}} rubriques",
+    "articles_one": "{{count}} article",
+    "articles_many": "{{count}} articles",
+    "articles_other": "{{count}} articles"
+  },
+  "category": {
+    "seeAll_one": "Voir l’article",
+    "seeAll_many": "Voir les {{count}} articles",
+    "seeAll_other": "Voir les {{count}} articles"
+  },
+  "article": {
+    "updated": "Mis à jour le {{date}}",
+    "readTime_one": "{{count}} min de lecture",
+    "readTime_many": "{{count}} min de lecture",
+    "readTime_other": "{{count}} min de lecture",
+    "related": "Articles liés",
+    "internal": "Interne",
+    "video": "Vidéo",
+    "fallback": {
+      "title": "Cet article n’est pas encore disponible en {{language}}.",
+      "body": "Nous vous montrons la version en {{original}} en attendant sa traduction.",
+      "browse": "Parcourir cette rubrique"
+    },
+    "feedback": {
+      "question": "Cet article vous a-t-il aidé ?",
+      "yes": "Oui",
+      "no": "Non",
+      "thanks": "Merci.",
+      "thanksBody": "Votre réponse nous servira à améliorer cet article.",
+      "missing": "Que manquait-il à cet article ?",
+      "optional": "(facultatif)",
+      "hint": "N’indiquez pas vos coordonnées bancaires. Nous ne répondrons pas à cette note ; pour obtenir de l’aide, utilisez le chat.",
+      "skip": "Passer",
+      "send": "Envoyer"
+    }
+  },
+  "help": {
+    "heading": "Besoin d’aide supplémentaire ?",
+    "body": "Notre équipe est là quand les articles ne répondent pas à votre question.",
+    "articleBody": "Démarrez un chat, nous garderons cet article sous les yeux.",
+    "searchBody": "Dites-nous ce que vous cherchiez.",
+    "message": "Nous envoyer un message",
+    "chat": "Discuter avec nous",
+    "offInPreview": "Désactivé dans l’aperçu."
+  },
+  "states": {
+    "notFound": {
+      "title": "Page introuvable",
+      "heading": "Nous ne trouvons pas cette page",
+      "body": "Le lien est peut-être périmé, ou l’article a été déplacé. Essayez une recherche.",
+      "home": "Aller à l’accueil du centre d’aide",
+      "popular": "Populaires :"
+    },
+    "gone": {
+      "title": "Article archivé",
+      "heading": "Cet article a été archivé",
+      "body": "« {{title}} » a été retiré le {{date}} et n’est plus tenu à jour.",
+      "more": "Plus d’articles dans {{section}}"
+    },
+    "wall": {
+      "title": "Connexion",
+      "heading": "Connectez-vous pour lire la base de connaissances de l’équipe",
+      "body": "Ce centre d’aide est réservé à l’équipe {{brand}}. Connectez-vous avec votre compte d’équipe pour continuer.",
+      "button": "Se connecter avec votre compte d’équipe",
+      "note": "Vous reviendrez à la page demandée. Les comptes clients ne peuvent pas ouvrir ce centre d’aide."
+    },
+    "internal": "Interne",
+    "signOut": "Se déconnecter"
+  },
+  "preview": {
+    "label": "Aperçu",
+    "edit": "Modifier dans l’administration",
+    "exit": "Quitter l’aperçu",
+    "draftMeta": "Brouillon · pas encore publié",
+    "draft": {
+      "title": "Aperçu du brouillon",
+      "body": "Seule l’équipe connectée peut voir cette page. Elle n’est ni publiée, ni dans la recherche, ni dans le plan du site."
+    },
+    "scheduled": {
+      "title": "Programmé",
+      "body": "Publication le {{date}}. D’ici là, seule l’équipe connectée peut le voir."
+    },
+    "changes": {
+      "title": "Modifications non publiées",
+      "body": "Vous prévisualisez un nouveau brouillon. Les visiteurs voient la version publiée le {{date}}."
+    },
+    "archived": {
+      "title": "Archivé",
+      "body": "Les visiteurs voient « Cet article a été archivé ». Vous le voyez car vous êtes connecté en tant que membre de l’équipe."
+    },
+    "published": {
+      "title": "Publié",
+      "body": "Les visiteurs voient cette version."
+    }
+  },
+  "meta": {
+    "description": "Réponses et guides de {{brand}}."
+  },
+  "portal": {
+    "nav": {
+      "tickets": "Mes tickets",
+      "signIn": "Se connecter"
+    },
+    "menu": {
+      "label": "Menu du compte",
+      "signedInAs": "Connecté en tant que",
+      "signOut": "Se déconnecter",
+      "signOutEverywhere": "Se déconnecter partout"
+    },
+    "signIn": {
+      "title": "Connectez-vous pour voir vos tickets",
+      "lead": "Saisissez l’adresse e-mail depuis laquelle vous nous écrivez. Nous vous enverrons un lien ; il n’y a pas de mot de passe.",
+      "email": "Adresse e-mail",
+      "placeholder": "vous@exemple.com",
+      "submit": "M’envoyer un lien de connexion",
+      "newHere": "Première visite ? {{link}} plutôt.",
+      "sendMessage": "Envoyez-nous un message",
+      "invalid": "Saisissez une adresse e-mail, par exemple nom@exemple.com.",
+      "tooMany": "Trop de demandes de lien de connexion. Réessayez dans une heure.",
+      "captchaFailed": "La vérification n’a pas abouti. Réessayez."
+    },
+    "sent": {
+      "title": "Consultez vos e-mails",
+      "body": "Si {{email}} a des tickets chez nous, nous lui avons envoyé un lien. Il ne fonctionne qu’une fois, pendant 15 minutes.",
+      "hint": "Rien après quelques minutes ? Vérifiez vos spams, ou {{link}}.",
+      "another": "utilisez une autre adresse"
+    },
+    "confirm": {
+      "title": "Accéder à vos tickets",
+      "body": "Vous vous connectez à {{site}} en tant que {{email}}.",
+      "submit": "Continuer",
+      "note": "Vous n’avez rien demandé ? Fermez cette page. Personne n’est connecté tant que « Continuer » n’a pas été activé."
+    },
+    "expired": {
+      "title": "Ce lien a expiré",
+      "body": "Les liens de connexion sont valables 15 minutes. Demandez-en un nouveau.",
+      "newLink": "M’envoyer un nouveau lien"
+    },
+    "used": {
+      "title": "Ce lien a déjà été utilisé",
+      "body": "Chaque lien ne fonctionne qu’une fois. Si c’était vous, vous êtes peut-être déjà connecté."
+    },
+    "stale": {
+      "title": "Cette page n’est plus à jour",
+      "body": "Rouvrez la page de connexion et réessayez.",
+      "action": "Retour à la connexion"
+    }
+  }
+}

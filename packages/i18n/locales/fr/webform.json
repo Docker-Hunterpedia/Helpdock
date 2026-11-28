@@ -1,0 +1,77 @@
+{
+  "title": "Contacter l’assistance · {{brand}}",
+  "heading": "Contacter l’assistance",
+  "intro": "Dites-nous ce dont vous avez besoin, nous vous répondrons par e-mail.",
+  "nav": {
+    "label": "Site",
+    "helpCenter": "Centre d’aide",
+    "contact": "Contacter l’assistance"
+  },
+  "otherLanguage": "English",
+  "required": "obligatoire",
+  "optional": "(facultatif)",
+  "fields": {
+    "name": "Nom",
+    "email": "E-mail",
+    "subject": "Objet",
+    "message": "Message",
+    "attachments": "Pièces jointes"
+  },
+  "choose": "Choisissez une option",
+  "attachments": {
+    "hint_one": "Un fichier. {{sizes}} {{types}}",
+    "hint_many": "Jusqu’à {{count}} fichiers. {{sizes}} {{types}}",
+    "hint_other": "Jusqu’à {{count}} fichiers. {{sizes}} {{types}}",
+    "sizeBoth": "Images jusqu’à {{image}}, autres fichiers jusqu’à {{file}}.",
+    "sizeOne": "Jusqu’à {{size}} chacun.",
+    "types": "{{list}}."
+  },
+  "captcha": {
+    "label": "Vérification de sécurité",
+    "checking": "Vérification de votre connexion…",
+    "verified": "Vérifié",
+    "failed": "Nous n’avons pas pu vérifier votre connexion.",
+    "retry": "Réessayer",
+    "builtIn": "Intégrée",
+    "needsScript": "Ce formulaire a besoin de JavaScript pour être envoyé."
+  },
+  "submit": "Envoyer le message",
+  "summary_one": "{{count}} champ demande votre attention",
+  "summary_many": "{{count}} champs demandent votre attention",
+  "summary_other": "{{count}} champs demandent votre attention",
+  "errors": {
+    "required": "Remplissez ce champ.",
+    "email": "Saisissez un e-mail de la forme nom@exemple.com.",
+    "too_long": "Ce texte est trop long.",
+    "invalid": "Choisissez l’une des options proposées.",
+    "too_many_files": "Ne joignez pas plus de fichiers que le nombre autorisé.",
+    "file_too_large": "L’un des fichiers dépasse la taille autorisée.",
+    "file_type": "L’un des fichiers est d’un type que nous ne pouvons pas accepter."
+  },
+  "formErrors": {
+    "captcha": "La vérification de sécurité n’a pas abouti. Réessayez, puis envoyez.",
+    "rate_limited": "Trop de messages envoyés d’ici. Patientez quelques minutes, puis réessayez.",
+    "rejected": "Votre message n’a pas pu être envoyé.",
+    "failed": "Une erreur s’est produite et votre message n’a pas été envoyé. Réessayez."
+  },
+  "success": {
+    "status": "Bien reçu. Merci de nous avoir écrit.",
+    "heading": "Votre référence est {{reference}}",
+    "defaultThankYou": "Merci, nous avons bien reçu votre message. Votre référence est {{ticket.number}} ; nous répondons par e-mail, généralement sous un jour.",
+    "another": "Envoyer un autre message",
+    "helpCenter": "Parcourir le centre d’aide"
+  },
+  "closed": {
+    "heading": "Ce formulaire est fermé",
+    "body": "{{brand}} ne reçoit pas de messages par cette page pour le moment."
+  },
+  "unavailable": {
+    "heading": "Ce formulaire n’est pas disponible",
+    "body": "{{brand}} ne peut pas recevoir de messages par cette page pour le moment. Réessayez plus tard."
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "heading": "Il n’y a pas de formulaire ici",
+    "body": "Vérifiez l’adresse, ou revenez à la page qui vous a envoyé ici."
+  }
+}

@@ -192,6 +192,66 @@
       "title": "Cette page n’est plus à jour",
       "body": "Rouvrez la page de connexion et réessayez.",
       "action": "Retour à la connexion"
+    },
+    "status": {
+      "open": "Ouvert",
+      "waiting_you": "En attente de votre réponse",
+      "waiting_us": "En attente de notre réponse",
+      "solved": "Résolu"
+    },
+    "channel": {
+      "email": "par e-mail",
+      "chat": "par chat",
+      "telegram": "sur Telegram",
+      "form": "par formulaire web",
+      "whatsapp": "sur WhatsApp",
+      "messenger": "sur Messenger",
+      "instagram": "sur Instagram",
+      "api": "en ligne",
+      "manual": "par notre équipe"
+    },
+    "list": {
+      "scopeLabel": "Tickets à afficher",
+      "stateLabel": "État du ticket",
+      "mine": "Les miens",
+      "open": "Ouverts",
+      "solved": "Résolus",
+      "searchLabel": "Rechercher dans vos tickets",
+      "searchPlaceholder": "Objet ou référence",
+      "noticeAll": "Les personnes de {{company}} peuvent voir les tickets que vous ouvrez ici, et vous pouvez voir les leurs.",
+      "noticeManager": "Vous voyez tous les tickets de {{company}} car vous êtes responsable de l’entreprise.",
+      "listLabel": "Vos tickets",
+      "updated": "Mis à jour {{when}}",
+      "openedBy": "Ouvert par {{name}}",
+      "openedByYou": "Ouvert par vous",
+      "openedByUnknown": "Ouvert par un collègue",
+      "onlyYou": "Vous seul",
+      "showMore": "Afficher plus",
+      "emptyOpenTitle": "Aucun ticket ouvert",
+      "emptyOpenBody": "Les tickets que vous nous envoyez par e-mail ou par chat s’affichent ici.",
+      "emptySolvedTitle": "Aucun ticket résolu",
+      "emptySolvedBody": "Les tickets que nous avons résolus s’affichent ici.",
+      "emptySearchTitle": "Aucun ticket ne correspond à « {{q}} »",
+      "emptySearchBody": "Vérifiez l’orthographe, ou recherchez par référence, par exemple HD-1042."
+    },
+    "ticket": {
+      "back": "Mes tickets",
+      "openedByYou": "Ouvert par vous · {{date}} · {{channel}}",
+      "openedBy": "Ouvert par {{name}} · {{date}} · {{channel}}",
+      "openedByUnknown": "Ouvert le {{date}} · {{channel}}",
+      "thread": "Messages",
+      "articleLabel": "Message de {{sender}}, {{time}}",
+      "you": "Vous",
+      "from": "{{name}} de {{brand}}",
+      "support": "Assistance",
+      "coworker": "Collègue",
+      "attachments": "Pièces jointes",
+      "noMessages": "Ce ticket n’a encore aucun message.",
+      "someone": "Un autre participant",
+      "truncated": "Ce message est long et n’est affiché qu’en partie.",
+      "moreFiles_one": "et {{count}} autre fichier",
+      "moreFiles_many": "et {{count}} autres fichiers",
+      "moreFiles_other": "et {{count}} autres fichiers"
     }
   }
 }

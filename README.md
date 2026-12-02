@@ -7,7 +7,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/Docker-Hunterpedia/Helpdock/ci.yml?branch=main&label=CI)](https://github.com/Docker-Hunterpedia/Helpdock/actions/workflows/ci.yml)
 [![Container image](https://img.shields.io/badge/ghcr.io-docker--hunterpedia%2Fhelpdock-blue?logo=docker&logoColor=white)](https://github.com/Docker-Hunterpedia/Helpdock/pkgs/container/helpdock)
 
-[Website](https://helpdock.oday-bakkour.com) · [Quick start](#quick-start) · [Features](#features) · [Documentation](#documentation) · [Changelog](CHANGELOG.md) · [Contributing](#contributing)
+[Website](https://helpdock.oday-bakkour.com) · [Project page](https://oday-bakkour.com/projects/helpdock) · [Quick start](#quick-start) · [Features](#features) · [Documentation](#documentation) · [Changelog](CHANGELOG.md) · [Contributing](#contributing)
 
 <p align="center">
   <a href="https://x.com/Oday_Hunter/status/2112356690876051954"><img src="docs/assets/helpdock-1-0-video.png" alt="Watch the Helpdock 1.0 release video (69 seconds)" width="720"></a>

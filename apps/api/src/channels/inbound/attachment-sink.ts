@@ -17,7 +17,8 @@ import type { AttachmentSink } from './conversation-router.js';
  * The same path an agent's upload takes after its PUT, and the same rules:
  * the brand's content policy is applied to the *declared* type and size first,
  * the bytes go to the object key a presigned upload would have used, the row
- * starts `pending`, and `attachment.uploaded` is written to the outbox in the
+ * starts `processing`, as a confirmed upload's does (the media job settles
+ * nothing else), and `attachment.uploaded` is written to the outbox in the
  * message's own transaction so `media.process` sniffs, re-encodes and scans it
  * once the message has committed (DOMAIN-RULES §6). A file the policy refuses
  * is still recorded, `rejected` with its reason and without any bytes, so the
@@ -142,7 +143,7 @@ export class StorageAttachmentSink implements AttachmentSink {
     });
     this.uploaded.push(key);
 
-    await this.#media.insert(tx, base);
+    await this.#media.insert(tx, { ...base, status: 'processing' });
     await enqueueAttachmentUploaded(tx, input.brandId, {
       attachmentId: id,
       ticketId: input.ticketId,

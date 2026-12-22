@@ -25,6 +25,7 @@ import {
   withSystem,
   withTenant,
 } from '@helpdock/db';
+import { silentLogger } from '@helpdock/jobs';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { and, asc, eq, sql } from 'drizzle-orm';
@@ -32,9 +33,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../bootstrap.js';
 import { PRIVATE_CACHE_CONTROL } from '../help-center/site/site.js';
 import { createLogger } from '../logging/logger.js';
+import { createMediaProcessor } from '../media/process.job.js';
 import { type SeededInstall, seedDevInstall } from '../seed/dev-seed.js';
 import { dockerAvailable } from '../testing/docker-available.js';
-import { FakeStorage } from '../testing/media.js';
+import { FakeStorage, fakeTools } from '../testing/media.js';
 import { asSystem, insertSession } from './portal-store.js';
 import { hashToken, newToken } from './session-rules.js';
 
@@ -74,10 +76,11 @@ interface PostedFile {
   readonly content: Buffer;
 }
 
-const PNG = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.alloc(32),
-]);
+/** One real pixel: the media job re-encodes it. */
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==',
+  'base64',
+);
 const PDF = Buffer.from('%PDF-1.4 test');
 
 const multipart = (
@@ -753,9 +756,9 @@ describe.skipIf(!hasDocker)('the customer portal writes (M21-04)', () => {
           .where(eq(attachments.messageId, message?.id ?? '')),
       );
       expect(rows.map((row) => row.originalName).sort()).toEqual(['bill.pdf', 'photo.png']);
-      expect(rows.every((row) => row.status === 'pending' && row.uploaderType === 'contact')).toBe(
-        true,
-      );
+      expect(
+        rows.every((row) => row.status === 'processing' && row.uploaderType === 'contact'),
+      ).toBe(true);
       // Images are re-encoded and every file sniffed and scanned by `media.process`, queued here.
       const queued = (
         await withSystem(runtime.db, brandA(), (tx) =>
@@ -765,6 +768,17 @@ describe.skipIf(!hasDocker)('the customer portal writes (M21-04)', () => {
         rows.some((file) => file.id === (row.payload as { attachmentId?: string }).attachmentId),
       );
       expect(queued).toHaveLength(2);
+
+      // The media job settles what was stored, and only then does the page offer it.
+      const photo = rows.find((row) => row.originalName === 'photo.png');
+      const outcome = await withSystem(runtime.db, brandA(), (tx) =>
+        createMediaProcessor({ storage, tools: fakeTools(), scanner: undefined }).run({
+          tx,
+          payload: { brandId: brandA(), attachmentId: photo?.id ?? '' },
+          log: silentLogger,
+        }),
+      );
+      expect(outcome).toEqual({ status: 'ready' });
     });
 
     it('refuses bytes that are not the declared type, an unsupported type and too many files, naming the file, and stores nothing', async () => {

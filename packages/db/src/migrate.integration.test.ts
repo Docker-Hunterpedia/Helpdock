@@ -99,6 +99,7 @@ const MIGRATION_TAGS = [
   '0078_reply_to_message',
   '0079_customer_portal',
   '0080_portal_actions',
+  '0081_recover_stuck_attachments',
 ];
 
 const hasDocker = await promisify(execFile)('docker', ['info', '--format', '{{.ServerVersion}}'], {
@@ -267,6 +268,64 @@ describe.skipIf(!hasDocker)('migrations', () => {
       expect(await owner`SELECT name, idle_away_minutes FROM departments ORDER BY name`).toEqual([
         { name: 'Billing', idle_away_minutes: null },
         { name: 'Support', idle_away_minutes: 10 },
+      ]);
+    } finally {
+      await owner.end();
+    }
+  });
+
+  it('hands the files left pending by the inbound channels to the media job, and no others', async () => {
+    const url = await freshDatabase('stuck_attachments');
+    const owner = postgres(url, { max: 1, onnotice: () => {} });
+    try {
+      await migrateUpTo(url, 80);
+      const [brand] =
+        await owner`INSERT INTO brands(id,name,prefix) VALUES(gen_random_uuid(),'Existing install','OLD') RETURNING id`;
+      const [department] =
+        await owner`INSERT INTO departments(id,brand_id,name) VALUES(gen_random_uuid(),${brand?.id},'Support') RETURNING id`;
+      const [status] =
+        await owner`INSERT INTO ticket_statuses(id,brand_id,name,system_state,color) VALUES(gen_random_uuid(),${brand?.id},'Open','open','info') RETURNING id`;
+      const [ticket] =
+        await owner`INSERT INTO tickets(id,brand_id,department_id,number,prefix,subject,status_id,channel)
+        VALUES(gen_random_uuid(),${brand?.id},${department?.id},1,'OLD','With files',${status?.id},'email') RETURNING id`;
+      const message = async (seq: number, channel: string): Promise<string> => {
+        const [row] =
+          await owner`INSERT INTO ticket_messages(id,brand_id,ticket_id,department_id,seq,kind,author_type,body_html,body_text,channel)
+          VALUES(gen_random_uuid(),${brand?.id},${ticket?.id},${department?.id},${seq},'public','contact','','',${channel}) RETURNING id`;
+        return row?.id;
+      };
+      const mail = await message(1, 'email');
+      const whatsapp = await message(2, 'whatsapp');
+      const file = async (
+        name: string,
+        values: { messageId: string | null; status?: string; uploader?: string; origin?: string },
+      ): Promise<void> => {
+        await owner`INSERT INTO attachments(id,brand_id,ticket_id,department_id,message_id,uploader_type,uploader_id,s3_key,original_name,mime,size,kind,status,origin)
+        VALUES(gen_random_uuid(),${brand?.id},${ticket?.id},${department?.id},${values.messageId},${values.uploader ?? 'contact'},'someone',${name},${name},'image/png',10,'image',${values.status ?? 'pending'},${values.origin ?? 'upload'})`;
+      };
+      await file('emailed', { messageId: mail });
+      await file('ready', { messageId: mail, status: 'ready' });
+      await file('imported', { messageId: mail, origin: 'import' });
+      await file('unsent', { messageId: null, uploader: 'staff' });
+      await file('whatsapp', { messageId: whatsapp });
+
+      await runMigrations({ migrationUrl: url, appRolePassword: APP_ROLE_PASSWORD, log: () => {} });
+
+      expect(await owner`SELECT original_name, status FROM attachments ORDER BY 1`).toEqual([
+        { original_name: 'emailed', status: 'processing' },
+        { original_name: 'imported', status: 'pending' },
+        { original_name: 'ready', status: 'ready' },
+        { original_name: 'unsent', status: 'pending' },
+        { original_name: 'whatsapp', status: 'pending' },
+      ]);
+      const [emailed] = await owner`SELECT id FROM attachments WHERE original_name = 'emailed'`;
+      expect(await owner`SELECT event, brand_id, payload, published_at FROM outbox`).toEqual([
+        {
+          event: 'attachment.uploaded',
+          brand_id: brand?.id,
+          payload: { attachmentId: emailed?.id, ticketId: ticket?.id, recovered: true },
+          published_at: null,
+        },
       ]);
     } finally {
       await owner.end();

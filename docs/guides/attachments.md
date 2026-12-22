@@ -391,6 +391,7 @@ it. The contract is in
 
 | Milestone | What |
 |---|---|
+| M2, M6, M21 | Files that arrive with an email, a web form, a Telegram message or a customer portal reply come with their bytes, so the row starts `processing` and joins the pipeline after the confirm step. Before 1.7.0 it started `pending` and was never processed; migration `0081_recover_stuck_attachments` sends those files through once. |
 | M1-14 | The nightly purge of abandoned `pending` uploads and their objects. |
 | M1-15 | The composer and the thread: a file picker constrained by the policy, a progress bar, a placeholder that swaps on `attachment:changed`. |
 | M4 | The widget's uploads and `MediaRecorder` voice notes, against the same endpoints under a visitor principal. |

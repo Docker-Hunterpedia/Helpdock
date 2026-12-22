@@ -754,7 +754,7 @@ describe.skipIf(!hasDocker)('the inbound email channel', () => {
       });
       expect(JSON.stringify(page.body)).not.toContain('pixel.gif');
       expect(shown?.attachments.map((file) => [file.originalName, file.status])).toEqual([
-        ['statement.png', 'pending'],
+        ['statement.png', 'processing'],
         ['terms.exe', 'rejected'],
       ]);
       expect(shown?.email?.inlineAttachmentIds).toEqual([shown?.attachments[0]?.id]);

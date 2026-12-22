@@ -94,6 +94,26 @@ describe('the uploaded handler', () => {
     ]);
   });
 
+  it('adds a job of its own for a file migration 0081 recovered', async () => {
+    const queue = queueRecorder();
+
+    await createAttachmentUploadedHandler(queue)({
+      outboxId: OUTBOX,
+      brandId: BRAND,
+      event: ATTACHMENT_EVENTS.uploaded,
+      payload: { attachmentId: ATTACHMENT, ticketId: TICKET, recovered: true },
+      tx: fakeTx([]),
+      log: silentLogger,
+    });
+
+    expect(queue.added).toEqual([
+      {
+        jobId: `${ATTACHMENT}-recovered`,
+        payload: { brandId: BRAND, attachmentId: ATTACHMENT, recovered: true },
+      },
+    ]);
+  });
+
   it('refuses an event whose payload is not one', async () => {
     await expect(
       createAttachmentUploadedHandler(queueRecorder())({

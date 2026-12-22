@@ -42,9 +42,10 @@ import { EmailRepository } from '../email/email.repository.js';
 import { registerEmailEventHandlers } from '../email/email-events.js';
 import { OutboundEmailService } from '../email/outbound-email.service.js';
 import { createLogger } from '../logging/logger.js';
+import { createMediaProcessor } from '../media/process.job.js';
 import { type SeededInstall, seedDevInstall } from '../seed/dev-seed.js';
 import { dockerAvailable } from '../testing/docker-available.js';
-import { FakeStorage } from '../testing/media.js';
+import { FakeStorage, fakeTools } from '../testing/media.js';
 import { signInForTest } from '../testing/staff-sign-in.js';
 
 /**
@@ -124,6 +125,7 @@ describe.skipIf(!hasDocker)('the hosted web form', () => {
   let redisContainer: StartedRedisContainer;
   let runtime: Runtime;
   let app: ApiApp;
+  let storage: FakeStorage;
   let owner: DbHandle;
   let seeded: SeededInstall;
   let token: string;
@@ -312,10 +314,11 @@ describe.skipIf(!hasDocker)('the hosted web form', () => {
         };
       },
     };
+    storage = new FakeStorage(bucket);
     app = await createApiApp({
       runtime,
       brandResolver,
-      objectStorage: new FakeStorage(bucket),
+      objectStorage: storage,
       webForm: { captchaTransport },
     });
 
@@ -563,8 +566,17 @@ describe.skipIf(!hasDocker)('the hosted web form', () => {
       tx.select().from(attachments).where(eq(attachments.ticketId, ticket.id)),
     );
     expect(files).toMatchObject([
-      { originalName: 'receipt.png', mime: 'image/png', status: 'pending' },
+      { originalName: 'receipt.png', mime: 'image/png', status: 'processing' },
     ]);
+    // The state the media job settles: a `pending` file would be skipped and never become available.
+    const outcome = await withSystem(runtime.db, seeded.brandId, (tx) =>
+      createMediaProcessor({ storage, tools: fakeTools(), scanner: undefined }).run({
+        tx,
+        payload: { brandId: seeded.brandId, attachmentId: files[0]?.id ?? '' },
+        log: silentLogger,
+      }),
+    );
+    expect(outcome).toEqual({ status: 'ready' });
 
     const events = await drainOutbox();
     expect(events).toEqual(

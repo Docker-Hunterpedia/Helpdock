@@ -1,6 +1,7 @@
 import type { DbTransaction } from '@helpdock/db';
 import {
   enqueueOutbox,
+  type MediaProcessPayload,
   type OutboxEventContext,
   type OutboxEventHandler,
   registerEventHandler,
@@ -38,6 +39,8 @@ export const ATTACHMENT_EVENTS = {
 export const attachmentUploadedPayloadSchema = z.object({
   attachmentId: z.uuid(),
   ticketId: z.uuid(),
+  /** Written by migration 0081 alone: a second run for a file the first one skipped. */
+  recovered: z.literal(true).optional(),
 });
 export type AttachmentUploadedPayload = z.infer<typeof attachmentUploadedPayloadSchema>;
 
@@ -79,10 +82,7 @@ export const enqueueAttachmentReady = (
 
 /** What the `attachment.uploaded` handler needs to put a job on the media queue. */
 export interface MediaQueue {
-  add(options: {
-    jobId: string;
-    payload: { brandId: string; attachmentId: string };
-  }): Promise<void>;
+  add(options: { jobId: string; payload: MediaProcessPayload }): Promise<void>;
 }
 
 /**
@@ -96,9 +96,13 @@ export interface MediaQueue {
 export const createAttachmentUploadedHandler =
   (queue: MediaQueue): OutboxEventHandler =>
   async ({ brandId, payload }: OutboxEventContext): Promise<void> => {
-    const { attachmentId } = attachmentUploadedPayloadSchema.parse(payload);
+    const { attachmentId, recovered } = attachmentUploadedPayloadSchema.parse(payload);
 
-    await queue.add({ jobId: attachmentId, payload: { brandId, attachmentId } });
+    await queue.add(
+      recovered === true
+        ? { jobId: `${attachmentId}-recovered`, payload: { brandId, attachmentId, recovered } }
+        : { jobId: attachmentId, payload: { brandId, attachmentId } },
+    );
   };
 
 /**

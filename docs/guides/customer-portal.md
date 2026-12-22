@@ -1,6 +1,6 @@
 # Customer portal
 
-The customer portal lets a customer sign in to a brand's help center and read their tickets there; answering them and opening new ones follow in later releases. This guide covers what exists after **M21-03**: signing in and out, the ticket list and the ticket page (read only). Replying and new tickets arrive with M21-04, and the admin screens with M21-06. The plan is [M21 Customer portal](../in-development/M21-customer-portal.md); the decision is [ADR 0059](../decisions/0059-customer-sessions-by-emailed-link.md).
+The customer portal lets a customer sign in to a brand's help center, read their tickets there, answer them and open new ones. This guide covers what exists after **M21-04**: signing in and out, the ticket list, the ticket page and what a customer can do on it. The admin screens arrive with M21-06. The plan is [M21 Customer portal](../in-development/M21-customer-portal.md); the decision is [ADR 0059](../decisions/0059-customer-sessions-by-emailed-link.md).
 
 ## What it is
 
@@ -105,7 +105,7 @@ After signing in, **My tickets** (`/tickets`, below `/hc/<brandId>` while the br
 - **One of four words**, whatever the brand called its statuses: **Open**; **Waiting for you** (the status is one where the ball is with the customer); **Waiting for us** (on hold, escalated, or snoozed); **Solved**.
 - Each row: the subject, the reference (`HD-1042`), when it last changed ("2 hours ago", "yesterday", a date once it is a month old), and **Only you** on the customer's own ticket that is private. Newest change first, 20 to a page; **Show more** is a plain link, so the page works without JavaScript.
 - **Search** matches the subject (anywhere in it) and the reference or its number (`HD-1042`, `hd-1042`, `1042`), only among the tickets the customer may see. It is a case-insensitive "contains" on the subject, so on a very large company it reads the company's tickets rather than an index of words.
-- **Empty states** say where tickets come from. There is no "New ticket" button yet (M21-04).
+- **Empty states** say where tickets come from. The list has a **New ticket** button, and so does the empty Open state.
 
 ### The company view
 
@@ -122,11 +122,51 @@ A ticket staff marked **private** shows only to its requester and to staff-added
 
 If tickets were merged into this one, their public messages appear in the thread in time order, **but a merge does not undo what hid a ticket**: a merged ticket that is private is shown only to its own requester (unless this ticket is private too, when it has this ticket's audience), one that was in a department the portal does not show before the merge is never shown, and neither is a spam or deleted one. Nothing marks the place of a withheld message, and its files answer 404. The merged ticket's own reference sends the customer to this one, but only if they can see it.
 
-A solved or closed ticket shows its status and nothing more here yet: replying, reopening and the rating are M21-04.
+What a customer can do on the page is below.
 
 ### What is never shown
 
 Internal notes, system lines, activity, tags, priority, SLA, who the ticket is assigned to, custom fields, the assistant's sources and costs, email headers, other people's addresses, and tickets that are deleted, spam, merged away, in a department the portal does not show, or another company's. A ticket the customer may not see, one that does not exist, and a malformed reference all answer the **same** page: the help center's "We can't find that page", with status 404, never "forbidden". A file of a note, a file still uploading, and another customer's file answer 404 the same way.
+
+## What a customer can do
+
+Every action is a form that works without JavaScript and answers with a redirect, so a refresh never sends it twice. It is made for the board `HelpCenter/Portal-Ticket`.
+
+| Action | Who |
+|---|---|
+| Reply to a ticket | The requester, a staff-added CC, and a coworker who sees it through the company view |
+| Mark as solved | The requester |
+| Rate a solved ticket | The requester |
+| New ticket about a closed one | The requester |
+| Open a new ticket | Any signed-in customer |
+
+A ticket the customer cannot see, and an action that is not theirs, both answer the same 404 as a page that does not exist. An address on the brand's block list writes nothing.
+
+### Replying
+
+The message is plain text, 1 to 20,000 characters, with up to five files (fewer where the brand's content policy says so). It is stored as a public message from the customer on the channel `portal`, and does exactly what an emailed reply does: it reopens a solved ticket inside the reopen window, moves the status, runs SLA clocks and rules, and notifies agents and webhooks. The files are checked as every upload is ([attachments](attachments.md)): the bytes must match the type, images are re-encoded and every file is scanned. A refused file sends the form back with the text kept and the file named; nothing is stored.
+
+A coworker who replies is added to the ticket as a participant (source `portal`). That does **not** let them keep the ticket: they see it through the company's setting only, so if the setting is narrowed later, they lose it.
+
+### Solved and closed
+
+**Mark as solved** closes the ticket and writes "… marked this solved from the portal" in the ticket's timeline. The satisfaction survey follows the brand's usual close rules. While the reopen policy allows, the page offers **Reply** (which reopens the ticket) and, where the brand asks for ratings, five stars. The stars appear once the survey has been created in the background, so a customer may need to reload. A ticket is rated once per close; there is no comment field.
+
+Past the reopen window the page says the ticket is closed and offers **New ticket about this**, which opens the new-ticket form and links the two tickets as an emailed reply to a closed ticket does.
+
+### A new ticket
+
+The form has the fields of the brand's [web form](web-form.md) without name and email, and the departments the portal shows (no choice when there is only one). The ticket is filed on channel `portal` and routed, answered and timed like a web form ticket. **Only I should see this ticket** appears when the company's setting lets coworkers see tickets; it marks the ticket private. No CAPTCHA is asked of a signed-in customer.
+
+### Write limits
+
+| Limit (per signed-in session) | Value |
+|---|---|
+| Replies | 20 per hour |
+| New tickets | 5 per hour |
+| Mark as solved and ratings together | 30 per hour |
+
+Over a limit the answer is a plain 429 with `Retry-After`. The counts are per api replica, like every limit.
 
 ### Limits to know
 
@@ -143,4 +183,4 @@ Your own help center page can say:
 
 ## Not yet
 
-Replying, attachments from the customer, new tickets, marking solved and the rating (M21-04), the company view's reply on a coworker's ticket (M21-05), the admin screen (M21-06), "View this ticket" in emails (M21-07) and the sweep of expired sessions and links (M21-08).
+The admin screens (M21-06), "View this ticket" in emails (M21-07) and the sweep of expired sessions and links (M21-08).

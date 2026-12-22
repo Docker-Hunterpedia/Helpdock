@@ -199,6 +199,8 @@ there is no history to protect and no reason for a second contact. The address
 stays on the row, so a later merge of the CC's contact never changes who may
 thread in; the list shows the surviving contact's name.
 
+A coworker who replies on a ticket through the [customer portal](customer-portal.md) is added as a CC with source `portal`. It puts them on the thread and among the recipients of replies, and gives no portal access of its own: they keep seeing the ticket only while the company's setting lets them.
+
 ```http
 GET    /api/brands/:brandId/tickets/:ticketId/participants
 POST   /api/brands/:brandId/tickets/:ticketId/participants     { "email": "finance@acme.de" }
@@ -313,6 +315,8 @@ Two more things the sanitiser does to a body, which change what is stored:
 `ticket_activity` is part of the ticket, not the brand's administrative trail:
 it is rendered in the thread, it is department-scoped like the ticket, and
 retention purges it with the ticket. `audit_log` stays what an admin reads.
+
+What a customer does in the [portal](customer-portal.md) is recorded with the actor type `customer` and via `portal`. A **Mark as solved** is drawn in the thread as "<name> marked this solved from the portal"; a portal reply or new ticket is an ordinary customer message on the channel `portal`.
 
 Local M11 pagination, pending batch verification: ticket details include the
 newest activity page and `activityNextBefore`. The activity endpoint returns
@@ -900,7 +904,7 @@ GET /api/brands/:brandId/tickets
   &systemState=open           repeatable: open | on_hold | escalated | closed
   &priority=urgent            repeatable: low | medium | high | urgent
   &departmentId=<uuid>        repeatable
-  &channel=email              repeatable: email | chat | telegram | form | api | manual | whatsapp | messenger | instagram
+  &channel=email              repeatable: email | chat | telegram | form | api | manual | whatsapp | messenger | instagram | portal
   &assigneeId=<uuid>          repeatable; `unassigned` and `me` are values of their own
   &tagId=<uuid>               repeatable; `tagIds` is the same filter under another name
   &q=printer                  the words, the contact's name, or a reference or original number (first, past the other filters)

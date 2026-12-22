@@ -116,12 +116,17 @@ echo 'ok   setup refuses a browser that came from another site'
 
 # The worker only starts once the api is healthy, so it is still booting when
 # the checks above run.
+#
+# `grep -c` reads the whole log. `grep -q` stops at the match, and `pipefail`
+# then reports the broken pipe of `logs` as a worker that never started.
+worker_ready() {
+  "${compose[@]}" logs --no-color worker | grep -c 'Worker ready' > /dev/null
+}
 for _ in $(seq 1 20); do
-  "${compose[@]}" logs --no-color worker | grep -q 'Worker ready' && break
+  worker_ready && break
   sleep 3
 done
-"${compose[@]}" logs --no-color worker | grep -q 'Worker ready' \
-  || { echo 'FAIL the worker did not start the relay' >&2; exit 1; }
+worker_ready || { echo 'FAIL the worker did not start the relay' >&2; exit 1; }
 echo 'ok   the worker started the outbox relay'
 
 # ---------------------------------------------------------------------------

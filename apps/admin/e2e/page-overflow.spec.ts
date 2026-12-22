@@ -27,6 +27,7 @@ const PAGES = [
   '/settings/channels/outgoing',
   '/settings/channels/widget',
   '/settings/channels/web-form',
+  '/settings/channels/portal',
   '/settings/ai/knowledge',
   '/settings/developers/api-keys',
   '/settings/install/system',

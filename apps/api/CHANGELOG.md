@@ -1,5 +1,23 @@
 # @helpdock/api
 
+## 1.7.0
+
+### Minor Changes
+
+- Customers can act on their tickets in the portal (M21-04): reply with attachments, open a new ticket (with "Only I should see this ticket" where the company can see tickets), mark their ticket solved, reopen it by replying inside the brand's reopen window, rate it, and past the window open a new ticket linked to the old one. A reply or a ticket from the portal carries the channel `portal` and behaves as an emailed reply or a web form ticket does. Adds migration `0080_portal_actions`.
+
+- Staff control of the customer portal (M21-06). **Settings › Channels › Customer portal** turns it on per brand, chooses whether new customers may sign in and which departments it shows. An account sets who sees the company's tickets and who its managers are; a contact shows its portal sessions with **Sign out everywhere**; a ticket can be marked **Private to the requester**, and its participants say how they were added and whether they see it in the portal. Every change is audited.
+
+- [#489](https://github.com/Docker-Hunterpedia/Helpdock/pull/489) [`b2246aa`](https://github.com/Docker-Hunterpedia/Helpdock/commit/b2246aae35cf8c883d2caacae5674b2acf07a12f) Thanks [@Docker-Hunterpedia](https://github.com/Docker-Hunterpedia)! - Customers can read their tickets in the portal (M21-03). A signed-in customer's **My tickets** lists the tickets they requested or were copied on by staff, on every channel, newest change first, with Open and Solved, a search over subject and reference, 20 rows a page with a "Show more" link, and one of four statuses (Open, Waiting for you, Waiting for us, Solved). Where the customer's company shows every ticket to its members, a Mine and Company switch and a notice appear. A ticket's page shows who opened it, when and by which channel, every public and assistant message oldest first (including messages of tickets merged into it) with who wrote them, and its attachments through short-lived authorised links. A ticket that is not the customer's answers the help center's 404. The portal's signed-in pages now share one place that renews the session cookie, mask the CSRF token per response, and a contact created by a sign-in keeps the language of the page.
+
+### Patch Changes
+
+- Security updates for dependencies. `engine.io` 6.6.13 and `ws` 8.23.1 close denial-of-service holes in the live connections of the widget and the admin app, and `react-router` 8.5.4, `glob`, `minimatch`, `parse5`, `css-what`, `semver` and `cross-spawn` move to patched versions. No configuration changes.
+
+- Files that customers send by email, web form or Telegram are now processed and can be opened. They were stored but stayed `pending`, because the media job only settles files marked `processing`. Migration `0081_recover_stuck_attachments` sends the files already stored on an existing install through the same check once.
+
+- The ticket's thread names the statuses again when somebody changes one ("changed status Open → Solved"); the names were missing. A reply from a coworker of the requester carries their name instead of "Contact".
+
 ## 1.6.0
 
 ### Minor Changes

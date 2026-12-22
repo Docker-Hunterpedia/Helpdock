@@ -1,6 +1,6 @@
 # M17 Apps and languages
 
-Status: planned (not started)
+Status: planned (not started, except the French catalogs of M17-03 contributed in [#492](https://github.com/Docker-Hunterpedia/Helpdock/pull/492); nothing loads them until M17-01)
 Owner: @Docker-Hunterpedia
 Phase: 5 — 1.x. Proposed release: 1.3 (owner decision D-01)
 Depends on: M4 (widget protocol), M3-07 (web push), M5 (help center)

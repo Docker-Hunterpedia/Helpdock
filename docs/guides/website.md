@@ -30,7 +30,7 @@ Astro's own telemetry (`ASTRO_TELEMETRY_DISABLED=1`).
 | `site/src/scripts/site.ts` | Copy buttons, the menus' Escape key and the scroll reveal; every page works without it |
 | `site/src/scripts/search.ts` | The search dialog over Pagefind's index |
 | `site/src/scripts/not-found.ts` | The 404 page's "did you mean" and inline search |
-| `site/public/` | Copied as is: `CNAME`, the favicon, the icon sprite, the fonts and the images |
+| `site/public/` | Copied as is: `CNAME`, the favicon, the icon sprite, the fonts, the images, and `.well-known/ownili.txt`, the code that proves ownership of the Helpdock listing on ownili.com (the Pages upload sets `include-hidden-files` so the dot-directory is published) |
 | `site/e2e/` | Playwright smoke tests of the built site |
 
 ## Pages

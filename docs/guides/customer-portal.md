@@ -72,6 +72,31 @@ Over a limit the form shows the warning, disables its button and sends nothing. 
 
 `Email/Portal-SignIn`: the brand's name, one sentence naming the address and the 15 minutes, one button, and one line saying the link works once and what to do if nobody asked for it. It is sent in the language of the page the link was requested from, from the brand's outgoing sender (or the install's), through the outbox, and carries nothing about any ticket.
 
+## View this ticket in emails
+
+Agent replies, both auto-replies and the satisfaction survey carry a **View this
+ticket** link under the reply hint, in the customer's language, followed by "You
+sign in with a link sent to your email. There is no password." Replying by email
+still works and is still what the box says first. The chat transcript and the
+sign-in email never carry it.
+
+It is decided when the email is sent, and shown only when all of these hold:
+
+- the brand is active and its portal is on;
+- the ticket is not deleted, merged away or spam;
+- the ticket's department is one the portal shows;
+- the address the email goes to is an email address of the ticket's own contact
+  (not merged away or erased). A CC is named on the same message, so it sees the
+  link too, and the portal then applies its own access rules to whoever signs in.
+
+The address is `/tickets/<reference>?lang=en` (or `ar`) on the brand's verified
+help center domain, or under `/hc/<brandId>` on `APP_URL` while it has none. It
+carries no token, email address or tracking, so a forwarded email opens nothing:
+the page asks for sign-in and then returns to the ticket. If no valid address
+can be made from these settings, the email goes out without the link. An email
+already sent keeps its link after the portal is turned off; the page then
+answers not found.
+
 ## What to know before turning it on
 
 These behaviours are accepted, by design:
@@ -208,7 +233,3 @@ Over a limit the answer is a plain 429 with `Retry-After`. The counts are per ap
 Your own help center page can say:
 
 > **Signing in to see your tickets.** Open Sign in, type the email address you write to us from, and we send you a link. Press Continue on the page it opens. The link works once and for 15 minutes. You stay signed in on that browser for 30 days after your last visit. Use **Sign out everywhere** if you used a shared computer. If you did not ask for an email, ignore it: nobody is signed in until Continue is pressed.
-
-## Not yet
-
-"View this ticket" in emails (M21-07).

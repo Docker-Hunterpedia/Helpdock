@@ -231,6 +231,7 @@ describe.skipIf(!hasDocker)('inbound and outbound email together', () => {
         installSmtp: NO_INSTALL_SMTP,
         transports: smtpTransportFactory,
         surveys: noSurveyEmails,
+        appUrl: envFor().APP_URL,
       }),
     });
     const queued = await owner.db

@@ -28,7 +28,7 @@ import { type SeededInstall, seedDevInstall } from '../seed/dev-seed.js';
 import { dockerAvailable } from '../testing/docker-available.js';
 import { signInForTest } from '../testing/staff-sign-in.js';
 import { DbPortalStore } from './db-portal-store.js';
-import { asSystem, insertSession, insertSignInToken, readPortalSettings } from './portal-store.js';
+import { asSystem, insertSession, insertSignInToken, lockPortalSettings } from './portal-store.js';
 import { hashToken, newToken } from './session-rules.js';
 
 /**
@@ -574,7 +574,7 @@ describe.skipIf(!hasDocker)('the customer portal lifecycle (M21-08)', () => {
       let turnedOff: Promise<unknown> = Promise.resolve();
 
       await asSystem(runtime.db, brandA(), async (tx) => {
-        await readPortalSettings(tx, brandA());
+        await lockPortalSettings(tx, brandA());
         turnedOff = savePortal({ enabled: false });
         // Long enough for the save to commit, were nothing holding it back.
         await new Promise((resolve) => setTimeout(resolve, 500));

@@ -967,6 +967,7 @@ export const workerDependencies: WorkerDependencies = {
         installSmtp,
         transports: smtpTransportFactory,
         surveys: new CsatEmailSource(csatRepository, csatTokens, env.APP_URL),
+        appUrl: env.APP_URL,
       }),
     });
     const telegramRepository = new TelegramRepository();

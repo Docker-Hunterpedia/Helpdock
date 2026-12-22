@@ -1,5 +1,6 @@
 import { createKeyring, decodeMasterKey, type Env } from '@helpdock/config';
 import {
+  brands,
   contactIdentities,
   contacts,
   createDb,
@@ -16,14 +17,16 @@ import {
   withSystem,
 } from '@helpdock/db';
 import { type EmailSendPayload, silentLogger } from '@helpdock/jobs';
-import type {
-  EmailOutgoingSettings,
-  EmailSignature,
-  FailedSendList,
-  OutgoingSmtpTestResult,
-  TicketDetail,
-  TicketEmailContext,
-  TicketMessage,
+import {
+  type EmailOutgoingSettings,
+  type EmailSignature,
+  type FailedSendList,
+  type OutgoingSmtpTestResult,
+  type PortalSettings,
+  portalSettingsSchema,
+  type TicketDetail,
+  type TicketEmailContext,
+  type TicketMessage,
 } from '@helpdock/schemas';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
@@ -296,6 +299,7 @@ describe.skipIf(!hasDocker)('outbound email', () => {
         installSmtp: NO_INSTALL_SMTP,
         transports: smtpTransportFactory,
         surveys: noSurveyEmails,
+        appUrl: envFor().APP_URL,
       }),
     });
   };
@@ -919,6 +923,44 @@ describe.skipIf(!hasDocker)('outbound email', () => {
     const headers = await mailpitHeaders(message?.ID ?? '');
     expect(headers['Auto-Submitted']).toEqual(['auto-replied']);
     expect(headers.Precedence).toEqual(['bulk']);
+  });
+
+  it('links a reply to its portal page only while the portal would show the ticket (M21-07)', async () => {
+    const setPortal = async (portal: PortalSettings): Promise<void> => {
+      await owner.db
+        .update(brands)
+        .set({ settings: sql`${brands.settings} || ${JSON.stringify({ portal })}::jsonb` })
+        .where(eq(brands.id, seeded.brandId));
+    };
+    const sendReply = async (): Promise<{ reference: string; text: string }> => {
+      await clearMailpit();
+      const ticketId = await createTicket(billing);
+      const message = await reply(ticketId);
+      const delivery = await deliveryFor(message.id);
+      const [event] = await sendEvents(delivery.id);
+      await processor()(await jobFor(event?.id ?? '', delivery.id));
+      const [sent] = await mailpitMessages();
+      const [ticket] = await owner.db.select().from(tickets).where(eq(tickets.id, ticketId));
+      return {
+        reference: `${ticket?.prefix ?? ''}-${String(ticket?.number)}`,
+        text: await mailpitText(sent?.ID ?? ''),
+      };
+    };
+    const off = portalSettingsSchema.parse({});
+
+    await setPortal({ ...off, enabled: true });
+    const on = await sendReply();
+    await setPortal(off);
+    const disabled = await sendReply();
+    await setPortal({ ...off, enabled: true, departmentIds: [support] });
+    const hidden = await sendReply();
+    await setPortal(off);
+
+    expect(on.text).toContain(
+      `View this ticket: https://support.example.com/hc/${seeded.brandId}/tickets/${on.reference}?lang=en\nYou sign in with a link sent to your email.`,
+    );
+    expect(disabled.text).not.toContain('/tickets/');
+    expect(hidden.text).not.toContain('/tickets/');
   });
 
   it('keeps a signature to six lines', async () => {

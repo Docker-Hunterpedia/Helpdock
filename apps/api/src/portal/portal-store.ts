@@ -45,27 +45,45 @@ export const asJob = <T>(
   fn: (tx: DbTransaction) => Promise<T>,
 ): Promise<T> => withTenant(db, systemContext(brandId, jobId), fn);
 
-/**
- * The brand's portal settings, or null when it is not active or has the portal
- * off. The row is share-locked until the transaction ends, so a link or a
- * session written after this read commits before the portal can be turned off,
- * and is ended with the rest (M21-08) instead of slipping past.
- */
-export const readPortalSettings = async (
-  tx: DbTransaction,
-  brandId: string,
-): Promise<PortalSettings | null> => {
-  const [brand] = await tx
+const portalBrandRow = (tx: DbTransaction, brandId: string) =>
+  tx
     .select({ settings: brands.settings, status: brands.status, deletedAt: brands.deletedAt })
     .from(brands)
     .where(eq(brands.id, brandId))
-    .limit(1)
-    .for('share');
+    .limit(1);
+
+const enabledPortal = (
+  brand: Awaited<ReturnType<typeof portalBrandRow>>[number] | undefined,
+): PortalSettings | null => {
   if (brand === undefined || brand.status !== 'active' || brand.deletedAt !== null) {
     return null;
   }
   const portal = parseBrandSettings(brand.settings).portal;
   return portal.enabled ? portal : null;
+};
+
+/** The brand's portal settings, or null when it is not active or has the portal off. */
+export const readPortalSettings = async (
+  tx: DbTransaction,
+  brandId: string,
+): Promise<PortalSettings | null> => {
+  const [brand] = await portalBrandRow(tx, brandId);
+  return enabledPortal(brand);
+};
+
+/**
+ * {@link readPortalSettings} for a transaction that then writes a link or a
+ * session. The row is share-locked until the transaction ends, so what it writes
+ * commits before the portal can be turned off, and is ended with the rest
+ * (M21-08) instead of slipping past. Never for a transaction that waits on
+ * something outside the database: the lock holds up every save of the brand.
+ */
+export const lockPortalSettings = async (
+  tx: DbTransaction,
+  brandId: string,
+): Promise<PortalSettings | null> => {
+  const [brand] = await portalBrandRow(tx, brandId).for('share');
+  return enabledPortal(brand);
 };
 
 export interface EmailOwner {

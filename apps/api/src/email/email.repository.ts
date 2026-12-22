@@ -18,8 +18,15 @@ import {
   tickets,
   users,
 } from '@helpdock/db';
-import { emailMessageMetaSchema, publicNameOf } from '@helpdock/schemas';
+import {
+  emailMessageMetaSchema,
+  normaliseEmail,
+  type PortalSettings,
+  publicNameOf,
+} from '@helpdock/schemas';
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, ne, sql } from 'drizzle-orm';
+import { readPrimaryDomain } from '../help-center/site/site-url.js';
+import { findEmailOwner, readPortalSettings } from '../portal/portal-store.js';
 
 /**
  * M2-05 and M2-06's reads and writes. Stateless: every method takes the
@@ -60,6 +67,24 @@ export interface SendFacts {
    * answers in order, never a note or a system row. Empty for every other kind.
    */
   readonly transcript: readonly TranscriptLine[];
+  /**
+   * M21-07. What decides whether this email links to the ticket's portal page;
+   * null when the brand is not active or has the portal off, and for a
+   * transcript, which never links anywhere (DOMAIN-RULES §4.1).
+   */
+  readonly portal: PortalReach | null;
+}
+
+export interface PortalReach {
+  /** The departments the brand shows in the portal (D-65). */
+  readonly departmentIds: PortalSettings['departmentIds'];
+  readonly ticketDepartmentId: string;
+  /** `tickets.portal_eligible`: not deleted, merged away or spam. */
+  readonly ticketEligible: boolean;
+  /** The live contact that has the delivery's To address as an email identity. */
+  readonly recipientContactId: string | null;
+  /** The help center's verified host, or null while the brand has none. */
+  readonly primaryDomain: string | null;
 }
 
 /**
@@ -476,6 +501,8 @@ export class EmailRepository {
         number: tickets.number,
         subject: tickets.subject,
         contactId: tickets.contactId,
+        departmentId: tickets.departmentId,
+        portalEligible: tickets.portalEligible,
         brandName: brands.name,
         departmentName: departments.name,
         departmentNameAr: departments.nameAr,
@@ -544,6 +571,28 @@ export class EmailRepository {
       author: author ?? null,
       replyTarget,
       transcript: delivery.kind === 'transcript' ? await this.#transcript(tx, ticket.id) : [],
+      portal: delivery.kind === 'transcript' ? null : await this.#portalReach(tx, delivery, ticket),
+    };
+  }
+
+  async #portalReach(
+    tx: DbTransaction,
+    delivery: EmailDelivery,
+    ticket: { readonly departmentId: string; readonly portalEligible: boolean },
+  ): Promise<PortalReach | null> {
+    const settings = await readPortalSettings(tx, delivery.brandId);
+    if (settings === null) {
+      return null;
+    }
+    const to = normaliseEmail(delivery.toAddress);
+    const recipient = to.ok ? await findEmailOwner(tx, delivery.brandId, to.value) : null;
+
+    return {
+      departmentIds: settings.departmentIds,
+      ticketDepartmentId: ticket.departmentId,
+      ticketEligible: ticket.portalEligible,
+      recipientContactId: recipient?.contactId ?? null,
+      primaryDomain: await readPrimaryDomain(tx, delivery.brandId),
     };
   }
 

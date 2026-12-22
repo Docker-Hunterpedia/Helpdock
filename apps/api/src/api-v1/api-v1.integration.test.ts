@@ -2,13 +2,16 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createKeyring, type Env } from '@helpdock/config';
 import {
+  accounts,
   apiKeys,
   auditLog,
   brands,
+  contacts,
   createDb,
   departments,
   ticketActivity,
   tickets,
+  uuidv7,
   withSystem,
 } from '@helpdock/db';
 import {
@@ -547,6 +550,57 @@ describe.skipIf(!hasDocker)('public API, API keys and webhooks', () => {
       expect(
         (await call('GET', '/api/v1/tickets/0192a000-0000-7000-8000-00000000dead', key)).status,
       ).toBe(404);
+    });
+
+    it('shows an integration nothing of the portal but the channel, and files none on it (M21-09)', async () => {
+      const { key } = await issueKey(['tickets:read', 'tickets:write', 'contacts:read']);
+      const claimed = await call<V1TicketDetail>('POST', '/api/v1/tickets', key, {
+        ...newTicket('Claims the portal'),
+        channel: 'portal',
+      });
+      expect(claimed.status).toBe(201);
+      expect(claimed.body.ticket.channel).toBe('api');
+
+      const contactId = uuidv7();
+      const ticketId = claimed.body.ticket.id;
+      await withSystem(runtime.db, seeded.brandId, async (tx) => {
+        const [account] = await tx
+          .insert(accounts)
+          .values({ brandId: seeded.brandId, name: 'Portal Co', portalVisibility: 'managers' })
+          .returning({ id: accounts.id });
+        await tx.insert(contacts).values({
+          id: contactId,
+          brandId: seeded.brandId,
+          name: 'Portal Customer',
+          accountId: account?.id ?? null,
+          accountRole: 'manager',
+        });
+        await tx
+          .update(tickets)
+          .set({ channel: 'portal', portalPrivate: true, contactId })
+          .where(eq(tickets.id, ticketId));
+      });
+
+      const bodies = await Promise.all(
+        [
+          '/api/v1/tickets?channel=portal',
+          `/api/v1/tickets/${ticketId}`,
+          `/api/v1/tickets/${ticketId}/messages`,
+          `/api/v1/contacts/${contactId}`,
+          '/api/v1/contacts?q=Portal%20Customer',
+        ].map(async (path) => {
+          const response = await call('GET', path, key);
+          expect(response.status, path).toBe(200);
+          return JSON.stringify(response.body);
+        }),
+      );
+
+      expect(bodies[0]).toContain('"channel":"portal"');
+      for (const body of bodies) {
+        expect(body).not.toMatch(
+          /"\w*(portal|private|accountRole|account_role|visibility|session|signIn|token)\w*":/i,
+        );
+      }
     });
 
     it('refuses an api key closing a ticket with an empty required-to-close field (M14-17, D-30)', async () => {

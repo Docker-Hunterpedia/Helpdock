@@ -142,6 +142,8 @@
     "referenceLabel": "Demande",
     "replyHint": "Répondez à cet e-mail pour compléter votre demande. Gardez la référence dans l’objet.",
     "autoReplyHint": "Répondez à cet e-mail pour compléter votre demande.",
+    "viewTicket": "Voir cette demande",
+    "viewTicketNote": "Vous vous connectez avec un lien envoyé à votre adresse e-mail. Il n’y a pas de mot de passe.",
     "autoReplyNote": "Ceci est une réponse automatique. Vous en recevez au plus une par demande.",
     "footer": "Vous recevez ce message parce que vous avez contacté l’assistance {{brandName}}."
   },

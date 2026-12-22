@@ -136,6 +136,8 @@
     "referenceLabel": "Request",
     "replyHint": "Reply to this email to add to your request. Keep the reference in the subject.",
     "autoReplyHint": "Reply to this email to add to your request.",
+    "viewTicket": "View this ticket",
+    "viewTicketNote": "You sign in with a link sent to your email. There is no password.",
     "autoReplyNote": "This is an automatic reply. You receive at most one per request.",
     "footer": "You are receiving this because you contacted {{brandName}} support."
   },

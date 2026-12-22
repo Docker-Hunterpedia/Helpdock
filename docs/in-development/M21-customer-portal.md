@@ -347,7 +347,9 @@ plan ([decisions-1-x.md](../planning/decisions-1-x.md#m21-customer-portal)).
 | M21-04 | merged ([#495](https://github.com/Docker-Hunterpedia/Helpdock/pull/495), issue [#474](https://github.com/Docker-Hunterpedia/Helpdock/issues/474)) | Done: reply with attachments, the new-ticket form, Mark as solved, reopen by reply, the rating, the solved and closed cards, `portal` as a channel, participant source and activity via (migration `0080_portal_actions`), DOMAIN-RULES §1.3, §2.5, §4.9, guide, pentest scope; unit, integration (real row-level security) and Playwright (en, ar, axe) tests. Not done on purpose: admin screens (M21-06), emailed "View this ticket" links (M21-07), sweeps (M21-08), report and webhook documentation polish (M21-09). |
 | M21-05 | built (issue [#475](https://github.com/Docker-Hunterpedia/Helpdock/issues/475)) | The switch, "Opened by", the coworker's reply and the private mark shipped with M21-03, M21-04 and M21-06. This closes it: every setting and role against every kind of ticket on list, page, file, reply and Mark as solved (`portal-company-matrix.integration.test.ts`), and a Playwright test (en, ar, axe) of a manager replying on a coworker's ticket. No cell behaved wrongly. |
 | M21-06 | merged ([#495](https://github.com/Docker-Hunterpedia/Helpdock/pull/495), issue [#476](https://github.com/Docker-Hunterpedia/Helpdock/issues/476)) | Done: **Settings › Channels › Customer portal**, the account page's visibility and company managers, the contact page's portal card and sign-out, the ticket's private mark, participant sources, their routes, audit rows, guide, DOMAIN-RULES, unit, integration and Playwright (en, ar, axe) tests. Not done on purpose: the sign-in email's wording (no customer email design page exists; the settings page links the outgoing email page), anything a customer sees or does. |
+| M21-07 | in review (issue [#477](https://github.com/Docker-Hunterpedia/Helpdock/issues/477)) | Done: "View this ticket" in agent replies, both auto-replies and the satisfaction survey (`Email/Customer-ViewTicket`, en and ar). The help center header half shipped with M21-02. |
 | M21-08 | built (issue [#478](https://github.com/Docker-Hunterpedia/Helpdock/issues/478)) | Done: migration `0082_portal_lifecycle`, the sweep in `maintenance.retention`, the manager-mark fix, DOMAIN-RULES §4.4, §4.9(6), §11, guides; unit and integration tests. See "As built (M21-08)". |
+| M21-09 | in review (issue [#479](https://github.com/Docker-Hunterpedia/Helpdock/issues/479)) | Done: `portal` proven in reports, webhooks, the public API and rule conditions; a customer's Mark as solved now sends `ticket.status_changed`. |
 
 ## As built (M21-01)
 
@@ -424,6 +426,15 @@ plan ([decisions-1-x.md](../planning/decisions-1-x.md#m21-customer-portal)).
 ## Notes for later deliverables of M21-04
 
 - M21-05 gets the coworker's reply already; M21-06 sets the visibility and `portal_private` in the admin; M21-07's "View this ticket" link lands on a page that now has the reply box; M21-09 should document the `portal` value in webhooks and reports.
+
+## As built (M21-07, M21-09)
+
+- **The link.** `apps/api/src/email/render-delivery.ts` decides (`viewLinkFor`) over the facts `EmailRepository.sendFacts` reads with the portal's own `readPortalSettings` and `findEmailOwner`; `customer-layout.ts` draws it. The address is `helpCenterSiteUrl` plus `SiteLinks.portalTicket`, so it carries `?lang=` and, without a verified domain, sits under `/hc/<brandId>`. `email.send` now takes `APP_URL`.
+- **A CC sees the link** on a reply, because it is one message to the contact with the CC copied. It grants nothing: the page asks for sign-in and applies its own rules.
+- **Reply parsing is unchanged.** A quoted email with the link is cut at the client's quote markers as before, with or without the reply marker.
+- **Webhook gap closed.** `closeByCustomer` writes a `ticket.closed` activity row, not a status change, so `ticket.status_changed` was never sent for Mark as solved. It enqueues it now.
+- **Reports** needed no code: rollups group by the ticket's channel, and nothing reads `csat_answer_channel` but the rating itself. Chart colours follow rank, not channel, and a sixth series folds into "Other" (DESIGN §9).
+- **SLA policies have no channel condition** (department and priority only), so there was nothing to accept there.
 
 ## Notes for M21-04
 

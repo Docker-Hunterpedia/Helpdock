@@ -14,7 +14,7 @@ import {
   insertSession,
   insertSignInToken,
   type LiveSession,
-  readPortalSettings,
+  lockPortalSettings,
   readSignInToken,
   resolveSession,
   resolveSigner,
@@ -63,7 +63,7 @@ export class DbPortalStore implements PortalStore {
   issueLink(input: Parameters<PortalStore['issueLink']>[0]): Promise<'issued' | 'skipped'> {
     const { brandId, email } = input;
     return asSystem(this.#db, brandId, async (tx) => {
-      const portal = await readPortalSettings(tx, brandId);
+      const portal = await lockPortalSettings(tx, brandId);
       if (portal === null) {
         return 'skipped';
       }
@@ -110,7 +110,7 @@ export class DbPortalStore implements PortalStore {
     input: Parameters<PortalStore['confirm']>[0],
   ): Promise<ConfirmOutcome> {
     return asSystem(this.#db, brandId, async (tx): Promise<ConfirmOutcome> => {
-      const portal = await readPortalSettings(tx, brandId);
+      const portal = await lockPortalSettings(tx, brandId);
       if (portal === null) {
         return { kind: 'expired' };
       }

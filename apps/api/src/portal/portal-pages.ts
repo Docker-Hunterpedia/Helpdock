@@ -68,14 +68,14 @@ export const heading = (text: string): string =>
 
 /**
  * The page's nonce'd script (the board's accessibility note). It moves focus after each step: to
- * the message a fragment names (`#m-<id>`, the reply just sent), else to the first field with an
- * error, else to the h1. And it names the files chosen in an attach control, which a native file
+ * the message a fragment names (`#m-<id>`, the reply just sent), else to the first field a reply or
+ * new-ticket form refused, else to the h1. And it names the files chosen in an attach control, which a native file
  * input shows only inside its own button. Nothing depends on it: the pages work without it.
  */
 export const FOCUS_SCRIPT = `(function () {
   var hash = location.hash;
   var target = hash.indexOf('#m-') === 0 ? document.getElementById(hash.slice(1)) : null;
-  var invalid = document.querySelector('[aria-invalid="true"]');
+  var invalid = document.querySelector('.hd-pt-form [aria-invalid="true"], .hd-pt-newform [aria-invalid="true"]');
   (target || invalid || document.getElementById('hd-h1'))?.focus();
   document.querySelectorAll('.hd-pt-file-input').forEach(function (input) {
     input.addEventListener('change', function () {

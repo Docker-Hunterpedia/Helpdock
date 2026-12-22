@@ -11,6 +11,7 @@ import {
   Check,
   Clock,
   FileText,
+  Globe,
   Mail,
   MessageCircle,
   MessagesSquare,
@@ -247,6 +248,7 @@ export const CHANNEL_ICONS = {
   whatsapp: Phone,
   messenger: MessagesSquare,
   instagram: Camera,
+  portal: Globe,
 } as const;
 
 /** DESIGN §6.2 ChannelIcon: a 14 px icon and the channel's name beside it. */

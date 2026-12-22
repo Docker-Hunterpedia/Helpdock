@@ -1,0 +1,380 @@
+{
+  "common": {
+    "linkFallback": "Si le bouton ne fonctionne pas, copiez cette adresse dans votre navigateur :",
+    "signature": "— {{appName}}"
+  },
+  "magicLink": {
+    "subject": "Votre lien de connexion à {{appName}}",
+    "heading": "Se connecter à {{appName}}",
+    "body": "Utilisez le lien ci-dessous pour vous connecter en tant que {{email}}. Il ne fonctionne qu’une fois.",
+    "action": "Se connecter",
+    "expiry_one": "Le lien expire dans {{count}} minute.",
+    "expiry_many": "Le lien expire dans {{count}} minutes.",
+    "expiry_other": "Le lien expire dans {{count}} minutes.",
+    "ignore": "Si vous n’avez pas demandé à vous connecter, vous pouvez ignorer ce message. Rien n’a changé."
+  },
+  "passwordReset": {
+    "subject": "Réinitialisez votre mot de passe {{appName}}",
+    "heading": "Choisissez un nouveau mot de passe",
+    "body": "Utilisez le lien ci-dessous pour définir un nouveau mot de passe pour {{email}}. Il ne fonctionne qu’une fois.",
+    "action": "Choisir un nouveau mot de passe",
+    "expiry_one": "Le lien expire dans {{count}} minute.",
+    "expiry_many": "Le lien expire dans {{count}} minutes.",
+    "expiry_other": "Le lien expire dans {{count}} minutes.",
+    "ignore": "Si vous n’avez rien demandé, vous pouvez ignorer ce message. Votre mot de passe n’a pas changé."
+  },
+  "invite": {
+    "subject": "{{inviter}} vous invite à rejoindre {{brandName}} sur {{appName}}",
+    "heading": "Vous êtes invité à rejoindre {{brandName}}",
+    "body": "{{inviter}} a invité {{email}} à rejoindre {{brandName}} sur {{appName}} avec le rôle {{role}}. Choisissez un mot de passe et le compte est à vous.",
+    "action": "Accepter l’invitation",
+    "expiry_one": "L’invitation expire dans {{count}} jour.",
+    "expiry_many": "L’invitation expire dans {{count}} jours.",
+    "expiry_other": "L’invitation expire dans {{count}} jours.",
+    "ignore": "Si vous ne vous y attendiez pas, vous pouvez ignorer ce message. Aucun compte n’existe tant que vous n’avez pas accepté."
+  },
+  "securityChange": {
+    "subject": "Vos informations de connexion à {{appName}} ont changé",
+    "heading": "Vos informations de connexion ont changé",
+    "eyebrow": "Sécurité",
+    "body_password": "Le mot de passe de {{email}} a été modifié depuis sa page de sécurité. Tous les autres navigateurs ont été déconnectés.",
+    "body_passwordReset": "Le mot de passe de {{email}} a été réinitialisé par un lien envoyé par e-mail. Tous les navigateurs ont été déconnectés.",
+    "body_twoFactorEnabled": "La connexion à deux facteurs a été activée pour {{email}}.",
+    "body_twoFactorDisabled": "La connexion à deux facteurs a été désactivée pour {{email}}. La connexion ne demande plus que le mot de passe.",
+    "body_twoFactorRotated": "L’application d’authentification de {{email}} a été remplacée. L’ancienne application ne fonctionne plus ; les codes de récupération sont inchangés.",
+    "body_recoveryCodes": "De nouveaux codes de récupération ont été générés pour {{email}}. Les anciens ne fonctionnent plus.",
+    "action": "Vérifier votre page de sécurité",
+    "warning": "Si ce n’était pas vous, réinitialisez votre mot de passe maintenant et prévenez votre administrateur.",
+    "when": "Quand",
+    "footer": "Envoyé parce qu’une modification de sécurité a eu lieu sur votre compte à {{host}}. Les e-mails de sécurité ne peuvent pas être désactivés.",
+    "oauthConnected": {
+      "subject": "{{provider}} a été associé à votre compte",
+      "eyebrow": "Sécurité · méthodes de connexion",
+      "heading": "Vous pouvez désormais vous connecter avec {{provider}}",
+      "body": "Le compte {{provider}} {{account}} est associé. Vous pouvez le dissocier depuis la même page.",
+      "warning": "Si ce n’était pas vous, dissociez-le et changez votre mot de passe.",
+      "action": "Vérifier les méthodes de connexion"
+    },
+    "oauthDisconnected": {
+      "subject": "{{provider}} a été dissocié de votre compte",
+      "eyebrow": "Sécurité · méthodes de connexion",
+      "heading": "Vous ne pouvez plus vous connecter avec {{provider}}",
+      "body": "Le compte {{provider}} {{account}} n’est plus associé. Vous pouvez l’associer à nouveau depuis la même page.",
+      "warning": "Si ce n’était pas vous, connectez-vous et vérifiez votre page de sécurité dès maintenant.",
+      "action": "Vérifier les méthodes de connexion"
+    },
+    "from": "Depuis",
+    "fromDevice": "{{browser}} sur {{os}}",
+    "passkeyAdded": {
+      "subject": "Une clé d’accès a été ajoutée à votre compte",
+      "eyebrow": "Sécurité · clés d’accès",
+      "heading": "Une clé d’accès a été ajoutée",
+      "body": "« {{passkey}} » peut désormais vous connecter à {{appName}}.",
+      "warning": "Si ce n’était pas vous, supprimez-la maintenant et changez votre mot de passe.",
+      "action": "Vérifier vos clés d’accès"
+    },
+    "passkeyRemoved": {
+      "subject": "Une clé d’accès a été supprimée de votre compte",
+      "eyebrow": "Sécurité · clés d’accès",
+      "heading": "Une clé d’accès a été supprimée",
+      "body": "« {{passkey}} » ne peut plus vous connecter.",
+      "remainingBoth_one": "Il vous reste {{count}} clé d’accès et une application d’authentification.",
+      "remainingBoth_many": "Il vous reste {{count}} clés d’accès et une application d’authentification.",
+      "remainingBoth_other": "Il vous reste {{count}} clés d’accès et une application d’authentification.",
+      "remainingPasskeys_one": "Il vous reste {{count}} clé d’accès.",
+      "remainingPasskeys_many": "Il vous reste {{count}} clés d’accès.",
+      "remainingPasskeys_other": "Il vous reste {{count}} clés d’accès.",
+      "remainingTotp": "Il vous reste une application d’authentification.",
+      "warning": "Si ce n’était pas vous, connectez-vous et vérifiez votre page de sécurité dès maintenant.",
+      "action": "Ouvrir votre page de sécurité"
+    },
+    "passwordResetPasskeys": {
+      "subject": "Votre mot de passe a été réinitialisé",
+      "eyebrow": "Sécurité · mot de passe",
+      "heading": "Votre mot de passe a été réinitialisé",
+      "body_one": "Toutes les sessions et tous les navigateurs de confiance ont été déconnectés. Votre clé d’accès ({{count}}) a été conservée : une réinitialisation du mot de passe prouve seulement que vous pouvez lire cette boîte mail, elle ne la supprime donc jamais. Vérifiez-la sur votre page de sécurité et supprimez-la si vous ne la reconnaissez pas.",
+      "body_many": "Toutes les sessions et tous les navigateurs de confiance ont été déconnectés. Vos {{count}} clés d’accès ont été conservées : une réinitialisation du mot de passe prouve seulement que vous pouvez lire cette boîte mail, elle ne les supprime donc jamais. Vérifiez-les sur votre page de sécurité et supprimez celles que vous ne reconnaissez pas.",
+      "body_other": "Toutes les sessions et tous les navigateurs de confiance ont été déconnectés. Vos {{count}} clés d’accès ont été conservées : une réinitialisation du mot de passe prouve seulement que vous pouvez lire cette boîte mail, elle ne les supprime donc jamais. Vérifiez-les sur votre page de sécurité et supprimez celles que vous ne reconnaissez pas.",
+      "action": "Vérifier vos clés d’accès"
+    },
+    "passkeysMoved": {
+      "subject": "Vos clés d’accès ont été supprimées",
+      "eyebrow": "Sécurité · clés d’accès",
+      "heading": "Vos clés d’accès ont été supprimées",
+      "body": "Cette installation fonctionne désormais à l’adresse {{account}} : les clés d’accès enregistrées pour son ancienne adresse ne pouvaient plus fonctionner et ont été supprimées. Ajoutez à nouveau une clé d’accès depuis votre page de sécurité.",
+      "action": "Ouvrir votre page de sécurité",
+      "withApp": "Votre application d’authentification fonctionne toujours.",
+      "noApp": "Vos codes de récupération ont été supprimés avec elles. Configurez à nouveau un second facteur depuis votre page de sécurité."
+    },
+    "secondFactorReset": {
+      "subject": "Votre second facteur a été réinitialisé",
+      "eyebrow": "Sécurité · second facteur",
+      "heading": "Votre second facteur a été réinitialisé",
+      "body": "{{actor}}, administrateur, a réinitialisé le second facteur de votre compte {{appName}}. Votre application d’authentification, vos clés d’accès et vos codes de récupération ne fonctionnent plus, et vous avez été déconnecté. À votre prochaine connexion, configurez une application d’authentification ou une clé d’accès.",
+      "warning": "Vous n’avez rien demandé ? Contactez votre administrateur dès maintenant.",
+      "action": "Ouvrir votre page de sécurité"
+    },
+    "secondFactorResetOptional": {
+      "subject": "Votre second facteur a été réinitialisé",
+      "eyebrow": "Sécurité · second facteur",
+      "heading": "Votre second facteur a été réinitialisé",
+      "body": "{{actor}}, administrateur, a réinitialisé le second facteur de votre compte {{appName}}. Votre application d’authentification, vos clés d’accès et vos codes de récupération ne fonctionnent plus, et vous avez été déconnecté. Vous pouvez en configurer un nouveau depuis votre page de sécurité.",
+      "warning": "Vous n’avez rien demandé ? Contactez votre administrateur dès maintenant.",
+      "action": "Ouvrir votre page de sécurité"
+    }
+  },
+  "smtpTest": {
+    "subject": "Message de test {{appName}}",
+    "heading": "Votre serveur de messagerie fonctionne",
+    "body": "Ce message a été envoyé via {{host}} par l’assistant de configuration de Helpdock. Si vous le recevez, l’envoi d’e-mails est correctement configuré."
+  },
+  "outgoingTest": {
+    "subject": "Message de test {{brandName}}",
+    "heading": "Votre serveur de messagerie fonctionne",
+    "body": "Ce message a été envoyé via {{host}} depuis Canaux, E-mail sortant, dans {{brandName}}. Si vous le recevez, les réponses aux clients peuvent partir."
+  },
+  "customer": {
+    "replyMarker": "##- Veuillez écrire votre réponse au-dessus de cette ligne -##",
+    "replySubject": "Re: [{{reference}}] {{subject}}",
+    "quoteIntro": "Le {{date}} à {{time}} UTC, {{name}} a écrit :",
+    "quoteAnonymous": "le client",
+    "fromVia": "{{agent}} via {{sender}}",
+    "referenceLabel": "Demande",
+    "replyHint": "Répondez à cet e-mail pour compléter votre demande. Gardez la référence dans l’objet.",
+    "autoReplyHint": "Répondez à cet e-mail pour compléter votre demande.",
+    "autoReplyNote": "Ceci est une réponse automatique. Vous en recevez au plus une par demande.",
+    "footer": "Vous recevez ce message parce que vous avez contacté l’assistance {{brandName}}."
+  },
+  "autoReply": {
+    "acknowledgment": {
+      "subject": "[{{ticket.number}}] Nous avons bien reçu votre message",
+      "body": "Bonjour {{contact.first_name}},\n\nMerci d’avoir écrit à {{brand.name}}. Votre demande porte la référence {{ticket.number}} et un membre de l’équipe {{department.name}} vous répondra par e-mail.\n\nPour ajouter quoi que ce soit, répondez à cet e-mail : votre réponse rejoindra la même demande."
+    },
+    "outOfHours": {
+      "subject": "[{{ticket.number}}] Nous avons bien reçu votre message",
+      "body": "Bonjour {{contact.first_name}},\n\nMerci d’avoir écrit à {{brand.name}}. Votre demande porte la référence {{ticket.number}}. L’équipe {{department.name}} est absente pour le moment et vous répondra par e-mail dès son retour.\n\nPour ajouter quoi que ce soit, répondez à cet e-mail : votre réponse rejoindra la même demande."
+    },
+    "fallbackName": "à vous"
+  },
+  "staffNotification": {
+    "brand": "Helpdock",
+    "kicker": {
+      "assigned": "Attribution",
+      "replied": "Réponse",
+      "mentioned": "Mention",
+      "sla_warning": "Alerte SLA · {{clock}}",
+      "sla_breached": "SLA dépassé · {{clock}}",
+      "escalated": "Escalade",
+      "snooze_ended": "Fin de mise en attente"
+    },
+    "subject": {
+      "assigned": "[{{reference}}] Vous est attribué : {{subject}}",
+      "replied": "[{{reference}}] {{contact}} a répondu",
+      "mentioned": "[{{reference}}] {{actor}} vous a mentionné",
+      "sla_warning": "[{{reference}}] Alerte SLA : {{percent}} % de l’objectif {{clock}} consommé",
+      "sla_breached": "[{{reference}}] SLA dépassé : {{clock}}",
+      "escalated": "[{{reference}}] Escaladé : {{subject}}",
+      "snooze_ended": "[{{reference}}] Fin de mise en attente : {{subject}}"
+    },
+    "heading": {
+      "assigned": "{{reference}} est maintenant à vous",
+      "replied": "{{contact}} a répondu sur {{reference}}",
+      "mentioned": "{{actor}} vous a mentionné sur {{reference}}",
+      "sla_warning": "{{reference}} approche de son objectif {{clock}}",
+      "sla_breached": "{{reference}} a manqué son objectif {{clock}}",
+      "escalated": "{{reference}} a été escaladé",
+      "snooze_ended": "{{reference}} est de retour"
+    },
+    "body": {
+      "assigned": {
+        "person": "{{actor}} vous l’a attribué.",
+        "rule": "Une règle de workflow vous l’a attribué.",
+        "sla": "L’escalade SLA vous l’a attribué.",
+        "round_robin": "La répartition tournante vous l’a attribué.",
+        "skill_based": "L’attribution par compétences vous l’a confié."
+      },
+      "replied": "Le contact a répondu sur un ticket qui vous est attribué.",
+      "mentioned": "Dans une note interne sur {{subject}}. Les clients ne voient jamais les notes.",
+      "sla_warning": "{{percent}} % de l’objectif {{clock}} est consommé et le ticket attend toujours une réponse.",
+      "sla_breached": "L’objectif {{clock}} est dépassé et le ticket attend toujours une réponse.",
+      "escalated": "Une étape SLA ou une règle l’a escaladé vers vous ou votre équipe.",
+      "snooze_ended": "Un ticket que vous aviez mis en attente s’est réveillé. Il est de retour dans votre file."
+    },
+    "clock": {
+      "first_response": "première réponse",
+      "next_response": "réponse suivante",
+      "resolution": "résolution",
+      "unknown": "SLA"
+    },
+    "someone": "Quelqu’un",
+    "aContact": "Le contact",
+    "noteLabel": "Note interne · {{actor}}",
+    "replyLabel": "Réponse · {{contact}}",
+    "ruleLabel": "Message d’une règle de workflow",
+    "rows": {
+      "ticket": "Ticket",
+      "contact": "Contact",
+      "department": "Département",
+      "priority": "Priorité",
+      "assignee": "Attribué à",
+      "you": "Vous",
+      "nobody": "Personne"
+    },
+    "priority": {
+      "low": "Basse",
+      "medium": "Moyenne",
+      "high": "Haute",
+      "urgent": "Urgente"
+    },
+    "action": {
+      "open": "Ouvrir {{reference}}",
+      "reply": "Répondre dans Helpdock"
+    },
+    "sentTo": "Helpdock · envoyé à {{email}}",
+    "push": {
+      "testTitle": "Notification de test Helpdock",
+      "testBody": "Les notifications push fonctionnent dans ce navigateur."
+    }
+  },
+  "notificationBatch": {
+    "subject": {
+      "batch_one": "[{{brand}}] {{count}} nouveauté depuis {{time}}",
+      "batch_many": "[{{brand}}] {{count}} nouveautés depuis {{time}}",
+      "batch_other": "[{{brand}}] {{count}} nouveautés depuis {{time}}",
+      "hourly_one": "[{{brand}}] Votre récapitulatif horaire : {{count}} nouveauté",
+      "hourly_many": "[{{brand}}] Votre récapitulatif horaire : {{count}} nouveautés",
+      "hourly_other": "[{{brand}}] Votre récapitulatif horaire : {{count}} nouveautés",
+      "daily": "[{{brand}}] Votre récapitulatif du {{date}}"
+    },
+    "kicker": {
+      "batch": "{{brand}} · depuis {{time}}",
+      "hourly": "Récapitulatif horaire · {{brand}}",
+      "daily": "Récapitulatif quotidien · {{brand}}"
+    },
+    "count": {
+      "assigned_one": "{{count}} attribué",
+      "assigned_many": "{{count}} attribués",
+      "assigned_other": "{{count}} attribués",
+      "replied_one": "{{count}} réponse",
+      "replied_many": "{{count}} réponses",
+      "replied_other": "{{count}} réponses",
+      "mentioned_one": "{{count}} mention",
+      "mentioned_many": "{{count}} mentions",
+      "mentioned_other": "{{count}} mentions",
+      "sla_warning_one": "{{count}} alerte SLA",
+      "sla_warning_many": "{{count}} alertes SLA",
+      "sla_warning_other": "{{count}} alertes SLA",
+      "sla_breached_one": "{{count}} dépassement",
+      "sla_breached_many": "{{count}} dépassements",
+      "sla_breached_other": "{{count}} dépassements",
+      "escalated_one": "{{count}} escalade",
+      "escalated_many": "{{count}} escalades",
+      "escalated_other": "{{count}} escalades",
+      "snooze_ended_one": "{{count}} fin de mise en attente",
+      "snooze_ended_many": "{{count}} fins de mise en attente",
+      "snooze_ended_other": "{{count}} fins de mise en attente"
+    },
+    "heading": {
+      "digest_one": "{{count}} élément depuis {{since}}",
+      "digest_many": "{{count}} éléments depuis {{since}}",
+      "digest_other": "{{count}} éléments depuis {{since}}"
+    },
+    "intro": {
+      "line": "{{needYou}}, {{updates}}. {{dropped}}",
+      "needYou_one": "{{count}} vous attend maintenant",
+      "needYou_many": "{{count}} vous attendent maintenant",
+      "needYou_other": "{{count}} vous attendent maintenant",
+      "updates_one": "{{count}} est une mise à jour",
+      "updates_many": "{{count}} sont des mises à jour",
+      "updates_other": "{{count}} sont des mises à jour",
+      "dropped": "Les tickets déjà ouverts ont été retirés."
+    },
+    "section": {
+      "needsYouNow": "Vous attend maintenant",
+      "tickets": "Tickets"
+    },
+    "event": {
+      "assigned": {
+        "person": "{{actor}} vous l’a attribué",
+        "rule": "Une règle vous l’a attribué",
+        "round_robin": "La répartition tournante vous l’a attribué",
+        "skill_based": "L’attribution par compétences vous l’a confié",
+        "sla": "L’escalade SLA vous l’a attribué"
+      },
+      "replied_one": "{{contact}} a répondu",
+      "replied_many": "{{contact}} a répondu {{count}} fois",
+      "replied_other": "{{contact}} a répondu {{count}} fois",
+      "mentioned_one": "{{actor}} vous a mentionné dans une note",
+      "mentioned_many": "{{actor}} vous a mentionné dans {{count}} notes",
+      "mentioned_other": "{{actor}} vous a mentionné dans {{count}} notes",
+      "sla_warning": "{{percent}} % de l’objectif {{clock}} consommé",
+      "sla_breached": "Objectif {{clock}} manqué",
+      "escalated_one": "Escaladé vers vous ou votre équipe",
+      "escalated_many": "Escaladé {{count}} fois",
+      "escalated_other": "Escaladé {{count}} fois",
+      "snooze_ended": "Fin de mise en attente"
+    },
+    "bulk": {
+      "assigned_one": "{{actor}} vous a attribué {{count}} ticket",
+      "assigned_many": "{{actor}} vous a attribué {{count}} tickets",
+      "assigned_other": "{{actor}} vous a attribué {{count}} tickets",
+      "references": "Une modification groupée : {{references}}"
+    },
+    "rollup": {
+      "assigned_one": "{{count}} ticket vous a été attribué",
+      "assigned_many": "{{count}} tickets vous ont été attribués",
+      "assigned_other": "{{count}} tickets vous ont été attribués",
+      "replied_one": "Réponses sur {{count}} ticket",
+      "replied_many": "Réponses sur {{count}} tickets",
+      "replied_other": "Réponses sur {{count}} tickets",
+      "sla_warning_one": "Alertes SLA sur {{count}} ticket",
+      "sla_warning_many": "Alertes SLA sur {{count}} tickets",
+      "sla_warning_other": "Alertes SLA sur {{count}} tickets",
+      "by": "par {{actors}}"
+    },
+    "actor": {
+      "rule": "une règle",
+      "round_robin": "la répartition tournante",
+      "skill_based": "l’attribution par compétences",
+      "someone": "Quelqu’un",
+      "sla": "l’escalade SLA"
+    },
+    "action": "Ouvrir vos notifications",
+    "footer": {
+      "why": "Vous recevez ces messages en raison de vos réglages de notification.",
+      "change": "Modifiez-les",
+      "or": ", ou ",
+      "unsubscribe": "désabonnez-vous des e-mails de notification"
+    }
+  },
+  "transcript": {
+    "subject": "Votre conversation avec {{brandName}} [{{reference}}]",
+    "intro": "Voici, comme demandé, une copie de votre conversation avec {{brandName}}.",
+    "you": "Vous",
+    "agent": "Assistance {{brandName}}",
+    "note": "Cet e-mail contient uniquement cette conversation. Rien ici n’ouvre votre chat."
+  },
+  "csat": {
+    "subject": "[{{reference}}] Comment nous sommes-nous débrouillés ?",
+    "greeting": "Bonjour {{name}},",
+    "introBy": "{{agent}} a clôturé votre demande {{reference}} aujourd’hui. Nous aimerions savoir comment cela s’est passé.",
+    "intro": "Votre demande {{reference}} a été clôturée aujourd’hui. Nous aimerions savoir comment cela s’est passé.",
+    "question": "Comment évalueriez-vous l’aide reçue ?",
+    "choice": "Noter {{rating}} sur 5, {{label}}",
+    "hint": "Choisissez un chiffre pour ouvrir la page d’enquête avec cette note déjà sélectionnée. Vous pourrez y ajouter un commentaire avant l’envoi.",
+    "note": "Ce lien ne fonctionne qu’une fois et expire dans {{days}} jours. Ce message est automatique ; y répondre complète votre demande."
+  },
+  "notificationTest": {
+    "subject": "E-mail de test Helpdock",
+    "kicker": "Test",
+    "heading": "Les e-mails de notification vous parviennent ici",
+    "body": "Vous avez demandé ce test. Les vrais e-mails de notification ressemblent à celui-ci, avec les liens vers les réglages et le désabonnement en pied de page.",
+    "action": "Ouvrir les réglages de notification"
+  },
+  "portalSignIn": {
+    "subject": "Votre lien de connexion à {{site}}",
+    "body": "Quelqu’un a demandé à se connecter à {{site}} avec {{email}}. Si c’était vous, utilisez ce lien dans les 15 minutes :",
+    "action": "Se connecter pour voir vos tickets",
+    "ignore": "Le lien ne fonctionne qu’une fois. Si vous ne l’avez pas demandé, ignorez cet e-mail ; personne ne peut se connecter sans lui."
+  }
+}

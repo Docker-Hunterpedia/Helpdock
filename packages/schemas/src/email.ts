@@ -224,9 +224,10 @@ export type EmailSignature = z.infer<typeof emailSignatureSchema>;
 /**
  * The channels whose public replies are emailed to the contact and CCs. A
  * chat or Telegram ticket answers on its own channel (M4, M6); an email, web
- * form or agent-created ticket has no other way to reach the customer.
+ * form, portal or agent-created ticket has no other way to reach the customer.
+ * A portal ticket's answer is emailed too, and shows on the portal page.
  */
-export const EMAIL_REPLY_CHANNELS = ['email', 'form', 'manual'] as const;
+export const EMAIL_REPLY_CHANNELS = ['email', 'form', 'manual', 'portal'] as const;
 
 export const repliesByEmail = (channel: string): boolean =>
   (EMAIL_REPLY_CHANNELS as readonly string[]).includes(channel);

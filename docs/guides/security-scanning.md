@@ -93,13 +93,20 @@ Fastify is pinned to at least 5.12.6 both directly and through
 GHSA-4mh8-r7rc-xpvc before 1.0; 5.12.6 closes the header validation bypass
 through case-sensitive `propertyNames`.
 
-Dependabot alerts below the `high` gate are closed the same way. The overrides
-for `fast-uri`, `qs`, `ip-address`, `fast-xml-parser`, `esbuild` and `glob` each
-carry the path and advisory id on the line above them. `glob` is raised from 10
-to 14 for `archiver-utils` under Testcontainers, which only calls `glob.sync`,
-so run one Testcontainers integration test after touching it; and `esbuild`
-0.18 becomes 0.25 for the loader inside `drizzle-kit`, so run
-`pnpm --filter @helpdock/db exec drizzle-kit check` after touching that one.
+Dependabot alerts below the `high` gate are closed the same way. Each override
+carries its path, and most the advisory id, on the line above it. Some need a
+particular check after they are touched:
+
+- `glob` goes from 10 to 14 for `archiver-utils` under Testcontainers, which
+  only calls `glob.sync`: run one Testcontainers integration test.
+- `esbuild` goes from 0.18 to 0.25 for the loader inside `drizzle-kit`: run
+  `pnpm --filter @helpdock/db exec drizzle-kit check`.
+- `parse5` goes from 7 to 8 and `css-what` from 6 to 8 under `cheerio`, which
+  has no release that takes them: run the `packages/ai` tests, which parse and
+  select HTML through it. `css-what` also moves from 7 to 8 under the website's
+  `svgo`: build the site.
+- `engine.io` and `ws` carry the widget's and the admin's live connections: run
+  the realtime integration tests.
 
 ## ZAP baseline
 

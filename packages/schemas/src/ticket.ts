@@ -6,6 +6,7 @@ import { emailSenderKeySchema } from './email-sender-key.js';
 import { importMessageDetailsSchema, importSourceSchema } from './import.js';
 import { importSourceLink } from './import-source-link.js';
 import { ATTACHMENTS_PER_MESSAGE_CEILING, attachmentSchema } from './media.js';
+import { ticketPortalViewSchema } from './portal.js';
 import { ticketSlaSchema, ticketSlaSummarySchema } from './sla.js';
 import { MAX_TAGS_PER_BRAND, tagSchema } from './tags.js';
 import { ticketFieldFiltersParamSchema } from './ticket-field-filter.js';
@@ -54,6 +55,7 @@ export const ticketChannelSchema = z.enum([
   'whatsapp',
   'messenger',
   'instagram',
+  'portal',
 ]);
 export type TicketChannel = z.infer<typeof ticketChannelSchema>;
 
@@ -68,7 +70,16 @@ export const messageAuthorTypeSchema = z.enum(['staff', 'contact', 'system', 'ai
 export type MessageAuthorType = z.infer<typeof messageAuthorTypeSchema>;
 
 /** "Who/when/via what (UI, rule, API, AI)" — REQUIREMENTS §4.1. */
-export const activityViaSchema = z.enum(['ui', 'rule', 'api', 'ai', 'system', 'bulk', 'bulk_undo']);
+export const activityViaSchema = z.enum([
+  'ui',
+  'rule',
+  'api',
+  'ai',
+  'system',
+  'bulk',
+  'bulk_undo',
+  'portal',
+]);
 export type ActivityVia = z.infer<typeof activityViaSchema>;
 
 // --------------------------------------------------------------------------
@@ -427,7 +438,7 @@ export type TicketMessagePage = z.infer<typeof ticketMessagePageSchema>;
 export const ticketActivityEntrySchema = z.object({
   id: z.uuid(),
   ticketId: z.uuid(),
-  actorType: z.enum(['staff', 'visitor', 'apikey', 'system']),
+  actorType: z.enum(['staff', 'visitor', 'apikey', 'system', 'customer']),
   actorId: z.string(),
   action: z.string(),
   from: z.record(z.string(), z.unknown()).nullable(),
@@ -572,6 +583,12 @@ export const ticketDetailSchema = z.object({
   merged: z.array(mergedTicketSchema).optional(),
   mergedInto: mergedIntoSchema.nullable().optional(),
   related: z.array(relatedTicketSchema).optional(),
+  /**
+   * M21-06. The "Customer portal" card: the private mark and who sees the
+   * ticket in the portal. Optional for the reason `tags` is; the api always
+   * fills it on the detail read.
+   */
+  portal: ticketPortalViewSchema.optional(),
 });
 export type TicketDetail = z.infer<typeof ticketDetailSchema>;
 

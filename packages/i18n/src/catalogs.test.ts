@@ -226,6 +226,53 @@ it.each([
   );
 });
 
+/**
+ * ADR 0047 §5: a locale outside SUPPORTED_LNGS may be partial and fall back
+ * key by key to English, but what it does carry must be safe to ship.
+ */
+const PARTIAL_LOCALES = (await readdir(localesDir)).filter(
+  (locale) => !(SUPPORTED_LNGS as readonly string[]).includes(locale),
+);
+
+describe.each(PARTIAL_LOCALES)('the partial %s catalogs', (locale) => {
+  const forms = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
+
+  it.each(NAMESPACES)(
+    '%s only carries English keys, with their placeholders',
+    async (namespace) => {
+      const file = path.join(localesDir, locale, `${namespace}.json`);
+      const present = await readFile(file, 'utf8').then(
+        (text) => flatten(JSON.parse(text) as Catalog),
+        () => new Map<string, string>(),
+      );
+      const en = keysOf('en', namespace);
+      const placeholders = (text: string): string[] =>
+        [...text.matchAll(/\{\{([\w.]+)[,}]/g)]
+          .map(([, name = '']) => name)
+          .filter((name) => name !== 'count')
+          .sort();
+
+      for (const [key, text] of present) {
+        const base = baseKey(key);
+        const english = en.get(key) ?? en.get(`${base}_other`);
+        expect(english, `${locale} ${namespace}:${key} is not an English key`).toBeDefined();
+        expect(text.trim(), `${locale} ${namespace}:${key}`).not.toBe('');
+        expect(placeholders(text), `${locale} ${namespace}:${key}`).toEqual(
+          placeholders(english ?? ''),
+        );
+        if (isPlural(key)) {
+          expect(formsFor(present.keys(), base), `${locale} ${namespace}:${base}`).toEqual(
+            [...forms].sort(),
+          );
+          expect(present.get(`${base}_other`), `${locale} ${namespace}:${base}`).toMatch(
+            /\{\{count[,}]/,
+          );
+        }
+      }
+    },
+  );
+});
+
 describe('the customer portal copy (M21-02)', () => {
   it.each([
     ['hcSite', 'portal'],

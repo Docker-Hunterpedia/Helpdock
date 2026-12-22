@@ -237,6 +237,8 @@ export const mediaProcessPayloadSchema = z.object({
   brandId: z.uuid(),
   /** The row the whole job is about, and the key every delivery dedupes on. */
   attachmentId: z.uuid(),
+  /** The one-time second run migration 0081 asks for; it claims a receipt of its own. */
+  recovered: z.literal(true).optional(),
 });
 
 export type MediaProcessPayload = z.infer<typeof mediaProcessPayloadSchema>;
@@ -270,7 +272,8 @@ export const mediaProcessJob = defineJob({
     removeOnComplete: { age: 86_400, count: 1_000 },
     removeOnFail: false,
   },
-  idempotencyKey: (payload) => `media.process:${payload.attachmentId}`,
+  idempotencyKey: ({ attachmentId, recovered }) =>
+    `media.process:${attachmentId}${recovered === true ? ':recovered' : ''}`,
 });
 
 export const assignmentOfflineUnassignPayloadSchema = z.object({

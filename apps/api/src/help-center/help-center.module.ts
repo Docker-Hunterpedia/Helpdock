@@ -16,6 +16,7 @@ import type { Logger } from '../logging/logger.js';
 import { MediaRepository } from '../media/media.repository.js';
 import { MediaService } from '../media/media.service.js';
 import { createS3Client, type ObjectStorage, S3ObjectStorage } from '../media/storage.js';
+import { createTicketWriter } from '../portal/create-ticket-writer.js';
 import { DbPortalCaptcha } from '../portal/db-portal-captcha.js';
 import { DbPortalStore } from '../portal/db-portal-store.js';
 import { PortalSite } from '../portal/portal-site.js';
@@ -109,6 +110,8 @@ export class HelpCenterModule {
           keyring,
           // The same short-lived addresses the widget and the admin issue, after the portal's own check of the ticket.
           media: new MediaService(new MediaRepository(), storage),
+          // M21-04: the customer's writes, on the explicit system path after the portal's guard.
+          writes: createTicketWriter({ db, storage, log: logger }),
         }),
         captcha: new DbPortalCaptcha({
           db,

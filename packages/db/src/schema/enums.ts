@@ -25,7 +25,13 @@ export const brandStatusEnum = pgEnum('brand_status', ['active', 'deleting', 'de
 export const brandRoleEnum = pgEnum('brand_role', ['admin', 'team_leader', 'agent', 'viewer']);
 
 /** The principal kinds of DOMAIN-RULES §1.1, as recorded on an audit row. */
-export const actorTypeEnum = pgEnum('actor_type', ['staff', 'visitor', 'apikey', 'system']);
+export const actorTypeEnum = pgEnum('actor_type', [
+  'staff',
+  'visitor',
+  'apikey',
+  'system',
+  'customer',
+]);
 
 /** What a brand hostname is for (ARCHITECTURE §5). */
 export const brandDomainKindEnum = pgEnum('brand_domain_kind', ['helpcenter', 'widget_origin']);
@@ -67,13 +73,16 @@ export const contactDuplicateReasonEnum = pgEnum('contact_duplicate_reason', [
 /**
  * How a CC came to be on a ticket (DOMAIN-RULES §2.5): an agent added it, it
  * was on the `Cc:` line of an inbound email (M2), or a ticket merge brought
- * the secondary's contact along (M1-09, DOMAIN-RULES §2.4).
+ * the secondary's contact along (M1-09, DOMAIN-RULES §2.4), or a customer
+ * replied on a coworker's ticket in the portal (M21-04), which is the one source
+ * that never counts toward the portal audience.
  */
 export const ticketParticipantSourceEnum = pgEnum('ticket_participant_source', [
   'agent',
   'email',
   'merge',
   'import',
+  'portal',
 ]);
 
 /** What became of a possible-duplicate suggestion (DOMAIN-RULES §4.4). */
@@ -109,6 +118,7 @@ export const ticketChannelEnum = pgEnum('ticket_channel', [
   'whatsapp',
   'messenger',
   'instagram',
+  'portal',
 ]);
 
 /**
@@ -147,6 +157,7 @@ export const activityViaEnum = pgEnum('activity_via', [
   'system',
   'bulk',
   'bulk_undo',
+  'portal',
 ]);
 
 /**
@@ -328,7 +339,7 @@ export const emailDeliveryKindEnum = pgEnum('email_delivery_kind', [
 
 /**
  * M8-06. Where a satisfaction answer came from: the rating page a link opens,
- * the widget's inline card, or a Telegram button. A Telegram tap records the
+ * the widget's inline card, a Telegram button or the customer portal (M21-04). A Telegram tap records the
  * score alone and leaves the link open for a comment (`Telegram/Chat-EN`).
  */
 export const csatAnswerChannelEnum = pgEnum('csat_answer_channel', [
@@ -336,6 +347,7 @@ export const csatAnswerChannelEnum = pgEnum('csat_answer_channel', [
   'widget',
   'telegram',
   'import',
+  'portal',
 ]);
 
 /**

@@ -14,6 +14,41 @@ is the procedure.
 Versions follow [semantic versioning](https://semver.org). Before 1.0 a minor
 bump may change behaviour; upgrade notes call it out when it does.
 
+## 1.7.0 — 2026-12-22
+
+The customer portal is ready to turn on, files that customers sent and nobody
+could open are repaired, and a set of dependencies moves to patched versions.
+
+- **Upgrade note.** Two migrations, `0080_portal_actions` and
+  `0081_recover_stuck_attachments`, run on start as usual. The second finds the
+  files described under "Files from customers" and queues each one for the
+  worker, so the worker is busier for a while after the upgrade on an install
+  with many of them. Take a database dump first, as always.
+- **Customer portal (off by default).** Customers sign in to a brand's help
+  center with a link sent to their email and see their tickets from every
+  channel. They can reply with files, open a ticket, mark one solved, reopen it
+  by replying, and rate it. Turn it on under **Settings › Channels › Customer
+  portal**, where you also choose which departments show and whether people
+  without a ticket may sign in.
+- **Who in a company sees what.** Each account decides whether its members see
+  only their own tickets, all of the company's, or all of them for its managers
+  only. The default is only their own. An agent can mark a ticket **Private to
+  the requester**, and a customer can do the same when opening one.
+- **Portal access of one person.** A contact's page shows whether they are
+  signed in to the portal and what they see there, with **Sign out everywhere**.
+- **Files from customers.** Files sent by email, web form or Telegram were
+  stored but never finished processing, so nobody could open them. They now
+  open, and the upgrade repairs the ones already stored.
+- **Status changes in the thread.** The line that records a status change names
+  the two statuses again.
+- **Security updates.** `engine.io` and `ws` close denial-of-service holes in
+  the live connections of the widget and the admin app; `react-router`, `glob`,
+  `minimatch`, `parse5`, `css-what`, `semver` and `cross-spawn` move to patched
+  versions.
+- **French, not selectable yet.** A partial French translation of the
+  customer-facing pages is in the code. It cannot be chosen until it is
+  complete.
+
 ## 1.6.0 — 2026-11-26
 
 Two inbox additions, a security fix for incoming email, and the first parts of

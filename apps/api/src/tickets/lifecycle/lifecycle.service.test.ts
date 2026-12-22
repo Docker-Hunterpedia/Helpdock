@@ -157,6 +157,9 @@ const harness = (options: {
     defaultOpenStatus: vi.fn(async () => statuses.find((row) => row.isDefault)),
     awaitingCustomerStatus: vi.fn(async () => statuses.find((row) => row.awaitingCustomer)),
     spamStatus: vi.fn(async () => statuses.find((row) => row.isSpam)),
+    closedStatus: vi.fn(async () =>
+      statuses.find((row) => row.systemState === 'closed' && !row.isSpam),
+    ),
     brandSettings: vi.fn(
       async () => options.settings ?? settingsOf({ kind: 'within_days', days: 7 }),
     ),
@@ -622,6 +625,106 @@ describe('"Not spam" (M1-11)', () => {
 
     await expect(service.unmarkSpam(context, ticket(), OPEN)).rejects.toMatchObject({
       reason: 'ticket-not-closed',
+    });
+  });
+});
+
+describe('a customer solving their own ticket in the portal (M21-04)', () => {
+  const CUSTOMER: ActivityActor = { actorType: 'customer', actorId: 'contact-1', via: 'portal' };
+  const rows = (recorder: Recorder, table: string) =>
+    recorder.inserts
+      .filter((row) => row.table === table)
+      .map((row) => row.values as Record<string, unknown>);
+
+  it('closes into the Closed status as a close of §2.2 row 4, attributed to the customer', async () => {
+    const { service, context, updates, recorder, hooks } = harness({});
+
+    const result = await service.closeByCustomer({ ...context, actor: CUSTOMER }, ticket(), OPEN);
+
+    expect(result).toMatchObject({ changed: true, status: CLOSED });
+    expect(updates[0]?.values).toEqual({ statusId: CLOSED.id, closedAt: NOW });
+    // One activity row, the close, not a status change as well: the thread says it once.
+    const activity = rows(recorder, 'ticket_activity');
+    expect(activity.map((row) => row.action)).toEqual(['ticket.closed']);
+    expect(activity[0]).toMatchObject({
+      actorType: 'customer',
+      actorId: 'contact-1',
+      via: 'portal',
+    });
+    expect(rows(recorder, 'outbox').map((row) => row.event)).toEqual(['ticket.closed']);
+    // The resolution clock stops and the survey is asked for, as for any close.
+    expect(hooks.onResolved).toHaveBeenCalledTimes(1);
+    expect(hooks.onClosedForCsat).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes a ticket waiting on the customer too', async () => {
+    const { service, context } = harness({});
+    const result = await service.closeByCustomer(
+      { ...context, actor: CUSTOMER },
+      ticket({ statusId: AWAITING.id }),
+      AWAITING,
+    );
+    expect(result.status).toBe(CLOSED);
+  });
+
+  it('leaves a ticket that is already closed as it is', async () => {
+    const { service, context, updates, recorder } = harness({});
+    const closedAt = new Date('2026-09-01T00:00:00.000Z');
+
+    const result = await service.closeByCustomer(
+      { ...context, actor: CUSTOMER },
+      ticket({ statusId: CLOSED.id, closedAt }),
+      CLOSED,
+    );
+
+    expect(result.changed).toBe(false);
+    expect(updates).toHaveLength(0);
+    expect(recorder.inserts).toHaveLength(0);
+  });
+
+  it('refuses a ticket that was merged away or deleted', async () => {
+    const { service, context } = harness({});
+    await expect(
+      service.closeByCustomer({ ...context, actor: CUSTOMER }, ticket({ mergedIntoId: 'x' }), OPEN),
+    ).rejects.toBeInstanceOf(TicketLifecycleFailure);
+    await expect(
+      service.closeByCustomer({ ...context, actor: CUSTOMER }, ticket({ deletedAt: NOW }), OPEN),
+    ).rejects.toBeInstanceOf(TicketLifecycleFailure);
+  });
+
+  it('answers 409 for a brand that has no Closed status', async () => {
+    const { service, context } = harness({ statuses: [OPEN, SPAM] });
+    await expect(
+      service.closeByCustomer({ ...context, actor: CUSTOMER }, ticket(), OPEN),
+    ).rejects.toThrow('This brand has no Closed status');
+  });
+});
+
+describe('linking a follow-up ticket to a closed one (M21-04)', () => {
+  const closed = ticket({ statusId: CLOSED.id, closedAt: NOW });
+  const created = ticket({ id: '0199f4b2-0000-7000-8000-000000000002', number: 1101 });
+
+  it('writes the two halves of the pair and the activity on both, and no arrival without a door', async () => {
+    const { service, context, recorder } = harness({});
+
+    await service.linkContinuation(context, closed, created, 'en');
+
+    expect(messages(recorder).map((message) => message.bodyText)).toEqual([
+      'Continued from HD-1042',
+      'Continued in HD-1101',
+    ]);
+    expect(continuation(recorder, created.id)).toEqual({ ticketId: created.id });
+    expect(continuation(recorder, closed.id)).toEqual({ ticketId: created.id });
+  });
+
+  it('records the door when one is given, as a continuation does', async () => {
+    const { service, context, recorder } = harness({});
+
+    await service.linkContinuation(context, closed, created, 'en', INBOUND);
+
+    expect(continuation(recorder, created.id)?.arrival).toMatchObject({
+      entry: 'widget',
+      reason: 'continued_from',
     });
   });
 });

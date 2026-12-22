@@ -209,6 +209,73 @@ export class TicketLifecycleService {
   // -------------------------------------------------------------- close, open
 
   /**
+   * M21-04. A customer marks their own ticket solved in the portal.
+   *
+   * It is the close of §2.2 row 4 with a customer as the actor: the brand's
+   * Closed status, `closed_at`, the `ticket.closed` activity row an agent reads
+   * ("Mona Khalil marked this solved from the portal"), the resolution clock and
+   * the survey if the brand asks for one, all through {@link onClosed}. The
+   * required-to-close fields (M14-17) are not asked of a customer, who cannot
+   * fill them; the row names the ones left empty, as a close by a rule does.
+   *
+   * A ticket that is already closed is left as it is and answers `changed: false`.
+   */
+  async closeByCustomer(
+    context: LifecycleContext,
+    ticket: TicketRow,
+    status: TicketStatusRow,
+  ): Promise<{ ticket: TicketRow; status: TicketStatusRow; changed: boolean }> {
+    const outcome = transitionFor(
+      { ...ticket, systemState: effectiveSystemState(ticket, status) },
+      'agent.close',
+    );
+    if (outcome.kind === 'refused') {
+      throw new TicketLifecycleFailure(outcome.reason);
+    }
+    if (outcome.kind !== 'close') {
+      return { ticket, status, changed: false };
+    }
+
+    const closed = await this.#lifecycle.closedStatus(context.tx);
+    if (closed === undefined) {
+      throw new ConflictException('This brand has no Closed status');
+    }
+    // Not `#applyStatus`: that writes a `ticket.status.changed` row, and the thread would
+    // then say the same thing twice. The `ticket.closed` row below carries the statuses.
+    const updated = await this.#tickets.updateTicket(context.tx, ticket.id, {
+      statusId: closed.id,
+      closedAt: context.now,
+    });
+    /* c8 ignore next 3 -- the caller read the ticket through the same transaction. */
+    if (updated === undefined) {
+      throw new ConflictException('That ticket moved while it was being updated');
+    }
+    await this.onChanged(context, updated, closed);
+    await this.#noteWoke(context, ticket, status, closed, 'status_changed');
+    const closedWithout = await missingRequiredToCloseKeys(context.tx, updated.custom);
+    await writeTicketActivity(context.tx, {
+      brandId: context.brandId,
+      ticketId: ticket.id,
+      departmentId: ticket.departmentId,
+      actor: context.actor,
+      action: 'ticket.closed',
+      from: { statusId: status.id },
+      to: {
+        statusId: closed.id,
+        closedAt: updated.closedAt?.toISOString() ?? null,
+        ...(closedWithout.length === 0 ? {} : { closedWithout }),
+      },
+    });
+    await this.onClosed(context, updated, closed);
+    await enqueueTicketEvent(context.tx, context.brandId, TICKET_EVENTS.closed, {
+      ticketId: ticket.id,
+      departmentId: ticket.departmentId,
+    });
+
+    return { ticket: updated, status: closed, changed: true };
+  }
+
+  /**
    * The hooks a close fires (§2.2 row 4), once the status has already moved.
    *
    * `onResolved` fires for **every** close, including spam and merge: a
@@ -621,6 +688,40 @@ export class TicketLifecycleService {
 
     // M3-02: the continuation is a new ticket, so it gets fresh clocks.
     await this.onCreated(context, created, open);
+    await this.linkContinuation(context, closed, created, locale, inbound);
+
+    await enqueueTicketEvent(context.tx, context.brandId, TICKET_EVENTS.created, {
+      ticketId: created.id,
+      departmentId: created.departmentId,
+    });
+    await enqueueTicketEvent(context.tx, context.brandId, TICKET_EVENTS.updated, {
+      ticketId: closed.id,
+      departmentId: closed.departmentId,
+    });
+
+    return { ticket: created, status: open, continued: true };
+  }
+
+  /**
+   * §2.3's two halves — "Continued from HD-1042" on the new ticket and
+   * "Continued in HD-1101" on the closed one — and the `ticket.continued`
+   * activity on both. The caller enqueues the `ticket.updated` event of the closed
+   * ticket, so its own events keep the order they have always had.
+   *
+   * Public so the portal's "New ticket about this" (M21-04) links the ticket a
+   * customer filed by hand to the closed one the way a reply that continued it
+   * is linked. With `inbound`, the new ticket's row also records the door the
+   * customer's reply came in through, as a continuation does; without it (the
+   * ticket was filed on its own form and already recorded its arrival) it names
+   * only the two tickets. The caller sets `parent_id` when it inserts the ticket.
+   */
+  async linkContinuation(
+    context: LifecycleContext,
+    closed: TicketRow,
+    created: TicketRow,
+    locale: Locale,
+    inbound?: ArrivalEntryPoint,
+  ): Promise<void> {
     await this.#writeContinuationMessage(context, created, 'continuedFrom', locale, closed);
     await this.#writeContinuationMessage(context, closed, 'continuedIn', locale, created);
 
@@ -634,7 +735,9 @@ export class TicketLifecycleService {
       to: {
         ticketId: created.id,
         // M14-08: the continuation is how this ticket arrived.
-        ...arrivalOf(continuationArrival(inbound, created.departmentId)),
+        ...(inbound === undefined
+          ? {}
+          : arrivalOf(continuationArrival(inbound, created.departmentId))),
       },
     });
     await writeTicketActivity(context.tx, {
@@ -646,17 +749,6 @@ export class TicketLifecycleService {
       from: { ticketId: closed.id },
       to: { ticketId: created.id },
     });
-
-    await enqueueTicketEvent(context.tx, context.brandId, TICKET_EVENTS.created, {
-      ticketId: created.id,
-      departmentId: created.departmentId,
-    });
-    await enqueueTicketEvent(context.tx, context.brandId, TICKET_EVENTS.updated, {
-      ticketId: closed.id,
-      departmentId: closed.departmentId,
-    });
-
-    return { ticket: created, status: open, continued: true };
   }
 
   /** One of the two halves of §2.3's pair, as a `system` row in a thread. */

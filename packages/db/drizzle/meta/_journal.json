@@ -547,6 +547,20 @@
       "when": 1795538875033,
       "tag": "0079_customer_portal",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1795657052492,
+      "tag": "0080_portal_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797923247628,
+      "tag": "0081_recover_stuck_attachments",
+      "breakpoints": true
     }
   ]
 }

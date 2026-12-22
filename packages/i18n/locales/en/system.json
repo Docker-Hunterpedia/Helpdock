@@ -126,7 +126,8 @@
       "staff": "staff",
       "visitor": "visitor",
       "apikey": "api key",
-      "system": "system"
+      "system": "system",
+      "customer": "customer"
     },
     "entries": "Audit entries",
     "columns": {
@@ -148,7 +149,8 @@
       "staff": "via admin UI",
       "visitor": "via the widget",
       "apikey": "via the API",
-      "system": "via the worker"
+      "system": "via the worker",
+      "customer": "via the portal"
     },
     "viaBrowser": "{{via}} · {{browser}} on {{system}}",
     "diff": {

@@ -34,6 +34,17 @@ export const asSystem = <T>(
   fn: (tx: DbTransaction) => Promise<T>,
 ): Promise<T> => withTenant(db, systemContext(brandId, JOB_ID), fn);
 
+/**
+ * The same path under a job id of its own, so the audit trail names the write
+ * (`portal:reply`, `portal:solve`, ...) rather than the sign-in (M21-04).
+ */
+export const asJob = <T>(
+  db: Db,
+  brandId: string,
+  jobId: string,
+  fn: (tx: DbTransaction) => Promise<T>,
+): Promise<T> => withTenant(db, systemContext(brandId, jobId), fn);
+
 /** The brand's portal settings, or null when it is not active or has the portal off. */
 export const readPortalSettings = async (
   tx: DbTransaction,

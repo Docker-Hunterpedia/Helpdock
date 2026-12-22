@@ -203,7 +203,8 @@
       "messenger": "on Messenger",
       "instagram": "on Instagram",
       "api": "online",
-      "manual": "by our team"
+      "manual": "by our team",
+      "portal": "on this page"
     },
     "list": {
       "scopeLabel": "Tickets to show",
@@ -223,11 +224,12 @@
       "onlyYou": "Only you",
       "showMore": "Show more",
       "emptyOpenTitle": "No open tickets",
-      "emptyOpenBody": "Tickets you send us by email or chat show here.",
+      "emptyOpenBody": "Tickets you send us by email, chat or this page show here.",
       "emptySolvedTitle": "No solved tickets",
       "emptySolvedBody": "Tickets we have solved show here.",
       "emptySearchTitle": "No tickets match “{{q}}”",
-      "emptySearchBody": "Check the spelling, or search by reference, like HD-1042."
+      "emptySearchBody": "Check the spelling, or search by reference, like HD-1042.",
+      "newTicket": "New ticket"
     },
     "ticket": {
       "back": "My tickets",
@@ -245,7 +247,69 @@
       "someone": "Another participant",
       "truncated": "This message is long and is shown in part.",
       "moreFiles_one": "and {{count}} more file",
-      "moreFiles_other": "and {{count}} more files"
+      "moreFiles_other": "and {{count}} more files",
+      "reply": {
+        "heading": "Reply",
+        "label": "Your message",
+        "coworkerNote": "You are replying on {{name}}’s ticket. {{first}} and our team will see your name.",
+        "send": "Send reply",
+        "attach": "Attach files",
+        "chosen": "Selected files",
+        "errorRequired": "Write a message before sending.",
+        "errorTooLong": "This message is too long. Keep it to {{max}} characters or fewer."
+      },
+      "solve": {
+        "button": "Mark as solved"
+      },
+      "solved": {
+        "title": "This ticket is solved",
+        "body": "Still need help with this? Reply and we will reopen it.",
+        "reply": "Reply"
+      },
+      "rating": {
+        "label": "How did we do?",
+        "group": "Rate our help",
+        "star": "{{n}} of 5",
+        "thanks": "Thank you. You rated this {{n}} out of 5.",
+        "unavailable": "Your rating could not be saved. It may already have been given."
+      },
+      "closed": {
+        "title": "This ticket is closed",
+        "body_one": "It was solved more than {{count}} day ago and can no longer be reopened. Open a new ticket and we will link it to this one.",
+        "body_other": "It was solved more than {{count}} days ago and can no longer be reopened. Open a new ticket and we will link it to this one.",
+        "bodyNever": "It was solved and can no longer be reopened. Open a new ticket and we will link it to this one.",
+        "new": "New ticket about this"
+      },
+      "files": {
+        "too_many_files": "Attach no more than {{max}} files.",
+        "file_type": "{{name}} is a type we cannot accept.",
+        "file_type_any": "One of the files is a type we cannot accept.",
+        "file_too_large": "{{name}} is larger than we allow.",
+        "file_too_large_any": "One of the files is larger than we allow.",
+        "chosen": "Selected: {{names}}"
+      }
+    },
+    "newTicket": {
+      "title": "New ticket",
+      "department": "What is it about?",
+      "subject": "Subject",
+      "message": "How can we help?",
+      "private": "Only I should see this ticket",
+      "privateNote": "People at {{company}} will not see it.",
+      "attach": "Attach files",
+      "cancel": "Cancel",
+      "send": "Send",
+      "replyTo": "We reply to {{email}} and here.",
+      "about": "This ticket will be linked to {{reference}}.",
+      "errorSubject": "Add a subject, a few words are enough.",
+      "errorMessage": "Tell us what you need.",
+      "errorDepartment": "Choose what it is about.",
+      "errorTooLong": "This is too long.",
+      "errorRequired": "Fill in this field.",
+      "errorInvalid": "Choose one of the options given.",
+      "choose": "Choose an option",
+      "unavailableTitle": "New tickets are not available here",
+      "unavailableBody": "Write to us from the contact page instead."
     }
   }
 }

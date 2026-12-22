@@ -234,7 +234,7 @@ export type HcStaffPassResponse = z.infer<typeof hcStaffPassResponseSchema>;
  */
 export const HC_SITE_CHANGED_EVENT = 'help_center.site_changed';
 
-export const hcSiteCardSchema = z.enum(['appearance', 'home', 'links', 'custom_css']);
+export const hcSiteCardSchema = z.enum(['appearance', 'home', 'links', 'custom_css', 'portal']);
 export type HcSiteCard = z.infer<typeof hcSiteCardSchema>;
 
 // --------------------------------------------------------------------------
@@ -263,6 +263,8 @@ export const hcSiteQuerySchema = z.object({
   scope: z.string().max(20).optional(),
   state: z.string().max(20).optional(),
   cursor: z.string().max(200).optional(),
+  /** The New ticket form's "about" (M21-04): the closed ticket's reference. */
+  about: z.string().max(64).optional(),
 });
 export type HcSiteQuery = z.infer<typeof hcSiteQuerySchema>;
 

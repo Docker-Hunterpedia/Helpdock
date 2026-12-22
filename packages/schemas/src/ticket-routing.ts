@@ -22,6 +22,7 @@ export const ticketArrivalEntrySchema = z.enum([
   'api_key',
   'staff',
   'import',
+  'portal',
 ]);
 export type TicketArrivalEntry = z.infer<typeof ticketArrivalEntrySchema>;
 
@@ -37,6 +38,7 @@ export type TicketArrivalEntry = z.infer<typeof ticketArrivalEntrySchema>;
  * - `referenced_ticket`: an email named a ticket its sender is not a participant
  *   of, and was filed in that ticket's department (§4.3).
  * - `import_mapping`: an importer's department mapping placed it (M11).
+ * - `chosen_by_customer`: a signed-in customer chose it on the portal's new-ticket form (M21-04).
  */
 export const ticketArrivalReasonSchema = z.enum([
   'entry_department',
@@ -46,6 +48,7 @@ export const ticketArrivalReasonSchema = z.enum([
   'continued_from',
   'referenced_ticket',
   'import_mapping',
+  'chosen_by_customer',
 ]);
 export type TicketArrivalReason = z.infer<typeof ticketArrivalReasonSchema>;
 

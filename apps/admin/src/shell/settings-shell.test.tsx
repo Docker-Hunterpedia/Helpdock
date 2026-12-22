@@ -122,6 +122,7 @@ describe('the groups', () => {
       'WhatsApp, Messenger, Instagram',
       'Chat widget',
       'Web form',
+      'Customer portal',
     ]);
     expect(groupLinks('AI')).toEqual(['Providers', 'Knowledge', 'Assistant']);
     expect(groupLinks('Developers')).toEqual(['API keys', 'Webhooks']);

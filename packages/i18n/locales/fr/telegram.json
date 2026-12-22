@@ -1,0 +1,16 @@
+{
+  "bot": {
+    "welcome": "Bonjour ! Envoyez-nous votre question, l’équipe vous répondra ici.",
+    "languagePrompt": "Choisissez votre langue",
+    "languageChosen": "Langue : français"
+  },
+  "thread": {
+    "location": "Position"
+  },
+  "csat": {
+    "survey": "Votre demande {{reference}} est clôturée. Comment avez-vous trouvé notre aide ? Touchez un chiffre : 1 signifie très mauvais, 5 excellent.",
+    "addComment": "Ajouter un commentaire",
+    "thanks": "Merci ! Vous avez noté cette demande {{rating}} · {{label}}. Vous pouvez encore ajouter un commentaire sur la page de l’enquête jusqu’au {{date}}.",
+    "closed": "Cette enquête est close."
+  }
+}

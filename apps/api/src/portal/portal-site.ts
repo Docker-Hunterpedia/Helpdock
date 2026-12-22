@@ -1,13 +1,19 @@
+import { randomUUID } from 'node:crypto';
 import type { PowChallenge } from '@helpdock/channels';
 import { createI18n } from '@helpdock/i18n';
 import {
   captchaChallengeSchema,
   type HcLocale,
   normaliseEmail,
+  PORTAL_REPLY_MAX,
   type PortalConfirmForm,
   type PortalSessionForm,
   type PortalSignInForm,
   portalConfirmFormSchema,
+  portalNewTicketFormSchema,
+  portalRatingFormSchema,
+  portalRatingSchema,
+  portalReplyFormSchema,
   portalSessionFormSchema,
   portalSignInFormSchema,
 } from '@helpdock/schemas';
@@ -18,6 +24,13 @@ import type { SiteConfig } from '../help-center/site/site-config.js';
 import type { PageContext, Rendered } from '../help-center/site/views.js';
 import { renderPortalPage } from '../help-center/site/views.js';
 import { POW_SCRIPT } from '../web-form/page/pow-script.js';
+import type { UploadedFile } from '../web-form/submission.js';
+import {
+  NEW_TICKET_CSS,
+  type NewTicketState,
+  newTicketMain,
+  newTicketUnavailableMain,
+} from './new-ticket-pages.js';
 import {
   confirmMain,
   deadLinkMain,
@@ -30,6 +43,7 @@ import {
   staleMain,
 } from './portal-pages.js';
 import type { LiveSession, TokenState } from './portal-store.js';
+import type { PortalWrites } from './portal-writes.js';
 import {
   csrfToken,
   csrfValid,
@@ -44,8 +58,12 @@ import {
   sessionCookieName,
 } from './session-rules.js';
 import { parseListQuery, type TicketListQuery } from './ticket-list-rules.js';
-import { TICKET_CSS, ticketListMain, ticketMain } from './ticket-pages.js';
-import { parseTicketReference, type TicketReference } from './ticket-reference.js';
+import { type ReplyDraft, TICKET_CSS, ticketListMain, ticketMain } from './ticket-pages.js';
+import {
+  formatTicketReference,
+  parseTicketReference,
+  type TicketReference,
+} from './ticket-reference.js';
 import type { AttachmentLookup, PortalTicketList, TicketLookup } from './ticket-views.js';
 
 /**
@@ -65,6 +83,11 @@ import type { AttachmentLookup, PortalTicketList, TicketLookup } from './ticket-
  * | `GET /tickets` | the customer's ticket list (M21-03) |
  * | `GET /tickets/<ref>` | one ticket, read-only; a ticket that is not the customer's is the help center's 404 |
  * | `GET /tickets/<ref>/attachments/<id>` | a redirect to the file's short-lived address, after the parent ticket is authorised |
+ * | `GET /tickets/new` | the New ticket form (M21-04); `?about=<ref>` follows a closed ticket |
+ * | `POST /tickets/new` | files a ticket as the signed-in contact, then redirects to its page |
+ * | `POST /tickets/<ref>/reply` | a public reply on the `portal` channel, then redirects to the new message |
+ * | `POST /tickets/<ref>/solve` | Mark as solved, the requester's only |
+ * | `POST /tickets/<ref>/rating` | the satisfaction rating of a solved ticket, the requester's only |
  *
  * Every answer is `private, no-store` and never reaches the page cache.
  */
@@ -121,13 +144,36 @@ export const PORTAL_FILE_RULE: RateLimitRule = {
   windowSeconds: 5 * 60,
 };
 
+/**
+ * What one signed-in session may write (M21-04), per session and per api replica,
+ * beside the web form's own limits (10 posts per address per quarter-hour, 5 per
+ * typed email an hour): 20 replies an hour, 5 new tickets an hour (the web form's
+ * per-address figure) and 30 smaller actions (Mark as solved, ratings) an hour. A
+ * person writing to support stays well under all three; a script does not.
+ */
+export const PORTAL_REPLY_RULE: RateLimitRule = {
+  bucket: 'portal-replies',
+  limit: 20,
+  windowSeconds: 60 * 60,
+};
+export const PORTAL_NEW_TICKET_RULE: RateLimitRule = {
+  bucket: 'portal-new-tickets',
+  limit: 5,
+  windowSeconds: 60 * 60,
+};
+export const PORTAL_ACTION_RULE: RateLimitRule = {
+  bucket: 'portal-actions',
+  limit: 30,
+  windowSeconds: 60 * 60,
+};
+
 export type ConfirmOutcome =
   | { readonly kind: 'signed-in'; readonly contactId: string }
   | { readonly kind: 'expired' }
   | { readonly kind: 'used' };
 
 /** What the pages read and write; `DbPortalStore` is the real one. */
-export interface PortalStore {
+export interface PortalStore extends PortalWrites {
   /**
    * Sends a link when this brand may send one to this address: a contact has it
    * as an email identity, or the brand lets new customers in. Never throws for
@@ -162,7 +208,7 @@ export interface PortalStore {
   }): Promise<LiveSession | null>;
   /** The customer's tickets, newest change first, as the customer policy lets them be read (M21-03). */
   tickets(session: LiveSession, query: TicketListQuery): Promise<PortalTicketList>;
-  ticket(session: LiveSession, reference: TicketReference): Promise<TicketLookup>;
+  ticket(session: LiveSession, reference: TicketReference, locale: HcLocale): Promise<TicketLookup>;
   /** A short-lived address for one file of a visible ticket, or null for every reason there is not one. */
   attachment(
     session: LiveSession,
@@ -204,7 +250,8 @@ export interface PortalSecurityLog {
 export interface PortalDeps {
   readonly store: PortalStore;
   readonly captcha: PortalCaptcha;
-  readonly limiter: Pick<RateLimiter, 'consume'>;
+  /** `retryAfter` gives a refusal's `Retry-After` the time actually left; without it the whole window is said. */
+  readonly limiter: Pick<RateLimiter, 'consume'> & Partial<Pick<RateLimiter, 'retryAfter'>>;
   readonly csrfKey: Buffer;
   readonly log: PortalSecurityLog;
   readonly now?: () => Date;
@@ -313,6 +360,39 @@ const noticeOf = (
   return scope.role === 'manager' ? 'manager' : null;
 };
 
+/** What a portal write form posted: its fields, and the files of an `attachments` control. */
+export interface PortalFormBody {
+  readonly fields: ReadonlyMap<string, readonly string[]>;
+  readonly files: readonly UploadedFile[];
+}
+
+const isFormBody = (body: unknown): body is PortalFormBody =>
+  typeof body === 'object' &&
+  body !== null &&
+  (body as { fields?: unknown }).fields instanceof Map &&
+  Array.isArray((body as { files?: unknown }).files);
+
+/** The controller hands a decoded body; a plain object (a url-encoded form) reads as fields only. */
+const formOf = (body: unknown): PortalFormBody => {
+  if (isFormBody(body)) {
+    return body;
+  }
+  const fields = new Map<string, string[]>();
+  if (typeof body === 'object' && body !== null) {
+    for (const [name, value] of Object.entries(body)) {
+      fields.set(name, (Array.isArray(value) ? value : [value]).map(String));
+    }
+  }
+  return { fields, files: [] };
+};
+
+const first = (fields: ReadonlyMap<string, readonly string[]>, name: string): string | undefined =>
+  fields.get(name)?.[0];
+
+/** The first value of each field, for the Zod form schemas. */
+const flat = (fields: ReadonlyMap<string, readonly string[]>): Record<string, string> =>
+  Object.fromEntries([...fields].map(([name, values]) => [name, values[0] ?? '']));
+
 const ok = <T>(parsed: { success: true; data: T } | { success: false }): T | null =>
   parsed.success ? parsed.data : null;
 
@@ -326,8 +406,14 @@ export class PortalSite {
   /** The portal's answer, or null when the path is not one of its own. */
   async handle(host: PortalHost): Promise<PortalResponse | null> {
     const { request, path } = host;
+    if (request.method === 'GET' && path === '/tickets/new') {
+      return this.#newTicketPage(host);
+    }
     if (request.method === 'GET' && path.startsWith('/tickets/')) {
       return this.#ticketRoute(host);
+    }
+    if (request.method === 'POST' && path.startsWith('/tickets/')) {
+      return this.#writeRoute(host);
     }
     if (!(PORTAL_PATHS as readonly string[]).includes(path)) {
       return null;
@@ -771,10 +857,10 @@ export class PortalSite {
         'customer portal security event',
       );
       const refused = host.plain(429, 'Too many requests');
-      return {
-        ...refused,
-        headers: { ...refused.headers, 'retry-after': String(budget.windowSeconds) },
-      };
+      const left =
+        (await this.#deps.limiter.retryAfter?.(budget, `${host.brandId}:${live.session.id}`)) ??
+        budget.windowSeconds;
+      return { ...refused, headers: { ...refused.headers, 'retry-after': String(left) } };
     }
     const response = await page(live);
     if (!live.session.touched) {
@@ -823,6 +909,7 @@ export class PortalSite {
           q: listQuery.search.kind === 'text' ? listQuery.search.text : '',
           list,
           notice: noticeOf(scope, listQuery, company),
+          newTicketHref: host.links.portalNewTicket(locale),
         }),
         query: {
           scope: listQuery.scope === 'company' ? 'company' : undefined,
@@ -863,17 +950,34 @@ export class PortalSite {
     live: SignedIn,
     reference: TicketReference,
   ): Promise<PortalResponse> {
-    const found = await this.#deps.store.ticket(live.session, reference);
+    const found = await this.#deps.store.ticket(live.session, reference, locale);
     if (found.kind === 'missing') {
       return this.#missing(host, locale, live);
     }
     if (found.kind === 'moved') {
       return host.redirect(host.links.portalTicket(found.reference, locale));
     }
+    return this.#ticketPage(host, locale, live, found.ticket, {
+      key: randomUUID(),
+      text: '',
+      error: null,
+    });
+  }
+
+  /** The ticket page with its forms: a fresh draft on a GET, the customer's own text after a refusal. */
+  #ticketPage(
+    host: PortalHost,
+    locale: HcLocale,
+    live: SignedIn,
+    ticket: Extract<TicketLookup, { kind: 'found' }>['ticket'],
+    draft: ReplyDraft,
+    status?: number,
+  ): PortalResponse {
     return this.#page(host, locale, {
       titleKey: 'portal.nav.tickets',
       css: PORTAL_CSS + TICKET_CSS,
       live,
+      ...(status === undefined ? {} : { status }),
       main: ticketMain({
         t: translator(locale),
         locale,
@@ -881,8 +985,222 @@ export class PortalSite {
         brandName: host.config.brandName,
         listHref: host.links.portalTickets(locale),
         attachmentPath: (ref, id) => host.links.portalAttachment(ref, id),
-        ticket: found.ticket,
+        ticket,
+        csrf: this.#maskedCsrf(live),
+        actions: {
+          reply: host.links.portalTicketAction(ticket.reference, 'reply'),
+          solve: host.links.portalTicketAction(ticket.reference, 'solve'),
+          rating: host.links.portalTicketAction(ticket.reference, 'rating'),
+          newAbout: host.links.portalNewTicket(locale, ticket.reference),
+        },
+        draft,
       }),
+    });
+  }
+
+  // ---------------------------------------------------------------- writes (M21-04)
+
+  /**
+   * `POST /tickets/new` and `POST /tickets/<ref>/reply|solve|rating`. A write is
+   * one of the portal's own forms: the session guard, the per-session write
+   * budget, the CSRF token of this session, and only then the store, which checks
+   * the ticket and the role again. Every success redirects (303), so a refresh
+   * never sends the form twice; every refusal of a ticket is the 404 page.
+   */
+  async #writeRoute(host: PortalHost): Promise<PortalResponse> {
+    const parts = host.path.split('/').slice(2);
+    const form = formOf(host.request.body);
+    const locale = host.locale(first(form.fields, 'lang'));
+    if (parts.length === 1 && parts[0] === 'new') {
+      return this.#createTicket(host, locale, form);
+    }
+    const action = parts[1];
+    if (parts.length !== 2 || (action !== 'reply' && action !== 'solve' && action !== 'rating')) {
+      return host.plain(404, 'Not found');
+    }
+    const rawReference = parts[0] ?? '';
+    const budget = action === 'reply' ? PORTAL_REPLY_RULE : PORTAL_ACTION_RULE;
+    return this.#signedIn(host, locale, `/tickets/${rawReference}`, budget, async (live) => {
+      const csrf = first(form.fields, 'csrf') ?? '';
+      if (!csrfValid(this.#deps.csrfKey, live.token, csrf)) {
+        return this.#stale(host, locale, 'csrf');
+      }
+      const reference = parseTicketReference(rawReference);
+      if (reference === null) {
+        return this.#missing(host, locale, live);
+      }
+      const here = host.links.portalTicket(
+        formatTicketReference(reference.prefix, reference.number),
+        locale,
+      );
+      switch (action) {
+        case 'reply':
+          return this.#reply(host, locale, live, reference, form, here);
+        case 'solve': {
+          const outcome = await this.#deps.store.solve(live.session, reference);
+          return outcome.kind === 'missing'
+            ? this.#missing(host, locale, live)
+            : host.redirect(here);
+        }
+        case 'rating': {
+          const posted = portalRatingFormSchema.safeParse(flat(form.fields));
+          const rating = portalRatingSchema.safeParse(posted.success ? posted.data.rating : '');
+          if (!rating.success) {
+            return host.plain(400, 'Bad request');
+          }
+          const outcome = await this.#deps.store.rate(live.session, reference, rating.data);
+          return outcome.kind === 'missing'
+            ? this.#missing(host, locale, live)
+            : host.redirect(here);
+        }
+      }
+    });
+  }
+
+  async #reply(
+    host: PortalHost,
+    locale: HcLocale,
+    live: SignedIn,
+    reference: TicketReference,
+    form: PortalFormBody,
+    here: string,
+  ): Promise<PortalResponse> {
+    const parsed = portalReplyFormSchema.safeParse(flat(form.fields));
+    if (!parsed.success) {
+      return host.plain(400, 'Bad request');
+    }
+    const key = UUID.test(parsed.data.key) ? parsed.data.key : randomUUID();
+    const text = parsed.data.text.trim();
+    const refused = async (error: ReplyDraft['error']): Promise<PortalResponse> => {
+      const found = await this.#deps.store.ticket(live.session, reference, locale);
+      return found.kind === 'found'
+        ? this.#ticketPage(
+            host,
+            locale,
+            live,
+            found.ticket,
+            { key, text: parsed.data.text, error },
+            422,
+          )
+        : this.#missing(host, locale, live);
+    };
+    if (text === '') {
+      return refused({ kind: 'required' });
+    }
+    if (text.length > PORTAL_REPLY_MAX) {
+      return refused({ kind: 'too_long' });
+    }
+    const outcome = await this.#deps.store.reply(live.session, reference, {
+      text,
+      files: form.files,
+      key,
+    });
+    switch (outcome.kind) {
+      case 'missing':
+        return this.#missing(host, locale, live);
+      case 'closed':
+        // Past the reopen window while the page was open: the page now says so.
+        return host.redirect(here);
+      case 'invalid':
+        return refused({
+          kind: 'file',
+          code: outcome.problem.code,
+          name: outcome.problem.fileName,
+        });
+      case 'sent':
+        // The fragment names the new message, so focus lands on it (`FOCUS_SCRIPT`).
+        return host.redirect(`${here}#m-${outcome.messageId}`);
+    }
+  }
+
+  async #newTicketPage(host: PortalHost): Promise<PortalResponse> {
+    const { query } = host.request;
+    const locale = host.locale(query.lang);
+    return this.#signedIn(host, locale, '/tickets/new', PORTAL_PAGE_RULE, async (live) => {
+      const about = query.about === undefined ? null : parseTicketReference(query.about);
+      const form = await this.#deps.store.newTicketForm(live.session, locale, about);
+      return this.#newTicketResponse(host, locale, live, form, {
+        values: new Map(),
+        department: '',
+        private: false,
+        errors: new Map(),
+        fileName: null,
+        key: randomUUID(),
+      });
+    });
+  }
+
+  #newTicketResponse(
+    host: PortalHost,
+    locale: HcLocale,
+    live: SignedIn,
+    form: Awaited<ReturnType<PortalWrites['newTicketForm']>>,
+    state: NewTicketState,
+    status?: number,
+  ): PortalResponse {
+    const t = translator(locale);
+    const listHref = host.links.portalTickets(locale);
+    return this.#page(host, locale, {
+      titleKey: 'portal.newTicket.title',
+      css: PORTAL_CSS + TICKET_CSS + NEW_TICKET_CSS,
+      live,
+      ...(status === undefined ? {} : { status }),
+      main:
+        form === null
+          ? newTicketUnavailableMain({ t, listHref })
+          : newTicketMain({
+              t,
+              locale,
+              action: host.links.portalNewTicketPost(),
+              cancelHref: listHref,
+              csrf: this.#maskedCsrf(live),
+              address: live.session.address,
+              form,
+              state,
+            }),
+    });
+  }
+
+  async #createTicket(
+    host: PortalHost,
+    locale: HcLocale,
+    body: PortalFormBody,
+  ): Promise<PortalResponse> {
+    const parsed = portalNewTicketFormSchema.safeParse(flat(body.fields));
+    if (!parsed.success) {
+      return host.plain(400, 'Bad request');
+    }
+    const posted = parsed.data;
+    return this.#signedIn(host, locale, '/tickets/new', PORTAL_NEW_TICKET_RULE, async (live) => {
+      if (!csrfValid(this.#deps.csrfKey, live.token, posted.csrf)) {
+        return this.#stale(host, locale, 'csrf');
+      }
+      const key = UUID.test(posted.key) ? posted.key : randomUUID();
+      const about = posted.about === '' ? null : parseTicketReference(posted.about);
+      const outcome = await this.#deps.store.createTicket(live.session, locale, {
+        fields: body.fields,
+        files: body.files,
+        key,
+        department: posted.department,
+        about,
+        private: posted.private === 'on',
+      });
+      if (outcome.kind === 'created') {
+        return host.redirect(host.links.portalTicket(outcome.reference, locale));
+      }
+      const form =
+        outcome.kind === 'unavailable'
+          ? null
+          : await this.#deps.store.newTicketForm(live.session, locale, about);
+      const state: NewTicketState = {
+        values: body.fields,
+        department: posted.department,
+        private: posted.private === 'on',
+        errors: outcome.kind === 'invalid' ? outcome.errors : new Map(),
+        fileName: outcome.kind === 'invalid' ? outcome.fileName : null,
+        key,
+      };
+      return this.#newTicketResponse(host, locale, live, form, state, 422);
     });
   }
 

@@ -1,0 +1,22 @@
+{
+  "system": {
+    "continuedFrom": "Suite de {{ticket}}",
+    "continuedIn": "Suite dans {{ticket}}",
+    "mergedFrom": "{{ticket}} a été fusionné dans ce ticket",
+    "unmerged": "{{ticket}} a été séparé de ce ticket",
+    "splitTo": "Messages déplacés vers {{ticket}}",
+    "splitFrom": "Séparé de {{ticket}}",
+    "threadMismatch": "{{ticket}} est cité, mais l’expéditeur n’en fait pas partie",
+    "noSubject": "(sans objet)",
+    "chatSubject": "Conversation par chat",
+    "aiPaused": {
+      "low_confidence": "Transmis à une personne · confiance {{confidence}} inférieure à {{threshold}}",
+      "invalid_citation": "Transmis à une personne · la réponse citait une source qui ne lui avait pas été fournie",
+      "customer_request": "Assistant en pause · le client a demandé une personne",
+      "staff_reply": "Assistant en pause · un membre de l’équipe a répondu",
+      "staff_assigned": "Assistant en pause · un membre de l’équipe a pris le ticket"
+    },
+    "aiResumed": "Conversation rendue à l’assistant",
+    "aiSources": "Sources"
+  }
+}

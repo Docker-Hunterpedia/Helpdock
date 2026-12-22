@@ -74,6 +74,7 @@ import { MergeDialog } from './merge-dialog.tsx';
 import { MergedIntoBanner } from './merged-block.tsx';
 import { MESSAGE_MAX_WIDTH } from './message-bubble.tsx';
 import { useTicketMeta } from './meta/use-ticket-meta.tsx';
+import { PortalCard } from './portal-card.tsx';
 import type { ComposerReplyTo } from './reply-to-strip.tsx';
 import { RoutingTrail } from './routing-trail.tsx';
 import { SnoozeControl } from './snooze/snooze-control.tsx';
@@ -674,6 +675,11 @@ export function TicketView({
     retry: false,
   });
 
+  // The Participants card's own query, so naming a coworker costs no second read.
+  const participants = useQuery({
+    queryKey: ticketKeys.participants(brandId, ticketId),
+    queryFn: () => api.participants(brandId, ticketId),
+  });
   const names = useMemo<ThreadNames>(
     () => ({
       nameFor: (authorType, authorId) => {
@@ -683,13 +689,15 @@ export function TicketView({
         // The customer side of a thread is the ticket's own contact: the
         // embedded name first, which arrives with the ticket, then the full
         // read, which also knows the address.
-        if (authorType === 'contact') {
+        if (authorType === 'contact' || authorType === 'customer') {
           if (authorId === contact.data?.id) {
             return contact.data.name;
           }
-          return authorId === detail.data?.ticket.contact?.id
-            ? detail.data.ticket.contact.name
-            : null;
+          if (authorId === detail.data?.ticket.contact?.id) {
+            return detail.data.ticket.contact.name;
+          }
+          // Somebody else on the ticket: a coworker who answered in the portal.
+          return participants.data?.ccs.find((cc) => cc.contactId === authorId)?.name ?? null;
         }
         if (authorId === viewer.id) {
           return viewer.name;
@@ -711,9 +719,13 @@ export function TicketView({
 
         return directory.staff.find((member) => member.userId === userId)?.name ?? null;
       },
+      statusFor: (id) => {
+        const found = directory.statuses.find((status) => status.id === id);
+        return found === undefined ? null : statusName(found, locale);
+      },
       fieldLabel: (key) => fieldLabelOf(fieldDefs.data?.fields ?? [], key, locale),
     }),
-    [directory, viewer, contact.data, detail.data, fieldDefs.data, locale],
+    [directory, viewer, contact.data, detail.data, participants.data, fieldDefs.data, locale],
   );
 
   // M10-08: the Meta half of a WhatsApp, Messenger or Instagram ticket.
@@ -941,6 +953,9 @@ export function TicketView({
         />
       )}
       {ticketAi.card}
+      {brand.data?.settings.portal.enabled === true && detail.data?.portal !== undefined ? (
+        <PortalCard ticketId={ticketId} portal={detail.data.portal} canWrite={canWrite} />
+      ) : null}
     </>
   );
 

@@ -867,8 +867,8 @@ describe.skipIf(!hasDocker)('the Telegram channel', () => {
           .orderBy(attachments.createdAt),
       );
       expect(rows).toEqual([
-        { kind: 'image', mime: 'image/jpeg', status: 'pending' },
-        { kind: 'audio', mime: 'audio/ogg', status: 'pending' },
+        { kind: 'image', mime: 'image/jpeg', status: 'processing' },
+        { kind: 'audio', mime: 'audio/ogg', status: 'processing' },
       ]);
       const uploaded = await owner.db
         .select({ payload: outbox.payload })

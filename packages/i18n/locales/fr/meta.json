@@ -1,0 +1,27 @@
+{
+  "thread": {
+    "location": "Position",
+    "contact": "Contact",
+    "story": {
+      "reply": "A répondu à votre story",
+      "mention": "Vous a mentionné dans sa story"
+    },
+    "unsupported": "Le client a envoyé un contenu qui ne peut pas être affiché ici.",
+    "unsent": "Le client a annulé l’envoi de ce message.",
+    "reaction": "Le client a réagi {{emoji}} à un message.",
+    "reactionPlain": "Le client a réagi à un message.",
+    "reactionRemoved": "Le client a retiré sa réaction à un message.",
+    "edited": "Le client a modifié un message. Il indique désormais : {{text}}",
+    "numberChanged": "Le numéro WhatsApp du client est passé de {{from}} à {{to}}."
+  },
+  "reply": {
+    "platform": {
+      "whatsapp": "WhatsApp",
+      "messenger": "Messenger",
+      "instagram": "Instagram"
+    },
+    "fileLeftOut": "Un fichier n’a pas pu être envoyé ici : {{name}}. {{platform}} n’accepte que les fichiers PDF, nous vous l’enverrons autrement.",
+    "fileUnsupported": "Un fichier n’a pas pu être envoyé ici : {{name}}. {{platform}} n’accepte pas ce type de fichier, nous vous l’enverrons autrement.",
+    "fileTooLarge": "Un fichier n’a pas pu être envoyé ici : {{name}}. Il dépasse la taille autorisée par {{platform}}, nous vous l’enverrons autrement."
+  }
+}

@@ -8,6 +8,13 @@ import type {
   PortalStore,
 } from '../portal/portal-site.js';
 import type { LiveSession, TokenState } from '../portal/portal-store.js';
+import type {
+  NewTicketForm,
+  PortalWrites,
+  RateOutcome,
+  ReplyOutcome,
+  SolveOutcome,
+} from '../portal/portal-writes.js';
 import type { TicketListQuery } from '../portal/ticket-list-rules.js';
 import type { TicketReference } from '../portal/ticket-reference.js';
 import type {
@@ -76,8 +83,12 @@ export interface KnownCustomer {
 export interface MemoryTicket {
   readonly reference: string;
   readonly subject: string;
-  readonly status: PortalTicketRow['status'];
-  readonly updatedAt: Date;
+  status: PortalTicketRow['status'];
+  updatedAt: Date;
+  /** When it was solved; a solved fixture without one was solved at its last update. */
+  closedAt?: Date;
+  /** A rating given in the portal, once. */
+  rated?: number;
   readonly createdAt: Date;
   readonly channel: PortalTicket['channel'];
   /** The contact who opened it. */
@@ -85,7 +96,7 @@ export interface MemoryTicket {
   /** The account whose members may see it under "all"; null for a ticket with no company. */
   readonly accountId: string | null;
   readonly private: boolean;
-  readonly messages: readonly {
+  readonly messages: {
     readonly id: string;
     readonly by:
       | { readonly kind: 'contact'; readonly contactId: string; readonly name: string }
@@ -104,12 +115,74 @@ export interface MemoryTicket {
 
 const PAGE = 20;
 
-export class MemoryPortalStore implements PortalStore {
+/** What a reply or a new ticket stored, for a test to read back. */
+export interface StoredReply {
+  readonly reference: string;
+  readonly contactId: string;
+  readonly text: string;
+  readonly files: readonly string[];
+  readonly messageId: string;
+}
+
+const DAY = 86_400_000;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_FILES = 5;
+const ACCEPT = ['image/png', 'application/pdf', 'text/plain'];
+
+/** The bytes a type must start with, for the few types the memory store takes. */
+const startsWith = (content: Buffer, mime: string): boolean => {
+  switch (mime) {
+    case 'image/png':
+      return content.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    case 'application/pdf':
+      return content.subarray(0, 5).toString('latin1') === '%PDF-';
+    default:
+      return true;
+  }
+};
+
+const checkFiles = (
+  files: readonly { filename: string; contentType: string; content: Buffer }[],
+): { code: 'too_many_files' | 'file_type' | 'file_too_large'; fileName: string | null } | null => {
+  const chosen = files.filter((file) => file.filename !== '' || file.content.length > 0);
+  if (chosen.length > MAX_FILES) {
+    return { code: 'too_many_files', fileName: null };
+  }
+  for (const file of chosen) {
+    const mime = file.contentType.split(';')[0]?.trim().toLowerCase() ?? '';
+    if (!ACCEPT.includes(mime) || !startsWith(file.content, mime)) {
+      return { code: 'file_type', fileName: file.filename };
+    }
+    if (file.content.length > MAX_FILE_BYTES) {
+      return { code: 'file_too_large', fileName: file.filename };
+    }
+  }
+  return null;
+};
+
+export class MemoryPortalStore implements PortalStore, PortalWrites {
   /** Known addresses of the brand, by address. */
   readonly known = new Map<string, KnownCustomer>();
   /** Every ticket of the brand, for the list and the page. */
   readonly fixtures: MemoryTicket[] = [];
   newCustomers = false;
+  /** The brand's reopen policy, as `brands.settings.reopenPolicy`. */
+  reopenPolicy: { kind: 'within_days'; days: number } | { kind: 'always' } | { kind: 'never' } = {
+    kind: 'within_days',
+    days: 7,
+  };
+  /** The brand asks for a rating after a close. */
+  csatEnabled = true;
+  /** The departments the portal shows; one hides the choice, none hides the form. */
+  departments: { id: string; name: string }[] = [
+    { id: 'dept-orders', name: 'Orders and delivery' },
+    { id: 'dept-billing', name: 'Billing' },
+  ];
+  readonly replies: StoredReply[] = [];
+  /** `[reference, contactId]` of every coworker made a participant by replying. */
+  readonly participants: [string, string][] = [];
+  readonly #keys = new Map<string, string>();
+  #serial = 0;
   /** The brand `seed` signs sessions in to. */
   seedBrandId = '';
   readonly sent: SentLink[] = [];
@@ -285,7 +358,37 @@ export class MemoryPortalStore implements PortalStore {
     });
   }
 
-  ticket(session: LiveSession, reference: TicketReference): Promise<TicketLookup> {
+  /** The way a customer reaches a fixture: the opener, or a coworker through the company's setting. */
+  #role(session: LiveSession, ticket: MemoryTicket): 'requester' | 'account_viewer' {
+    return ticket.opener.contactId === session.contactId ? 'requester' : 'account_viewer';
+  }
+
+  #closedAt(ticket: MemoryTicket): Date {
+    return ticket.closedAt ?? ticket.updatedAt;
+  }
+
+  /** §2.3 as the lifecycle decides it: an open ticket takes a reply, a closed one only inside the window. */
+  #replyKind(ticket: MemoryTicket, now: Date): 'open' | 'reopens' | 'closed' {
+    if (ticket.status !== 'solved') {
+      return 'open';
+    }
+    const policy = this.reopenPolicy;
+    if (policy.kind === 'always') {
+      return 'reopens';
+    }
+    if (policy.kind === 'never') {
+      return 'closed';
+    }
+    return now.getTime() - this.#closedAt(ticket).getTime() < policy.days * DAY
+      ? 'reopens'
+      : 'closed';
+  }
+
+  ticket(
+    session: LiveSession,
+    reference: TicketReference,
+    _locale: 'en' | 'ar' = 'en',
+  ): Promise<TicketLookup> {
     const wanted = `${reference.prefix}-${String(reference.number)}`;
     const ticket = this.#visible(session, 'company').find((entry) => entry.reference === wanted);
     if (ticket === undefined) {
@@ -307,6 +410,9 @@ export class MemoryPortalStore implements PortalStore {
       moreFiles: 0,
       attachments: (message.files ?? []).map((file) => ({ ...file, kind: 'document' })),
     }));
+    const requester = this.#role(session, ticket) === 'requester';
+    const replyKind = this.#replyKind(ticket, new Date());
+    const solved = ticket.status === 'solved';
     return Promise.resolve({
       kind: 'found',
       ticket: {
@@ -316,10 +422,219 @@ export class MemoryPortalStore implements PortalStore {
         openedBy: openedBy(session, ticket),
         createdAt: ticket.createdAt.toISOString(),
         channel: ticket.channel,
-        mine: ticket.opener.contactId === session.contactId,
+        mine: requester,
+        actions: {
+          reply:
+            replyKind === 'closed'
+              ? {
+                  kind: 'closed',
+                  days: this.reopenPolicy.kind === 'within_days' ? this.reopenPolicy.days : null,
+                }
+              : { kind: replyKind },
+          solve: requester && !solved,
+          newAbout: requester && replyKind === 'closed',
+          rating:
+            requester && solved && this.csatEnabled
+              ? ticket.rated === undefined
+                ? { state: 'offer' }
+                : { state: 'rated', rating: ticket.rated }
+              : null,
+          attachments: {
+            max: MAX_FILES,
+            accept: ACCEPT,
+            hint: 'Up to 5 files, 20 MB each',
+          },
+        },
         messages,
       },
     });
+  }
+
+  // ------------------------------------------------------------ the writes (M21-04)
+
+  reply(
+    session: LiveSession,
+    reference: TicketReference,
+    input: Parameters<PortalWrites['reply']>[2],
+  ): Promise<ReplyOutcome> {
+    const wanted = `${reference.prefix}-${String(reference.number)}`;
+    const ticket = this.#visible(session, 'company').find((entry) => entry.reference === wanted);
+    if (ticket === undefined) {
+      return Promise.resolve({ kind: 'missing' });
+    }
+    const earlier = this.#keys.get(`${wanted}:${input.key}`);
+    if (earlier !== undefined) {
+      return Promise.resolve({ kind: 'sent', messageId: earlier });
+    }
+    const problem = checkFiles(input.files);
+    if (problem !== null) {
+      return Promise.resolve({ kind: 'invalid', problem });
+    }
+    const now = new Date();
+    if (this.#replyKind(ticket, now) === 'closed') {
+      return Promise.resolve({ kind: 'closed' });
+    }
+    this.#serial += 1;
+    const messageId = `0192c3f0-1a2b-7c3d-8e4f-0000000a${String(this.#serial).padStart(4, '0')}`;
+    const files = input.files
+      .filter((file) => file.filename !== '')
+      .map((file, index) => ({
+        id: `0192c3f0-1a2b-7c3d-8e4f-0000000b${String(this.#serial * 10 + index).padStart(4, '0')}`,
+        name: file.filename,
+        mime: file.contentType,
+        size: file.content.length,
+      }));
+    ticket.messages.push({
+      id: messageId,
+      by: { kind: 'contact', contactId: session.contactId, name: 'You' },
+      at: now,
+      text: input.text,
+      files,
+    });
+    ticket.status = 'open';
+    ticket.updatedAt = now;
+    if (this.#role(session, ticket) !== 'requester') {
+      this.participants.push([wanted, session.contactId]);
+    }
+    this.#keys.set(`${wanted}:${input.key}`, messageId);
+    this.replies.push({
+      reference: wanted,
+      contactId: session.contactId,
+      text: input.text,
+      files: files.map((file) => file.name),
+      messageId,
+    });
+    return Promise.resolve({ kind: 'sent', messageId });
+  }
+
+  solve(session: LiveSession, reference: TicketReference): Promise<SolveOutcome> {
+    const wanted = `${reference.prefix}-${String(reference.number)}`;
+    const ticket = this.#visible(session, 'company').find((entry) => entry.reference === wanted);
+    if (ticket === undefined || this.#role(session, ticket) !== 'requester') {
+      return Promise.resolve({ kind: 'missing' });
+    }
+    if (ticket.status !== 'solved') {
+      ticket.status = 'solved';
+      ticket.closedAt = new Date();
+      ticket.updatedAt = ticket.closedAt;
+    }
+    return Promise.resolve({ kind: 'done' });
+  }
+
+  rate(session: LiveSession, reference: TicketReference, rating: number): Promise<RateOutcome> {
+    const wanted = `${reference.prefix}-${String(reference.number)}`;
+    const ticket = this.#visible(session, 'company').find((entry) => entry.reference === wanted);
+    if (ticket === undefined || this.#role(session, ticket) !== 'requester') {
+      return Promise.resolve({ kind: 'missing' });
+    }
+    if (!this.csatEnabled || ticket.status !== 'solved' || ticket.rated !== undefined) {
+      return Promise.resolve({ kind: 'unavailable' });
+    }
+    ticket.rated = rating;
+    return Promise.resolve({ kind: 'done' });
+  }
+
+  newTicketForm(
+    session: LiveSession,
+    _locale: 'en' | 'ar',
+    about: TicketReference | null,
+  ): Promise<NewTicketForm | null> {
+    if (this.departments.length === 0) {
+      return Promise.resolve(null);
+    }
+    const customer = this.known.get(session.address);
+    const wanted = about === null ? null : `${about.prefix}-${String(about.number)}`;
+    const closed = this.fixtures.find(
+      (ticket) =>
+        ticket.reference === wanted &&
+        ticket.opener.contactId === session.contactId &&
+        ticket.status === 'solved',
+    );
+    return Promise.resolve({
+      departments: this.departments,
+      fields: [
+        { field: 'subject', label: 'Subject', type: 'subject', required: true, options: [] },
+        { field: 'message', label: 'Message', type: 'long_text', required: true, options: [] },
+      ],
+      attachments: { max: MAX_FILES, accept: ACCEPT, hint: 'Up to 5 files, 20 MB each' },
+      privateOption:
+        customer?.accountId !== undefined &&
+        customer.visibility !== undefined &&
+        customer.visibility !== 'own' &&
+        customer.companyName !== null
+          ? { company: customer.companyName }
+          : null,
+      about: closed === undefined ? null : { reference: closed.reference },
+    });
+  }
+
+  createTicket(
+    session: LiveSession,
+    _locale: 'en' | 'ar',
+    input: Parameters<PortalWrites['createTicket']>[2],
+  ): ReturnType<PortalWrites['createTicket']> {
+    if (this.departments.length === 0) {
+      return Promise.resolve({ kind: 'unavailable' });
+    }
+    const earlier = this.#keys.get(`new:${session.contactId}:${input.key}`);
+    if (earlier !== undefined) {
+      return Promise.resolve({ kind: 'created', reference: earlier });
+    }
+    const errors = new Map<
+      string,
+      'required' | 'invalid' | 'file_type' | 'file_too_large' | 'too_many_files'
+    >();
+    const department =
+      this.departments.length === 1 && input.department === ''
+        ? this.departments[0]
+        : this.departments.find((candidate) => candidate.id === input.department);
+    if (department === undefined) {
+      errors.set('department', 'invalid');
+    }
+    const subject = (input.fields.get('subject')?.[0] ?? '').trim();
+    const message = (input.fields.get('message')?.[0] ?? '').trim();
+    if (subject === '') {
+      errors.set('subject', 'required');
+    }
+    if (message === '') {
+      errors.set('message', 'required');
+    }
+    const problem = checkFiles(input.files);
+    if (problem !== null) {
+      errors.set('attachments', problem.code);
+    }
+    if (errors.size > 0) {
+      return Promise.resolve({ kind: 'invalid', errors, fileName: problem?.fileName ?? null });
+    }
+    const customer = this.known.get(session.address);
+    this.#serial += 1;
+    const reference = `HD-${String(1100 + this.#serial)}`;
+    const now = new Date();
+    this.fixtures.push({
+      reference,
+      subject,
+      status: 'open',
+      updatedAt: now,
+      createdAt: now,
+      channel: 'portal',
+      opener: { contactId: session.contactId, name: 'You' },
+      accountId: customer?.accountId ?? null,
+      private:
+        input.private &&
+        customer?.accountId !== undefined &&
+        customer.visibility !== undefined &&
+        customer.visibility !== 'own',
+      messages: [
+        {
+          id: `0192c3f0-1a2b-7c3d-8e4f-0000000c${String(this.#serial).padStart(4, '0')}`,
+          by: { kind: 'contact', contactId: session.contactId, name: 'You' },
+          at: now,
+          text: message,
+        },
+      ],
+    });
+    this.#keys.set(`new:${session.contactId}:${input.key}`, reference);
+    return Promise.resolve({ kind: 'created', reference });
   }
 
   attachment(

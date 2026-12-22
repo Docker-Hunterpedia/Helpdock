@@ -199,11 +199,15 @@ there is no history to protect and no reason for a second contact. The address
 stays on the row, so a later merge of the CC's contact never changes who may
 thread in; the list shows the surviving contact's name.
 
+A coworker who replies on a ticket through the [customer portal](customer-portal.md) is added as a CC with source `portal`. It puts them on the thread and among the recipients of replies, and gives no portal access of its own: they keep seeing the ticket only while the company's setting lets them.
+
 ```http
 GET    /api/brands/:brandId/tickets/:ticketId/participants
 POST   /api/brands/:brandId/tickets/:ticketId/participants     { "email": "finance@acme.de" }
 DELETE /api/brands/:brandId/tickets/:ticketId/participants/:participantId
 ```
+
+Each CC carries its `source` (`agent`, `merge`, `email`, `import` or `portal`), `addedByName` (the staff member, or null) and `seesInPortal`. The panel says how each was added ("Added by Lina Haddad", "From email Cc", "From a merge", "Imported", "Replied in the portal"), and marks **Sees it in the portal** for a staff-added or merge CC whose address is a verified identity. Adding an address that was already copied by email, or a coworker who replied in the portal, raises its source to `agent`, which is how one more person gets [portal access to one ticket](customer-portal.md#giving-one-more-person-access-to-one-ticket).
 
 All three answer `{ contact, ccs, staff }`. Adding is idempotent, and copying in
 the ticket's own contact changes nothing. An address that is not one answers
@@ -313,6 +317,8 @@ Two more things the sanitiser does to a body, which change what is stored:
 `ticket_activity` is part of the ticket, not the brand's administrative trail:
 it is rendered in the thread, it is department-scoped like the ticket, and
 retention purges it with the ticket. `audit_log` stays what an admin reads.
+
+What a customer does in the [portal](customer-portal.md) is recorded with the actor type `customer` and via `portal`. A **Mark as solved** is drawn in the thread as "<name> marked this solved from the portal"; a portal reply or new ticket is an ordinary customer message on the channel `portal`.
 
 Local M11 pagination, pending batch verification: ticket details include the
 newest activity page and `activityNextBefore`. The activity endpoint returns
@@ -828,6 +834,7 @@ which departments it reaches is the policies'.
 
 | Route | Declares | Answers |
 |---|---|---|
+| `PUT /tickets/:ticketId/portal-private` | `ticket:write` | `{ private }`: marks or unmarks the ticket private to its requester in the customer portal (M21-06). Answers `{ private, requester, company }`, which `GET /tickets/:ticketId` also carries as `portal`; 404 outside the caller's departments |
 | `GET /ticket-statuses` | `ticket:read` | The brand's statuses, for the picker and the badge |
 | `GET /ticket-mailboxes` | `ticket:read` | The brand's mailboxes (id, address, display name, department), for the list's Mailbox filter. No connection settings; those stay behind `brand:manage` |
 | `GET /tickets` | `ticket:read` | A filtered, sorted, cursor-paged list |
@@ -900,7 +907,7 @@ GET /api/brands/:brandId/tickets
   &systemState=open           repeatable: open | on_hold | escalated | closed
   &priority=urgent            repeatable: low | medium | high | urgent
   &departmentId=<uuid>        repeatable
-  &channel=email              repeatable: email | chat | telegram | form | api | manual | whatsapp | messenger | instagram
+  &channel=email              repeatable: email | chat | telegram | form | api | manual | whatsapp | messenger | instagram | portal
   &assigneeId=<uuid>          repeatable; `unassigned` and `me` are values of their own
   &tagId=<uuid>               repeatable; `tagIds` is the same filter under another name
   &q=printer                  the words, the contact's name, or a reference or original number (first, past the other filters)
@@ -1359,6 +1366,8 @@ In the **details panel** the order is the contact, Assignee, Status, Priority,
 Department, SLA, Tags, custom fields and Participants. Each select has its label
 above it. Participants is one line, "2 participants · Add CC"; press it to see
 the list and the field for copying somebody in.
+
+While the brand's [customer portal](customer-portal.md) is on, a **Customer portal** card follows: the **Private to the requester** switch and who can now see the ticket (M21-06).
 
 `apps/admin/src/screens/tickets/` is the `Admin · ticket view` artboard: the
 list, the thread and the details panel, on one route. The boundary it reads

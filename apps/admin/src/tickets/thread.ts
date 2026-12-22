@@ -36,6 +36,7 @@ const THREAD_EVENT_ACTIONS: readonly string[] = [
   'ticket.snoozed',
   'ticket.woke',
   'ticket.reply_mailbox.changed',
+  'ticket.portal_private.changed',
 ];
 
 /**
@@ -59,8 +60,13 @@ export const closedWithoutKeys = (entry: TicketActivityEntry): readonly string[]
     : [];
 };
 
+/** M21-04. A customer's "Mark as solved" has no other line in the thread, so its close row is drawn. */
+const isPortalClose = (entry: TicketActivityEntry): boolean =>
+  entry.action === 'ticket.closed' && entry.via === 'portal';
+
 const isThreadEvent = (entry: TicketActivityEntry): boolean =>
   THREAD_EVENT_ACTIONS.includes(entry.action) ||
+  isPortalClose(entry) ||
   (CLOSE_EVENT_ACTIONS.includes(entry.action) && closedWithoutKeys(entry).length > 0);
 
 export type ThreadItem =

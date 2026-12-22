@@ -36,4 +36,7 @@ export const ticketKeys = {
   /** M14-08's routing trail. */
   routing: (brandId: string, ticketId: string) =>
     ['tickets', brandId, 'routing', ticketId] as const,
+  /** Who is on a ticket: the Participants card, and the names of coworkers in the thread. */
+  participants: (brandId: string, ticketId: string) =>
+    ['ticket-participants', brandId, ticketId] as const,
 } as const;

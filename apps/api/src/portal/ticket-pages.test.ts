@@ -23,6 +23,13 @@ const page = (messages: PortalMessage[], locale: 'en' | 'ar' = 'en'): string => 
     createdAt: '2026-11-10T11:48:00.000Z',
     channel: 'email',
     mine: true,
+    actions: {
+      reply: { kind: 'open' },
+      solve: true,
+      newAbout: false,
+      rating: null,
+      attachments: null,
+    },
     messages,
   };
   return ticketMain({
@@ -33,6 +40,14 @@ const page = (messages: PortalMessage[], locale: 'en' | 'ar' = 'en'): string => 
     listHref: '/tickets',
     attachmentPath: (ref, id) => `/tickets/${ref}/attachments/${id}`,
     ticket,
+    csrf: 'token',
+    actions: {
+      reply: '/tickets/HD-1/reply',
+      solve: '/tickets/HD-1/solve',
+      rating: '/tickets/HD-1/rating',
+      newAbout: '/tickets/new?about=HD-1',
+    },
+    draft: { key: ID, text: '', error: null },
   });
 };
 

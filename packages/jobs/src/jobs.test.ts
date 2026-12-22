@@ -283,6 +283,14 @@ describe('idempotencyKeyFor', () => {
       idempotencyKeyFor(mediaProcessJob, { brandId, attachmentId }, 'second'),
     );
   });
+
+  it('gives a recovered attachment a receipt of its own, so the run that skipped it does not block it', () => {
+    const attachmentId = '01924f00-0000-7000-8000-0000000000bb';
+
+    expect(
+      idempotencyKeyFor(mediaProcessJob, { brandId, attachmentId, recovered: true }, 'any'),
+    ).toBe(`media.process:${attachmentId}:recovered`);
+  });
 });
 
 describe('email.send', () => {

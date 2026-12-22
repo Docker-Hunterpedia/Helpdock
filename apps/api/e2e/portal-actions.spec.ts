@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { createI18n } from '@helpdock/i18n';
 import { type BrowserContext, test as base, expect, type Page } from '@playwright/test';
 import { HELP_CENTER_PORTAL_URL } from './fixtures.ts';
+import { signIn } from './help-center-pages.ts';
 import { leadFor, writerFor, writerTickets } from './portal-fixtures.ts';
 
 /**
@@ -42,19 +43,6 @@ async function violations(page: Page): Promise<string[]> {
 }
 
 let session: Awaited<ReturnType<BrowserContext['cookies']>> = [];
-
-const signIn = async (page: Page, locale: 'en' | 'ar', email: string): Promise<void> => {
-  const t = strings(locale);
-  await page.goto(`${BASE}/sign-in?lang=${locale}`);
-  await page.getByLabel(t('portal.signIn.email')).fill(email);
-  await page.getByRole('button', { name: t('portal.signIn.submit') }).click();
-  await expect(page.getByRole('heading', { level: 1, name: t('portal.sent.title') })).toBeVisible();
-  const response = await page.request.get(`/__e2e/link?email=${encodeURIComponent(email)}`);
-  const link = new URL(((await response.json()) as { url: string }).url);
-  await page.goto(`${link.pathname}${link.search}`);
-  await page.getByRole('button', { name: t('portal.confirm.submit') }).click();
-  await expect(page).toHaveURL(/\/tickets/);
-};
 
 test.beforeAll(async ({ browser, pageLocale }) => {
   const context = await browser.newContext({ baseURL: HELP_CENTER_PORTAL_URL });

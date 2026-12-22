@@ -239,8 +239,8 @@ describe('GET /tickets', () => {
 
     expect(body).toContain('role="group"');
     expect(body).toMatch(/aria-current="true">Mine<span class="hd-pt-count">4<\/span>/);
-    expect(body).toContain('Acme Trading<span class="hd-pt-count">');
-    expect(body).toContain('People at Acme Trading can see the tickets you open here');
+    expect(body).toContain('<bdi>Acme Trading</bdi><span class="hd-pt-count">');
+    expect(body).toContain('People at <bdi>Acme Trading</bdi> can see the tickets you open here');
   });
 
   it('draws no switch and no notice for a customer who sees only their own tickets', async () => {
@@ -264,7 +264,7 @@ describe('GET /tickets', () => {
     expect(rowsOf(response)).toContain('HD-1047');
     expect(rowsOf(response)).not.toContain('HD-1050');
     expect(rowsOf(response)).not.toContain('HD-2000');
-    expect(response.body).toContain('Opened by Omar Saleh');
+    expect(response.body).toContain('Opened by <bdi>Omar Saleh</bdi>');
     expect(response.body).toContain('Opened by you');
     expect(response.body).not.toContain('can see the tickets you open here');
   });
@@ -273,7 +273,7 @@ describe('GET /tickets', () => {
     const s = setup({ visibility: 'managers', role: 'manager' });
 
     expect((await get(s, '/tickets', { scope: 'company' })).body).toContain(
-      'You can see every ticket of Acme Trading because you are a company manager.',
+      'You can see every ticket of <bdi>Acme Trading</bdi> because you are a company manager.',
     );
     expect((await get(s, '/tickets')).body).not.toContain('company manager');
   });
@@ -305,7 +305,7 @@ describe('GET /tickets', () => {
     expect((await get(s, '/tickets')).body).toContain('No open tickets');
     expect((await get(s, '/tickets', { state: 'solved' })).body).toContain('No solved tickets');
     const none = await get(s, '/tickets', { q: '<b>x</b>' });
-    expect(none.body).toContain('No tickets match “&lt;b&gt;x&lt;/b&gt;”');
+    expect(none.body).toContain('No tickets match “<bdi>&lt;b&gt;x&lt;/b&gt;</bdi>”');
     expect(none.body).not.toContain('<b>x</b>');
   });
 
@@ -361,7 +361,7 @@ describe('GET /tickets', () => {
     expect(response.body).toContain('بانتظارك');
     expect(response.body).toContain('أنت فقط');
     expect(response.body).toContain('المفتوحة');
-    expect(response.body).toContain('يستطيع زملاؤك في Acme Trading');
+    expect(response.body).toContain('يستطيع زملاؤك في <bdi>Acme Trading</bdi>');
   });
 
   it('renews the cookie when the store slid the session, on the list, a ticket and a 404', async () => {
@@ -412,7 +412,7 @@ describe('GET /tickets/<ref>', () => {
     expect(body.indexOf('Card refunds take')).toBeLessThan(body.indexOf('An assistant answer'));
     expect(body).toContain('tabindex="-1" aria-label="Message from You, 10 Nov, 14:48">');
     expect(body).toContain(
-      '<bdi>Lina from Helpdock</bdi></strong><span class="hd-pt-tag">Support</span>',
+      '<strong><bdi>Lina</bdi> from <bdi>Helpdock</bdi></strong><span class="hd-pt-tag">Support</span>',
     );
     expect(body).toContain('<bdi>Helpdock</bdi></strong><span class="hd-pt-tag">Support</span>');
     expect(body).toContain('<p>Hello, I returned order 8841.</p><p>Still no refund.</p>');
@@ -439,7 +439,7 @@ describe('GET /tickets/<ref>', () => {
     const s = setup();
     const body = (await get(s, '/tickets/HD-1047')).body;
 
-    expect(body).toContain('Opened by Omar Saleh · 10 Nov 2026 · by email');
+    expect(body).toContain('Opened by <bdi>Omar Saleh</bdi> · 10 Nov 2026 · by email');
     expect(body).toContain('<bdi>Omar Saleh</bdi></strong><span class="hd-pt-tag">Coworker</span>');
   });
 

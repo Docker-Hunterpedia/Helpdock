@@ -113,11 +113,21 @@ particular check after they are touched:
 [`zap.yml`](../../.github/workflows/zap.yml) builds the image from the commit,
 starts the Compose stack with [`scripts/zap-stack.sh`](../../scripts/zap-stack.sh)
 (the same stack the smoke test uses, through `scripts/compose-env.sh`),
-finishes the first-run wizard, and runs ZAP's
-[baseline scan](https://www.zaproxy.org/docs/docker/baseline-scan/) against
-`http://127.0.0.1:3000` with the alpha passive rules and the AJAX spider. It is
-passive: ZAP reads responses — headers, cookies, caching, information leaks —
-and attacks nothing.
+finishes the first-run wizard, signs in as the admin it made and turns the
+customer portal on. It then runs ZAP's
+[baseline scan](https://www.zaproxy.org/docs/docker/baseline-scan/) twice, with
+the alpha passive rules, the AJAX spider and the same rules file:
+
+| Scan | Target | Report artifact |
+|---|---|---|
+| The install | `http://127.0.0.1:3000` | `zap-baseline` |
+| The customer portal | `http://127.0.0.1:3000/hc/<brandId>/sign-in` | `zap-baseline-portal` |
+
+Nothing at the first address links to the help center, so the portal's public
+pages need their own target; `zap-stack.sh up` writes it to the step's
+`portal_url` output. The scan is passive: ZAP reads responses — headers,
+cookies, caching, information leaks — and attacks nothing. It holds no
+customer session, so it does not read the signed-in pages.
 
 To run it on demand, use **Run workflow** on the *ZAP baseline* workflow, or
 locally:
@@ -127,10 +137,15 @@ docker build -f docker/Dockerfile -t ghcr.io/docker-hunterpedia/helpdock:zap .
 HELPDOCK_VERSION=zap ./scripts/zap-stack.sh up
 docker run --rm --network host -v "$PWD/.zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
   zap-baseline.py -t http://127.0.0.1:3000 -c rules.tsv -a -j
+# The portal: `up` printed this address as portal_url=…
+docker run --rm --network host -v "$PWD/.zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+  zap-baseline.py -t 'http://127.0.0.1:3000/hc/<brandId>/sign-in' -c rules.tsv -a -j
 ./scripts/zap-stack.sh down
 ```
 
-The report is the run's `zap-baseline` artifact. **When it fails**, read the
+On macOS, `--network host` does not reach the stack: scan
+`http://host.docker.internal:3000` instead. The reports are the run's
+`zap-baseline` and `zap-baseline-portal` artifacts. **When it fails**, read the
 alert. If it is a real problem, fix it. If it has been read and accepted — a
 header that does not apply to that response, a false positive — add its plugin
 id to [`.zap/rules.tsv`](../../.zap/rules.tsv) as `INFO` to keep it in the

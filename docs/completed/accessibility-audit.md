@@ -1,7 +1,7 @@
 # Accessibility audit: widget and help center
 
 Status: automated, keyboard, zoom, forced-colours, screen-reader-markup and mixed-direction passes done; the screen-reader pass itself is outstanding
-Audited: 2026-10-05; extended 2026-10-09
+Audited: 2026-10-05; extended 2026-10-09 and 2026-12-22 (customer portal)
 Deliverable: M9-04 ([PRD §4 · M9](../planning/PRD.md#m9-hardening-and-10)), against
 [REQUIREMENTS §5.4](../planning/REQUIREMENTS.md) (WCAG 2.1 AA on the widget and
 help center) and the [DESIGN §10](../../DESIGN.md#10-accessibility-checklist)
@@ -129,6 +129,29 @@ What these do not cover: text-only zoom ("Zoom text only" in a browser's
 settings), a real Windows High Contrast theme, and the video player's own
 frame.
 
+### Customer portal (M21-10)
+
+Added on 2026-12-22. The spec is `apps/api/e2e/portal-a11y.spec.ts`, on the same
+server as the help center's. It covers 25 states in `en` and `ar`:
+
+- signed out: sign in, a malformed address, too many links, check your email,
+  Continue, an expired, a used and a stale link;
+- lists: Mine, Company, Solved, a search with nothing found;
+- tickets: own, waiting for the customer, a coworker's, an empty reply, a refused
+  file, solved with the rating, solved with the reply opened, rated, closed;
+- the new-ticket form and its errors, not found, and the signed-in menu open.
+
+| Check | Found and fixed |
+|---|---|
+| axe, light and dark | Nothing |
+| Reflow at 640 and 320 CSS px | Nothing |
+| Forced colours: a ring on every Tab stop, the current filter and page told apart | The ticket search had no focus ring, in any mode. The current filter and the current "My tickets" link lost their mark |
+| Refused fields name their error and take focus; notices are announced | A refused multi-select group could not take focus |
+| Mixed direction | Names, companies, references, addresses and search words could reorder inside a sentence in the other script; each is isolated now |
+
+Not covered: the built-in CAPTCHA strip on the sign-in form, and the page shown
+when the portal shows no department.
+
 ## Findings and fixes
 
 Axe found no violations in any widget state, in either scheme or language. It
@@ -228,6 +251,9 @@ human pass before 1.0, recorded here when done:
   - CSAT, in the widget and on the CSAT page (`apps/admin/e2e/csat.spec.ts`
     proves `aria-pressed`): how does each screen reader name the pressed
     rating?
+- **The customer portal with a screen reader.** Is the error read after a refused
+  sign-in, where focus goes to the heading? Is a new reply read once focus lands
+  on it?
 - **The embedded video player.** Its focus and controls are the provider's, and
   axe and the ring specs exclude its frame.
 - **Brand themes.** The audit uses the stock accent. The admin refuses an
@@ -240,12 +266,12 @@ human pass before 1.0, recorded here when done:
 
 ```sh
 pnpm --filter @helpdock/widget e2e a11y
-pnpm --filter @helpdock/api build && pnpm --filter @helpdock/api e2e help-center-a11y
+pnpm --filter @helpdock/api build && pnpm --filter @helpdock/api e2e a11y
 ```
 
 The argument is Playwright's file filter: `a11y` picks the widget's axe audit,
-reflow, forced-colours, semantics and bidi specs, and `help-center-a11y` the
-help center's five. Do not put `--` before it: pnpm passes that on and
+reflow, forced-colours, semantics and bidi specs, and the help center's five
+with the portal's. Do not put `--` before it: pnpm passes that on and
 Playwright then runs the whole suite. The api specs read the build, so `build`
 comes first.
 

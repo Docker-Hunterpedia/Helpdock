@@ -465,6 +465,12 @@ plan ([decisions-1-x.md](../planning/decisions-1-x.md#m21-customer-portal)).
 - **Reports** needed no code: rollups group by the ticket's channel, and nothing reads `csat_answer_channel` but the rating itself. Chart colours follow rank, not channel, and a sixth series folds into "Other" (DESIGN §9).
 - **SLA policies have no channel condition** (department and priority only), so there was nothing to accept there.
 
+## As built (M21-10)
+
+- **Accessibility.** `apps/api/e2e/portal-a11y.spec.ts` puts 25 states of the portal through the help center's checks, in `en` and `ar`; the record is in the [accessibility audit](accessibility-audit.md#customer-portal-m21-10). It found and fixed a missing focus ring on the ticket search, two current-page marks lost in forced colours, and names, companies and references that could reorder inside a sentence in the other script.
+- **ZAP.** `zap.yml` scans the portal's sign-in page as a second target. It has no customer session, so the signed-in pages are not scanned.
+- **Security review.** An independent review of M21-05 and M21-07 to M21-09 found no leak between customers or brands. It found three races between a sign-in link and a merge, an erasure or a removed address: a deadlock, an erased address left in a link row, and a merged-away contact signed in. Both sign-in writes now lock the contact before they write (`lockEmailOwner`), and each race has a test in `portal-lifecycle.integration.test.ts`.
+
 ## Notes for M21-04
 
 - **Where things go.** The reply box, **Mark as solved** and the solved/closed cards go in `ticketMain` (`ticket-pages.ts`), after the thread and in the header row of `HelpCenter/Portal-Ticket`. `PortalTicket` has `mine` (whether the viewer opened it) for "no Mark as solved on a coworker's ticket" and `status` for the solved card; the closed-past-the-window rule needs the brand's reopen policy, which the DTO does not carry yet.

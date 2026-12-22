@@ -8,13 +8,16 @@
 #
 # `up` finishes the first-run wizard with one brand, so the scan sees what a
 # stranger reaches on a real install — the sign-in page and the api's public
-# answers — rather than a wizard nobody leaves open.
+# answers — rather than a wizard nobody leaves open. It then signs in as the
+# admin it made and turns the customer portal on, and names the portal's sign-in
+# page in `portal_url` for the second scan (printed, and written to
+# $GITHUB_OUTPUT when that is set).
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 compose_dir="${repo_root}/docker"
 env_file="${compose_dir}/.env"
-api_url='http://127.0.0.1:3000'
+API_URL='http://127.0.0.1:3000'
 
 export HELPDOCK_VERSION="${HELPDOCK_VERSION:-ci}"
 compose=(
@@ -42,30 +45,26 @@ up() {
 
   "${compose[@]}" --profile dev up -d postgres redis minio minio-bucket api worker
 
+  # shellcheck source=scripts/drill-lib.sh
+  source "${repo_root}/scripts/drill-lib.sh"
+  trap 'rm -f "${COOKIE_JAR}"' EXIT
+
   echo 'Waiting for the api to report healthy...'
-  for _ in $(seq 1 60); do
-    [[ "$("${compose[@]}" ps --format '{{.Health}}' api | head -n1)" == 'healthy' ]] && break
-    sleep 5
-  done
-  [[ "$("${compose[@]}" ps --format '{{.Health}}' api | head -n1)" == 'healthy' ]] \
-    || { echo 'api never became healthy' >&2; exit 1; }
+  wait_healthy api
 
-  local same_site=(-H 'content-type: application/json' -H 'sec-fetch-site: same-origin')
-  local setup_token
-  setup_token="$(curl -sS "${same_site[@]}" \
-    -d '{"name":"ZAP","email":"zap@helpdock.test","password":"a very long zap passphrase","locale":"en"}' \
-    "${api_url}/api/install/setup/admin" | jq -r '.setupToken')"
-  [[ -n "${setup_token}" && "${setup_token}" != 'null' ]] \
-    || { echo 'the first-run wizard would not create an admin' >&2; exit 1; }
+  local email='zap@helpdock.test' password='a very long zap passphrase'
+  run_wizard "${email}" "${password}" 'ZAP Support' 'ZAP'
+  sign_in "${email}" "${password}"
+  api PUT "/api/brands/${BRAND_ID}/portal-settings" \
+    '{"enabled":true,"newCustomers":false,"departmentIds":"all"}' >/dev/null
 
-  curl -sSf -o /dev/null "${same_site[@]}" -H "x-helpdock-setup: ${setup_token}" \
-    -d '{"name":"ZAP Support","prefix":"ZAP","defaultLocale":"en","timezone":"UTC"}' \
-    "${api_url}/api/install/setup/brand"
-  curl -sSf -o /dev/null "${same_site[@]}" -H "x-helpdock-setup: ${setup_token}" \
-    -d '{"skip":true}' "${api_url}/api/install/setup/smtp"
-  curl -sSf -o /dev/null -H 'sec-fetch-site: same-origin' -H "x-helpdock-setup: ${setup_token}" \
-    -X POST "${api_url}/api/install/setup/complete"
-  echo "The stack is up at ${api_url}, past the first-run wizard."
+  local portal_url="${API_URL}/hc/${BRAND_ID}/sign-in"
+  curl -sSf -o /dev/null "${portal_url}" || fail 'the customer portal did not come on'
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    echo "portal_url=${portal_url}" >> "${GITHUB_OUTPUT}"
+  fi
+  echo "The stack is up at ${API_URL}, past the first-run wizard."
+  echo "portal_url=${portal_url}"
 }
 
 case "${1:-}" in

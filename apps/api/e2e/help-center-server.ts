@@ -47,11 +47,13 @@ import {
   withImportedArticle,
 } from './imported-article.ts';
 import {
+  a11yWorld,
   leadFor,
   PORTAL_ACME_ACCOUNT,
   PORTAL_MANAGER,
   PORTAL_MONA,
   PORTAL_OWN_ONLY,
+  portalA11yTickets,
   portalMonaFor,
   portalTickets,
   portalWriterTickets,
@@ -171,7 +173,21 @@ for (const locale of ['en', 'ar'] as const) {
     role: 'member',
   });
 }
-portalStore.fixtures.push(...portalTickets(new Date()), ...portalWriterTickets(new Date()));
+for (const locale of ['en', 'ar'] as const) {
+  const world = a11yWorld(locale);
+  portalStore.known.set(world.email, {
+    contactId: world.contactId,
+    companyName: world.company,
+    accountId: world.accountId,
+    visibility: 'all',
+    role: 'member',
+  });
+}
+portalStore.fixtures.push(
+  ...portalTickets(new Date()),
+  ...portalWriterTickets(new Date()),
+  ...portalA11yTickets(new Date()),
+);
 const portalLimiter = new MemoryLimiter();
 const portalSite = new PortalSite({
   store: portalStore,

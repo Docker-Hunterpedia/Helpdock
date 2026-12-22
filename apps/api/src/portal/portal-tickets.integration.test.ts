@@ -582,7 +582,7 @@ describe.skipIf(!hasDocker)('the customer portal ticket pages (M21-03)', () => {
       expect(refsOf(manager)).not.toContain(refs.zedTicket);
       expect(refsOf(manager)).not.toContain(refs.lenaTicket);
       expect(mainOf(manager)).toContain(
-        'You can see every ticket of Acme Trading because you are a company manager.',
+        'You can see every ticket of <bdi>Acme Trading</bdi> because you are a company manager.',
       );
       expect(refsOf(member)).not.toContain(refs.omarTicket);
       expect(mainOf(member)).not.toContain('hd-pt-count');
@@ -593,8 +593,10 @@ describe.skipIf(!hasDocker)('the customer portal ticket pages (M21-03)', () => {
       const mine = await list('mona');
       const company = await list('mona', '?scope=company');
 
-      expect(mainOf(mine)).toContain('People at Acme Trading can see the tickets you open here');
-      expect(mainOf(mine)).toContain('Acme Trading<span class="hd-pt-count">');
+      expect(mainOf(mine)).toContain(
+        'People at <bdi>Acme Trading</bdi> can see the tickets you open here',
+      );
+      expect(mainOf(mine)).toContain('<bdi>Acme Trading</bdi><span class="hd-pt-count">');
       expect(refsOf(mine)).not.toContain(refs.omarTicket);
       expect(refsOf(company)).toEqual(
         expect.arrayContaining([refs.omarTicket, refs.mayaTicket, refs.monaOpen, refs.ccAgent]),
@@ -602,7 +604,7 @@ describe.skipIf(!hasDocker)('the customer portal ticket pages (M21-03)', () => {
       expect(refsOf(company)).not.toContain(refs.omarPrivate);
       expect(refsOf(company)).not.toContain(refs.zedTicket);
       expect(refsOf(company)).not.toContain(refs.monaHr);
-      expect(mainOf(company)).toContain('Opened by omar');
+      expect(mainOf(company)).toContain('Opened by <bdi>omar</bdi>');
       expect(mainOf(company)).toContain('Opened by you');
       expect(mainOf(company)).not.toContain('example.com');
     });
@@ -774,7 +776,7 @@ describe.skipIf(!hasDocker)('the customer portal ticket pages (M21-03)', () => {
       );
 
       expect(body).toContain('OMAR-MESSAGE-TEXT');
-      expect(body).toContain('Opened by omar');
+      expect(body).toContain('Opened by <bdi>omar</bdi>');
       expect(body).toContain('<span class="hd-pt-tag">Coworker</span>');
     });
 

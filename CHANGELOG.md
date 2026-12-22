@@ -43,6 +43,9 @@ A security fix for the customer portal, and the last parts of the portal.
   the customer can see that ticket there. The link asks them to sign in.
 - **Webhooks.** `ticket.status_changed` is now sent when a customer marks a
   ticket solved in the portal. It was missing.
+- **Accessibility.** The ticket search shows a focus ring, the current filter and
+  page stay marked in forced-colours mode, a refused multi-select takes focus,
+  and names and subjects in the other script keep their order and line up.
 
 ## 1.7.0 — 2026-12-22
 

@@ -480,3 +480,35 @@ test('what other people typed is isolated and runs its own way, in the other scr
 
   expect(found).toEqual([]);
 });
+
+test('a subject in the other script starts at the same edge as its reference', async ({
+  page,
+  pageLocale,
+}) => {
+  await reach(
+    page,
+    pageLocale,
+    STATES.find((candidate) => candidate.name === 'list, Company') as State,
+  );
+  const world = a11yWorld(pageLocale);
+  const row = page.getByRole('link').filter({ hasText: world.waitingRef });
+
+  const edges = await row.evaluate(
+    (link, [subject, reference]) =>
+      [subject, reference].map((text) => {
+        const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          if (walker.currentNode.textContent === text) {
+            const range = document.createRange();
+            range.selectNodeContents(walker.currentNode);
+            const box = range.getBoundingClientRect();
+            return document.documentElement.dir === 'rtl' ? box.right : box.left;
+          }
+        }
+        throw new Error(`"${text}" is not in the row`);
+      }),
+    [world.waiting, world.waitingRef] as const,
+  );
+
+  expect(Math.abs((edges[0] as number) - (edges[1] as number))).toBeLessThan(2);
+});

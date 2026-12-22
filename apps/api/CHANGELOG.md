@@ -14,6 +14,8 @@
 
 - `ticket.status_changed` is sent when a customer marks a ticket solved in the portal (M21-09).
 
+- Accessibility of the portal pages (M21-10): a focus ring on the ticket search, the current filter and page marked in forced colours, focus on a refused multi-select, and values in the other script isolated and aligned with their row.
+
 ## 1.7.0
 
 ### Minor Changes

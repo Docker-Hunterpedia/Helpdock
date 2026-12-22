@@ -47,6 +47,7 @@ import {
   withImportedArticle,
 } from './imported-article.ts';
 import {
+  leadFor,
   PORTAL_ACME_ACCOUNT,
   PORTAL_MANAGER,
   PORTAL_MONA,
@@ -155,6 +156,13 @@ portalStore.known.set(PORTAL_MANAGER, {
   role: 'manager',
 });
 for (const locale of ['en', 'ar'] as const) {
+  portalStore.known.set(leadFor(locale), {
+    contactId: `contact-lead-${locale}`,
+    companyName: PORTAL_COMPANY,
+    accountId: writerAccount(locale),
+    visibility: 'managers',
+    role: 'manager',
+  });
   portalStore.known.set(writerFor(locale), {
     contactId: writerContact(locale),
     companyName: PORTAL_COMPANY,

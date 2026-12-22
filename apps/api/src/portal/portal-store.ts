@@ -45,7 +45,12 @@ export const asJob = <T>(
   fn: (tx: DbTransaction) => Promise<T>,
 ): Promise<T> => withTenant(db, systemContext(brandId, jobId), fn);
 
-/** The brand's portal settings, or null when it is not active or has the portal off. */
+/**
+ * The brand's portal settings, or null when it is not active or has the portal
+ * off. The row is share-locked until the transaction ends, so a link or a
+ * session written after this read commits before the portal can be turned off,
+ * and is ended with the rest (M21-08) instead of slipping past.
+ */
 export const readPortalSettings = async (
   tx: DbTransaction,
   brandId: string,
@@ -54,7 +59,8 @@ export const readPortalSettings = async (
     .select({ settings: brands.settings, status: brands.status, deletedAt: brands.deletedAt })
     .from(brands)
     .where(eq(brands.id, brandId))
-    .limit(1);
+    .limit(1)
+    .for('share');
   if (brand === undefined || brand.status !== 'active' || brand.deletedAt !== null) {
     return null;
   }

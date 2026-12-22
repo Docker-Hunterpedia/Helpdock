@@ -32,6 +32,10 @@ A customer sees their own tickets: the ones they opened and the ones a staff mem
 
 The members table lists each contact filed under the account, their address and their last portal sign-in. That time comes from the sessions still open, so somebody who signed out, or whom you signed out everywhere, shows **Never** until they sign in again. The **Company manager** box can be ticked only while **Managers** is chosen. **Managers** and **All members** show a warning before you save: they show people's support history to their coworkers. A change applies on a signed-in member's next page; nobody has to sign in again. It is audited, with the visibility change and the managers added and removed. Saving needs `contact:write`; a Viewer can read the section.
 
+A **Company manager** mark belongs to one company. Moving a contact to another account, taking them out of one, or deleting the account makes them a plain member; mark them again in the new company if you mean to.
+
+> **After upgrading from 1.7.0:** 1.7.0 kept the mark when a contact changed account, so a manager moved between companies is still a manager in the new one and, under **Managers**, sees all its tickets. The upgrade does not guess which marks are wrong. If you moved contacts between companies on 1.7.0, open each account set to **Managers** and check who is ticked.
+
 ### Private to the requester
 
 On a ticket, the **Customer portal** card in the details panel (shown while the brand's portal is on) has a **Private to the requester** switch. A private ticket shows only to its requester and to people your team added to it, whatever the account's setting; use it for payroll, HR or anything personal. **Now visible to** under the switch says who can see the ticket. The change is written to the ticket's activity and the audit log. It needs `ticket:write` and the ticket's department.
@@ -103,12 +107,16 @@ A session lasts 30 days from its last use: the server moves the expiry forward a
 | Cookie name over plain http | `hd_cs` | `hd_cs_<brandId>` |
 | Attributes | `HttpOnly; Secure; SameSite=Lax; Path=/` (no `Secure` over plain http) | the same |
 
-A session also ends when:
+A session also ends, for good, when:
 
-- the customer chooses **Sign out** (this browser) or **Sign out everywhere** (every session of the contact), from the menu that replaces **Sign in** in the header on portal pages;
-- the email identity it was issued for is removed or is no longer verified;
-- the contact is merged into another or erased;
-- the brand turns the portal off, which refuses every portal request while it is off.
+- the customer chooses **Sign out** (this browser) or **Sign out everywhere** (every session of the contact), from the menu that replaces **Sign in** in the header on portal pages, or your team chooses **Sign out everywhere** on the contact;
+- the email identity it was issued for is removed, stops being verified, changes or moves to another contact;
+- the contact is merged into another (the survivor's own sessions stay; undoing the merge brings none back) or erased;
+- the brand turns the portal off or is deleted. Turning it on again, or restoring the brand, brings none back: customers sign in again. Unused sign-in links end with them.
+
+Changing who may sign in or which departments are shown signs nobody out. Moving a contact between accounts or changing an account's setting signs nobody out either; what they see changes on their next page. A link already sent to an address that a merge moved signs in the surviving contact.
+
+The nightly retention run deletes expired sessions, and sign-in links a day after they expire ([data retention](data-retention.md)).
 
 Every page of the portal is private (`Cache-Control: private, no-store`), is not indexed and never enters the help center's page cache. The "My tickets" and "Sign in" links in the header are the same for every visitor, so public pages stay cacheable; the signed-in menu appears only on portal pages. Every form carries a CSRF token.
 
@@ -203,4 +211,4 @@ Your own help center page can say:
 
 ## Not yet
 
-"View this ticket" in emails (M21-07) and the sweep of expired sessions and links (M21-08).
+"View this ticket" in emails (M21-07).

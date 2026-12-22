@@ -904,8 +904,8 @@ describe.skipIf(!hasDocker)('customer sign-in (M21-02)', () => {
       } finally {
         await setPortal(brandA(), { enabled: true });
       }
-      // On again, the session is still there: only the pages were gone.
-      expect((await get(HOST_A, '/tickets', cookies)).status).toBe(200);
+      // On again, the session is not: turning the portal off ended it (M21-08).
+      expect((await get(HOST_A, '/tickets', cookies)).status).toBe(303);
     });
   });
 

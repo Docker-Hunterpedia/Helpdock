@@ -100,6 +100,7 @@ const MIGRATION_TAGS = [
   '0079_customer_portal',
   '0080_portal_actions',
   '0081_recover_stuck_attachments',
+  '0082_portal_lifecycle',
 ];
 
 const hasDocker = await promisify(execFile)('docker', ['info', '--format', '{{.ServerVersion}}'], {
@@ -326,6 +327,55 @@ describe.skipIf(!hasDocker)('migrations', () => {
           payload: { attachmentId: emailed?.id, ticketId: ticket?.id, recovered: true },
           published_at: null,
         },
+      ]);
+    } finally {
+      await owner.end();
+    }
+  });
+
+  it('ends the portal access 1.7.0 only refused, and leaves every role as it was', async () => {
+    const url = await freshDatabase('portal_lifecycle');
+    const owner = postgres(url, { max: 1, onnotice: () => {} });
+    try {
+      await migrateUpTo(url, 81);
+      const brand = async (name: string, enabled: boolean): Promise<string> => {
+        const settings = { portal: { enabled } };
+        const [row] =
+          await owner`INSERT INTO brands(id,name,prefix,settings) VALUES(gen_random_uuid(),${name},${name},${owner.json(settings)}) RETURNING id`;
+        return row?.id;
+      };
+      const on = await brand('ON', true);
+      const off = await brand('OFF', false);
+      const person = async (brandId: string, label: string, flags = ''): Promise<void> => {
+        const [contact] =
+          await owner`INSERT INTO contacts(id,brand_id,name,account_role) VALUES(gen_random_uuid(),${brandId},${label},'manager') RETURNING id`;
+        const [identity] =
+          await owner`INSERT INTO contact_identities(id,brand_id,contact_id,kind,value,verified,source)
+          VALUES(gen_random_uuid(),${brandId},${contact?.id},'email',${`${label}@example.com`},${flags !== 'unverified'},'test') RETURNING id`;
+        await owner`INSERT INTO customer_sessions(id,brand_id,contact_id,contact_identity_id,token_hash,expires_at,host)
+          VALUES(gen_random_uuid(),${brandId},${contact?.id},${identity?.id},${label},now() + interval '1 day','help.test')`;
+        await owner`INSERT INTO customer_sign_in_tokens(id,brand_id,email,contact_id,token_hash,expires_at)
+          VALUES(gen_random_uuid(),${brandId},${`${label}@example.com`},${contact?.id},${label},now() + interval '1 minute')`;
+        if (flags === 'erased') {
+          await owner`UPDATE contacts SET anonymised_at = now() WHERE id = ${contact?.id}`;
+        }
+      };
+      await person(on, 'live');
+      await person(on, 'unverified', 'unverified');
+      await person(on, 'erased', 'erased');
+      await person(off, 'off');
+
+      await runMigrations({ migrationUrl: url, appRolePassword: APP_ROLE_PASSWORD, log: () => {} });
+
+      expect(await owner`SELECT token_hash FROM customer_sessions`).toEqual([
+        { token_hash: 'live' },
+      ]);
+      expect(await owner`SELECT token_hash FROM customer_sign_in_tokens ORDER BY 1`).toEqual([
+        { token_hash: 'live' },
+        { token_hash: 'unverified' },
+      ]);
+      expect(await owner`SELECT DISTINCT account_role FROM contacts`).toEqual([
+        { account_role: 'manager' },
       ]);
     } finally {
       await owner.end();

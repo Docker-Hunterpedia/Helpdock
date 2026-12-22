@@ -10,10 +10,10 @@ import {
   deleteContactSessions,
   deleteSession,
   emailIsHeld,
-  findEmailOwner,
   insertSession,
   insertSignInToken,
   type LiveSession,
+  lockEmailOwner,
   lockPortalSettings,
   readSignInToken,
   resolveSession,
@@ -67,7 +67,7 @@ export class DbPortalStore implements PortalStore {
       if (portal === null) {
         return 'skipped';
       }
-      const owner = await findEmailOwner(tx, brandId, email);
+      const owner = await lockEmailOwner(tx, brandId, email);
       if (owner === null && (!portal.newCustomers || (await emailIsHeld(tx, brandId, email)))) {
         return 'skipped';
       }
@@ -114,6 +114,12 @@ export class DbPortalStore implements PortalStore {
       if (portal === null) {
         return { kind: 'expired' };
       }
+      const pressed = await readSignInToken(tx, brandId, input.token, now);
+      if (pressed.state !== 'live') {
+        return { kind: pressed.state };
+      }
+      await lockEmailOwner(tx, brandId, pressed.email);
+      // Read again: an erasure or a removed address that held the contact deletes the link.
       const link = await readSignInToken(tx, brandId, input.token, now);
       if (link.state !== 'live') {
         return { kind: link.state };

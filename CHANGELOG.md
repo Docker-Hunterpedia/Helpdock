@@ -33,6 +33,11 @@ A security fix for the customer portal, and the last parts of the portal.
   end the portal sessions for good. Before, turning the portal back on brought
   them back. Erasing a contact also deletes the sign-in links that held their
   address, and expired sessions and links are deleted every night.
+- **Signing in while staff change the contact.** Asking for a link or pressing one
+  while that contact is being merged or erased now waits for the change, and
+  signs in whoever holds the address afterwards, or nobody.
+- **API: brand settings.** `PATCH /api/brands/:id` with a `settings` object that
+  leaves out `portal` keeps the portal as it is. Before, it turned the portal off.
 - **"View this ticket" in emails.** Replies, automatic replies and the
   satisfaction survey link to the ticket in the portal when the portal is on and
   the customer can see that ticket there. The link asks them to sign in.

@@ -12,7 +12,11 @@ import {
 } from '@helpdock/db';
 import { type PortalSettings, parseBrandSettings } from '@helpdock/schemas';
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import { attachVerifiedIdentity, findOrCreateContactByIdentity } from '../contacts/identity.js';
+import {
+  attachVerifiedIdentity,
+  findOrCreateContactByIdentity,
+  IdentityContentionError,
+} from '../contacts/identity.js';
 import { isUniqueViolation } from '../http/unique-violation.js';
 import type { CustomerScope } from './customer-context.js';
 import { hashToken, isExpired, sameHash, sessionExpiry, shouldTouch } from './session-rules.js';
@@ -117,6 +121,54 @@ export const findEmailOwner = async (
   return row ?? null;
 };
 
+const MAX_OWNER_ATTEMPTS = 5;
+
+/** The address went to another contact while its holder's lock was waited for. */
+class OwnerMovedError extends Error {}
+
+/**
+ * {@link findEmailOwner} with the contact's row locked, for a transaction that
+ * then writes a link or a session for them. A merge, an erasure and the removal
+ * of an address all hold that row while they work, so this waits for them and
+ * answers with who holds the address afterwards. It must come before any write
+ * to the two portal tables: those changes delete rows there after they lock the
+ * contact, and the opposite order would deadlock with them.
+ *
+ * Each attempt runs in a savepoint, so a lock on a contact that lost the address
+ * is released before the next contact's is taken.
+ */
+export const lockEmailOwner = async (
+  tx: DbTransaction,
+  brandId: string,
+  email: string,
+): Promise<EmailOwner | null> => {
+  for (let attempt = 0; attempt < MAX_OWNER_ATTEMPTS; attempt += 1) {
+    const seen = await findEmailOwner(tx, brandId, email);
+    if (seen === null) {
+      return null;
+    }
+    try {
+      return await tx.transaction(async (savepoint) => {
+        await savepoint
+          .select({ id: contacts.id })
+          .from(contacts)
+          .where(eq(contacts.id, seen.contactId))
+          .for('update');
+        const holder = await findEmailOwner(savepoint, brandId, email);
+        if (holder?.contactId !== seen.contactId) {
+          throw new OwnerMovedError();
+        }
+        return holder;
+      });
+    } catch (error) {
+      if (!(error instanceof OwnerMovedError)) {
+        throw error;
+      }
+    }
+  }
+  throw new IdentityContentionError();
+};
+
 /** Whether any contact, live or not, holds this address: a merged or erased holder blocks a link even for new customers. */
 export const emailIsHeld = async (
   tx: DbTransaction,
@@ -218,6 +270,9 @@ const portalClaim = (email: string) =>
  * and `create` set, the seam creates the contact with the address as a verified
  * identity. An address held by a merged or erased contact is nobody's to sign
  * in, so it is refused rather than given a second contact.
+ *
+ * The caller has locked the holder with {@link lockEmailOwner}, so the holder read
+ * here cannot lose the address before the identity is marked verified.
  *
  * A contact made by somebody else between the check and the insert (an inbound
  * mail, say) raises the unique index; the attempt runs in a savepoint, so the

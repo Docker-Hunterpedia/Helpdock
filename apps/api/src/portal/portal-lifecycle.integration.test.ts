@@ -9,6 +9,7 @@ import {
   customerSessions,
   customerSignInTokens,
   type DbHandle,
+  type DbTransaction,
   departments,
   ticketStatuses,
   tickets,
@@ -232,6 +233,26 @@ describe.skipIf(!hasDocker)('the customer portal lifecycle (M21-08)', () => {
     return link;
   };
 
+  const portalStore = () =>
+    new DbPortalStore({
+      db: runtime.db,
+      keyring: createKeyring(envFor()),
+      media: undefined as never,
+      writes: undefined as never,
+    });
+
+  /** The customer presses Continue on the page of a link. */
+  const press = (link: string) =>
+    portalStore().confirm({
+      brandId: brandA(),
+      token: link,
+      sessionTokenHash: hashToken(newToken()),
+      host: HOST_A,
+      userAgentFamily: null,
+      locale: 'en',
+      now: new Date(),
+    });
+
   const sessionsOf = async (person: Person): Promise<number> =>
     (
       await owner.db
@@ -428,24 +449,120 @@ describe.skipIf(!hasDocker)('the customer portal lifecycle (M21-08)', () => {
       const link = await pendingLink(loser.email, loser.id);
       await merge(survivor.id, loser.id);
 
-      const store = new DbPortalStore({
-        db: runtime.db,
-        keyring: createKeyring(envFor()),
-        media: undefined as never,
-        writes: undefined as never,
-      });
-      const outcome = await store.confirm({
-        brandId: brandA(),
-        token: link,
-        sessionTokenHash: hashToken(newToken()),
-        host: HOST_A,
-        userAgentFamily: null,
-        locale: 'en',
-        now: new Date(),
-      });
-
-      expect(outcome).toEqual({ kind: 'signed-in', contactId: survivor.id });
+      expect(await press(link)).toEqual({ kind: 'signed-in', contactId: survivor.id });
     });
+
+    it('ends a session even when the address stayed with the merged contact', async () => {
+      const survivor = await addContact();
+      const loser = await addContact();
+      await signIn(loser);
+
+      await owner.db
+        .update(contacts)
+        .set({ mergedIntoId: survivor.id })
+        .where(eq(contacts.id, loser.id));
+
+      expect(await sessionsOf(loser)).toBe(0);
+    });
+  });
+
+  // Each change holds the contact's row while the customer asks for a link or
+  // presses one, then commits: the customer waits and gets the answer that is
+  // true afterwards. A deadlock would fail either side with 40P01.
+  describe('a sign-in while staff change the contact', () => {
+    const erase = async (tx: DbTransaction, person: Person): Promise<void> => {
+      await tx.update(contacts).set({ anonymisedAt: new Date() }).where(eq(contacts.id, person.id));
+      await tx
+        .update(contactIdentities)
+        .set({ value: `erased-${person.id}`, verified: false })
+        .where(eq(contactIdentities.id, person.identityId));
+    };
+    const removeAddress = async (tx: DbTransaction, person: Person): Promise<void> => {
+      await tx.delete(contactIdentities).where(eq(contactIdentities.id, person.identityId));
+    };
+    const mergeInto =
+      (survivorId: string) =>
+      async (tx: DbTransaction, person: Person): Promise<void> => {
+        await tx
+          .update(contactIdentities)
+          .set({ contactId: survivorId })
+          .where(eq(contactIdentities.id, person.identityId));
+        await tx
+          .update(contacts)
+          .set({ mergedIntoId: survivorId })
+          .where(eq(contacts.id, person.id));
+      };
+
+    /** Starts `signingIn` while the contact is locked, then makes `change` and commits. */
+    const during = async <T>(
+      person: Person,
+      change: (tx: DbTransaction, person: Person) => Promise<void>,
+      signingIn: () => Promise<T>,
+    ): Promise<T> => {
+      let answer: Promise<T> | undefined;
+      await withSystem(runtime.db, brandA(), async (tx) => {
+        await tx.select().from(contacts).where(eq(contacts.id, person.id)).for('update');
+        answer = signingIn();
+        // Long enough for it to reach the lock, or to finish were there none.
+        await Promise.race([answer, new Promise((resolve) => setTimeout(resolve, 500))]);
+        await change(tx, person);
+      });
+      return answer as Promise<T>;
+    };
+
+    it.each([
+      ['erase the contact', erase],
+      ['remove the address', removeAddress],
+    ])('refuses the link when staff %s', async (_change, change) => {
+      const person = await addContact();
+      const link = await pendingLink(person.email, person.id);
+
+      const outcome = await during(person, change, () => press(link));
+
+      expect(outcome).toEqual({ kind: 'expired' });
+      expect([await sessionsOf(person), await linksFor(person.email)]).toEqual([0, 0]);
+    });
+
+    it('stores no link for an address erased while it was asked for', async () => {
+      const person = await addContact();
+
+      const outcome = await during(person, erase, () =>
+        portalStore().issueLink({
+          brandId: brandA(),
+          email: person.email,
+          token: newToken(),
+          tokenHash: hashToken(newToken()),
+          confirmUrl: (token) => `https://${HOST_A}/sign-in/confirm?token=${token}`,
+          locale: 'en',
+          now: new Date(),
+        }),
+      );
+
+      expect([outcome, await linksFor(person.email)]).toEqual(['skipped', 0]);
+    });
+
+    it.each([true, false])(
+      'signs in the survivor when the contact is merged (address verified: %s)',
+      async (verified) => {
+        const survivor = await addContact();
+        const loser = await addContact();
+        await owner.db
+          .update(contactIdentities)
+          .set({ verified })
+          .where(eq(contactIdentities.id, loser.identityId));
+        const link = await pendingLink(loser.email, loser.id);
+
+        const outcome = await during(loser, mergeInto(survivor.id), () => press(link));
+
+        expect(outcome).toEqual({ kind: 'signed-in', contactId: survivor.id });
+        expect([await sessionsOf(survivor), await sessionsOf(loser)]).toEqual([1, 0]);
+        const [identity] = await owner.db
+          .select({ contactId: contactIdentities.contactId })
+          .from(contactIdentities)
+          .where(eq(contactIdentities.id, loser.identityId));
+        expect(identity?.contactId).toBe(survivor.id);
+      },
+    );
   });
 
   describe('an erasure', () => {
@@ -592,6 +709,15 @@ describe.skipIf(!hasDocker)('the customer portal lifecycle (M21-08)', () => {
 
       expect(await sessionsOf(person)).toBe(0);
       await savePortal({});
+    });
+
+    it('ends nothing when the brand’s other settings are saved without the portal', async () => {
+      const person = await addContact();
+      const cookies = await signIn(person);
+
+      await staff('PATCH', inBrandA(''), { settings: { csatEnabled: false } });
+
+      expect(await listFor(cookies, 'mine')).not.toBe('sign-in');
     });
 
     it('ends nothing when only who may sign in or the departments change', async () => {

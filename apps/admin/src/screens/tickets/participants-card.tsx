@@ -7,6 +7,7 @@ import { useT } from '../../app/i18n.js';
 import { useSemanticTokens } from '../../app/tokens.js';
 import { currentBrand, useSession, useTicketingApi, useTicketsApi } from '../../auth/session.tsx';
 import { isContactError } from '../../contacts/api.js';
+import { ticketKeys } from '../../tickets/keys.js';
 import { useToast } from '../../ui/toasts.tsx';
 
 /**
@@ -36,7 +37,7 @@ export function ParticipantsCard({ ticketId }: { readonly ticketId: string }): R
   const [address, setAddress] = useState('');
   const [open, setOpen] = useState(false);
   const bodyId = `${inputId}-body`;
-  const key = ['ticket-participants', brand.id, ticketId];
+  const key = ticketKeys.participants(brand.id, ticketId);
   // M21-06: how each CC was added, and who sees the ticket in the portal, only matter while it is on.
   const ticketing = useTicketingApi();
   const brandQuery = useQuery({

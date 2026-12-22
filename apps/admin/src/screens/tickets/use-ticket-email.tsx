@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { useT } from '../../app/i18n.js';
 import { useEmailApi, useTicketsApi } from '../../auth/session.tsx';
 import { emailKeys } from '../../email/api.js';
+import { ticketKeys } from '../../tickets/keys.js';
 import { useToast } from '../../ui/toasts.tsx';
 import { formatSender } from '../admin/channels/sender-format.js';
 import { type ComposerEmail, DeliveryFailure } from './email-compose.tsx';
@@ -40,7 +41,7 @@ export function useTicketEmail(brandId: string, ticketId: string, channel: strin
   const queryClient = useQueryClient();
   const enabled = repliesByEmail(channel);
   const contextKey = emailKeys.ticket(brandId, ticketId);
-  const participantsKey = ['ticket-participants', brandId, ticketId];
+  const participantsKey = ticketKeys.participants(brandId, ticketId);
 
   const context = useQuery({
     queryKey: contextKey,

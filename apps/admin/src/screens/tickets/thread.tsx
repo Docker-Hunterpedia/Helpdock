@@ -74,6 +74,8 @@ export interface ThreadNames {
   staffName(userId: string | null): string | null;
   /** The address or handle under a contact's name, when there is one. */
   addressFor(authorId: string | null): string | null;
+  /** A status by its id, in the viewer's language; absent where the directory is not loaded. */
+  statusFor?(id: string): string | null;
   /** M14-17. A custom field's label in the viewer's language; absent where the definitions are not loaded. */
   fieldLabel?(key: string): string;
 }
@@ -570,6 +572,16 @@ function SentMessage({
   );
 }
 
+/** The status one side of a change names: the api writes its id; a side that carries a name instead is shown as it is. */
+const statusLabel = (side: TicketActivityEntry['from'], names: ThreadNames): string => {
+  const id = side?.statusId;
+  if (typeof id === 'string') {
+    return names.statusFor?.(id) ?? '—';
+  }
+
+  return typeof side?.status === 'string' ? side.status : '—';
+};
+
 /**
  * What an activity row says in the thread. Only the fields that actually moved
  * are named, because `from`/`to` carry exactly those — "Lina changed priority
@@ -721,8 +733,8 @@ export const describeEvent = (
     if (entry.action === 'ticket.status.changed' || 'status' in moved) {
       return t('tickets:event.status', {
         actor,
-        from: String(entry.from?.status ?? ''),
-        to: String(entry.to?.status ?? ''),
+        from: statusLabel(entry.from, names),
+        to: statusLabel(entry.to, names),
       });
     }
     if ('priority' in moved) {

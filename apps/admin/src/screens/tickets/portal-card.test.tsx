@@ -156,6 +156,44 @@ describe('the participants card with the portal on', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('names a coworker over the reply they wrote', async () => {
+    await renderTicket({
+      prepare: (apis) => {
+        const read = apis.tickets.ticket.bind(apis.tickets);
+        vi.spyOn(apis.tickets, 'ticket').mockImplementation(async (brandId, ticketId) => {
+          const [detail, { ccs }] = await Promise.all([
+            read(brandId, ticketId),
+            apis.tickets.participants(brandId, ticketId),
+          ]);
+          const coworker = ccs.find((cc) => cc.address === 'sara@acme.example');
+          const [first, ...rest] = detail.messages.messages;
+          if (first === undefined || coworker === undefined) {
+            throw new Error('the fixture ticket has no message or no such CC');
+          }
+          return {
+            ...detail,
+            messages: {
+              ...detail.messages,
+              messages: [
+                {
+                  ...first,
+                  authorType: 'contact' as const,
+                  authorId: coworker.contactId,
+                  bodyText: 'It happens to me too.',
+                  bodyHtml: '<p>It happens to me too.</p>',
+                },
+                ...rest,
+              ],
+            },
+          };
+        });
+      },
+    });
+
+    const reply = (await screen.findByText('It happens to me too.')).closest('article, li');
+    expect(await within(reply as HTMLElement).findByText(/^Sara/)).toBeVisible();
+  });
+
   it('keeps the portal wording out of the card while the portal is off', async () => {
     const { user } = await renderTicket({ portalOn: false });
     const card = screen.getByRole('region', { name: 'Participants' });

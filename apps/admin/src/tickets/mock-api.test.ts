@@ -297,7 +297,7 @@ describe('MockTicketsApi', () => {
     const { activity } = await api.activity(BRAND, MOCK_TICKET_REFUND);
     expect(activity.at(-1)).toMatchObject({
       action: 'ticket.status.changed',
-      to: { status: 'Awaiting customer' },
+      to: { statusId: MOCK_STATUS_AWAITING },
     });
   });
 

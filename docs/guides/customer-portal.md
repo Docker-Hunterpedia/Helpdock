@@ -166,7 +166,7 @@ A ticket the customer cannot see, and an action that is not theirs, both answer 
 
 The message is plain text, 1 to 20,000 characters, with up to five files (fewer where the brand's content policy says so). It is stored as a public message from the customer on the channel `portal`, and does exactly what an emailed reply does: it reopens a solved ticket inside the reopen window, moves the status, runs SLA clocks and rules, and notifies agents and webhooks. The files are checked as every upload is ([attachments](attachments.md)): the bytes must match the type, images are re-encoded and every file is scanned. A refused file sends the form back with the text kept and the file named; nothing is stored. An accepted file appears on the page once it has been checked, usually within a few seconds; reload if it is not there yet.
 
-A coworker who replies is added to the ticket as a participant (source `portal`). That does **not** let them keep the ticket: they see it through the company's setting only, so if the setting is narrowed later, they lose it.
+A coworker who replies is added to the ticket as a participant (source `portal`). That does **not** let them keep the ticket: they see it through the company's setting only, so if the setting is narrowed later, they lose it. Like every participant they also get the team's later replies by email, whatever the setting or the private mark says, until someone removes them under **Participants**.
 
 ### Solved and closed
 

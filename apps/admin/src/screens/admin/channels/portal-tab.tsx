@@ -200,9 +200,18 @@ function PortalForm({
 
         <Box
           component="fieldset"
-          sx={{ ...row, flexDirection: 'column', border: 0, margin: 0, minWidth: 0 }}
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 3,
+            border: 0,
+            // A legend sits on the fieldset's top edge, above its padding, so the space is a margin.
+            margin: 5,
+            padding: 0,
+            minWidth: 0,
+          }}
         >
-          <Box component="legend" sx={{ padding: 0, marginBlockEnd: 1 }}>
+          <Box component="legend" sx={{ padding: 0, marginBlockEnd: 3 }}>
             <Typography variant="bodyStrong" component="span" sx={{ display: 'block' }}>
               {t('channels:portal.departments')}
             </Typography>

@@ -246,6 +246,33 @@ it.each([
   },
 );
 
+describe('the status line', () => {
+  const change: TicketActivityEntry = {
+    id: '0193b000-0000-7000-8000-000000000931',
+    ticketId: '0193b000-0000-7000-8000-000000000933',
+    actorType: 'staff',
+    actorId: '0193b000-0000-7000-8000-000000000934',
+    action: 'ticket.status.changed',
+    via: 'ui',
+    createdAt: '2026-11-26T11:00:00Z',
+    from: { statusId: 'open-id' },
+    to: { statusId: 'gone-id' },
+  };
+  const NOW = Date.parse('2026-11-26T12:00:00Z');
+
+  it('names the statuses by the ids the api writes, and dashes one that no longer exists', () => {
+    const line = describeEvent(
+      change,
+      { ...names, statusFor: (id) => (id === 'open-id' ? 'Open' : null) },
+      en,
+      'en',
+      NOW,
+    );
+
+    expect(line).toContain('Open → —');
+  });
+});
+
 describe('the private mark line (M21-06)', () => {
   const NOW = Date.parse('2026-11-26T12:00:00Z');
   const make = (to: Record<string, unknown>): TicketActivityEntry => ({

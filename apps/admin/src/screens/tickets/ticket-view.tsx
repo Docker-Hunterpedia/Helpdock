@@ -675,6 +675,11 @@ export function TicketView({
     retry: false,
   });
 
+  // The Participants card's own query, so naming a coworker costs no second read.
+  const participants = useQuery({
+    queryKey: ticketKeys.participants(brandId, ticketId),
+    queryFn: () => api.participants(brandId, ticketId),
+  });
   const names = useMemo<ThreadNames>(
     () => ({
       nameFor: (authorType, authorId) => {
@@ -688,9 +693,11 @@ export function TicketView({
           if (authorId === contact.data?.id) {
             return contact.data.name;
           }
-          return authorId === detail.data?.ticket.contact?.id
-            ? detail.data.ticket.contact.name
-            : null;
+          if (authorId === detail.data?.ticket.contact?.id) {
+            return detail.data.ticket.contact.name;
+          }
+          // Somebody else on the ticket: a coworker who answered in the portal.
+          return participants.data?.ccs.find((cc) => cc.contactId === authorId)?.name ?? null;
         }
         if (authorId === viewer.id) {
           return viewer.name;
@@ -712,9 +719,13 @@ export function TicketView({
 
         return directory.staff.find((member) => member.userId === userId)?.name ?? null;
       },
+      statusFor: (id) => {
+        const found = directory.statuses.find((status) => status.id === id);
+        return found === undefined ? null : statusName(found, locale);
+      },
       fieldLabel: (key) => fieldLabelOf(fieldDefs.data?.fields ?? [], key, locale),
     }),
-    [directory, viewer, contact.data, detail.data, fieldDefs.data, locale],
+    [directory, viewer, contact.data, detail.data, participants.data, fieldDefs.data, locale],
   );
 
   // M10-08: the Meta half of a WhatsApp, Messenger or Instagram ticket.

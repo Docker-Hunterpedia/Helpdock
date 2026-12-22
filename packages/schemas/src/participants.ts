@@ -8,7 +8,13 @@ import { ticketParamSchema } from './ticket.js';
  * receives public replies, which is M2's; this milestone keeps the list.
  */
 
-export const ticketParticipantSourceSchema = z.enum(['agent', 'email', 'merge', 'import', 'portal']);
+export const ticketParticipantSourceSchema = z.enum([
+  'agent',
+  'email',
+  'merge',
+  'import',
+  'portal',
+]);
 export type TicketParticipantSource = z.infer<typeof ticketParticipantSourceSchema>;
 
 /** One CC. `id` is the participant row, which is what a removal names. */

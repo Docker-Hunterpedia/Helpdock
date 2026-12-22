@@ -207,7 +207,7 @@ POST   /api/brands/:brandId/tickets/:ticketId/participants     { "email": "finan
 DELETE /api/brands/:brandId/tickets/:ticketId/participants/:participantId
 ```
 
-Each CC carries its `source` (`agent`, `merge`, `email` or `import`), `addedByName` (the staff member, or null) and `seesInPortal`. The panel says how each was added ("Added by Lina Haddad", "From email Cc", "From a merge", "Imported"), and marks **Sees it in the portal** for a staff-added or merge CC whose address is a verified identity. Adding an address that was already copied by email raises its source to `agent`, which is how one more person gets [portal access to one ticket](customer-portal.md#giving-one-more-person-access-to-one-ticket).
+Each CC carries its `source` (`agent`, `merge`, `email`, `import` or `portal`), `addedByName` (the staff member, or null) and `seesInPortal`. The panel says how each was added ("Added by Lina Haddad", "From email Cc", "From a merge", "Imported", "Replied in the portal"), and marks **Sees it in the portal** for a staff-added or merge CC whose address is a verified identity. Adding an address that was already copied by email, or a coworker who replied in the portal, raises its source to `agent`, which is how one more person gets [portal access to one ticket](customer-portal.md#giving-one-more-person-access-to-one-ticket).
 
 All three answer `{ contact, ccs, staff }`. Adding is idempotent, and copying in
 the ticket's own contact changes nothing. An address that is not one answers

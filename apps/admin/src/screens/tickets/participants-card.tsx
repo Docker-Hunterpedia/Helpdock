@@ -236,8 +236,8 @@ export function ParticipantsCard({ ticketId }: { readonly ticketId: string }): R
 
 /**
  * How a CC came to be on the ticket, in the words of the artboard: "Added by
- * Lina" for a staff add, "From email Cc" for a mail CC, "From a merge" and
- * "Imported" for the other two sources.
+ * Lina" for a staff add, "From email Cc" for a mail CC, "From a merge",
+ * "Imported", and "Replied in the portal" for a coworker who answered there.
  */
 const howAdded = (cc: TicketCc, t: ReturnType<typeof useT>): string => {
   switch (cc.source) {
@@ -251,6 +251,8 @@ const howAdded = (cc: TicketCc, t: ReturnType<typeof useT>): string => {
       return t('tickets:participants.fromMerge');
     case 'import':
       return t('tickets:participants.imported');
+    case 'portal':
+      return t('tickets:participants.fromPortal');
   }
 };
 

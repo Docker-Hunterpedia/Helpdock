@@ -370,6 +370,7 @@
     "summary_other": "{{count}} مشارك · إضافة نسخة",
     "addedBy": "أضافه {{name}}",
     "fromEmail": "من نسخة البريد",
+    "fromPortal": "ردّ من البوابة",
     "fromMerge": "من دمج",
     "imported": "مستورد",
     "seesPortal": "يراها في البوابة",

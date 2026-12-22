@@ -350,6 +350,7 @@
     "summary_other": "{{count}} participants · Add CC",
     "addedBy": "Added by {{name}}",
     "fromEmail": "From email Cc",
+    "fromPortal": "Replied in the portal",
     "fromMerge": "From a merge",
     "imported": "Imported",
     "seesPortal": "Sees it in the portal",

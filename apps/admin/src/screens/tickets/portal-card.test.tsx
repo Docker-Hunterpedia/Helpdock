@@ -28,11 +28,14 @@ const wideViewport = (): void => {
 const renderTicket = async ({
   portalOn = true,
   ticketId = MOCK_TICKET_SIGN_IN,
+  prepare,
 }: {
   portalOn?: boolean;
   ticketId?: string;
+  prepare?: (apis: Awaited<ReturnType<typeof signedInMockApis>>) => void;
 } = {}) => {
   const apis = await signedInMockApis();
+  prepare?.(apis);
   if (portalOn) {
     await apis.ticketing.updatePortalSettings(MOCK_BRAND, {
       enabled: true,
@@ -126,6 +129,31 @@ describe('the participants card with the portal on', () => {
     expect(
       within(card).getByText(/Someone copied on an email gets the replies by email only/),
     ).toBeVisible();
+  });
+
+  it('says that a coworker who answered in the portal came from there, without portal access', async () => {
+    const { user } = await renderTicket({
+      prepare: (apis) => {
+        const read = apis.tickets.participants.bind(apis.tickets);
+        vi.spyOn(apis.tickets, 'participants').mockImplementation(async (brandId, ticketId) => {
+          const list = await read(brandId, ticketId);
+          return {
+            ...list,
+            ccs: list.ccs.map((cc) =>
+              cc.address === 'sara@acme.example' ? { ...cc, source: 'portal' as const } : cc,
+            ),
+          };
+        });
+      },
+    });
+    const card = screen.getByRole('region', { name: 'Participants' });
+    await user.click(within(card).getByRole('button', { name: /participants? · Add CC$/ }));
+
+    const coworker = (await within(card).findByText('sara@acme.example')).closest('li');
+    expect(within(coworker as HTMLElement).getByText('Replied in the portal')).toBeVisible();
+    expect(
+      within(coworker as HTMLElement).queryByText('Sees it in the portal'),
+    ).not.toBeInTheDocument();
   });
 
   it('keeps the portal wording out of the card while the portal is off', async () => {

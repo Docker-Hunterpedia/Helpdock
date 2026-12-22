@@ -29,6 +29,7 @@ const facts: SendFacts = {
   author: null,
   replyTarget: null,
   transcript: [],
+  portal: null,
 };
 
 const install = {
@@ -49,6 +50,7 @@ const setup = (
     installSmtp: installSmtp(options.install),
     transports: transports.factory,
     surveys: options.surveys ?? noSurveyEmails,
+    appUrl: 'https://desk.test',
     now: () => new Date('2026-09-27T10:00:00Z'),
   });
   const run = () =>

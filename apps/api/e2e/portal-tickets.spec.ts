@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { createI18n } from '@helpdock/i18n';
 import { type BrowserContext, test as base, expect, type Page } from '@playwright/test';
 import { HELP_CENTER_PORTAL_URL } from './fixtures.ts';
+import { emailedLink, signIn } from './help-center-pages.ts';
 import {
   PORTAL_MANAGER,
   PORTAL_OWN_ONLY,
@@ -52,26 +53,6 @@ async function violations(page: Page): Promise<string[]> {
     (violation) => `${violation.id} (${violation.nodes.length}): ${violation.help}`,
   );
 }
-
-const emailedLink = async (page: Page, email: string): Promise<string> => {
-  const response = await page.request.get(`/__e2e/link?email=${encodeURIComponent(email)}`);
-  const { url } = (await response.json()) as { url: string | null };
-  expect(url, `a link for ${email}`).not.toBeNull();
-  const link = new URL(url ?? '');
-  return `${link.pathname}${link.search}`;
-};
-
-/** Asks for a link, follows it and presses Continue: the real flow, ending on the list. */
-const signIn = async (page: Page, locale: 'en' | 'ar', email: string): Promise<void> => {
-  const t = strings(locale);
-  await page.goto(`${BASE}/sign-in?lang=${locale}`);
-  await page.getByLabel(t('portal.signIn.email')).fill(email);
-  await page.getByRole('button', { name: t('portal.signIn.submit') }).click();
-  await expect(page.getByRole('heading', { level: 1, name: t('portal.sent.title') })).toBeVisible();
-  await page.goto(await emailedLink(page, email));
-  await page.getByRole('button', { name: t('portal.confirm.submit') }).click();
-  await expect(page).toHaveURL(new RegExp(`${BASE}/tickets\\?lang=${locale}$`));
-};
 
 const rowFor = (page: Page, reference: string) =>
   page.getByRole('listitem').filter({ hasText: reference });
@@ -299,7 +280,22 @@ test('a new customer with no tickets sees the empty state, and Solved is empty t
   );
 });
 
-test('a visitor who opens a ticket address is sent to sign in', async ({ page, pageLocale }) => {
-  await page.goto(`${BASE}/tickets/${TICKET_MINE.reference}?lang=${pageLocale}`);
+// The way in from an email's "View this ticket" link (M21-07).
+test('a visitor who opens a ticket address signs in and lands on that ticket', async ({
+  page,
+  pageLocale,
+}) => {
+  const t = strings(pageLocale);
+  const ticket = `${BASE}/tickets/${TICKET_MINE.reference}?lang=${pageLocale}`;
+  await page.goto(ticket);
   await expect(page).toHaveURL(/\/sign-in/);
+
+  await page.getByLabel(t('portal.signIn.email')).fill(portalMonaFor(pageLocale));
+  await page.getByRole('button', { name: t('portal.signIn.submit') }).click();
+  await expect(page.getByRole('heading', { level: 1, name: t('portal.sent.title') })).toBeVisible();
+  await page.goto(await emailedLink(page, portalMonaFor(pageLocale)));
+  await page.getByRole('button', { name: t('portal.confirm.submit') }).click();
+
+  await expect(page).toHaveURL(new RegExp(`${BASE}/tickets/${TICKET_MINE.reference}\\?lang=`));
+  await expect(page.locator('main')).toContainText(TICKET_MINE.reference);
 });

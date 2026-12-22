@@ -203,7 +203,7 @@ const portalLinks = (view: ChromeView): { before: string; after: string } => {
     `<form method="post" action="${esc(action)}"><input type="hidden" name="csrf" value="${esc(session.csrf)}"><input type="hidden" name="lang" value="${view.locale}"><button type="submit">${icon(iconName, 16)}${esc(label)}</button></form>`;
   return {
     before,
-    after: `<details class="hd-menu"><summary aria-label="${esc(view.t('portal.menu.label'))}"><bdi dir="ltr">${esc(session.address)}</bdi>${icon('chevronDown', 16)}</summary><div class="hd-menu-panel"><p class="hd-menu-who"><span class="hd-caption">${esc(view.t('portal.menu.signedInAs'))}</span><bdi dir="ltr">${esc(session.address)}</bdi>${session.companyName === null ? '' : `<span class="hd-caption">${esc(session.companyName)}</span>`}</p>${form(session.signOutHref, 'logOut', view.t('portal.menu.signOut'))}${form(session.signOutEverywhereHref, 'shieldCheck', view.t('portal.menu.signOutEverywhere'))}</div></details>`,
+    after: `<details class="hd-menu"><summary aria-label="${esc(view.t('portal.menu.label'))}"><bdi dir="ltr">${esc(session.address)}</bdi>${icon('chevronDown', 16)}</summary><div class="hd-menu-panel"><p class="hd-menu-who"><span class="hd-caption">${esc(view.t('portal.menu.signedInAs'))}</span><bdi dir="ltr">${esc(session.address)}</bdi>${session.companyName === null ? '' : `<span class="hd-caption"><bdi>${esc(session.companyName)}</bdi></span>`}</p>${form(session.signOutHref, 'logOut', view.t('portal.menu.signOut'))}${form(session.signOutEverywhereHref, 'shieldCheck', view.t('portal.menu.signOutEverywhere'))}</div></details>`,
   };
 };
 

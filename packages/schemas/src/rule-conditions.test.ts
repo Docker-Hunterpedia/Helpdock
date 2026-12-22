@@ -82,6 +82,13 @@ describe('conditionHolds', () => {
     expect(holds(input)).toBe(expected);
   });
 
+  it('matches a ticket that came through the customer portal by its channel (M21-09)', () => {
+    const portal = { field: 'channel', operator: 'is', values: ['portal'] };
+
+    expect(holds(portal, facts({ channel: 'portal' }))).toBe(true);
+    expect(holds(portal, facts({ channel: 'form' }))).toBe(false);
+  });
+
   it('measures time in status from when the ticket entered it', () => {
     const moreThan = (amount: number, unit: 'hours' | 'days') =>
       holds({ field: 'time_in_status', operator: 'more_than', duration: { amount, unit } });

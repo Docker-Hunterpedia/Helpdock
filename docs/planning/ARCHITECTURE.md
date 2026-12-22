@@ -131,9 +131,9 @@ All tenant tables have `brand_id uuid not null` + RLS policy `brand_id = ANY(cur
 users, user_brand_roles(user_id, brand_id, role, department_ids[])
 brands, brand_domains(domain, kind: helpcenter|widget_origin, verified_at, txt_token)
 departments, teams, team_members
-contacts(brand_id, primary_email, phone, telegram_chat_id, external_id, visitor_ids[], account_id, account_role: member|manager)   -- account_role: M21-01, ADR 0060
+contacts(brand_id, primary_email, phone, telegram_chat_id, external_id, visitor_ids[], account_id, account_role: member|manager)   -- account_role: M21-01, ADR 0060; reset to member by trigger when account_id changes (M21-08)
 accounts(brand_id, name, domain, portal_visibility: own|managers|all)   -- portal_visibility: M21-01, default own, ADR 0060
-customer_sessions(brand_id, contact_id, contact_identity_id, token_hash /*SHA-256, unique*/, created_at, last_seen_at, expires_at, user_agent_family, host)   -- M21-01, ADR 0059; system-written
+customer_sessions(brand_id, contact_id, contact_identity_id, token_hash /*SHA-256, unique*/, created_at, last_seen_at, expires_at, user_agent_family, host)   -- M21-01, ADR 0059; system-written; ended by trigger and swept nightly (M21-08, DOMAIN-RULES §4.9)
 customer_sign_in_tokens(brand_id, email, contact_id null, token_hash /*unique*/, expires_at, spent_at, created_at)   -- M21-01, ADR 0059; system-only
 tickets(brand_id, number, prefix, subject, status_id, priority, channel, department_id, team_id, assignee_id, merged_into_id, split_from_id,
         contact_id, sla_policy_id, first_response_due_at, resolution_due_at, sla_breached, closed_at, custom jsonb,

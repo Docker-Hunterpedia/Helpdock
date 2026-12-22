@@ -4,6 +4,7 @@ import { esc, type Translate } from '../help-center/site/render/text.js';
 import type { PageField } from '../web-form/page/render.js';
 import { heading } from './portal-pages.js';
 import type { NewTicketForm } from './portal-writes.js';
+import { isolate } from './ticket-pages.js';
 
 /**
  * The New ticket page (M21-04, artboard `HelpCenter/Portal-Ticket` and
@@ -119,7 +120,8 @@ const control = (view: NewTicketView, field: PageField): string => {
             `<label class="hd-pt-check"><input type="checkbox" id="${id}-${String(index)}" name="${name}" value="${esc(option)}"${value.includes(option) ? ' checked' : ''}><span>${esc(option)}</span></label>`,
         )
         .join('');
-      return `<fieldset class="hd-field" id="${id}"${attrs}><legend class="hd-label">${label(view, field)}</legend>${boxes}${errorHtml}</fieldset>`;
+      // Focusable by script only: after an error, focus goes to the first refused field.
+      return `<fieldset class="hd-field" id="${id}" tabindex="-1"${attrs}><legend class="hd-label">${label(view, field)}</legend>${boxes}${errorHtml}</fieldset>`;
     }
     case 'checkbox':
       return `<div class="hd-field"><label class="hd-pt-check"><input type="checkbox" id="${id}" name="${name}" value="on"${value.length > 0 ? ' checked' : ''}${attrs}><span>${label(view, field)}</span></label>${errorHtml}</div>`;
@@ -167,12 +169,12 @@ export const newTicketMain = (view: NewTicketView): string => {
   const privateOption =
     form.privateOption === null
       ? ''
-      : `<div class="hd-field"><label class="hd-pt-check"><input type="checkbox" name="private" value="on" id="hd-nt-private" aria-describedby="hd-nt-private-note"${state.private ? ' checked' : ''}><span>${esc(t('portal.newTicket.private'))}</span></label><p class="hd-pt-hint" id="hd-nt-private-note">${esc(t('portal.newTicket.privateNote', { company: form.privateOption.company }))}</p></div>`;
+      : `<div class="hd-field"><label class="hd-pt-check"><input type="checkbox" name="private" value="on" id="hd-nt-private" aria-describedby="hd-nt-private-note"${state.private ? ' checked' : ''}><span>${esc(t('portal.newTicket.private'))}</span></label><p class="hd-pt-hint" id="hd-nt-private-note">${t('portal.newTicket.privateNote', { company: isolate(form.privateOption.company) })}</p></div>`;
   const about =
     form.about === null
       ? ''
-      : `<p class="hd-pt-quiet">${esc(t('portal.newTicket.about', { reference: form.about.reference }))}</p><input type="hidden" name="about" value="${esc(form.about.reference)}">`;
-  return `<main class="hd-portal-page" id="hd-main" tabindex="-1"><div class="hd-pt-newticket"><a class="hd-pt-back" href="${esc(view.cancelHref)}">${icon('chevronLeft', 14, true)}${esc(t('portal.nav.tickets'))}</a>${heading(t('portal.newTicket.title'))}<form class="hd-pt-card hd-pt-newform" method="post" action="${esc(view.action)}" enctype="multipart/form-data" novalidate><input type="hidden" name="csrf" value="${esc(view.csrf)}"><input type="hidden" name="lang" value="${view.locale}"><input type="hidden" name="key" value="${esc(state.key)}">${about}${departmentControl(view)}${form.fields.map((field) => control(view, field)).join('')}${privateOption}${attachControl(view)}<div class="hd-pt-actions"><a class="hd-button-secondary hd-button-lg" href="${esc(view.cancelHref)}">${esc(t('portal.newTicket.cancel'))}</a><button class="hd-button hd-button-lg" type="submit">${esc(t('portal.newTicket.send'))}</button></div></form><p class="hd-pt-quiet">${esc(t('portal.newTicket.replyTo', { email: view.address }))}</p></div></main>`;
+      : `<p class="hd-pt-quiet">${t('portal.newTicket.about', { reference: isolate(form.about.reference) })}</p><input type="hidden" name="about" value="${esc(form.about.reference)}">`;
+  return `<main class="hd-portal-page" id="hd-main" tabindex="-1"><div class="hd-pt-newticket"><a class="hd-pt-back" href="${esc(view.cancelHref)}">${icon('chevronLeft', 14, true)}${esc(t('portal.nav.tickets'))}</a>${heading(t('portal.newTicket.title'))}<form class="hd-pt-card hd-pt-newform" method="post" action="${esc(view.action)}" enctype="multipart/form-data" novalidate><input type="hidden" name="csrf" value="${esc(view.csrf)}"><input type="hidden" name="lang" value="${view.locale}"><input type="hidden" name="key" value="${esc(state.key)}">${about}${departmentControl(view)}${form.fields.map((field) => control(view, field)).join('')}${privateOption}${attachControl(view)}<div class="hd-pt-actions"><a class="hd-button-secondary hd-button-lg" href="${esc(view.cancelHref)}">${esc(t('portal.newTicket.cancel'))}</a><button class="hd-button hd-button-lg" type="submit">${esc(t('portal.newTicket.send'))}</button></div></form><p class="hd-pt-quiet">${t('portal.newTicket.replyTo', { email: isolate(view.address) })}</p></div></main>`;
 };
 
 /** The page when the portal shows no department: nothing to file into. */

@@ -139,7 +139,7 @@ Plan: [M20-native-clients-and-sdks.md](../in-development/M20-native-clients-and-
 
 ## M21 Customer portal
 
-Plan: [M21-customer-portal.md](../in-development/M21-customer-portal.md).
+Plan: [M21-customer-portal.md](../completed/M21-customer-portal.md).
 
 | Id | Question | Recommendation | Source | Answer |
 |---|---|---|---|---|

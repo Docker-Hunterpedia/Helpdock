@@ -38,7 +38,7 @@ Visual process builder · community forums · phone/VoIP · billing/SaaS meterin
 
 Planned on 2026-10-20 ([Phase 5](#phase-5--1x)): three of the v1 non-goals move into 1.x milestones. Backup tooling is [M15](#m15-self-host-operations) (`helpdock-ctl backup`, `restore`, `verify`); the one-click deploy becomes M15's verified installer, cloud-init recipe and Coolify template, with Docker Compose still the only supported runtime; native mobile SDKs for customers' own apps are [M20](#m20-native-clients-and-sdks). The rest stay non-goals for 1.x, joined by three the plans rule out:
 
-Visual process builder · community forums · phone/VoIP · billing/SaaS metering · SLA credits · Slack/Discord · customer passwords and a restricted knowledge base (the customer portal itself is [M21](#m21-customer-portal), planned on 2026-11-24) · custom permission sets (backlog) · native iOS and Android **agent** apps (they need a push relay the project would have to host; the installable admin of M17 covers phones) · a hosted Helpdock · deploying on Vercel or Cloudflare (no long-running workers, Socket.IO rooms or on-demand TLS).
+Visual process builder · community forums · phone/VoIP · billing/SaaS metering · SLA credits · Slack/Discord · customer passwords and a restricted knowledge base (the customer portal itself is [M21](#m21-customer-portal), shipped in 1.6 to 1.8) · custom permission sets (backlog) · native iOS and Android **agent** apps (they need a push relay the project would have to host; the installable admin of M17 covers phones) · a hosted Helpdock · deploying on Vercel or Cloudflare (no long-running workers, Socket.IO rooms or on-demand TLS).
 
 ---
 
@@ -113,7 +113,7 @@ Update this table in the same PR that changes a milestone's status.
 | 5 1.x | M18 Sign-in options | M0, M4, M9, M11 | 5–7 | in development ([#275](https://github.com/Docker-Hunterpedia/Helpdock/issues/275)–[#287](https://github.com/Docker-Hunterpedia/Helpdock/issues/287)) | 2026-10-20 | |
 | 5 1.x | M19 Customer surfaces polish | M2, M4, M5 (M19-08: M15-11) | 9–10 | planned | | |
 | 5 1.x | M20 Native clients and SDKs | M4, M15-01, M17 | 9–11 | planned | | |
-| 5 1.x | M21 Customer portal | M1, M2, M5, M18-10 | 8 | in progress (M21-01 to M21-04 and M21-06 shipped in 1.7.0; M21-05 and M21-07 to M21-10 to do; tracking [#466](https://github.com/Docker-Hunterpedia/Helpdock/issues/466)) | 2026-11-24 | |
+| 5 1.x | M21 Customer portal | M1, M2, M5, M18-10 | 8 | shipped (all ten deliverables, 1.6.0 to 1.8.0; tracking [#466](https://github.com/Docker-Hunterpedia/Helpdock/issues/466)); the manual screen-reader run is carried | 2026-11-24 | 2026-12-22 |
 | | **Total, phase 5 (M12–M19)** | | **102–110** (about 533 person-days; M20 adds 45–57) | | | |
 
 Effort assumes one full-time maintainer working with AI coding agents, including tests and docs per the Definition of done. Phase 5 figures are the plans' person-day estimates divided by five; milestones from M0 to M11 were built far faster than estimated, but review, the owner's verification and real-provider runs do not shrink the same way, so they stay the planning number. M2 and M3 can overlap, as can M4 and M5, so calendar time is shorter than the sum. Re-estimate at the start of each milestone and record the actual in the milestone doc.
@@ -831,7 +831,7 @@ Exit criteria:
 
 #### M21 Customer portal
 
-Depends on: M1 (tickets, contacts, accounts), M2 (email, web form), M5 (help center), M18-10 (built-in CAPTCHA). About 41 working days. Plan approved by the owner on 2026-11-24. Design: ADRs [0059](../decisions/0059-customer-sessions-by-emailed-link.md), [0060](../decisions/0060-account-wide-ticket-visibility.md). Plan: [M21-customer-portal.md](../in-development/M21-customer-portal.md). Planned on 2026-11-24 after a team comparing Helpdock with Freshdesk asked that an employee of a client company see their coworkers' tickets.
+Depends on: M1 (tickets, contacts, accounts), M2 (email, web form), M5 (help center), M18-10 (built-in CAPTCHA). About 41 working days. Shipped on 2026-12-22. Plan approved by the owner on 2026-11-24. Design: ADRs [0059](../decisions/0059-customer-sessions-by-emailed-link.md), [0060](../decisions/0060-account-wide-ticket-visibility.md). Plan: [M21-customer-portal.md](../completed/M21-customer-portal.md). Planned on 2026-11-24 after a team comparing Helpdock with Freshdesk asked that an employee of a client company see their coworkers' tickets.
 
 A customer signs in to a brand's help center with a link sent to their email, reads their tickets on every channel, answers them and opens new ones; staff choose per customer company whether its members see only their own tickets, all of the company's, or whether named managers do.
 
@@ -850,9 +850,9 @@ A customer signs in to a brand's help center with a link sent to their email, re
 
 Exit criteria:
 
-- [ ] A customer signs in with an emailed link, reads, replies with an attachment, opens a ticket and marks one solved, in `en` and `ar`.
-- [ ] Under each account setting a member sees exactly the tickets the plan says, and a private ticket only its requester's.
-- [ ] Every negative test passes against real row-level security; no portal response contains an internal note; known and unknown addresses get the same answer.
+- [x] A customer signs in with an emailed link, reads, replies with an attachment, opens a ticket and marks one solved, in `en` and `ar`.
+- [x] Under each account setting a member sees exactly the tickets the plan says, and a private ticket only its requester's.
+- [x] Every negative test passes against real row-level security; no portal response contains an internal note; known and unknown addresses get the same answer.
 
 ---
 

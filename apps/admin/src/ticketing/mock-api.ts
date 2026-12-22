@@ -721,7 +721,14 @@ export class MockTicketingApi implements TicketingApi {
       ...(request.name === undefined ? {} : { name: request.name }),
       ...(request.defaultLocale === undefined ? {} : { defaultLocale: request.defaultLocale }),
       ...(request.timezone === undefined ? {} : { timezone: request.timezone }),
-      ...(request.settings === undefined ? {} : { settings: request.settings }),
+      ...(request.settings === undefined
+        ? {}
+        : {
+            settings: {
+              ...request.settings,
+              portal: request.settings.portal ?? this.#brand.settings.portal,
+            },
+          }),
     };
     this.#blockList.offerBlockSender = this.#brand.settings.offerBlockSender;
 

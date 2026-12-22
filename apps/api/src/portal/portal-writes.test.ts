@@ -431,7 +431,7 @@ describe('what the ticket page draws', () => {
     const s = setup();
     const body = (await get(s, '/tickets/HD-4')).body;
     expect(body).toContain(
-      'You are replying on Omar Saleh’s ticket. Omar and our team will see your name.',
+      'You are replying on <bdi>Omar Saleh</bdi>’s ticket. <bdi>Omar</bdi> and our team will see your name.',
     );
     expect(body).not.toContain('Mark as solved');
     const closed = (await get(s, '/tickets/HD-7')).body;
@@ -445,7 +445,9 @@ describe('what the ticket page draws', () => {
     expect(open).toContain('إرسال الرد');
     expect(open).toContain('إرفاق ملفات');
     const coworker = (await get(s, '/tickets/HD-4', { lang: 'ar' })).body;
-    expect(coworker).toContain('أنت ترد على تذكرة Omar Saleh. سيرى Omar وفريقنا اسمك.');
+    expect(coworker).toContain(
+      'أنت ترد على تذكرة <bdi>Omar Saleh</bdi>. سيرى <bdi>Omar</bdi> وفريقنا اسمك.',
+    );
     const solved = (await get(s, '/tickets/HD-2', { lang: 'ar' })).body;
     expect(solved).toContain('هذه التذكرة محلولة');
     expect(solved).toContain('كيف كانت خدمتنا؟');
@@ -470,7 +472,7 @@ describe('the New ticket form', () => {
     expect(body).toContain('What is it about?');
     expect(body).toContain('Orders and delivery');
     expect(body).toContain('How can we help?');
-    expect(body).toContain('We reply to mona@acme.example and here.');
+    expect(body).toContain('We reply to <bdi>mona@acme.example</bdi> and here.');
     expect(body).not.toContain('name="email"');
     expect(body).not.toContain('Only I should see this ticket');
   });
@@ -479,7 +481,7 @@ describe('the New ticket form', () => {
     const s = setup();
     const body = (await get(s, '/tickets/new')).body;
     expect(body).toContain('Only I should see this ticket');
-    expect(body).toContain('People at Acme Trading will not see it.');
+    expect(body).toContain('People at <bdi>Acme Trading</bdi> will not see it.');
   });
 
   it('files the ticket, then redirects to its page', async () => {
@@ -541,7 +543,7 @@ describe('the New ticket form', () => {
   it('carries "New ticket about this" only for the customer’s own closed ticket', async () => {
     const s = setup();
     expect((await get(s, '/tickets/new', { about: 'HD-3' })).body).toContain(
-      'This ticket will be linked to HD-3.',
+      'This ticket will be linked to <bdi>HD-3</bdi>.',
     );
     expect((await get(s, '/tickets/new', { about: 'HD-7' })).body).not.toContain('linked to');
     expect((await get(s, '/tickets/new', { about: 'HD-1' })).body).not.toContain('linked to');

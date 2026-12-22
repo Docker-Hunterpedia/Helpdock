@@ -625,7 +625,7 @@ describe.skipIf(!hasDocker)('the customer portal writes (M21-04)', () => {
       await seedTicket('omarOpen', { contactId: who.omar ?? null });
       const cookies = await cookieFor('mona');
       const page = await get(HOST_A, `/tickets/${refs.omarOpen}`, cookies);
-      expect(page.body).toContain('You are replying on omar’s ticket');
+      expect(page.body).toContain('You are replying on <bdi>omar</bdi>’s ticket');
       expect(page.body).not.toContain('Mark as solved');
 
       const sent = await reply(cookies, 'omarOpen', 'I can add detail');
@@ -1043,7 +1043,7 @@ describe.skipIf(!hasDocker)('the customer portal writes (M21-04)', () => {
       const mona = await cookieFor('mona');
       const page = await newPage(mona);
       expect(page.body).toContain('Only I should see this ticket');
-      expect(page.body).toContain('People at Acme Trading will not see it.');
+      expect(page.body).toContain('People at <bdi>Acme Trading</bdi> will not see it.');
       await create(mona, { subject: 'Mona private', message: 'm', private: 'on' });
       expect((await lastTicket('Mona private'))?.portalPrivate).toBe(true);
 
@@ -1076,7 +1076,7 @@ describe.skipIf(!hasDocker)('the customer portal writes (M21-04)', () => {
       });
       const mona = await cookieFor('mona');
       const page = await newPage(mona, `?about=${refs.followed}`);
-      expect(page.body).toContain(`will be linked to ${refs.followed}`);
+      expect(page.body).toContain(`will be linked to <bdi>${refs.followed}</bdi>`);
 
       await create(mona, {
         subject: 'Follow-up',

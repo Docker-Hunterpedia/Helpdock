@@ -24,7 +24,7 @@ import {
   widgetVisitors,
   withSystem,
 } from '@helpdock/db';
-import type { Principal, ProductMetrics, ReportSummary } from '@helpdock/schemas';
+import type { Principal, ProductMetrics, ReportSummary, TicketChannel } from '@helpdock/schemas';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { count, eq } from 'drizzle-orm';
@@ -136,7 +136,7 @@ describe.skipIf(!hasDocker)('reports', () => {
   interface TicketSeed {
     readonly brandId?: string;
     readonly departmentId: string;
-    readonly channel: 'email' | 'chat' | 'form' | 'api' | 'manual';
+    readonly channel: TicketChannel;
     readonly priority: 'low' | 'medium' | 'high' | 'urgent';
     readonly status: 'Open' | 'Awaiting customer' | 'Closed' | 'Spam';
     readonly createdAt: Date;
@@ -1033,6 +1033,74 @@ describe.skipIf(!hasDocker)('reports', () => {
         followedByTicket: 1,
         rate: 0,
       });
+    });
+  });
+
+  // Last: it files a ticket of its own, which every total above would count.
+  describe('the portal channel (M21-09)', () => {
+    let ticketId: string;
+
+    beforeAll(async () => {
+      ticketId = await seedTicket({
+        departmentId: SUPPORT,
+        channel: 'portal',
+        priority: 'urgent',
+        status: 'Closed',
+        createdAt: at(2, '08:00'),
+        closedAt: at(2, '12:00'),
+        assigneeId: AGENT_ONE,
+      });
+      // The customer's own reply first: it is not an answer to them.
+      await withSystem(db(), BRAND_A, (tx) =>
+        tx.insert(ticketMessages).values({
+          brandId: BRAND_A,
+          ticketId,
+          departmentId: SUPPORT,
+          seq: 2,
+          kind: 'public',
+          authorType: 'contact',
+          bodyHtml: '<p>Any news?</p>',
+          bodyText: 'Any news?',
+          channel: 'portal',
+          createdAt: at(2, '08:10'),
+        }),
+      );
+      await reply(ticketId, AGENT_ONE, at(2, '08:30'));
+      await rate(ticketId, SUPPORT, 4, at(2, '13:00'));
+      await withSystem(db(), BRAND_A, (tx) =>
+        tx
+          .update(csatResponses)
+          .set({ ratedVia: 'portal' })
+          .where(eq(csatResponses.ticketId, ticketId)),
+      );
+      await rollUp(BRAND_A);
+    });
+
+    it('counts it in volume, first response and satisfaction under its own channel filter', async () => {
+      const summary = await report('&channel=portal');
+
+      expect(summary.volume.byChannel).toEqual([{ channel: 'portal', created: 1, resolved: 1 }]);
+      expect(summary.volume.byDayAndChannel).toEqual([
+        { day: DAY[2], channel: 'portal', created: 1 },
+      ]);
+      expect(summary.firstResponse).toMatchObject({ count: 1, medianMs: 1_800_000 });
+      expect(summary.csat).toMatchObject({ responses: 1, average: 4 });
+    });
+
+    it('names the channel in the volume and satisfaction exports', async () => {
+      const lines = async (name: string) =>
+        (
+          await get(
+            `/api/brands/${BRAND_A}/reports/exports/${name}?from=${FROM}&to=${TO}&channel=portal`,
+          )
+        ).body
+          .trimEnd()
+          .split('\r\n')
+          .slice(1);
+      const slice = `${DAY[2]},Support,portal,urgent,${AGENT_ONE},Omar One`;
+
+      expect(await lines('volume')).toEqual([`${slice},1,1,0`]);
+      expect(await lines('csat')).toEqual([`${slice},0,0,0,1,0`]);
     });
   });
 });

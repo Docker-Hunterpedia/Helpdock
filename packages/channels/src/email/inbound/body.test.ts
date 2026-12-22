@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { renderCustomerEmail } from '../customer-layout.js';
 import {
   extractImages,
   processEmailBody,
@@ -61,6 +62,54 @@ describe('splitTextQuote', () => {
 
   it('keeps text that is all quote', () => {
     expect(splitTextQuote('> only quote').quoted).toBeNull();
+  });
+});
+
+describe('a reply that quotes our portal link (M21-07)', () => {
+  // The parser cuts at the mail client's quote markers; it never reads our reply marker.
+  const sent = renderCustomerEmail({
+    locale: 'en',
+    dir: 'ltr',
+    brandName: 'Helpdock',
+    replyMarker: null,
+    bodyHtml: '<p>We received your request.</p>',
+    bodyText: 'We received your request.',
+    signature: null,
+    note: 'This is an automatic reply.',
+    reference: {
+      label: 'Request',
+      token: '[HD-1042]',
+      subject: 'Refund not received',
+      hint: 'Reply to this email to add to your request.',
+      view: {
+        label: 'View this ticket',
+        url: 'https://help.helpdock.io/tickets/HD-1042?lang=en',
+        note: 'You sign in with a link sent to your email.',
+      },
+    },
+    footer: 'You are receiving this because you contacted Helpdock support.',
+  });
+
+  it('is cut where it was in plain text', () => {
+    const quoted = sent.text.replaceAll(/^/gm, '> ');
+    const body = processEmailBody({
+      html: null,
+      text: `Still broken.\n\nOn Tue, 22 Dec 2026, Helpdock wrote:\n${quoted}`,
+    });
+
+    expect(body.text).toBe('Still broken.');
+    expect(body.quotedHtml).toContain('/tickets/HD-1042');
+  });
+
+  it('is cut where it was in HTML', () => {
+    const body = processEmailBody({
+      html: `<div>Still broken.</div><div class="gmail_quote">${sent.html}</div>`,
+      text: null,
+    });
+
+    expect(body.text).toBe('Still broken.');
+    expect(body.html).not.toContain('/tickets/');
+    expect(body.quotedHtml).toContain('/tickets/HD-1042');
   });
 });
 

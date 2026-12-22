@@ -27,10 +27,12 @@ const facts = (locale: 'en' | 'ar'): SendFacts => ({
   author: null,
   replyTarget: null,
   transcript: [],
+  portal: null,
 });
 
 const render = (locale: 'en' | 'ar', closedBy: string | null = locale === 'ar' ? 'لينا' : 'Lina') =>
   renderDelivery({
+    appUrl: 'https://desk.test',
     delivery: deliveryRow({
       kind: 'csat',
       ticketMessageId: null,
@@ -89,6 +91,7 @@ describe('renderDelivery, a satisfaction survey', () => {
   it('refuses to render without its survey', () => {
     expect(() =>
       renderDelivery({
+        appUrl: 'https://desk.test',
         delivery: deliveryRow({ kind: 'csat', csatResponseId: SURVEY }),
         facts: facts('en'),
         thread: { inReplyTo: undefined, references: [] },

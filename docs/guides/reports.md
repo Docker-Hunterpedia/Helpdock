@@ -67,6 +67,13 @@ assignee **as they are now**: a ticket moved to Billing last week reports under
 Billing, and a reassigned ticket's times, SLA outcomes and rating are its new
 assignee's.
 
+The channels are those of a ticket: `email`, `chat`, `telegram`, `form`, `api`,
+`manual`, `whatsapp`, `messenger`, `instagram` and `portal` (opened in the
+[customer portal](customer-portal.md)). A stacked chart draws the five largest
+and folds the rest into "Other". A customer's reply, on the portal as anywhere,
+is not counted as an agent's answer; a rating given on the portal counts like
+one given from the survey email.
+
 | Report | What it is | When it counts |
 |---|---|---|
 | Volume | Tickets created and resolved, by day, channel and priority, and created per day and channel or priority (the stacked columns) | Created on creation; resolved on `closed_at` |

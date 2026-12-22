@@ -7,8 +7,10 @@ name: ZAP baseline
 # active half.
 #
 # It builds the image from the commit, starts the same Compose stack the smoke
-# test uses (`scripts/zap-stack.sh`), finishes the first-run wizard and scans
-# http://127.0.0.1:3000. Any alert the rules file does not lower fails the run.
+# test uses (`scripts/zap-stack.sh`), finishes the first-run wizard, turns the
+# customer portal on, and scans twice: http://127.0.0.1:3000, and the portal's
+# sign-in page, which nothing at that address links to (M21-10). Any alert the
+# rules file does not lower fails the run.
 # `.zap/rules.tsv` is where an accepted finding goes, with its reason;
 # `docs/guides/security-scanning.md` is the procedure.
 on:
@@ -64,6 +66,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Start the stack
+        id: stack
         run: ./scripts/zap-stack.sh up
         env:
           HELPDOCK_VERSION: zap
@@ -81,6 +84,16 @@ jobs:
           fail_action: true
           allow_issue_writing: false
           artifact_name: zap-baseline
+
+      - name: ZAP baseline scan of the customer portal
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: ${{ steps.stack.outputs.portal_url }}
+          rules_file_name: .zap/rules.tsv
+          cmd_options: -a -j
+          fail_action: true
+          allow_issue_writing: false
+          artifact_name: zap-baseline-portal
 
       - name: Stop the stack
         if: always()

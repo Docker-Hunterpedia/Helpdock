@@ -1,10 +1,12 @@
+import AxeBuilder from '@axe-core/playwright';
 import { createI18n } from '@helpdock/i18n';
-import { test as base, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 
 /**
- * What the help center's accessibility specs share (M9-04): the language the
- * project runs in, the catalog the pages read, and the page types a reader
- * can reach on `help-center-server.ts`.
+ * What the accessibility and portal specs over `help-center-server.ts` share
+ * (M9-04, M21-10): the language the project runs in, the catalog the pages
+ * read, the page types a reader can reach, the in-page checks, and the
+ * portal's sign-in.
  */
 
 export const BRAND = '0192c3f0-1a2b-7c3d-8e4f-0000000000b1';
@@ -107,7 +109,7 @@ export async function tabCycle(page: Page): Promise<{ stops: PageStop[]; unreach
             element.tabIndex >= 0 &&
             !element.matches(':disabled, iframe, input[type=hidden]') &&
             element.getClientRects().length > 0 &&
-            getComputedStyle(element).visibility !== 'hidden' &&
+            element.checkVisibility({ visibilityProperty: true }) &&
             !visited.has(all.indexOf(element)),
         )
         .map(
@@ -156,4 +158,137 @@ export function iconProblems(page: Page): Promise<{ count: number; problems: str
     }
     return { count: icons.length, problems };
   });
+}
+
+/** axe against WCAG 2.1 A and AA, one line per violation. */
+export async function violations(page: Page): Promise<string[]> {
+  await page.evaluate(() => document.fonts.ready);
+  const result = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    // The article's video is a third-party player; its frame is not ours to audit.
+    .exclude('iframe')
+    .analyze();
+  return result.violations.map(
+    (violation) =>
+      `${violation.id} (${violation.nodes.length}): ${violation.help} — ${violation.nodes
+        .map((node) => node.target.join(' '))
+        .join(', ')}`,
+  );
+}
+
+/** Browser zoom on a 1280 × 1024 window, as CSS viewports. */
+export const ZOOMS = [
+  ['200 % zoom (640 CSS px)', { width: 640, height: 512 }],
+  ['400 % zoom (320 CSS px)', { width: 320, height: 256 }],
+] as const;
+
+/** Runs in the page: what is wrong with the page at this viewport. */
+export function reflowProblems(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const problems: string[] = [];
+    const scroller = document.scrollingElement ?? document.documentElement;
+    if (scroller.scrollWidth > scroller.clientWidth) {
+      problems.push(
+        `the page scrolls sideways (${scroller.scrollWidth} > ${scroller.clientWidth})`,
+      );
+    }
+    const name = (element: Element): string =>
+      `${element.tagName.toLowerCase()}${element.className ? `.${String(element.className).split(' ')[0]}` : ''} "${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 32)}"`;
+
+    const controls = document.querySelectorAll<HTMLElement>(
+      'a[href], button, input:not([type=hidden]), textarea, select',
+    );
+    for (const control of controls) {
+      // The skip link is clipped to 1 px until it has focus, by design.
+      if (control.matches('.hd-skip') || control.getClientRects().length === 0) {
+        continue;
+      }
+      // Not drawn: `visibility: hidden`, or inside a closed `<details>`, which keeps its boxes.
+      if (!control.checkVisibility({ visibilityProperty: true })) {
+        continue;
+      }
+      control.scrollIntoView({ block: 'center', inline: 'nearest' });
+      // A link that wraps has one box per line; its first line is the one to reach.
+      const boxes = [...control.getClientRects()].filter((box) => box.width > 0 && box.height > 0);
+      const first = boxes[0];
+      if (first === undefined) {
+        continue;
+      }
+      if (boxes.some((box) => box.left < -0.5 || box.right > scroller.clientWidth + 0.5)) {
+        problems.push(`${name(control)} leaves the viewport sideways`);
+        continue;
+      }
+      const hit = document.elementFromPoint(
+        first.left + first.width / 2,
+        first.top + first.height / 2,
+      );
+      // The signed-in menu, once opened, lies over the page until it is closed again.
+      const menu = hit?.closest('.hd-menu-panel');
+      if (menu && !menu.contains(control)) {
+        continue;
+      }
+      if (
+        !hit ||
+        !(control === hit || control.contains(hit) || hit.closest('label')?.contains(control))
+      ) {
+        problems.push(
+          `${name(control)} is clipped or covered (its centre is on ${hit ? name(hit) : 'nothing'})`,
+        );
+      }
+    }
+
+    const texts = document.querySelectorAll<HTMLElement>(
+      'h1, h2, h3, button, a, label, legend, [role=status], [role=note], .hd-badge, .hd-chip, .hd-caption, .hd-label-internal',
+    );
+    for (const element of texts) {
+      if (element.matches('.hd-skip') || element.closest('pre, table')) {
+        continue;
+      }
+      if (element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1) {
+        problems.push(
+          `${name(element)} cuts its text off sideways (${element.scrollWidth} > ${element.clientWidth})`,
+        );
+      }
+      if (
+        element.tagName === 'BUTTON' &&
+        element.clientHeight > 0 &&
+        element.scrollHeight > element.clientHeight + 1
+      ) {
+        problems.push(`${name(element)} cuts its text off at the bottom`);
+      }
+    }
+    return problems;
+  });
+}
+
+/** The link the portal server emailed to an address, as a path the browser can open. */
+export async function emailedLink(page: Page, email: string): Promise<string> {
+  const response = await page.request.get(`/__e2e/link?email=${encodeURIComponent(email)}`);
+  const { url } = (await response.json()) as { url: string | null };
+  expect(url, `a link for ${email}`).not.toBeNull();
+  const link = new URL(url ?? '');
+  return `${link.pathname}${link.search}`;
+}
+
+/** Fills the portal's sign-in form and sends it. */
+export async function requestLink(page: Page, locale: 'en' | 'ar', email: string): Promise<void> {
+  const t = strings(locale);
+  await page.goto(path(`/sign-in?lang=${locale}`));
+  await page.getByLabel(t('portal.signIn.email')).fill(email);
+  await page.getByRole('button', { name: t('portal.signIn.submit') }).click();
+}
+
+/**
+ * Asks for a link, follows it and presses Continue: the real flow, ending on
+ * the list. Answers the link it used, which is spent from then on.
+ */
+export async function signIn(page: Page, locale: 'en' | 'ar', email: string): Promise<string> {
+  const t = strings(locale);
+  await requestLink(page, locale, email);
+  await expect(page.getByRole('heading', { level: 1, name: t('portal.sent.title') })).toBeVisible();
+  const link = await emailedLink(page, email);
+  await page.goto(link);
+  await page.getByRole('button', { name: t('portal.confirm.submit') }).click();
+  await expect(page).toHaveURL(new RegExp(`/tickets\\?lang=${locale}$`));
+  return link;
 }

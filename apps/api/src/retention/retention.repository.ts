@@ -3,6 +3,8 @@ import {
   apiIdempotencyKeys,
   attachments,
   auditLog,
+  customerSessions,
+  customerSignInTokens,
   type DbTransaction,
   hcSearchLog,
   metaDeliveries,
@@ -211,6 +213,48 @@ export class RetentionRepository {
         ),
       )
       .returning({ id: notifications.id });
+    return deleted.length;
+  }
+
+  /** M21-08's sessions past their expiry. Only the system principal may delete them. */
+  async purgeCustomerSessionsBatch(
+    tx: DbTransaction,
+    brandId: string,
+    cutoff: Date,
+    limit: number,
+  ): Promise<number> {
+    const batch = tx
+      .select({ id: customerSessions.id })
+      .from(customerSessions)
+      .where(and(eq(customerSessions.brandId, brandId), lt(customerSessions.expiresAt, cutoff)))
+      .limit(limit);
+    const deleted = await tx
+      .delete(customerSessions)
+      .where(inArray(customerSessions.id, batch))
+      .returning({ id: customerSessions.id });
+
+    return deleted.length;
+  }
+
+  /** M21-08's sign-in links, spent or not: each row keeps an address in clear. */
+  async purgeSignInLinksBatch(
+    tx: DbTransaction,
+    brandId: string,
+    cutoff: Date,
+    limit: number,
+  ): Promise<number> {
+    const batch = tx
+      .select({ id: customerSignInTokens.id })
+      .from(customerSignInTokens)
+      .where(
+        and(eq(customerSignInTokens.brandId, brandId), lt(customerSignInTokens.expiresAt, cutoff)),
+      )
+      .limit(limit);
+    const deleted = await tx
+      .delete(customerSignInTokens)
+      .where(inArray(customerSignInTokens.id, batch))
+      .returning({ id: customerSignInTokens.id });
+
     return deleted.length;
   }
 

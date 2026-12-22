@@ -223,6 +223,7 @@ A Viewer sees the button disabled, and an erased contact offers neither entry.
 - Every identifier's value is replaced by `erased:<kind>:<digest>`, where the
   digest is derived from the **contact id**, not from the value. Nobody holding
   the digest can confirm a guessed address by hashing one of their own.
+- Their portal sessions are deleted, with every sign-in link for them, for contacts merged into them, or for an address they hold.
 - Any open duplicate suggestion naming them is dismissed. An erased contact is
   not a merge candidate, and a suggestion left open would keep offering somebody
   else's screen a link to a person who has been erased.
@@ -314,6 +315,8 @@ have none, so it is an API call until they do.
 The [customer portal guide](customer-portal.md#who-sees-what-and-how-to-change-it) says what these control.
 
 - An **account** page has a **Customer portal** section: whether members see only their own tickets, managers see the company's, or everyone does, plus the **Company manager** mark per member.
+- The **Company manager** mark is reset to member whenever a contact's account changes or is removed, by any route (M21-08). A merge and its undo change no contact's account, so no mark.
+- A merge signs the merged contact out of the portal; erasing or removing a verified email address signs out the sessions that stood on it ([what ends a session](customer-portal.md#sessions)).
 - A **contact** page has a **Customer portal** card: sign-in state, what the person sees and why, their sessions and **Sign out everywhere**. It is hidden for an erased contact.
 
 ## Permissions

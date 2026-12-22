@@ -651,7 +651,13 @@ describe('a customer solving their own ticket in the portal (M21-04)', () => {
       actorId: 'contact-1',
       via: 'portal',
     });
-    expect(rows(recorder, 'outbox').map((row) => row.event)).toEqual(['ticket.closed']);
+    // The status webhook (M21-09) goes out beside the close, as for a status change by staff.
+    const events = rows(recorder, 'outbox');
+    expect(events.map((row) => row.event)).toEqual(['ticket.closed', 'ticket.status_changed']);
+    expect(events[1]?.payload).toMatchObject({
+      previousStatusId: OPEN.id,
+      statusId: CLOSED.id,
+    });
     // The resolution clock stops and the survey is asked for, as for any close.
     expect(hooks.onResolved).toHaveBeenCalledTimes(1);
     expect(hooks.onClosedForCsat).toHaveBeenCalledTimes(1);

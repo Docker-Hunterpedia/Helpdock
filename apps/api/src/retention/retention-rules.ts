@@ -78,6 +78,9 @@ export interface RetentionCutoffs {
   readonly outbox: Date;
   /** M14-03. Bulk operations and their items, with the Undo they allow long gone. */
   readonly bulkOperations: Date;
+  /** M21-08. A portal session is gone at its expiry, a sign-in link a day after its own. */
+  readonly portalSessions: Date;
+  readonly signInLinks: Date;
 }
 
 /** The bell shows thirty days, and notifications are not a per-brand setting. */
@@ -90,6 +93,9 @@ export const NOTIFICATION_RETENTION_DAYS = 30;
  * notifications' window, so the form needs no new row.
  */
 export const DELIVERY_LOG_RETENTION_DAYS = 30;
+
+/** An expired or spent link is kept one more day, so its page can still say what happened. */
+const SIGN_IN_LINK_GRACE_HOURS = 24;
 
 export const retentionCutoffs = (settings: RetentionSettings, now: Date): RetentionCutoffs => ({
   closedTickets:
@@ -108,6 +114,8 @@ export const retentionCutoffs = (settings: RetentionSettings, now: Date): Retent
   outbox: retentionCutoff(RETENTION_DAYS, now),
   // Fixed by DOMAIN-RULES §11, like the outbox's.
   bulkOperations: retentionCutoff(RETENTION_DAYS, now),
+  portalSessions: now,
+  signInLinks: new Date(now.getTime() - SIGN_IN_LINK_GRACE_HOURS * 3_600_000),
 });
 
 /**

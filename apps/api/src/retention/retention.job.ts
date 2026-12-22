@@ -132,6 +132,21 @@ export const runBrandRetention = async ({
       ),
     batchSize,
   );
+  // M21-08. Not a category of the form: hashes and ids of what already stopped working.
+  await drainInBatches(
+    () =>
+      inBrand((tx) =>
+        repository.purgeCustomerSessionsBatch(tx, brandId, cutoffs.portalSessions, batchSize),
+      ),
+    batchSize,
+  );
+  await drainInBatches(
+    () =>
+      inBrand((tx) =>
+        repository.purgeSignInLinksBatch(tx, brandId, cutoffs.signInLinks, batchSize),
+      ),
+    batchSize,
+  );
   counts.webhookDeliveries = await drainInBatches(
     () =>
       inBrand((tx) =>

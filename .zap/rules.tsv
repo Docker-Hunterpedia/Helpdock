@@ -30,3 +30,10 @@
 # ZAP's direct HTTP requests are not browser navigations, so no Sec-Fetch-*
 # request headers exist for the passive rule to observe.
 90005	INFO	(Sec-Fetch request headers: scanner is not a browser)
+# The portal's sign-in page echoes two query values into attributes: `lang` is
+# one of en or ar, and `next` passes the portal's allow-list of its own paths
+# (safePortalNext) and is escaped. Nothing free-form reaches markup.
+10031	INFO	(User Controllable HTML Element Attribute: allow-listed lang and next only)
+# ZAP naming the portal's pre-session cookie, which signs the sign-in form's
+# CSRF token. It is HttpOnly and SameSite, and it opens no session.
+10112	INFO	(Session Management Response Identified: informational, the CSRF nonce cookie)

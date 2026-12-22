@@ -2,7 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { createI18n } from '@helpdock/i18n';
 import { type BrowserContext, test as base, expect, type Page } from '@playwright/test';
 import { HELP_CENTER_PORTAL_URL } from './fixtures.ts';
-import { writerFor, writerTickets } from './portal-fixtures.ts';
+import { signIn } from './help-center-pages.ts';
+import { leadFor, writerFor, writerTickets } from './portal-fixtures.ts';
 
 /**
  * The customer's writes in the portal (M21-04; artboard `HelpCenter/Portal-Ticket`)
@@ -46,17 +47,7 @@ let session: Awaited<ReturnType<BrowserContext['cookies']>> = [];
 test.beforeAll(async ({ browser, pageLocale }) => {
   const context = await browser.newContext({ baseURL: HELP_CENTER_PORTAL_URL });
   const page = await context.newPage();
-  const t = strings(pageLocale);
-  const email = writerFor(pageLocale);
-  await page.goto(`${BASE}/sign-in?lang=${pageLocale}`);
-  await page.getByLabel(t('portal.signIn.email')).fill(email);
-  await page.getByRole('button', { name: t('portal.signIn.submit') }).click();
-  await expect(page.getByRole('heading', { level: 1, name: t('portal.sent.title') })).toBeVisible();
-  const response = await page.request.get(`/__e2e/link?email=${encodeURIComponent(email)}`);
-  const link = new URL(((await response.json()) as { url: string }).url);
-  await page.goto(`${link.pathname}${link.search}`);
-  await page.getByRole('button', { name: t('portal.confirm.submit') }).click();
-  await expect(page).toHaveURL(/\/tickets/);
+  await signIn(page, pageLocale, writerFor(pageLocale));
   session = await context.cookies();
   await context.close();
 });
@@ -191,5 +182,29 @@ test('lets a coworker reply, without Mark as solved', async ({ page, pageLocale 
   await page.getByRole('button', { name: t('portal.ticket.reply.send') }).click();
   await expect(page.getByRole('article').last()).toContainText(
     'I can take the delivery on Tuesday.',
+  );
+});
+
+test('lets a manager reply on a coworker’s ticket under "managers"', async ({
+  page,
+  context,
+  pageLocale,
+}) => {
+  const t = strings(pageLocale);
+  await context.clearCookies();
+  await signIn(page, pageLocale, leadFor(pageLocale));
+  await open(page, pageLocale, writerTickets(pageLocale).team.reference);
+  await expect(page.getByRole('main')).toContainText(
+    t('portal.ticket.reply.coworkerNote', { name: 'Omar Saleh', first: 'Omar' }),
+  );
+  await expect(page.getByRole('button', { name: t('portal.ticket.solve.button') })).toHaveCount(0);
+  expect(await violations(page)).toEqual([]);
+
+  await page
+    .getByRole('textbox', { name: t('portal.ticket.reply.label') })
+    .fill('Book the visit for Sunday morning.');
+  await page.getByRole('button', { name: t('portal.ticket.reply.send') }).click();
+  await expect(page.getByRole('article').last()).toContainText(
+    'Book the visit for Sunday morning.',
   );
 });

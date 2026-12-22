@@ -51,6 +51,7 @@ export interface EmailSendDependencies {
   readonly installSmtp: InstallSmtp;
   readonly transports: SmtpTransportFactory;
   readonly surveys: SurveyEmailSource;
+  readonly appUrl: string;
   readonly now?: () => Date;
 }
 
@@ -72,6 +73,7 @@ export const createEmailSendHandler =
     installSmtp,
     transports,
     surveys,
+    appUrl,
     now = () => new Date(),
   }: EmailSendDependencies): JobHandler<EmailSendPayload> =>
   async ({ payload, brandId, tx, log }) => {
@@ -112,6 +114,7 @@ export const createEmailSendHandler =
     const message = renderDelivery({
       delivery,
       facts,
+      appUrl,
       thread: await repository.threadIds(tx, delivery, facts.replyTarget),
       templates: (kind) => templatesFor(settings, kind),
       survey,

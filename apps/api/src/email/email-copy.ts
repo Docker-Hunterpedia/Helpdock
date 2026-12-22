@@ -68,6 +68,9 @@ export interface CustomerCopy {
   readonly replyHint: string;
   readonly autoReplyHint: string;
   readonly autoReplyNote: string;
+  /** M21-07: the portal link under the reply hint, and how one signs in. */
+  readonly viewTicket: string;
+  readonly viewTicketNote: string;
   readonly footer: string;
   readonly replySubject: (reference: string, subject: string) => string;
   /** "Lina Haddad via Helpdock Billing", the display name of an agent's reply. */
@@ -88,6 +91,8 @@ export const customerCopy = (locale: Locale, brandName: string): CustomerCopy =>
     replyHint: t('customer.replyHint'),
     autoReplyHint: t('customer.autoReplyHint'),
     autoReplyNote: t('customer.autoReplyNote'),
+    viewTicket: t('customer.viewTicket'),
+    viewTicketNote: t('customer.viewTicketNote'),
     footer: t('customer.footer', { brandName }),
     replySubject: (reference, subject) => t('customer.replySubject', { reference, subject }),
     fromVia: (agent, sender) => t('customer.fromVia', { agent, sender }),

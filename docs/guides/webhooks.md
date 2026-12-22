@@ -56,6 +56,16 @@ The secret is stored encrypted under `APP_MASTER_KEY`. Every change is in the au
 
 `ticket`, `ticket.replied.message` and `contact` have the shapes the API answers with (`/api/docs`). The smaller `message.created.message` shape is listed above; it has no attachment metadata, email headers or AI provenance. All event payloads are available in the OpenAPI document's `webhooks` section.
 
+What a customer does in the [customer portal](customer-portal.md) sends the same
+events in the same shapes as an emailed message: `channel` is `portal` on the
+ticket and on the message, and a message's `authorType` is `contact` with the
+contact's id as `authorId`. A new portal ticket sends `ticket.created` and
+`message.created`, a reply `message.created` and `ticket.replied` (and
+`ticket.status_changed` when it moves the ticket, for example by reopening it), **Mark as
+solved** `ticket.closed` and `ticket.status_changed`, and a rating
+`csat.received`. No payload carries the customer's session or sign-in link, the
+private mark, or the account's portal settings.
+
 The eight events introduced in **1.1 (M14-28)** carry `departmentId` beside `brandId` in the envelope. Ticket and message events carry the department at the change; contacts and accounts are brand-scoped and carry `null`. Transition, assignment and merge references come from the change's transaction; resource views are read when the outbox subscriber creates the delivery. Each change and its outbox event commit or roll back together. Historical imports and copied split messages do not emit `message.created`; system thread announcements do not either. No configuration-object events are published.
 
 The event picker groups Tickets, Messages, Contacts and accounts, and Other events (CSAT and articles). New 1.1 events have a neutral “new” tag. **Include internal notes in message.created** is an explicit per-endpoint opt-in, off by default. Set `includeInternalNotes: true` on create or update to include note bodies; `false` revokes it. A note still arrives with `public: false` and `authorType`, but **both `bodyHtml` and `bodyText` are absent** when off. Public replies have `public: true` and retain both bodies. `ticket.replied` continues to exclude internal notes. Enabling this flag does not restore bodies already omitted from frozen deliveries.

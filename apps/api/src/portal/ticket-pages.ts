@@ -71,20 +71,26 @@ const listHref = (
 
 const countText = (count: number): string => (count >= 100 ? '99+' : String(count));
 
+/**
+ * A value somebody typed, inside one of our sentences: isolated, so a name, a
+ * company or a search in the other script keeps its own order (WCAG 1.3.2).
+ */
+export const isolate = (value: string): string => `<bdi>${esc(value)}</bdi>`;
+
+/** `label` is markup: a word of ours, or an isolated name. */
 const switchLink = (href: string, current: boolean, label: string, count?: number): string =>
-  `<a class="hd-pt-seg" href="${esc(href)}"${current ? ' aria-current="true"' : ''}>${esc(label)}${count === undefined ? '' : `<span class="hd-pt-count">${esc(countText(count))}</span>`}</a>`;
+  `<a class="hd-pt-seg" href="${esc(href)}"${current ? ' aria-current="true"' : ''}>${label}${count === undefined ? '' : `<span class="hd-pt-count">${esc(countText(count))}</span>`}</a>`;
 
 const openedByText = (t: Translate, openedBy: PortalOpenedBy): string =>
   openedBy.kind === 'you'
-    ? t('portal.list.openedByYou')
+    ? esc(t('portal.list.openedByYou'))
     : openedBy.kind === 'person'
-      ? t('portal.list.openedBy', { name: openedBy.name })
-      : t('portal.list.openedByUnknown');
+      ? t('portal.list.openedBy', { name: isolate(openedBy.name) })
+      : esc(t('portal.list.openedByUnknown'));
 
 const row = (view: ListView, entry: PortalTicketRow): string => {
   const { t } = view;
-  const opened =
-    entry.openedBy === null ? '' : `<span>${esc(openedByText(t, entry.openedBy))}</span>`;
+  const opened = entry.openedBy === null ? '' : `<span>${openedByText(t, entry.openedBy)}</span>`;
   const only = entry.onlyYou
     ? `<span class="hd-pt-only">${icon('lock', 12)}${esc(t('portal.list.onlyYou'))}</span>`
     : '';
@@ -102,11 +108,14 @@ const empty = (view: ListView): string => {
   const newTicket = `<a class="hd-button hd-button-lg" href="${esc(view.newTicketHref)}">${icon('plus', 16)}${esc(view.t('portal.list.newTicket'))}</a>`;
   const [title, body] =
     view.q !== ''
-      ? [t('portal.list.emptySearchTitle', { q: view.q }), t('portal.list.emptySearchBody')]
+      ? [
+          t('portal.list.emptySearchTitle', { q: isolate(view.q) }),
+          t('portal.list.emptySearchBody'),
+        ]
       : view.state === 'solved'
-        ? [t('portal.list.emptySolvedTitle'), t('portal.list.emptySolvedBody')]
-        : [t('portal.list.emptyOpenTitle'), t('portal.list.emptyOpenBody')];
-  return `<section class="hd-pt-empty"><span class="hd-tile" aria-hidden="true">${icon('ticket', 20)}</span><h2 class="hd-pt-empty-title">${esc(title)}</h2><p class="hd-pt-empty-body">${esc(body)}</p>${view.q === '' && view.state === 'open' ? newTicket : ''}</section>`;
+        ? [esc(t('portal.list.emptySolvedTitle')), t('portal.list.emptySolvedBody')]
+        : [esc(t('portal.list.emptyOpenTitle')), t('portal.list.emptyOpenBody')];
+  return `<section class="hd-pt-empty"><span class="hd-tile" aria-hidden="true">${icon('ticket', 20)}</span><h2 class="hd-pt-empty-title">${title}</h2><p class="hd-pt-empty-body">${esc(body)}</p>${view.q === '' && view.state === 'open' ? newTicket : ''}</section>`;
 };
 
 export const ticketListMain = (view: ListView): string => {
@@ -114,8 +123,8 @@ export const ticketListMain = (view: ListView): string => {
   const scopes =
     view.company === null
       ? ''
-      : `<div class="hd-pt-switch" role="group" aria-label="${esc(t('portal.list.scopeLabel'))}">${switchLink(listHref(view, { scope: 'mine', state: view.state, q: view.q }), view.scope === 'mine', t('portal.list.mine'), list.counts.mine)}${switchLink(listHref(view, { scope: 'company', state: view.state, q: view.q }), view.scope === 'company', view.company, list.counts.company ?? 0)}</div>`;
-  const states = `<div class="hd-pt-switch" role="group" aria-label="${esc(t('portal.list.stateLabel'))}">${switchLink(listHref(view, { scope: view.scope, state: 'open', q: view.q }), view.state === 'open', t('portal.list.open'))}${switchLink(listHref(view, { scope: view.scope, state: 'solved', q: view.q }), view.state === 'solved', t('portal.list.solved'))}</div>`;
+      : `<div class="hd-pt-switch" role="group" aria-label="${esc(t('portal.list.scopeLabel'))}">${switchLink(listHref(view, { scope: 'mine', state: view.state, q: view.q }), view.scope === 'mine', esc(t('portal.list.mine')), list.counts.mine)}${switchLink(listHref(view, { scope: 'company', state: view.state, q: view.q }), view.scope === 'company', isolate(view.company), list.counts.company ?? 0)}</div>`;
+  const states = `<div class="hd-pt-switch" role="group" aria-label="${esc(t('portal.list.stateLabel'))}">${switchLink(listHref(view, { scope: view.scope, state: 'open', q: view.q }), view.state === 'open', esc(t('portal.list.open')))}${switchLink(listHref(view, { scope: view.scope, state: 'solved', q: view.q }), view.state === 'solved', esc(t('portal.list.solved')))}</div>`;
   const hidden = [
     `<input type="hidden" name="lang" value="${view.locale}">`,
     view.scope === 'company' ? '<input type="hidden" name="scope" value="company">' : '',
@@ -125,7 +134,7 @@ export const ticketListMain = (view: ListView): string => {
   const notice =
     view.notice === null || view.company === null
       ? ''
-      : `<div class="hd-pt-notice" role="status">${icon('info', 16)}<span>${esc(t(view.notice === 'all' ? 'portal.list.noticeAll' : 'portal.list.noticeManager', { company: view.company }))}</span></div>`;
+      : `<div class="hd-pt-notice" role="status">${icon('info', 16)}<span>${t(view.notice === 'all' ? 'portal.list.noticeAll' : 'portal.list.noticeManager', { company: isolate(view.company) })}</span></div>`;
   const more =
     list.nextCursor === null
       ? ''
@@ -176,25 +185,32 @@ export interface TicketView {
   readonly draft: ReplyDraft;
 }
 
+/** Who wrote a message: the words for the article's label, and the markup for the line above it. */
 const authorLine = (
   view: TicketView,
   author: PortalAuthor,
-): { name: string; tag: string | null } => {
+): { name: string; shown: string; tag: string | null } => {
   const { t } = view;
+  const one = (name: string, tag: string | null) => ({ name, shown: isolate(name), tag });
   switch (author.kind) {
     case 'you':
-      return { name: t('portal.ticket.you'), tag: null };
+      return one(t('portal.ticket.you'), null);
     case 'coworker':
-      return { name: author.name, tag: t('portal.ticket.coworker') };
+      return one(author.name, t('portal.ticket.coworker'));
     case 'other':
-      return { name: author.name ?? t('portal.ticket.someone'), tag: null };
-    case 'staff':
+      return one(author.name ?? t('portal.ticket.someone'), null);
+    case 'staff': {
+      // Each name is isolated on its own: one isolate around the sentence would take the
+      // agent's direction and order our words by it.
+      const from = (name: string, brand: string) => t('portal.ticket.from', { name, brand });
       return {
-        name: t('portal.ticket.from', { name: author.name, brand: view.brandName }),
+        name: from(author.name, view.brandName),
+        shown: from(isolate(author.name), isolate(view.brandName)),
         tag: t('portal.ticket.support'),
       };
+    }
     case 'brand':
-      return { name: view.brandName, tag: t('portal.ticket.support') };
+      return one(view.brandName, t('portal.ticket.support'));
   }
 };
 
@@ -214,7 +230,7 @@ const message = (view: TicketView, entry: PortalMessage): string => {
               `<li><a class="hd-pt-file" href="${esc(view.attachmentPath(view.ticket.reference, file.id))}">${FILE_ICON}<bdi dir="ltr">${esc(file.name)}</bdi></a></li>`,
           )
           .join('')}</ul>`;
-  return `<article class="hd-pt-msg" id="m-${esc(entry.id)}" tabindex="-1" aria-label="${esc(t('portal.ticket.articleLabel', { sender: who.name, time }))}"><div class="hd-pt-who"><strong><bdi>${esc(who.name)}</bdi></strong>${who.tag === null ? '' : `<span class="hd-pt-tag">${esc(who.tag)}</span>`}<time datetime="${esc(entry.at)}">${esc(time)}</time></div><div class="hd-pt-bubble${team ? ' hd-pt-bubble-team' : ''}" dir="auto">${plainTextToHtml(entry.text)}${entry.truncated ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.truncated'))}</p>` : ''}${files}${entry.moreFiles > 0 ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.moreFiles', { count: entry.moreFiles }))}</p>` : ''}</div></article>`;
+  return `<article class="hd-pt-msg" id="m-${esc(entry.id)}" tabindex="-1" aria-label="${esc(t('portal.ticket.articleLabel', { sender: who.name, time }))}"><div class="hd-pt-who"><strong>${who.shown}</strong>${who.tag === null ? '' : `<span class="hd-pt-tag">${esc(who.tag)}</span>`}<time datetime="${esc(entry.at)}">${esc(time)}</time></div><div class="hd-pt-bubble${team ? ' hd-pt-bubble-team' : ''}" dir="auto">${plainTextToHtml(entry.text)}${entry.truncated ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.truncated'))}</p>` : ''}${files}${entry.moreFiles > 0 ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.moreFiles', { count: entry.moreFiles }))}</p>` : ''}</div></article>`;
 };
 
 const hiddenFields = (view: TicketView): string =>
@@ -263,7 +279,7 @@ const replyForm = (view: TicketView): string => {
   const note =
     coworker === null
       ? ''
-      : `<p class="hd-pt-quiet">${esc(t('portal.ticket.reply.coworkerNote', { name: coworker, first: firstWord(coworker) }))}</p>`;
+      : `<p class="hd-pt-quiet">${t('portal.ticket.reply.coworkerNote', { name: isolate(coworker), first: isolate(firstWord(coworker)) })}</p>`;
   const textError = draft.error !== null && draft.error.kind !== 'file' ? draft.error : null;
   const fileError = draft.error?.kind === 'file' ? draft.error : null;
   const errorLine = (id: string, text: string): string =>
@@ -316,10 +332,10 @@ export const ticketMain = (view: TicketView): string => {
   const channel = t(`portal.channel.${ticket.channel}`);
   const opened =
     ticket.openedBy.kind === 'you'
-      ? t('portal.ticket.openedByYou', { date, channel })
+      ? esc(t('portal.ticket.openedByYou', { date, channel }))
       : ticket.openedBy.kind === 'person'
-        ? t('portal.ticket.openedBy', { name: ticket.openedBy.name, date, channel })
-        : t('portal.ticket.openedByUnknown', { date, channel });
+        ? t('portal.ticket.openedBy', { name: isolate(ticket.openedBy.name), date, channel })
+        : esc(t('portal.ticket.openedByUnknown', { date, channel }));
   const thread =
     ticket.messages.length === 0
       ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.noMessages'))}</p>`
@@ -327,7 +343,7 @@ export const ticketMain = (view: TicketView): string => {
   const solve = ticket.actions.solve
     ? `<form class="hd-pt-solve" method="post" action="${esc(view.actions.solve)}">${hiddenFields(view)}<button class="hd-button-secondary hd-button-lg" type="submit">${icon('check', 16)}${esc(t('portal.ticket.solve.button'))}</button></form>`
     : '';
-  return `<main class="hd-portal-page" id="hd-main" tabindex="-1"><div class="hd-pt-ticket"><a class="hd-pt-back" href="${esc(view.listHref)}">${icon('chevronLeft', 14, true)}${esc(t('portal.ticket.back'))}</a><header class="hd-pt-title"><div class="hd-pt-title-row"><h1 class="hd-display hd-portal-h1 hd-pt-h1" id="hd-h1" tabindex="-1" dir="auto">${esc(ticket.subject)}</h1>${solve}</div><div class="hd-pt-meta"><span class="hd-pt-ref" dir="ltr">${esc(ticket.reference)}</span>${pill(t, ticket.status)}<span>${esc(opened)}</span></div></header><section class="hd-pt-thread" aria-label="${esc(t('portal.ticket.thread'))}">${thread}</section>${footerCard(view)}</div></main>`;
+  return `<main class="hd-portal-page" id="hd-main" tabindex="-1"><div class="hd-pt-ticket"><a class="hd-pt-back" href="${esc(view.listHref)}">${icon('chevronLeft', 14, true)}${esc(t('portal.ticket.back'))}</a><header class="hd-pt-title"><div class="hd-pt-title-row"><h1 class="hd-display hd-portal-h1 hd-pt-h1" id="hd-h1" tabindex="-1" dir="auto">${esc(ticket.subject)}</h1>${solve}</div><div class="hd-pt-meta"><span class="hd-pt-ref" dir="ltr">${esc(ticket.reference)}</span>${pill(t, ticket.status)}<span>${opened}</span></div></header><section class="hd-pt-thread" aria-label="${esc(t('portal.ticket.thread'))}">${thread}</section>${footerCard(view)}</div></main>`;
 };
 
 /** The two pages' rules, after the sign-in pages'; every value a token or a DESIGN scale step. */
@@ -340,10 +356,12 @@ export const TICKET_CSS = `
 .hd-pt-seg { min-block-size: 44px; padding-inline: 14px; border-radius: var(--hd-radius-md); display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--hd-text-primary); }
 .hd-pt-seg:hover { text-decoration: none; background: var(--hd-bg-surface); }
 .hd-pt-seg[aria-current="true"] { background: var(--hd-bg-surface); box-shadow: 0 0 0 1px var(--hd-border-strong); }
+/* Forced colours drop the fill and the shadow that mark the current filter; a border stays. */
+@media (forced-colors: active) { .hd-pt-seg[aria-current="true"] { border: 2px solid var(--hd-border-strong); } }
 .hd-pt-count { font-family: var(--hd-font-mono); font-size: 12px; color: var(--hd-text-secondary); }
 .hd-pt-search { margin-inline-start: auto; margin-block: 0; }
 .hd-pt-field { inline-size: 280px; max-inline-size: 100%; block-size: 44px; box-sizing: border-box; padding-inline: 12px; display: flex; align-items: center; gap: 8px; border-radius: var(--hd-radius-md); border: 1px solid var(--hd-border-strong); background: var(--hd-bg-surface); color: var(--hd-text-secondary); }
-.hd-pt-field:focus-within { border-color: var(--hd-border-focus); }
+.hd-pt-field:focus-within { border-color: var(--hd-border-focus); outline: var(--hd-focus-width) var(--hd-focus-style) var(--hd-border-focus); outline-offset: var(--hd-focus-offset); }
 .hd-pt-field input { border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; flex-grow: 1; min-inline-size: 0; color: var(--hd-text-primary); }
 .hd-pt-notice { display: flex; gap: 10px; padding: 12px; border-radius: var(--hd-radius-md); background: var(--hd-bg-muted); color: var(--hd-text-primary); font-size: 14px; line-height: 20px; }
 .hd-pt-notice svg { flex-shrink: 0; margin-block-start: 2px; }
@@ -352,7 +370,7 @@ export const TICKET_CSS = `
 .hd-pt-row { display: flex; align-items: center; gap: 16px; min-block-size: 68px; padding: 10px 20px; color: var(--hd-text-primary); }
 .hd-pt-row:hover { background: var(--hd-bg-canvas); text-decoration: none; }
 .hd-pt-main { flex-grow: 1; min-inline-size: 0; display: flex; flex-direction: column; gap: 2px; }
-.hd-pt-subject { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start; }
+.hd-pt-subject { align-self: flex-start; max-inline-size: 100%; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hd-pt-sub { font-size: 14px; line-height: 20px; color: var(--hd-text-secondary); display: flex; gap: 12px; flex-wrap: wrap; }
 .hd-pt-ref { font-family: var(--hd-font-mono); }
 .hd-pt-only { display: inline-flex; align-items: center; gap: 4px; }

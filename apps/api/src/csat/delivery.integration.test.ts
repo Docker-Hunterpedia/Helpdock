@@ -259,6 +259,7 @@ describe.skipIf(!hasDocker)('CSAT delivery on close (M8-06)', () => {
         installSmtp: NO_INSTALL_SMTP,
         transports: smtpTransportFactory,
         surveys: new CsatEmailSource(csatRepository, csatTokens(), APP_URL),
+        appUrl: APP_URL,
       }),
     });
     const telegramRepository = new TelegramRepository();

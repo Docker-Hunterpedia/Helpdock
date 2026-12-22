@@ -22,6 +22,19 @@ export interface CustomerEmailReference {
   readonly subject: string;
   /** "Reply to this email to add to your request." */
   readonly hint: string;
+  /**
+   * M21-07 (`Email/Customer-ViewTicket`): the ticket's page in the customer
+   * portal, under the hint. Absent, the box is as it was.
+   */
+  readonly view?: CustomerEmailViewLink | undefined;
+}
+
+export interface CustomerEmailViewLink {
+  /** "View this ticket". */
+  readonly label: string;
+  readonly url: string;
+  /** "You sign in with a link sent to your email. There is no password." */
+  readonly note: string;
 }
 
 export interface CustomerEmailLayout {
@@ -121,6 +134,12 @@ export const renderCustomerEmail = (
   const brandName = escapeHtml(layout.brandName);
   const reference = layout.reference;
 
+  const view = reference.view;
+  const viewHtml =
+    view === undefined
+      ? ''
+      : `<div style="margin-top:8px"><a href="${escapeHtml(view.url)}" style="color:${accent};font-weight:500;font-size:14px;line-height:20px;text-decoration:underline">${escapeHtml(view.label)}</a><br><span style="font-size:12px;line-height:16px;color:${COLOURS.secondary}">${escapeHtml(view.note)}</span></div>`;
+
   const signatureHtml =
     lines.length === 0
       ? ''
@@ -161,7 +180,7 @@ export const renderCustomerEmail = (
       'padding:24px 32px;font-size:16px;line-height:24px',
     ),
     row(
-      `<div style="padding:12px 16px;border-radius:6px;background:${COLOURS.subtle};font-size:13px;line-height:20px;color:${COLOURS.body}"><span style="font-weight:500">${escapeHtml(reference.label)}</span> <bdi style="font-family:${fontFallbacks.mono}">${escapeHtml(reference.token)}</bdi> · ${escapeHtml(reference.subject)}<br><span style="color:${COLOURS.secondary}">${escapeHtml(reference.hint)}</span></div>`,
+      `<div style="padding:12px 16px;border-radius:6px;background:${COLOURS.subtle};font-size:13px;line-height:20px;color:${COLOURS.body}"><span style="font-weight:500">${escapeHtml(reference.label)}</span> <bdi style="font-family:${fontFallbacks.mono}">${escapeHtml(reference.token)}</bdi> · ${escapeHtml(reference.subject)}<br><span style="color:${COLOURS.secondary}">${escapeHtml(reference.hint)}</span>${viewHtml}</div>`,
       'padding:0 32px',
     ),
     row(
@@ -180,6 +199,7 @@ export const renderCustomerEmail = (
     '',
     `${reference.label} ${reference.token} · ${reference.subject}`,
     reference.hint,
+    ...(view === undefined ? [] : [`${view.label}: ${view.url}`, view.note]),
     '',
     layout.helpCenterUrl === undefined
       ? layout.brandName

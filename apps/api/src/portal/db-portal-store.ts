@@ -10,11 +10,11 @@ import {
   deleteContactSessions,
   deleteSession,
   emailIsHeld,
-  findEmailOwner,
   insertSession,
   insertSignInToken,
   type LiveSession,
-  readPortalSettings,
+  lockEmailOwner,
+  lockPortalSettings,
   readSignInToken,
   resolveSession,
   resolveSigner,
@@ -63,11 +63,11 @@ export class DbPortalStore implements PortalStore {
   issueLink(input: Parameters<PortalStore['issueLink']>[0]): Promise<'issued' | 'skipped'> {
     const { brandId, email } = input;
     return asSystem(this.#db, brandId, async (tx) => {
-      const portal = await readPortalSettings(tx, brandId);
+      const portal = await lockPortalSettings(tx, brandId);
       if (portal === null) {
         return 'skipped';
       }
-      const owner = await findEmailOwner(tx, brandId, email);
+      const owner = await lockEmailOwner(tx, brandId, email);
       if (owner === null && (!portal.newCustomers || (await emailIsHeld(tx, brandId, email)))) {
         return 'skipped';
       }
@@ -110,10 +110,16 @@ export class DbPortalStore implements PortalStore {
     input: Parameters<PortalStore['confirm']>[0],
   ): Promise<ConfirmOutcome> {
     return asSystem(this.#db, brandId, async (tx): Promise<ConfirmOutcome> => {
-      const portal = await readPortalSettings(tx, brandId);
+      const portal = await lockPortalSettings(tx, brandId);
       if (portal === null) {
         return { kind: 'expired' };
       }
+      const pressed = await readSignInToken(tx, brandId, input.token, now);
+      if (pressed.state !== 'live') {
+        return { kind: pressed.state };
+      }
+      await lockEmailOwner(tx, brandId, pressed.email);
+      // Read again: an erasure or a removed address that held the contact deletes the link.
       const link = await readSignInToken(tx, brandId, input.token, now);
       if (link.state !== 'live') {
         return { kind: link.state };

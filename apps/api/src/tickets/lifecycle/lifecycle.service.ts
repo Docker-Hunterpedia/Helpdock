@@ -7,6 +7,7 @@ import { withWidenedDepartments } from '@helpdock/db';
 import { createI18n, type Locale } from '@helpdock/i18n';
 import { type BrandSettings, BULK_UNDO_WINDOW_SECONDS, isSpamStatus } from '@helpdock/schemas';
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
+import { enqueueWebhookEvent } from '../../webhooks/enqueue-webhook-event.js';
 import { missingRequiredToCloseKeys } from '../close-requirements.js';
 import {
   type ArrivalEntryPoint,
@@ -270,6 +271,14 @@ export class TicketLifecycleService {
     await enqueueTicketEvent(context.tx, context.brandId, TICKET_EVENTS.closed, {
       ticketId: ticket.id,
       departmentId: ticket.departmentId,
+    });
+    // The activity row above is not a `ticket.status.changed` one, which is what
+    // sends this webhook everywhere else.
+    await enqueueWebhookEvent(context.tx, context.brandId, 'ticket.status_changed', {
+      ticketId: ticket.id,
+      departmentId: ticket.departmentId,
+      previousStatusId: status.id,
+      statusId: closed.id,
     });
 
     return { ticket: updated, status: closed, changed: true };

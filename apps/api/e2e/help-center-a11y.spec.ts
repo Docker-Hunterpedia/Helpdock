@@ -1,7 +1,14 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { HELP_CENTER_URL, HELP_CENTER_WALL_URL } from './fixtures.ts';
-import { FALLBACK_ARTICLE, PAGES, path, strings, tabCycle, test } from './help-center-pages.ts';
+import {
+  FALLBACK_ARTICLE,
+  PAGES,
+  path,
+  strings,
+  tabCycle,
+  test,
+  violations,
+} from './help-center-pages.ts';
 
 /**
  * The accessibility audit of the published help center (M9-04,
@@ -14,21 +21,6 @@ import { FALLBACK_ARTICLE, PAGES, path, strings, tabCycle, test } from './help-c
  */
 
 test.use({ reducedMotion: 'reduce', baseURL: HELP_CENTER_URL });
-
-async function violations(page: Page): Promise<string[]> {
-  await page.evaluate(() => document.fonts.ready);
-  const result = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    // The article's video is a third-party player; its frame is not ours to audit.
-    .exclude('iframe')
-    .analyze();
-  return result.violations.map(
-    (violation) =>
-      `${violation.id} (${violation.nodes.length}): ${violation.help} — ${violation.nodes
-        .map((node) => node.target.join(' '))
-        .join(', ')}`,
-  );
-}
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(scheme, () => {

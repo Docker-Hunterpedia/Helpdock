@@ -85,6 +85,17 @@ describe('retentionCutoffs', () => {
   });
 });
 
+describe('the portal cutoffs', () => {
+  it('takes sessions at their expiry and sign-in links a day after theirs', () => {
+    const cutoffs = retentionCutoffs(defaultRetentionSettings(), NOW);
+
+    expect([cutoffs.portalSessions, cutoffs.signInLinks]).toEqual([
+      NOW,
+      new Date(NOW.getTime() - 24 * 3_600_000),
+    ]);
+  });
+});
+
 describe('lastRunFrom', () => {
   it('is null before the job has ever run for the brand', () => {
     expect(lastRunFrom(undefined)).toBeNull();

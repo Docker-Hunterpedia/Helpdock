@@ -30,7 +30,7 @@ A customer sees their own tickets: the ones they opened and the ones a staff mem
 | **Managers** | The members marked **Company manager** in the table below the choice. |
 | **All members** | Every member of the account. |
 
-The members table lists each contact filed under the account, their address and their last portal sign-in. The **Company manager** box can be ticked only while **Managers** is chosen. **Managers** and **All members** show a warning before you save: they show people's support history to their coworkers. A change applies on a signed-in member's next page; nobody has to sign in again. It is audited, with the visibility change and the managers added and removed. Saving needs `contact:write`; a Viewer can read the section.
+The members table lists each contact filed under the account, their address and their last portal sign-in. That time comes from the sessions still open, so somebody who signed out, or whom you signed out everywhere, shows **Never** until they sign in again. The **Company manager** box can be ticked only while **Managers** is chosen. **Managers** and **All members** show a warning before you save: they show people's support history to their coworkers. A change applies on a signed-in member's next page; nobody has to sign in again. It is audited, with the visibility change and the managers added and removed. Saving needs `contact:write`; a Viewer can read the section.
 
 ### Private to the requester
 

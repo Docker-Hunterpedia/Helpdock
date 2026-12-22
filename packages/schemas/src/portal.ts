@@ -187,7 +187,7 @@ export const accountPortalMemberSchema = z.strictObject({
   /** The address the person signs in with, when they have a verified one. */
   email: z.string().nullable(),
   role: accountRoleSchema,
-  /** The most recent portal activity of the contact; null when they never signed in. */
+  /** The most recent activity of the contact's open sessions; null when they have none. */
   lastSignInAt: z.iso.datetime().nullable(),
 });
 export type AccountPortalMember = z.infer<typeof accountPortalMemberSchema>;

@@ -44,8 +44,23 @@ import type { WebFormSubmission } from './submission.js';
 export const FORM_ACTOR_PREFIX = 'webform';
 
 /** `ticket_messages.external_message_id` for a submission: the dedupe key of a double submit. */
-export const submissionExternalId = (submissionId: string): string =>
-  `${FORM_ACTOR_PREFIX}:${submissionId}`;
+export const submissionExternalId = (submissionId: string, prefix = FORM_ACTOR_PREFIX): string =>
+  `${prefix}:${submissionId}`;
+
+/** The channel a ticket from this writer is filed on. */
+type FilingChannel = 'form' | 'portal';
+
+/**
+ * M21-04: the signed-in customer's own "New ticket" (DOMAIN-RULES §2.8). The
+ * contact is already known, so there is no identity lookup; the ticket is on
+ * the `portal` channel, its creation row names the customer as the actor, and
+ * `parentId` links "New ticket about this" to the closed ticket it follows.
+ */
+export interface PortalFiling {
+  readonly contactId: string;
+  readonly portalPrivate: boolean;
+  readonly parentId: string | null;
+}
 
 export interface WebFormTicketInput {
   readonly tx: DbTransaction;
@@ -60,6 +75,8 @@ export interface WebFormTicketInput {
   readonly sink: AttachmentSink;
   /** M5-08: the help center article the customer came from, as the page posted it. */
   readonly articleId?: string | null;
+  /** Set by the portal's new-ticket form (M21-04); absent for the hosted web form. */
+  readonly portal?: PortalFiling;
 }
 
 export interface FiledTicket {
@@ -117,6 +134,7 @@ export class WebFormTicketWriter {
     tx: DbTransaction,
     brandId: string,
     submissionId: string,
+    channel: FilingChannel = 'form',
   ): Promise<FiledTicket | undefined> {
     const rows = await tx
       .select({ id: tickets.id, prefix: tickets.prefix, number: tickets.number })
@@ -125,8 +143,11 @@ export class WebFormTicketWriter {
       .where(
         and(
           eq(ticketMessages.brandId, brandId),
-          eq(ticketMessages.channel, 'form'),
-          eq(ticketMessages.externalMessageId, submissionExternalId(submissionId)),
+          eq(ticketMessages.channel, channel),
+          eq(
+            ticketMessages.externalMessageId,
+            submissionExternalId(submissionId, channel === 'portal' ? 'portal' : undefined),
+          ),
         ),
       )
       .limit(1);
@@ -139,18 +160,23 @@ export class WebFormTicketWriter {
   async file(input: WebFormTicketInput): Promise<FiledTicket> {
     const { tx, brandId, submission } = input;
     const { tickets: repository } = this.#deps;
-    const actor: ActivityActor = {
-      actorType: 'system',
-      actorId: `${FORM_ACTOR_PREFIX}:${brandId}`,
-      via: 'system',
-    };
+    const { portal } = input;
+    const channel: FilingChannel = portal === undefined ? 'form' : 'portal';
+    const actor: ActivityActor =
+      portal === undefined
+        ? { actorType: 'system', actorId: `${FORM_ACTOR_PREFIX}:${brandId}`, via: 'system' }
+        : { actorType: 'customer', actorId: portal.contactId, via: 'portal' };
 
-    const { contact, created } = await findOrCreateContactByIdentity(
-      tx,
-      brandId,
-      { kind: 'email', value: submission.email, source: 'web.form' },
-      submission.name === null ? {} : { name: submission.name },
-    );
+    // The typed address is a claim (DOMAIN-RULES §4.4); a signed-in customer is already a contact.
+    const { contact, created } =
+      portal === undefined
+        ? await findOrCreateContactByIdentity(
+            tx,
+            brandId,
+            { kind: 'email', value: submission.email, source: 'web.form' },
+            submission.name === null ? {} : { name: submission.name },
+          )
+        : { contact: { id: portal.contactId }, created: false };
     if (created) {
       await withContactProfileChange(tx, contact.id, async () => {
         await tx
@@ -175,9 +201,15 @@ export class WebFormTicketWriter {
       subject: subjectFor(submission, input.locale),
       statusId: status.id,
       priority: 'medium',
-      channel: 'form',
+      channel,
       contactId: contact.id,
       custom: submission.custom,
+      ...(portal === undefined
+        ? {}
+        : {
+            portalPrivate: portal.portalPrivate,
+            ...(portal.parentId === null ? {} : { parentId: portal.parentId }),
+          }),
     });
 
     const messageId = await this.#writeMessage(input, ticket, contact.id);
@@ -192,12 +224,21 @@ export class WebFormTicketWriter {
         subject: ticket.subject,
         statusId: status.id,
         priority: ticket.priority,
-        ...arrivalOf({
-          entry: 'web_form',
-          entryId: null,
-          departmentId: ticket.departmentId,
-          reason: input.departmentReason,
-        }),
+        ...arrivalOf(
+          portal === undefined
+            ? {
+                entry: 'web_form',
+                entryId: null,
+                departmentId: ticket.departmentId,
+                reason: input.departmentReason,
+              }
+            : {
+                entry: 'portal',
+                entryId: null,
+                departmentId: ticket.departmentId,
+                reason: 'chosen_by_customer',
+              },
+        ),
       },
     });
     await recordHandoff(tx, {
@@ -247,8 +288,11 @@ export class WebFormTicketWriter {
       authorId: contactId,
       bodyHtml: messageHtml(submission.message),
       bodyText: submission.message,
-      channel: 'form',
-      externalMessageId: submissionExternalId(input.submissionId),
+      channel: input.portal === undefined ? 'form' : 'portal',
+      externalMessageId: submissionExternalId(
+        input.submissionId,
+        input.portal === undefined ? undefined : 'portal',
+      ),
     });
 
     if (submission.files.length > 0) {

@@ -32,7 +32,7 @@ export interface TrailTicket {
 }
 
 export interface TrailRow {
-  readonly actorType: 'staff' | 'visitor' | 'apikey' | 'system';
+  readonly actorType: 'staff' | 'visitor' | 'apikey' | 'system' | 'customer';
   readonly actorId: string;
   readonly action: string;
   readonly from: Readonly<Record<string, unknown>> | null;

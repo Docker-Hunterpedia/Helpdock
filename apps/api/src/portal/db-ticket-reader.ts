@@ -12,12 +12,15 @@ import {
   users,
   withTenant,
 } from '@helpdock/db';
+import type { Locale } from '@helpdock/i18n';
 import { publicNameOf } from '@helpdock/schemas';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { MediaService } from '../media/media.service.js';
 import { type CustomerScope, customerTenantContext } from './customer-context.js';
+import { ticketActions } from './db-ticket-actions.js';
+import { roleOf } from './portal-actions.js';
 import {
   clipLine,
   clipText,
@@ -97,7 +100,7 @@ const companyTickets = (scope: CustomerScope): SQL | undefined =>
  * Every ticket this customer may see, as the customer policy says it: what a
  * single-ticket lookup repeats beside the row-level security it already has.
  */
-const visibleTickets = (scope: CustomerScope): SQL | undefined =>
+export const visibleTickets = (scope: CustomerScope): SQL | undefined =>
   and(
     eq(tickets.brandId, scope.brandId),
     eq(tickets.portalEligible, true),
@@ -643,6 +646,7 @@ export const readTicket = async (
   db: Db,
   scope: CustomerScope,
   reference: TicketReference,
+  options: { readonly locale: Locale; readonly now?: Date } = { locale: 'en' },
 ): Promise<TicketLookup> => {
   const own = await withTenant(db, customerTenantContext(scope), async (tx) => {
     const [ticket] = await tx
@@ -656,6 +660,8 @@ export const readTicket = async (
         channel: tickets.channel,
         createdAt: tickets.createdAt,
         portalPrivate: tickets.portalPrivate,
+        portalContactIds: tickets.portalContactIds,
+        closedAt: tickets.closedAt,
         closed: sql<boolean>`(${tickets.closedAt} is not null)`,
         snoozed: sql<boolean>`(${tickets.snoozedUntil} is not null)`,
       })
@@ -737,10 +743,26 @@ export const readTicket = async (
       staffIds.add(row.authorId);
     }
   }
-  const [statuses, names, staff] = await Promise.all([
+  const [statuses, names, staff, actions] = await Promise.all([
     statusFacts(db, scope.brandId, [ticket.statusId]),
     contactNames(db, scope, [...contactIds]),
     staffNames(db, scope.brandId, [...staffIds]),
+    ticketActions(db, {
+      brandId: scope.brandId,
+      role: roleOf({
+        contactId: scope.contactId,
+        ticketContactId: ticket.contactId,
+        portalContactIds: ticket.portalContactIds,
+      }),
+      ticket: {
+        id: ticket.id,
+        brandId: scope.brandId,
+        closed: ticket.closed,
+        closedAt: ticket.closedAt,
+      },
+      locale: options.locale,
+      now: options.now ?? new Date(),
+    }),
   ]);
 
   const filesOf = new Map<string, FileRow[]>();
@@ -779,6 +801,7 @@ export const readTicket = async (
       createdAt: ticket.createdAt.toISOString(),
       channel: ticket.channel,
       mine: ticket.contactId === scope.contactId,
+      actions,
       messages,
     }),
   };

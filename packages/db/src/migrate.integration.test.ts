@@ -98,6 +98,7 @@ const MIGRATION_TAGS = [
   '0077_canned_shortcuts',
   '0078_reply_to_message',
   '0079_customer_portal',
+  '0080_portal_actions',
 ];
 
 const hasDocker = await promisify(execFile)('docker', ['info', '--format', '{{.ServerVersion}}'], {

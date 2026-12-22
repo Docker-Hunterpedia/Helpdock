@@ -30,7 +30,7 @@ export const TICKET_STATUS_STATE_RESYNC_EVENT = 'ticket.status_state_resync';
 export const ticketStatusStateResyncPayloadSchema = z.object({
   statusId: z.uuid(),
   at: z.coerce.date(),
-  actorType: z.enum(['staff', 'visitor', 'apikey', 'system']),
+  actorType: z.enum(['staff', 'visitor', 'apikey', 'system', 'customer']),
   actorId: z.string().min(1),
   afterId: z.uuid().optional(),
 });

@@ -86,6 +86,46 @@ export const portalMessageSchema = z.strictObject({
 });
 export type PortalMessage = z.infer<typeof portalMessageSchema>;
 
+/**
+ * What the ticket page may offer this viewer (M21-04). Every flag is the answer
+ * of the rules in `portal-actions.ts` for this customer and this ticket, read on
+ * this request: the page draws a control only when its flag is set, and the
+ * route behind it asks again before it writes.
+ */
+export const portalTicketActionsSchema = z.strictObject({
+  /**
+   * The reply box. `open`: the ticket takes a reply. `reopens`: it is solved and a
+   * reply brings it back (the solved card). `closed`: past the brand's reopen
+   * window, so the closed card draws instead; `days` is the window, null when the
+   * brand never reopens.
+   */
+  reply: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('open') }),
+    z.strictObject({ kind: z.literal('reopens') }),
+    z.strictObject({ kind: z.literal('closed'), days: z.number().int().min(1).nullable() }),
+  ]),
+  /** Mark as solved: the requester, while the ticket is not closed. */
+  solve: z.boolean(),
+  /** "New ticket about this" on the closed card: the requester only. */
+  newAbout: z.boolean(),
+  /** The rating card of a solved ticket, when the brand asks for one: open, or already given. */
+  rating: z
+    .discriminatedUnion('state', [
+      z.strictObject({ state: z.literal('offer') }),
+      z.strictObject({ state: z.literal('rated'), rating: z.number().int().min(1).max(5) }),
+    ])
+    .nullable(),
+  /** The attach control, worded for the page's language; null when the brand takes no files. */
+  attachments: z
+    .strictObject({
+      max: z.number().int().min(1).max(5),
+      accept: z.array(z.string().max(255)).max(40),
+      hint: z.string().max(500),
+    })
+    .nullable(),
+});
+export type PortalTicketActions = z.infer<typeof portalTicketActionsSchema>;
+
 export const portalTicketSchema = z.strictObject({
   reference: z.string().max(40),
   subject: z.string().max(1000),
@@ -102,9 +142,11 @@ export const portalTicketSchema = z.strictObject({
     'whatsapp',
     'messenger',
     'instagram',
+    'portal',
   ]),
   /** Whether the viewer opened it themselves. A coworker's ticket is read in company mode. */
   mine: z.boolean(),
+  actions: portalTicketActionsSchema,
   messages: z.array(portalMessageSchema),
 });
 export type PortalTicket = z.infer<typeof portalTicketSchema>;

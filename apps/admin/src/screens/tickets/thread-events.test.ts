@@ -215,3 +215,33 @@ describe('the closed-without line in the thread (M14-17)', () => {
     ).not.toContain('without');
   });
 });
+
+it.each([
+  ['en', en, 'Mona marked this solved from the portal'],
+  ['ar', ar, 'Mona'],
+] as const)(
+  'draws a close from the portal as its own line in %s',
+  (locale, translate, expected) => {
+    const closed: TicketActivityEntry = {
+      id: '0193b000-0000-7000-8000-000000000921',
+      ticketId: '0193b000-0000-7000-8000-000000000913',
+      actorType: 'customer',
+      actorId: '0193b000-0000-7000-8000-000000000922',
+      action: 'ticket.closed',
+      via: 'portal',
+      createdAt: '2026-11-26T10:02:00Z',
+      from: null,
+      to: null,
+    };
+    expect(buildThread([], [closed], [])).toMatchObject([{ kind: 'event', entry: closed }]);
+    expect(
+      describeEvent(
+        closed,
+        { ...names, nameFor: () => 'Mona' },
+        translate,
+        locale,
+        Date.parse('2026-11-26T12:00:00Z'),
+      ),
+    ).toContain(expected);
+  },
+);

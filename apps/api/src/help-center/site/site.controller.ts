@@ -16,8 +16,23 @@ import { Body, Controller, Get, Inject, Post, Query, Req, Res } from '@nestjs/co
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { Public } from '../../auth/route-declaration.js';
+import type { FormBodyRoute } from '../../channels/inbound/inbound-parse-body.js';
+import { readFormBody, WEB_FORM_BODY_LIMIT } from '../../web-form/web-form-page.js';
 import { FEEDBACK_PATH, HC_FALLBACK_PREFIX, SIGN_OUT_PATH } from './paths.js';
 import { HelpCenterSite, type SiteRequest, type SiteResponse } from './site.js';
+
+/**
+ * For `registerFormBodies` (M21-04): the portal's two forms with files, a reply and a new
+ * ticket, take multipart bodies up to the web form's limit (five files at the largest
+ * per-file cap, with room for the fields). The patterns cover the route's own spelling
+ * (`/tickets/:reference/reply`) and a request's (`/tickets/HD-1/reply`), on the brand's
+ * host and under `/hc/<brandId>`.
+ */
+export const PORTAL_FORM_ROUTE: FormBodyRoute = {
+  matches: (url) =>
+    /^(?:\/hc\/[^/]+)?\/tickets\/(?:new|[^/]+\/reply)$/.test(url.split('?')[0] ?? ''),
+  bodyLimit: WEB_FORM_BODY_LIMIT,
+};
 
 /**
  * The published help center over HTTP (M5-03, ADR 0015).
@@ -139,6 +154,42 @@ export class HelpCenterSiteController {
     await send(reply, await this.#site.handle(siteRequest(request, 'POST', true, {}, body)));
   }
 
+  // -------------------------------------------------------------- the portal's writes (M21-04)
+  // A customer's reply, new ticket, Mark as solved and rating. Each is a plain form post the
+  // portal answers with a redirect; the session, the CSRF token and the ticket are checked in
+  // `portal/portal-site.ts`, so the route itself is `@Public()` like the rest of the portal.
+
+  @Post([
+    'tickets/new',
+    'tickets/:reference/reply',
+    'tickets/:reference/solve',
+    'tickets/:reference/rating',
+  ])
+  @Public()
+  async portalWrite(@Req() request: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    await send(
+      reply,
+      await this.#site.handle(siteRequest(request, 'POST', true, {}, await portalBody(request))),
+    );
+  }
+
+  @Post([
+    `${HC_FALLBACK_PREFIX.slice(1)}/:brandId/tickets/new`,
+    `${HC_FALLBACK_PREFIX.slice(1)}/:brandId/tickets/:reference/reply`,
+    `${HC_FALLBACK_PREFIX.slice(1)}/:brandId/tickets/:reference/solve`,
+    `${HC_FALLBACK_PREFIX.slice(1)}/:brandId/tickets/:reference/rating`,
+  ])
+  @Public()
+  async fallbackPortalWrite(
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
+    await send(
+      reply,
+      await this.#site.handle(siteRequest(request, 'POST', false, {}, await portalBody(request))),
+    );
+  }
+
   @Post(`${HC_FALLBACK_PREFIX.slice(1)}/:brandId/sign-in`)
   @Public()
   async fallbackPortalSignIn(
@@ -203,6 +254,13 @@ export class HelpCenterHostPages {
     );
   }
 }
+
+/** An unreadable body is an empty one: the portal then asks for what is missing. */
+const portalBody = async (request: FastifyRequest) =>
+  (await readFormBody(request.headers['content-type'], request.body)) ?? {
+    fields: new Map<string, string[]>(),
+    files: [],
+  };
 
 const header = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value;

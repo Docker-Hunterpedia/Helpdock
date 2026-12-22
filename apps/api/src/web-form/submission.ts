@@ -140,25 +140,36 @@ const readCustom = (
   return parsed.success ? { value: parsed.data } : { value: undefined, error: 'invalid' };
 };
 
-const checkFiles = (
-  uploads: readonly UploadedFile[],
-  policy: ContentPolicy,
-): { files: InboundFile[]; error?: WebFormFieldError } => {
+/** The first file the checks refuse, named so a page can say which one and why. */
+export interface FileCheck {
+  readonly files: InboundFile[];
+  readonly error?: WebFormFieldError;
+  /** The refused file's name as the customer sent it, cleaned; null when the count was the problem. */
+  readonly fileName?: string | null;
+}
+
+/**
+ * The checks the hosted form and the portal share (M4-09, M21-04): count, kind,
+ * and the brand's content policy on the declared type and size. The bytes are
+ * not read here; the portal also sniffs them (`bytesMatchMime`) before it stores.
+ */
+export const checkFiles = (uploads: readonly UploadedFile[], policy: ContentPolicy): FileCheck => {
   // A file input with nothing chosen still posts one empty, nameless part.
   const chosen = uploads.filter((file) => file.filename !== '' || file.content.length > 0);
   if (chosen.length === 0) {
     return { files: [] };
   }
   if (chosen.length > maxFilesFor(policy)) {
-    return { files: [], error: 'too_many_files' };
+    return { files: [], error: 'too_many_files', fileName: null };
   }
 
   const files: InboundFile[] = [];
   for (const upload of chosen) {
     const mime = (upload.contentType.split(';')[0] ?? '').trim().toLowerCase();
     const kind = kindForMime(mime);
+    const fileName = safeFileName(upload.filename);
     if (!(WEB_FORM_ATTACHMENT_KINDS as readonly string[]).includes(kind)) {
-      return { files: [], error: 'file_type' };
+      return { files: [], error: 'file_type', fileName };
     }
     try {
       checkUpload(policy, { kind, mime, size: upload.content.length });
@@ -166,10 +177,14 @@ const checkFiles = (
       if (!(error instanceof PolicyRefusal)) {
         throw error;
       }
-      return { files: [], error: error.reason === 'too_large' ? 'file_too_large' : 'file_type' };
+      return {
+        files: [],
+        error: error.reason === 'too_large' ? 'file_too_large' : 'file_type',
+        fileName,
+      };
     }
     files.push({
-      filename: safeFileName(upload.filename),
+      filename: fileName,
       contentType: mime,
       content: upload.content,
       contentId: null,
@@ -179,11 +194,16 @@ const checkFiles = (
   return { files };
 };
 
+/**
+ * `knownEmail` is the portal's (M21-04): a signed-in customer's address is known,
+ * so the layout carries no email field and the submission takes this one.
+ */
 export const readSubmission = (
   shown: readonly ShownField[],
   fields: ReadonlyMap<string, readonly string[]>,
   uploads: readonly UploadedFile[],
   policy: ContentPolicy,
+  knownEmail?: string,
 ): SubmissionResult => {
   const errors = new Map<string, WebFormFieldError>();
   const builtins = new Map<string, string | null>();
@@ -212,7 +232,7 @@ export const readSubmission = (
     errors.set(ATTACHMENTS_FIELD, attachments.error);
   }
 
-  const email = builtins.get('email');
+  const email = builtins.get('email') ?? knownEmail;
   const message = builtins.get('message');
   if (errors.size > 0 || email == null || message == null) {
     return { ok: false, errors };

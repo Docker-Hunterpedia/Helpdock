@@ -683,7 +683,7 @@ export function TicketView({
         // The customer side of a thread is the ticket's own contact: the
         // embedded name first, which arrives with the ticket, then the full
         // read, which also knows the address.
-        if (authorType === 'contact') {
+        if (authorType === 'contact' || authorType === 'customer') {
           if (authorId === contact.data?.id) {
             return contact.data.name;
           }

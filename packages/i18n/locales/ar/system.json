@@ -142,7 +142,8 @@
       "staff": "موظف",
       "visitor": "زائر",
       "apikey": "مفتاح API",
-      "system": "النظام"
+      "system": "النظام",
+      "customer": "عميل"
     },
     "entries": "سجلات التدقيق",
     "columns": {
@@ -168,7 +169,8 @@
       "staff": "عبر لوحة الإدارة",
       "visitor": "عبر الأداة",
       "apikey": "عبر واجهة API",
-      "system": "عبر العامل الخلفي"
+      "system": "عبر العامل الخلفي",
+      "customer": "عبر البوابة"
     },
     "viaBrowser": "{{via}} · {{browser}} على {{system}}",
     "diff": {

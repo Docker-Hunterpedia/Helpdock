@@ -66,8 +66,26 @@ const hiddenFields = (view: { csrf: string; locale: HcLocale; next: string | nul
 export const heading = (text: string): string =>
   `<h1 class="hd-display hd-portal-h1" id="hd-h1" tabindex="-1">${esc(text)}</h1>`;
 
-/** Moves focus to the h1 after each step (the board's accessibility note). The page's nonce'd script. */
-export const FOCUS_SCRIPT = "document.getElementById('hd-h1')?.focus();";
+/**
+ * The page's nonce'd script (the board's accessibility note). It moves focus after each step: to
+ * the message a fragment names (`#m-<id>`, the reply just sent), else to the first field a reply or
+ * new-ticket form refused, else to the h1. And it names the files chosen in an attach control, which a native file
+ * input shows only inside its own button. Nothing depends on it: the pages work without it.
+ */
+export const FOCUS_SCRIPT = `(function () {
+  var hash = location.hash;
+  var target = hash.indexOf('#m-') === 0 ? document.getElementById(hash.slice(1)) : null;
+  var invalid = document.querySelector('.hd-pt-form [aria-invalid="true"], .hd-pt-newform [aria-invalid="true"]');
+  (target || invalid || document.getElementById('hd-h1'))?.focus();
+  document.querySelectorAll('.hd-pt-file-input').forEach(function (input) {
+    input.addEventListener('change', function () {
+      var out = document.getElementById(input.id + '-chosen');
+      if (!out) return;
+      var names = Array.prototype.map.call(input.files, function (file) { return file.name; }).join(', ');
+      out.textContent = names ? (input.getAttribute('data-files-label') || '{names}').replace('{names}', names) : '';
+    });
+  });
+})();`;
 
 /** The card of a sign-in step; `after` is what the board draws under it, outside the card. */
 const shell = (content: string, after = ''): string =>

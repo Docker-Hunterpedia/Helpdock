@@ -133,3 +133,52 @@ export const portalTickets = (now: Date): MemoryTicket[] => [
     updatedAt: new Date(now.getTime() - 86_400_000),
   },
 ];
+
+/**
+ * The writes (M21-04) change tickets, and the server is shared by both language
+ * projects, so each language has its own customer, company and tickets.
+ */
+export const writerFor = (locale: 'en' | 'ar'): string => `writer-${locale}@acme.example`;
+export const writerContact = (locale: 'en' | 'ar') => `contact-writer-${locale}`;
+export const writerAccount = (locale: 'en' | 'ar') => `account-writers-${locale}`;
+export const writerTickets = (locale: 'en' | 'ar') => {
+  const prefix = locale === 'en' ? 'HD-30' : 'HD-40';
+  return {
+    open: { reference: `${prefix}01`, subject: `Parcel arrived damaged (${locale})` },
+    closed: { reference: `${prefix}02`, subject: `Old warranty question (${locale})` },
+    coworker: { reference: `${prefix}03`, subject: `Pallet delivery slot (${locale})` },
+  };
+};
+
+export const portalWriterTickets = (now: Date): MemoryTicket[] =>
+  (['en', 'ar'] as const).flatMap((locale) => {
+    const tickets = writerTickets(locale);
+    const mine = { contactId: writerContact(locale), name: 'Nora' };
+    const own = { ...base, accountId: writerAccount(locale) };
+    return [
+      {
+        ...own,
+        ...tickets.open,
+        status: 'waiting_you' as const,
+        opener: mine,
+        messages: [],
+        updatedAt: new Date(now.getTime() - 3_600_000),
+      },
+      {
+        ...own,
+        ...tickets.closed,
+        status: 'solved' as const,
+        opener: mine,
+        messages: [],
+        updatedAt: new Date(now.getTime() - 30 * 86_400_000),
+      },
+      {
+        ...own,
+        ...tickets.coworker,
+        status: 'waiting_us' as const,
+        opener: OMAR,
+        messages: [],
+        updatedAt: new Date(now.getTime() - 7_200_000),
+      },
+    ];
+  });

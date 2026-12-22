@@ -64,6 +64,9 @@ export type ArrivalEntryPoint = Pick<TicketArrival, 'entry' | 'entryId' | 'addre
  */
 export const WIDGET_ENTRY: ArrivalEntryPoint = { entry: 'widget', entryId: null };
 
+/** The customer portal (M21-04): where a reply written on a ticket's page came in. */
+export const PORTAL_ENTRY: ArrivalEntryPoint = { entry: 'portal', entryId: null };
+
 /**
  * A continuation's arrival (§2.3): the door the customer's reply came in
  * through — which may not be the closed ticket's, as when a reply to

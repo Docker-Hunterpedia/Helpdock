@@ -54,6 +54,7 @@ export const ticketChannelSchema = z.enum([
   'whatsapp',
   'messenger',
   'instagram',
+  'portal',
 ]);
 export type TicketChannel = z.infer<typeof ticketChannelSchema>;
 
@@ -68,7 +69,16 @@ export const messageAuthorTypeSchema = z.enum(['staff', 'contact', 'system', 'ai
 export type MessageAuthorType = z.infer<typeof messageAuthorTypeSchema>;
 
 /** "Who/when/via what (UI, rule, API, AI)" — REQUIREMENTS §4.1. */
-export const activityViaSchema = z.enum(['ui', 'rule', 'api', 'ai', 'system', 'bulk', 'bulk_undo']);
+export const activityViaSchema = z.enum([
+  'ui',
+  'rule',
+  'api',
+  'ai',
+  'system',
+  'bulk',
+  'bulk_undo',
+  'portal',
+]);
 export type ActivityVia = z.infer<typeof activityViaSchema>;
 
 // --------------------------------------------------------------------------
@@ -427,7 +437,7 @@ export type TicketMessagePage = z.infer<typeof ticketMessagePageSchema>;
 export const ticketActivityEntrySchema = z.object({
   id: z.uuid(),
   ticketId: z.uuid(),
-  actorType: z.enum(['staff', 'visitor', 'apikey', 'system']),
+  actorType: z.enum(['staff', 'visitor', 'apikey', 'system', 'customer']),
   actorId: z.string(),
   action: z.string(),
   from: z.record(z.string(), z.unknown()).nullable(),

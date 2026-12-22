@@ -118,9 +118,8 @@ test.describe('a member of a company that shows every ticket', () => {
     await expect(page.getByRole('status')).toContainText(
       t('portal.list.noticeAll', { company: 'Acme Trading' }),
     );
-    // The notice cannot be dismissed, and New ticket is M21-04's.
+    // The notice cannot be dismissed.
     await expect(page.getByRole('status').getByRole('button')).toHaveCount(0);
-    await expect(page.getByText(/New ticket|تذكرة جديدة/)).toHaveCount(0);
 
     // A row is one link, named by its subject, its reference and its status.
     const link = page.getByRole('link', { name: new RegExp(TICKET_MINE.reference) });
@@ -153,9 +152,6 @@ test.describe('a member of a company that shows every ticket', () => {
       t('portal.ticket.from', { name: 'Lina', brand: 'Helpdock' }),
     );
     await expect(articles.first().getByRole('link', { name: TICKET_MINE.file })).toBeVisible();
-    // Nothing of M21-04: no reply box, attach, mark as solved or rating.
-    await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0);
-    await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
     expect(await violations(page)).toEqual([]);
 
     // The file opens through its authorised address.
@@ -173,7 +169,7 @@ test.describe('a member of a company that shows every ticket', () => {
     await expect(rowFor(page, TICKET_MINE.reference)).toBeVisible();
   });
 
-  test('switches to the company: who opened each ticket, a coworker’s ticket read-only, no private ones', async ({
+  test('switches to the company: who opened each ticket, a coworker’s ticket, no private ones', async ({
     page,
     pageLocale,
   }) => {

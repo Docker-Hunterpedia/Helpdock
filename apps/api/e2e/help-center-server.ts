@@ -26,6 +26,7 @@ import { HelpCenterSite } from '../dist/help-center/site/site.js';
 import { PortalSite } from '../dist/portal/portal-site.js';
 import { csrfKeyFrom } from '../dist/portal/session-rules.js';
 import { loadFonts } from '../dist/static/fonts.js';
+import { readFormBody } from '../dist/web-form/web-form-page.js';
 import { articleId, memorySiteContent } from '../src/testing/help-center-site.ts';
 import {
   MemoryCaptcha,
@@ -52,6 +53,10 @@ import {
   PORTAL_OWN_ONLY,
   portalMonaFor,
   portalTickets,
+  portalWriterTickets,
+  writerAccount,
+  writerContact,
+  writerFor,
 } from './portal-fixtures.ts';
 
 const refundHits = [
@@ -149,7 +154,16 @@ portalStore.known.set(PORTAL_MANAGER, {
   visibility: 'managers',
   role: 'manager',
 });
-portalStore.fixtures.push(...portalTickets(new Date()));
+for (const locale of ['en', 'ar'] as const) {
+  portalStore.known.set(writerFor(locale), {
+    contactId: writerContact(locale),
+    companyName: PORTAL_COMPANY,
+    accountId: writerAccount(locale),
+    visibility: 'all',
+    role: 'member',
+  });
+}
+portalStore.fixtures.push(...portalTickets(new Date()), ...portalWriterTickets(new Date()));
 const portalLimiter = new MemoryLimiter();
 const portalSite = new PortalSite({
   store: portalStore,
@@ -183,6 +197,13 @@ const serve = async (site: HelpCenterSite, port: number): Promise<void> => {
     },
   );
 
+  // The portal's reply and new-ticket forms carry files (M21-04).
+  server.addContentTypeParser(
+    'multipart/form-data',
+    { parseAs: 'buffer' },
+    (_request, body, done) => done(null, body),
+  );
+
   server.get('/_hd/fonts/:file', async (request, reply) => {
     const found = fonts.get((request.params as { file: string }).file);
     if (found === undefined) {
@@ -192,6 +213,10 @@ const serve = async (site: HelpCenterSite, port: number): Promise<void> => {
   });
 
   const page = async (request: FastifyRequest, reply: FastifyReply, method: 'GET' | 'POST') => {
+    const posted =
+      method === 'POST' && /\/tickets\//.test(request.url)
+        ? await readFormBody(request.headers['content-type'], request.body)
+        : request.body;
     await send(
       reply,
       await site.handle(
@@ -200,7 +225,7 @@ const serve = async (site: HelpCenterSite, port: number): Promise<void> => {
           method,
           false,
           (request.query ?? {}) as Record<string, string>,
-          method === 'POST' ? request.body : undefined,
+          method === 'POST' ? posted : undefined,
         ),
       ),
     );

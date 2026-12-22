@@ -553,7 +553,7 @@ export class SlaRepository {
     tx: DbTransaction,
     entry: {
       readonly brandId: string;
-      readonly actorType: 'staff' | 'visitor' | 'apikey' | 'system';
+      readonly actorType: 'staff' | 'visitor' | 'apikey' | 'system' | 'customer';
       readonly actorId: string;
       readonly action: string;
       readonly targetType: string;

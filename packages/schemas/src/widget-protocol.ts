@@ -440,6 +440,7 @@ export const widgetConversationSchema = z.object({
     'whatsapp',
     'messenger',
     'instagram',
+    'portal',
   ]),
   /** The highest `seq` of the conversation; the catch-up cursor to start from. */
   lastSeq: z.int().nonnegative(),

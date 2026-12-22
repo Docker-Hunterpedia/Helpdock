@@ -3,6 +3,10 @@ import {
   type AccountRole,
   customerSees,
   type PortalVisibility,
+  portalNewTicketFormSchema,
+  portalRatingFormSchema,
+  portalRatingSchema,
+  portalReplyFormSchema,
   portalSettingsSchema,
 } from './portal.js';
 
@@ -43,5 +47,36 @@ describe('portalSettingsSchema', () => {
     expect(portalSettingsSchema.parse({ departmentIds: [id] }).departmentIds).toEqual([id]);
     expect(portalSettingsSchema.safeParse({ departmentIds: ['support'] }).success).toBe(false);
     expect(portalSettingsSchema.safeParse({ departmentIds: 'some' }).success).toBe(false);
+  });
+});
+
+describe('the portal’s write forms', () => {
+  it('reads a post with nothing in it as empty fields, so the page can answer with errors', () => {
+    expect(portalReplyFormSchema.parse({})).toEqual({ csrf: '', key: '', text: '' });
+    expect(portalRatingFormSchema.parse({})).toEqual({ csrf: '', rating: '' });
+    expect(portalNewTicketFormSchema.parse({})).toEqual({
+      csrf: '',
+      key: '',
+      department: '',
+      about: '',
+      private: '',
+    });
+  });
+
+  it('leaves the brand’s own fields of the new-ticket form to the web form’s reader', () => {
+    expect(portalNewTicketFormSchema.parse({ subject: 'x', contactId: 'y' })).not.toHaveProperty(
+      'contactId',
+    );
+  });
+
+  it('refuses a body far past what the reply box allows', () => {
+    expect(portalReplyFormSchema.safeParse({ text: 'a'.repeat(200_001) }).success).toBe(false);
+  });
+
+  it('takes the five star values and nothing else', () => {
+    expect(['1', '5'].map((value) => portalRatingSchema.parse(value))).toEqual([1, 5]);
+    for (const value of ['', '0', '6', '2.5', 'five']) {
+      expect(portalRatingSchema.safeParse(value).success, value).toBe(false);
+    }
   });
 });

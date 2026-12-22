@@ -25,6 +25,7 @@ const PREFERENCE: Readonly<Record<TicketChannel, readonly ContactIdentityKind[]>
   form: ['email', 'phone', 'telegram'],
   api: ['email', 'phone', 'telegram'],
   manual: ['email', 'phone', 'telegram'],
+  portal: ['email', 'phone', 'telegram'],
 };
 
 export interface IdentityRow {

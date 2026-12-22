@@ -121,7 +121,8 @@
     "manual": "يدوي",
     "whatsapp": "واتساب",
     "messenger": "ماسنجر",
-    "instagram": "إنستغرام"
+    "instagram": "إنستغرام",
+    "portal": "البوابة"
   },
   "status": {
     "label": "الحالة"
@@ -181,9 +182,11 @@
       "ai": "بالذكاء الاصطناعي",
       "system": "من النظام",
       "bulk": "ضمن تعديل جماعي",
-      "bulk_undo": "بالتراجع عن تعديل جماعي"
+      "bulk_undo": "بالتراجع عن تعديل جماعي",
+      "portal": "من البوابة"
     },
     "sourceArticle": "جاء من مقالة مركز المساعدة «{{title}}»",
+    "solvedFromPortal": "{{actor}} وضع علامة محلولة على هذه التذكرة من البوابة",
     "replyMailboxSet": "حدّد {{actor}} صندوق البريد الذي تخرج منه الردود",
     "replyMailboxCleared": "أعاد {{actor}} الردود إلى مُرسِل القسم",
     "articleProposed": "اقترح {{actor}} مقالًا · بانتظار الموافقة",
@@ -1170,7 +1173,8 @@
       "meta_account": "{{channel}}",
       "api_key": "الواجهة البرمجية",
       "staff": "أنشأها موظف",
-      "assigned": "أُسندت"
+      "assigned": "أُسندت",
+      "portal": "بوابة العملاء"
     },
     "arrived": {
       "mailbox": "وصلت إلى <bdi>{{address}}</bdi>",
@@ -1180,7 +1184,8 @@
       "telegram_bot": "وصلت عبر تيليغرام",
       "meta_account": "وصلت عبر {{channel}}",
       "api_key": "أُنشئت عبر الواجهة البرمجية",
-      "staff": "أنشأها موظف"
+      "staff": "أنشأها موظف",
+      "portal": "وصلت عبر بوابة العملاء"
     },
     "reason": {
       "entry_department": {
@@ -1195,7 +1200,8 @@
       "chosen_by_staff": "اختير عند إنشائها",
       "continued_from": "تُكمل تذكرة مغلقة",
       "referenced_ticket": "قسم التذكرة التي ذكرتها",
-      "import_mapping": "حدّده الاستيراد"
+      "import_mapping": "حدّده الاستيراد",
+      "chosen_by_customer": "اختارها العميل"
     },
     "unrecorded": {
       "email": "وصلت بالبريد",
@@ -1207,6 +1213,7 @@
       "whatsapp": "وصلت عبر واتساب",
       "messenger": "وصلت عبر ماسنجر",
       "instagram": "وصلت عبر إنستغرام",
+      "portal": "وصلت عبر بوابة العملاء",
       "detail": "قبل الإصدار 1.1 لم تكن نقطة الدخول تُسجَّل."
     },
     "imported": {

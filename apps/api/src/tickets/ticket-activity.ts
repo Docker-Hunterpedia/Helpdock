@@ -93,7 +93,7 @@ export type TicketActivityAction =
  * knows the difference.
  */
 export interface ActivityActor {
-  readonly actorType: 'staff' | 'visitor' | 'apikey' | 'system';
+  readonly actorType: 'staff' | 'visitor' | 'apikey' | 'system' | 'customer';
   readonly actorId: string;
   readonly via: ActivityVia;
 }
@@ -112,9 +112,9 @@ export const activityActorFor = (
     case 'system':
       return { actorType: 'system', actorId: principal.jobId, via: 'system' };
     case 'customer':
-      // A customer acts only through the portal's routes, which M21-04 adds
-      // together with the actor type their activity rows need.
-      throw new Error('A customer principal has no activity actor yet (M21-04)');
+      // A customer acts only through the portal (M21-04): the actor is the contact,
+      // and the row says it was the portal, so an agent reads "from the portal".
+      return { actorType: 'customer', actorId: principal.id, via: 'portal' };
   }
 };
 

@@ -71,6 +71,34 @@ describe('the OpenAPI document', () => {
     });
   });
 
+  it('names nothing of the customer portal but the channel value (M21-09)', () => {
+    const properties: string[] = [];
+    const portalValues: string[] = [];
+    const walk = (node: unknown, key: string): void => {
+      if (typeof node === 'string' && /portal/i.test(node)) {
+        portalValues.push(`${key}=${node}`);
+      }
+      if (typeof node !== 'object' || node === null) {
+        return;
+      }
+      for (const [name, child] of Object.entries(node)) {
+        if (key === 'properties') {
+          properties.push(name);
+        }
+        walk(child, Array.isArray(node) ? key : name);
+      }
+    };
+    walk(document, '');
+
+    expect(properties).toContain('channel');
+    expect(
+      properties.filter((name) =>
+        /portal|session|sign_?in|token|account_?role|private/i.test(name),
+      ),
+    ).toEqual([]);
+    expect([...new Set(portalValues)]).toEqual(['enum=portal']);
+  });
+
   it('generates bodies, parameters and answers from the route schemas', () => {
     const create = document.paths['/api/v1/tickets']?.post as {
       requestBody: { content: { 'application/json': { schema: { properties: object } } } };

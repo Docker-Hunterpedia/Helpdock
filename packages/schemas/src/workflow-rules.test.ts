@@ -32,6 +32,7 @@ describe('ruleConditionSchema', () => {
   it.each([
     { field: 'subject', operator: 'contains', values: ['refund'] },
     { field: 'channel', operator: 'any_of', values: ['email', 'chat'] },
+    { field: 'channel', operator: 'is', values: ['portal'] },
     { field: 'tag', operator: 'is_set' },
     { field: 'status', operator: 'is', values: [ID] },
     { field: 'custom_field', key: 'order_number', operator: 'is_set' },

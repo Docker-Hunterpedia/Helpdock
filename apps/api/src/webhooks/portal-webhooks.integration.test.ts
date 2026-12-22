@@ -75,6 +75,7 @@ describe.skipIf(!hasDocker)('webhooks for what a customer does in the portal (M2
   let seeded: SeededInstall;
   let departmentId: string;
   let openStatusId: string;
+  let closedStatusId: string;
   let cookies: Record<string, string>;
   let webhookId: string;
   const contactId = uuidv7();
@@ -248,6 +249,12 @@ describe.skipIf(!hasDocker)('webhooks for what a customer does in the portal (M2
         .where(eq(ticketStatuses.name, 'Open'))
         .limit(1);
       openStatusId = open?.id ?? '';
+      const [closed] = await tx
+        .select({ id: ticketStatuses.id })
+        .from(ticketStatuses)
+        .where(eq(ticketStatuses.name, 'Closed'))
+        .limit(1);
+      closedStatusId = closed?.id ?? '';
       await tx.insert(contacts).values({ id: contactId, brandId: seeded.brandId, name: 'Mona' });
     });
     await asSystem(db(), seeded.brandId, async (tx) => {
@@ -352,7 +359,11 @@ describe.skipIf(!hasDocker)('webhooks for what a customer does in the portal (M2
 
     const changes = bodies(fromPortal, 'ticket.status_changed');
     expect(changes).toHaveLength(1);
-    expect(changes[0]?.ticket).toMatchObject({ channel: 'portal', contactId });
+    expect(changes[0]).toMatchObject({
+      previousStatusId: openStatusId,
+      statusId: closedStatusId,
+      ticket: { channel: 'portal', contactId },
+    });
 
     expect(bodies(fromPortal, 'csat.received')[0]?.survey).toMatchObject({ ticketId, rating: 4 });
 

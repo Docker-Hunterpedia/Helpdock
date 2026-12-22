@@ -882,7 +882,7 @@ Built from [`Admin/UX-Fixes-2026-11`](artboards/AdminUxFixes.dc.html) (issue #45
 
 ### M21 Customer portal
 
-Customers sign in to a brand's help center by an emailed link and read their tickets there ([M21 plan](../in-development/M21-customer-portal.md)). Its ticket list, ticket page and admin settings boards are below; the new-ticket and header boards are added with the deliverables that build them.
+Customers sign in to a brand's help center by an emailed link and read their tickets there ([M21 plan](../completed/M21-customer-portal.md)). The new-ticket form and the header links have no board of their own: they are drawn on `HelpCenter/Portal-Ticket` and `HelpCenter/Portal-SignIn`.
 
 | Artboard | Deliverables | Screen | Source |
 |---|---|---|---|
@@ -890,7 +890,12 @@ Customers sign in to a brand's help center by an emailed link and read their tic
 | `HelpCenter/Portal-Tickets` | M21-03, M21-05 | [HelpCenter-Portal-Tickets.png](screens/m21/HelpCenter-Portal-Tickets.png) | [HelpCenterPortalTickets.dc.html](artboards/HelpCenterPortalTickets.dc.html) |
 | `HelpCenter/Portal-Ticket` | M21-03, M21-04, M21-05 | [HelpCenter-Portal-Ticket.png](screens/m21/HelpCenter-Portal-Ticket.png) | [HelpCenterPortalTicket.dc.html](artboards/HelpCenterPortalTicket.dc.html) |
 | `Admin/Portal-Settings` | M21-06 | [Admin-Portal-Settings.png](screens/m21/Admin-Portal-Settings.png) | [AdminPortalSettings.dc.html](artboards/AdminPortalSettings.dc.html) |
+| `Email/Customer-ViewTicket` | M21-07 | [Email-Customer-ViewTicket.png](screens/m21/Email-Customer-ViewTicket.png) | [EmailCustomerViewTicket.dc.html](artboards/EmailCustomerViewTicket.dc.html) |
 
 #### `HelpCenter/Portal-SignIn`
 
 ![HelpCenter/Portal-SignIn](screens/m21/HelpCenter-Portal-SignIn.png)
+
+#### `Email/Customer-ViewTicket`
+
+![Email/Customer-ViewTicket](screens/m21/Email-Customer-ViewTicket.png)

@@ -60,7 +60,8 @@ What a customer does in the [customer portal](customer-portal.md) sends the same
 events in the same shapes as an emailed message: `channel` is `portal` on the
 ticket and on the message, and a message's `authorType` is `contact` with the
 contact's id as `authorId`. A new portal ticket sends `ticket.created` and
-`message.created`, a reply `message.created` and `ticket.replied`, **Mark as
+`message.created`, a reply `message.created` and `ticket.replied` (and
+`ticket.status_changed` when it moves the ticket, for example by reopening it), **Mark as
 solved** `ticket.closed` and `ticket.status_changed`, and a rating
 `csat.received`. No payload carries the customer's session or sign-in link, the
 private mark, or the account's portal settings.

@@ -1,5 +1,19 @@
 # @helpdock/api
 
+## 1.8.0
+
+### Minor Changes
+
+- "View this ticket" in customer emails (M21-07): agent replies, both automatic replies and the satisfaction survey link to the ticket's portal page when the portal is on, the ticket is shown there and the address belongs to the ticket's own contact.
+
+- Portal access ends with its cause (M21-08): a merge, an erasure, a removed, changed or unverified address, the portal turned off and a brand disabled or deleted delete the sessions, in the same transaction, and nothing brings them back. `maintenance.retention` deletes expired sessions and sign-in links every night. Migration `0082_portal_lifecycle`.
+
+### Patch Changes
+
+- Security: a contact's **Company manager** mark is removed when their account changes. A manager moved to another company stayed a manager there, and with that company on **Managers** could read all of its tickets in the portal. Existing marks are not changed; review them after upgrading.
+
+- `ticket.status_changed` is sent when a customer marks a ticket solved in the portal (M21-09).
+
 ## 1.7.0
 
 ### Minor Changes

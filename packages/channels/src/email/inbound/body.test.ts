@@ -66,7 +66,7 @@ describe('splitTextQuote', () => {
 });
 
 describe('a reply that quotes our portal link (M21-07)', () => {
-  // An auto-reply has no reply marker, so only the client's quote markers cut it.
+  // The parser cuts at the mail client's quote markers; it never reads our reply marker.
   const sent = renderCustomerEmail({
     locale: 'en',
     dir: 'ltr',

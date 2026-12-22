@@ -14,6 +14,31 @@ is the procedure.
 Versions follow [semantic versioning](https://semver.org). Before 1.0 a minor
 bump may change behaviour; upgrade notes call it out when it does.
 
+## 1.8.0 — 2026-12-22
+
+A security fix for the customer portal, and the last parts of the portal.
+**If you turned the portal on in 1.7.0, upgrade.**
+
+- **Upgrade note.** One migration, `0082_portal_lifecycle`, runs on start. It
+  adds triggers and removes portal sessions and links that should already have
+  ended. Take a database dump first, as always.
+- **Security: company managers.** A contact marked **Company manager** kept the
+  mark when they moved to another company. If that company was set to
+  **Managers**, they could read all of its tickets in the portal. The mark is
+  now removed when a contact changes company. The upgrade does not change
+  existing marks, because it cannot know which are right: check the managers
+  listed on each account whose setting is **Managers**.
+- **Access ends when it should.** Merging or erasing a contact, removing an
+  email address, turning the portal off, and disabling or deleting a brand now
+  end the portal sessions for good. Before, turning the portal back on brought
+  them back. Erasing a contact also deletes the sign-in links that held their
+  address, and expired sessions and links are deleted every night.
+- **"View this ticket" in emails.** Replies, automatic replies and the
+  satisfaction survey link to the ticket in the portal when the portal is on and
+  the customer can see that ticket there. The link asks them to sign in.
+- **Webhooks.** `ticket.status_changed` is now sent when a customer marks a
+  ticket solved in the portal. It was missing.
+
 ## 1.7.0 — 2026-12-22
 
 The customer portal is ready to turn on, files that customers sent and nobody

@@ -148,6 +148,7 @@ All channels implement one `ChannelAdapter` interface (normalize inbound → mes
 - Search: Postgres full-text (tsvector, per-language config `english`/`arabic`) + trigram fuzzy + semantic (pgvector) merged and ranked.
 - Article feedback (👍/👎 + comment), view counts, "related articles" (semantic).
 - Access: public, or restricted to logged-in agents (internal KB) in v1; contact-authenticated KB is v1.1. Internal content is never used for visitor-facing AI answers, public search, sitemaps or public caches (DOMAIN-RULES §5).
+- **Customer portal** (1.x, M21), off by default per brand: customers sign in with a link sent to their email, read their tickets from every channel, reply with files, open tickets, mark them solved and rate them. Staff set for each customer company whether its members see only their own tickets, all of the company's, or all of them for its managers only.
 - Article → ticket handoff: "Still need help?" opens widget/form with article context.
 - Agents can propose an article from a resolved ticket (AI drafts it, Team Leader approves).
 
@@ -286,7 +287,7 @@ Embeddings: separate configurable OpenAI-compatible endpoint (OpenAI, Voyage, lo
 
 - Slack, Discord, Viber, LINE
 - Meta channels beyond M10: OAuth connect flows and Embedded Signup, Instagram through Facebook Login, Business Suite echo import, webhook backfill, auto-reply and surveys on these channels
-- Customer portal: planned as [M21](../in-development/M21-customer-portal.md) (emailed-link sign-in, ticket history, a company-wide view per account). The restricted knowledge base stays here.
+- A restricted knowledge base for signed-in customers, and customer passwords or passkeys (the customer portal itself shipped as [M21](../completed/M21-customer-portal.md), §4.5)
 - Custom roles / permission sets; SCIM provisioning and single logout (SAML/OIDC SSO moved into 1.0 as M11)
 - Per-department language routing
 - Importers for further tools beyond PRD M16

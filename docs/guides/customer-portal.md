@@ -1,6 +1,6 @@
 # Customer portal
 
-The customer portal lets a customer sign in to a brand's help center, read their tickets there, answer them and open new ones. This guide covers signing in and out, the ticket list, the ticket page and what a customer can do on it, and the staff screens that control all of it (**M21-01** to **M21-04** and **M21-06**). The plan is [M21 Customer portal](../in-development/M21-customer-portal.md); the decision is [ADR 0059](../decisions/0059-customer-sessions-by-emailed-link.md).
+The customer portal lets a customer sign in to a brand's help center, read their tickets there, answer them and open new ones. This guide covers signing in and out, the ticket list, the ticket page and what a customer can do on it, and the staff screens that control all of it (**M21-01** to **M21-04** and **M21-06**). The plan is [M21 Customer portal](../completed/M21-customer-portal.md); the decision is [ADR 0059](../decisions/0059-customer-sessions-by-emailed-link.md).
 
 ## What it is
 

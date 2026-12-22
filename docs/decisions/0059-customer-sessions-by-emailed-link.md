@@ -5,7 +5,7 @@ Date: 2026-11-24
 
 ## Context
 
-[M21 Customer portal](../in-development/M21-customer-portal.md) lets a customer
+[M21 Customer portal](../completed/M21-customer-portal.md) lets a customer
 read and answer their tickets on a brand's help center. Until now nobody
 outside staff has a session: a widget visitor holds a secret for the
 conversations their browser started (DOMAIN-RULES §4.1), and every token

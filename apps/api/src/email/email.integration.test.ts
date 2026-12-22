@@ -1,5 +1,6 @@
 import { createKeyring, decodeMasterKey, type Env } from '@helpdock/config';
 import {
+  brandDomains,
   brands,
   contactIdentities,
   contacts,
@@ -33,7 +34,7 @@ import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redi
 import type { Job } from 'bullmq';
 import { and, eq, sql } from 'drizzle-orm';
 import { GenericContainer, type StartedTestContainer } from 'testcontainers';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PasswordHasher } from '../auth/password.js';
 import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../bootstrap.js';
 import { createLogger } from '../logging/logger.js';
@@ -925,19 +926,26 @@ describe.skipIf(!hasDocker)('outbound email', () => {
     expect(headers.Precedence).toEqual(['bulk']);
   });
 
-  it('links a reply to its portal page only while the portal would show the ticket (M21-07)', async () => {
+  describe('the portal link of a reply (M21-07)', () => {
+    const PORTAL_OFF = portalSettingsSchema.parse({});
+    const PORTAL_ON: PortalSettings = { ...PORTAL_OFF, enabled: true };
+
     const setPortal = async (portal: PortalSettings): Promise<void> => {
       await owner.db
         .update(brands)
         .set({ settings: sql`${brands.settings} || ${JSON.stringify({ portal })}::jsonb` })
         .where(eq(brands.id, seeded.brandId));
     };
-    const sendReply = async (): Promise<{ reference: string; text: string }> => {
+    /** `beforeSend` changes something between the reply being queued and the email going out. */
+    const sendReply = async (
+      beforeSend: (ticketId: string) => Promise<unknown> = async () => undefined,
+    ): Promise<{ reference: string; text: string }> => {
       await clearMailpit();
       const ticketId = await createTicket(billing);
       const message = await reply(ticketId);
       const delivery = await deliveryFor(message.id);
       const [event] = await sendEvents(delivery.id);
+      await beforeSend(ticketId);
       await processor()(await jobFor(event?.id ?? '', delivery.id));
       const [sent] = await mailpitMessages();
       const [ticket] = await owner.db.select().from(tickets).where(eq(tickets.id, ticketId));
@@ -946,21 +954,80 @@ describe.skipIf(!hasDocker)('outbound email', () => {
         text: await mailpitText(sent?.ID ?? ''),
       };
     };
-    const off = portalSettingsSchema.parse({});
+    const moveAddressTo = async (owningContactId: string): Promise<void> => {
+      await owner.db
+        .update(contactIdentities)
+        .set({ contactId: owningContactId })
+        .where(
+          and(
+            eq(contactIdentities.brandId, seeded.brandId),
+            eq(contactIdentities.value, 'mona@example.com'),
+          ),
+        );
+    };
 
-    await setPortal({ ...off, enabled: true });
-    const on = await sendReply();
-    await setPortal(off);
-    const disabled = await sendReply();
-    await setPortal({ ...off, enabled: true, departmentIds: [support] });
-    const hidden = await sendReply();
-    await setPortal(off);
+    beforeEach(async () => {
+      await setPortal(PORTAL_ON);
+    });
+    afterEach(async () => {
+      await setPortal(PORTAL_OFF);
+      await owner.db.update(brands).set({ status: 'active' }).where(eq(brands.id, seeded.brandId));
+      await owner.db.delete(brandDomains).where(eq(brandDomains.domain, 'help.mona.example'));
+      await moveAddressTo(contactId);
+    });
 
-    expect(on.text).toContain(
-      `View this ticket: https://support.example.com/hc/${seeded.brandId}/tickets/${on.reference}?lang=en\nYou sign in with a link sent to your email.`,
-    );
-    expect(disabled.text).not.toContain('/tickets/');
-    expect(hidden.text).not.toContain('/tickets/');
+    it('opens the ticket under /hc/<brand> while the brand has no domain', async () => {
+      const { reference, text } = await sendReply();
+
+      expect(text).toContain(
+        `View this ticket: https://support.example.com/hc/${seeded.brandId}/tickets/${reference}?lang=en\nYou sign in with a link sent to your email.`,
+      );
+    });
+
+    it('opens the ticket on the verified help center domain', async () => {
+      await owner.db.insert(brandDomains).values({
+        brandId: seeded.brandId,
+        domain: 'help.mona.example',
+        kind: 'helpcenter',
+        verifiedAt: new Date(),
+        isPrimary: true,
+        txtToken: 'helpdock-verify=mona',
+      });
+
+      const { reference, text } = await sendReply();
+
+      expect(text).toContain(`https://help.mona.example/tickets/${reference}?lang=en`);
+    });
+
+    it.each<[string, (ticketId: string) => Promise<unknown>]>([
+      ['the portal is turned off', () => setPortal(PORTAL_OFF)],
+      ['the department is hidden', () => setPortal({ ...PORTAL_ON, departmentIds: [support] })],
+      [
+        'the brand is disabled',
+        () =>
+          owner.db.update(brands).set({ status: 'deleting' }).where(eq(brands.id, seeded.brandId)),
+      ],
+      [
+        'the address became another contact’s',
+        async () => {
+          const [other] = await owner.db
+            .insert(contacts)
+            .values({ brandId: seeded.brandId, name: 'Karim Nasser' })
+            .returning({ id: contacts.id });
+          await moveAddressTo(other?.id ?? '');
+        },
+      ],
+      [
+        'the ticket was deleted',
+        (ticketId) =>
+          owner.db.update(tickets).set({ deletedAt: new Date() }).where(eq(tickets.id, ticketId)),
+      ],
+    ])('sends the email without the link when %s after the reply', async (_reason, change) => {
+      const { text } = await sendReply(change);
+
+      expect(text).toContain('Your refund was issued');
+      expect(text).not.toContain('/tickets/');
+    });
   });
 
   it('keeps a signature to six lines', async () => {

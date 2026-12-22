@@ -1,9 +1,10 @@
 # M21 Customer portal
 
-Status: in progress (started 2026-11-24; M21-01 and M21-02 merged, M21-03 in review)
+Status: shipped (issues #471 to #480, tracking issue #466)
 Started: 2026-11-24
+Shipped: 2026-12-22. Reading tickets came with 1.6.0, answering them and the staff screens with 1.7.0, the rest with 1.8.0
 Owner: @Docker-Hunterpedia
-Phase: 5 — 1.x. Proposed release: a minor of its own once the exit criteria are met (plan approved by the owner on 2026-11-24)
+Phase: 5 — 1.x (plan approved by the owner on 2026-11-24)
 Depends on: M1 (tickets, contacts, accounts), M2 (email, web form), M5 (help center pages and hosts), M18-10 (built-in CAPTCHA)
 Effort: about 41 working days for one person, about 8 weeks (see Deliverables)
 PRD: [Phase 5 · M21](../planning/PRD.md#m21-customer-portal)
@@ -14,6 +15,33 @@ Tracking issue: [#466](https://github.com/Docker-Hunterpedia/Helpdock/issues/466
 A customer signs in to a brand's help center with a link sent to their email,
 sees their tickets on every channel, answers them and opens new ones. A
 customer company can be set so its members see each other's tickets.
+
+## Close-out (2026-12-22)
+
+All ten deliverables are built. The plan below is kept as it was written; the
+"As built" sections say where the code differs from it, and the
+[customer portal guide](../guides/customer-portal.md) describes what runs today.
+
+### Exit criteria
+
+| Criterion | Covered by | Status |
+|---|---|---|
+| Sign in by link, read, reply with an attachment, open a ticket, mark one solved, in `en` and `ar` | `apps/api/e2e/portal-sign-in.spec.ts`, `portal-tickets.spec.ts`, `portal-actions.spec.ts`; against Postgres in `portal-sign-in`, `portal-tickets` and `portal-actions.integration.test.ts` | Met |
+| Exactly the right tickets under each account setting, a private one only its requester's | `portal-company-matrix.integration.test.ts`: every setting and role against every kind of ticket, on the list, page, file, reply and Mark as solved | Met |
+| Every negative test on real row-level security, no internal note in a response | `portal-isolation.integration.test.ts`, the per-table sweep in `rls.integration.test.ts`, `portal-tickets.integration.test.ts` | Met |
+| Same answer for known and unknown addresses; a link works once, for 15 minutes, by `POST` | `portal-sign-in.integration.test.ts` | Met |
+| Merge, erasure, retention and a removed address end the sessions they should | `portal-lifecycle.integration.test.ts` | Met |
+| The guides, DOMAIN-RULES and the pentest scope describe what was built | [customer portal guide](../guides/customer-portal.md), DOMAIN-RULES §1.1, §1.3, §4.4, §4.9 and §11, [pentest scope](../planning/pentest-scope.md) | Met |
+
+### Left open
+
+- **A screen reader run by a person.** The markup, focus order, zoom and forced
+  colours are tested; nobody has listened to the pages yet. The same gap is open
+  for the rest of the help center ([accessibility audit](accessibility-audit.md)).
+- **The external penetration test.** The portal is in its scope; it has not
+  been run.
+- **A restricted knowledge base** for signed-in customers stays on the backlog
+  (D-66), as do customer passwords and passkeys.
 
 ## Why a milestone of its own
 
@@ -325,17 +353,17 @@ plan ([decisions-1-x.md](../planning/decisions-1-x.md#m21-customer-portal)).
 
 ## Exit criteria
 
-- [ ] A customer signs in with an emailed link, reads, replies with an
+- [x] A customer signs in with an emailed link, reads, replies with an
       attachment, opens a ticket and marks one solved, in `en` and `ar`.
-- [ ] Under each of the three account settings a member sees exactly the
+- [x] Under each of the three account settings a member sees exactly the
       tickets the table above says, and a private ticket only its requester's.
-- [ ] Every negative test passes against real row-level security, and no
+- [x] Every negative test passes against real row-level security, and no
       portal response contains an internal note.
-- [ ] Known and unknown addresses get the same answer; a link works once, for
+- [x] Known and unknown addresses get the same answer; a link works once, for
       15 minutes, and only by `POST`.
-- [ ] Merge, erasure, retention and a removed email identity end the sessions
+- [x] Merge, erasure, retention and a removed email identity end the sessions
       they should.
-- [ ] The guides, DOMAIN-RULES and the pentest scope describe what was built.
+- [x] The guides, DOMAIN-RULES and the pentest scope describe what was built.
 
 ## Task status
 
@@ -345,11 +373,12 @@ plan ([decisions-1-x.md](../planning/decisions-1-x.md#m21-customer-portal)).
 | M21-02 | merged ([#486](https://github.com/Docker-Hunterpedia/Helpdock/pull/486), issue [#472](https://github.com/Docker-Hunterpedia/Helpdock/issues/472)) | Done: `/sign-in`, the Continue page, `/sign-out`, `/sign-out-everywhere` and a signed-in `/tickets` landing on the help center site (`apps/api/src/portal/`), the sign-in email (`Email/Portal-SignIn`, en and ar) through the outbox and a `portal.sign_in_email` job, the session cookie and its guard, CSRF, limits and the built-in CAPTCHA, the header links and signed-in menu, the guide and DOMAIN-RULES §4.9. Not done on purpose: the expired-row sweep (M21-08), any admin screen (M21-06), the ticket list (M21-03). |
 | M21-03 | merged ([#489](https://github.com/Docker-Hunterpedia/Helpdock/pull/489), issue [#473](https://github.com/Docker-Hunterpedia/Helpdock/issues/473)) | Done: `GET /tickets` (Mine and Company, Open and Solved, search, 20 a page by cursor), `GET /tickets/<reference>` and `GET /tickets/<reference>/attachments/<id>`, built from `HelpCenter/Portal-Tickets` and the read side of `HelpCenter/Portal-Ticket`; the allow-listed DTOs; the four statuses; the merged thread; the not-found answers; the shared session-cookie renewal, per-response CSRF masking, locale for a contact a sign-in creates, "New here?" below the card; guide, DOMAIN-RULES §1.3 and §4.9, pentest scope; unit, integration (real row-level security) and Playwright (en, ar, axe) tests. Not done on purpose: any write by a customer (M21-04), admin screens (M21-06), emailed "View this ticket" links (M21-07), lifecycle sweeps (M21-08). |
 | M21-04 | merged ([#495](https://github.com/Docker-Hunterpedia/Helpdock/pull/495), issue [#474](https://github.com/Docker-Hunterpedia/Helpdock/issues/474)) | Done: reply with attachments, the new-ticket form, Mark as solved, reopen by reply, the rating, the solved and closed cards, `portal` as a channel, participant source and activity via (migration `0080_portal_actions`), DOMAIN-RULES §1.3, §2.5, §4.9, guide, pentest scope; unit, integration (real row-level security) and Playwright (en, ar, axe) tests. Not done on purpose: admin screens (M21-06), emailed "View this ticket" links (M21-07), sweeps (M21-08), report and webhook documentation polish (M21-09). |
-| M21-05 | built (issue [#475](https://github.com/Docker-Hunterpedia/Helpdock/issues/475)) | The switch, "Opened by", the coworker's reply and the private mark shipped with M21-03, M21-04 and M21-06. This closes it: every setting and role against every kind of ticket on list, page, file, reply and Mark as solved (`portal-company-matrix.integration.test.ts`), and a Playwright test (en, ar, axe) of a manager replying on a coworker's ticket. No cell behaved wrongly. |
+| M21-05 | shipped in 1.8.0 (issue [#475](https://github.com/Docker-Hunterpedia/Helpdock/issues/475)) | The switch, "Opened by", the coworker's reply and the private mark shipped with M21-03, M21-04 and M21-06. This closes it: every setting and role against every kind of ticket on list, page, file, reply and Mark as solved (`portal-company-matrix.integration.test.ts`), and a Playwright test (en, ar, axe) of a manager replying on a coworker's ticket. No cell behaved wrongly. |
 | M21-06 | merged ([#495](https://github.com/Docker-Hunterpedia/Helpdock/pull/495), issue [#476](https://github.com/Docker-Hunterpedia/Helpdock/issues/476)) | Done: **Settings › Channels › Customer portal**, the account page's visibility and company managers, the contact page's portal card and sign-out, the ticket's private mark, participant sources, their routes, audit rows, guide, DOMAIN-RULES, unit, integration and Playwright (en, ar, axe) tests. Not done on purpose: the sign-in email's wording (no customer email design page exists; the settings page links the outgoing email page), anything a customer sees or does. |
-| M21-07 | in review (issue [#477](https://github.com/Docker-Hunterpedia/Helpdock/issues/477)) | Done: "View this ticket" in agent replies, both auto-replies and the satisfaction survey (`Email/Customer-ViewTicket`, en and ar). The help center header half shipped with M21-02. |
-| M21-08 | built (issue [#478](https://github.com/Docker-Hunterpedia/Helpdock/issues/478)) | Done: migration `0082_portal_lifecycle`, the sweep in `maintenance.retention`, the manager-mark fix, DOMAIN-RULES §4.4, §4.9(6), §11, guides; unit and integration tests. See "As built (M21-08)". |
-| M21-09 | in review (issue [#479](https://github.com/Docker-Hunterpedia/Helpdock/issues/479)) | Done: `portal` proven in reports, webhooks, the public API and rule conditions; a customer's Mark as solved now sends `ticket.status_changed`. |
+| M21-07 | shipped in 1.8.0 (issue [#477](https://github.com/Docker-Hunterpedia/Helpdock/issues/477)) | Done: "View this ticket" in agent replies, both auto-replies and the satisfaction survey (`Email/Customer-ViewTicket`, en and ar). The help center header half shipped with M21-02. |
+| M21-08 | shipped in 1.8.0 (issue [#478](https://github.com/Docker-Hunterpedia/Helpdock/issues/478)) | Done: migration `0082_portal_lifecycle`, the sweep in `maintenance.retention`, the manager-mark fix, DOMAIN-RULES §4.4, §4.9(6), §11, guides; unit and integration tests. See "As built (M21-08)". |
+| M21-09 | shipped in 1.8.0 (issue [#479](https://github.com/Docker-Hunterpedia/Helpdock/issues/479)) | Done: `portal` proven in reports, webhooks, the public API and rule conditions; a customer's Mark as solved now sends `ticket.status_changed`. |
+| M21-10 | shipped in 1.8.0 (issue [#480](https://github.com/Docker-Hunterpedia/Helpdock/issues/480)) | Done: this close-out, `portal-a11y.spec.ts`, the portal in the ZAP baseline, an independent security review of M21-05 and M21-07 to M21-09, and the documents above. |
 
 ## As built (M21-01)
 
@@ -431,7 +460,7 @@ plan ([decisions-1-x.md](../planning/decisions-1-x.md#m21-customer-portal)).
 
 - **The link.** `apps/api/src/email/render-delivery.ts` decides (`viewLinkFor`) over the facts `EmailRepository.sendFacts` reads with the portal's own `readPortalSettings` and `findEmailOwner`; `customer-layout.ts` draws it. The address is `helpCenterSiteUrl` plus `SiteLinks.portalTicket`, so it carries `?lang=` and, without a verified domain, sits under `/hc/<brandId>`. `email.send` now takes `APP_URL`.
 - **A CC sees the link** on a reply, because it is one message to the contact with the CC copied. It grants nothing: the page asks for sign-in and applies its own rules.
-- **Reply parsing is unchanged.** A quoted email with the link is cut at the client's quote markers as before, with or without the reply marker.
+- **Reply parsing is unchanged.** A quoted email with the link is cut at the mail client's own quote markers, as before; the parser does not read our reply marker.
 - **Webhook gap closed.** `closeByCustomer` writes a `ticket.closed` activity row, not a status change, so `ticket.status_changed` was never sent for Mark as solved. It enqueues it now.
 - **Reports** needed no code: rollups group by the ticket's channel, and nothing reads `csat_answer_channel` but the rating itself. Chart colours follow rank, not channel, and a sixth series folds into "Other" (DESIGN §9).
 - **SLA policies have no channel condition** (department and priority only), so there was nothing to accept there.

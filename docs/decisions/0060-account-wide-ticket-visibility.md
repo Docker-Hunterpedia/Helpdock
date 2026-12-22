@@ -5,7 +5,7 @@ Date: 2026-11-24
 
 ## Context
 
-The request behind [M21 Customer portal](../in-development/M21-customer-portal.md)
+The request behind [M21 Customer portal](../completed/M21-customer-portal.md)
 was that an employee of a client company should see their coworkers' tickets.
 Helpdock already models the company: an `accounts` row per customer company
 per brand, and an optional account on each contact

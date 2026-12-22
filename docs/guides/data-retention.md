@@ -21,6 +21,8 @@ a card on the Danger zone page until 1.4.1; the Danger zone now holds only
 | Visitor sessions with no conversation | **30 days** inactive | 1 to 3650 | Hard-deletes inactive `widget_visitors` only when no ticket references them; a visitor with a conversation keeps its session |
 | Notification rows | **30 days** | fixed | Hard-deletes rows older than the bell's display window |
 | Bulk operations and their items | **7 days** | fixed | Hard-deletes the log of a bulk edit (M14-03) and the per-ticket values an Undo would put back; the Undo itself lasts 60 seconds |
+| Customer portal sessions | at expiry (30 days from last use) | fixed | Hard delete (M21-08). Sessions also end earlier; see [the portal guide](customer-portal.md#sessions) |
+| Customer portal sign-in links | 24 hours after expiry | fixed | Hard delete, spent or not (M21-08). The row holds the address in clear |
 | Webhook, Telegram and Meta delivery logs | **30 days** | fixed | Hard-deletes webhook deliveries that `succeeded`, `failed` or were `skipped`, Telegram replies that were `sent` or `failed`, and WhatsApp, Messenger and Instagram replies that were `sent`, `delivered`, `read`, `failed` or `refused` (M10), created more than 30 days ago. A delivery still `pending` or `queued` is kept. The rows hold copies of ticket and contact data (a webhook's frozen body, a Telegram chat id, a Meta customer id), so they do not stay as long as the audit log |
 | Idempotency keys of the public API | 24 hours | fixed | Hard-deletes the stored answers of `Idempotency-Key` requests past their window (they were forgotten only when the same API key sent another POST) |
 | Outbox rows and job receipts | 7 days | fixed | Hard delete, 7 days after publish or completion |
@@ -102,6 +104,8 @@ full. What it removes from tickets:
   their number, profile name and `@username`) with the replies delivered through
   them, the redaction maps of AI calls on their tickets, and the webhook
   deliveries that carry their data.
+
+Portal sessions, and sign-in links for the contact or for any address they hold, are deleted in the same transaction. The sign-in email's outbox row keeps the address only sealed under `APP_MASTER_KEY` and goes with the outbox's 7-day purge.
 
 ## Deleting a brand
 

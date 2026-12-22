@@ -139,6 +139,8 @@ export const portalTickets = (now: Date): MemoryTicket[] => [
  * projects, so each language has its own customer, company and tickets.
  */
 export const writerFor = (locale: 'en' | 'ar'): string => `writer-${locale}@acme.example`;
+/** A manager of the writers' company, under "managers" (M21-05). */
+export const leadFor = (locale: 'en' | 'ar'): string => `lead-${locale}@acme.example`;
 export const writerContact = (locale: 'en' | 'ar') => `contact-writer-${locale}`;
 export const writerAccount = (locale: 'en' | 'ar') => `account-writers-${locale}`;
 export const writerTickets = (locale: 'en' | 'ar') => {
@@ -147,6 +149,8 @@ export const writerTickets = (locale: 'en' | 'ar') => {
     open: { reference: `${prefix}01`, subject: `Parcel arrived damaged (${locale})` },
     closed: { reference: `${prefix}02`, subject: `Old warranty question (${locale})` },
     coworker: { reference: `${prefix}03`, subject: `Pallet delivery slot (${locale})` },
+    /** A coworker's ticket only the manager's test answers. */
+    team: { reference: `${prefix}04`, subject: `Forklift service visit (${locale})` },
   };
 };
 
@@ -179,6 +183,14 @@ export const portalWriterTickets = (now: Date): MemoryTicket[] =>
         opener: OMAR,
         messages: [],
         updatedAt: new Date(now.getTime() - 7_200_000),
+      },
+      {
+        ...own,
+        ...tickets.team,
+        status: 'waiting_you' as const,
+        opener: OMAR,
+        messages: [],
+        updatedAt: new Date(now.getTime() - 10_800_000),
       },
     ];
   });

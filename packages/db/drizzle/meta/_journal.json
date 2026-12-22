@@ -561,6 +561,13 @@
       "when": 1797923247628,
       "tag": "0081_recover_stuck_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797940386510,
+      "tag": "0082_portal_lifecycle",
+      "breakpoints": true
     }
   ]
 }

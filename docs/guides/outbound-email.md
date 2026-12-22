@@ -71,6 +71,11 @@ agent's reply goes out as "Lina via Helpdock Billing": the sender's **public
 name** (their first name until they set one on Your account → Profile), never
 the full name and never an address.
 
+A brand with the [customer portal](customer-portal.md) on also gets **View this
+ticket** in the reference box of agent replies, both auto-replies and the
+satisfaction survey, never of a chat transcript. When it is shown and what it
+opens: [View this ticket in emails](customer-portal.md#view-this-ticket-in-emails).
+
 Headers:
 
 - `Message-ID` is deterministic: `<hd.m.<ticket message id>@<from domain>>` for

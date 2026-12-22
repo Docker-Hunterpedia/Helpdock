@@ -1,6 +1,7 @@
+import type { EmailDelivery } from '@helpdock/db';
 import { describe, expect, it } from 'vitest';
 import { deliveryRow, MESSAGE, TICKET } from '../testing/email-fixtures.js';
-import type { EmailAuthor, SendFacts } from './email.repository.js';
+import type { EmailAuthor, PortalReach, SendFacts } from './email.repository.js';
 import { autoRepliesFrom, templatesFor } from './outgoing-settings.js';
 import { renderDelivery, signatureFor } from './render-delivery.js';
 
@@ -29,13 +30,20 @@ const facts: SendFacts = {
   author: LINA,
   replyTarget: null,
   transcript: [],
+  portal: null,
 };
 
 const thread = { inReplyTo: '<customer@mail.example>', references: ['<customer@mail.example>'] };
 const templates = (kind: 'acknowledgment' | 'outOfHours') => templatesFor(undefined, kind);
 
 describe('renderDelivery, an agent reply', () => {
-  const message = renderDelivery({ delivery: deliveryRow(), facts, thread, templates });
+  const message = renderDelivery({
+    appUrl: 'https://desk.test',
+    delivery: deliveryRow(),
+    facts,
+    thread,
+    templates,
+  });
 
   it('goes out as "Agent via Department" with the frozen addressing', () => {
     expect(message.from).toEqual({
@@ -72,6 +80,7 @@ describe('renderDelivery, an auto-reply', () => {
     locale: 'ar',
   });
   const message = renderDelivery({
+    appUrl: 'https://desk.test',
     delivery,
     facts: { ...facts, message: null, author: null },
     thread: { inReplyTo: undefined, references: [] },
@@ -95,6 +104,7 @@ describe('renderDelivery, an auto-reply', () => {
   it("uses the brand's own wording for the out-of-hours reply", () => {
     const own = autoRepliesFrom(undefined).outOfHours.templates;
     const rendered = renderDelivery({
+      appUrl: 'https://desk.test',
       delivery: deliveryRow({ kind: 'out_of_hours', ticketMessageId: null, locale: 'en' }),
       facts,
       thread: { inReplyTo: undefined, references: [] },
@@ -154,14 +164,26 @@ describe('signatureFor', () => {
 describe('the From name of an agent reply (M14-12)', () => {
   it('shows the public name and never the full one', () => {
     const named = { ...facts, author: { ...LINA, publicName: 'Lina H' } };
-    const message = renderDelivery({ delivery: deliveryRow(), facts: named, thread, templates });
+    const message = renderDelivery({
+      appUrl: 'https://desk.test',
+      delivery: deliveryRow(),
+      facts: named,
+      thread,
+      templates,
+    });
 
     expect(message.from?.name).toContain('Lina H');
     expect(message.from?.name).not.toContain('Haddad');
   });
 
   it('falls back to the first name when no public name is set', () => {
-    const message = renderDelivery({ delivery: deliveryRow(), facts, thread, templates });
+    const message = renderDelivery({
+      appUrl: 'https://desk.test',
+      delivery: deliveryRow(),
+      facts,
+      thread,
+      templates,
+    });
 
     expect(message.from?.name).toContain('Lina');
     expect(message.from?.name).not.toContain('Haddad');
@@ -178,6 +200,7 @@ describe('renderDelivery, a widget transcript (M4-08)', () => {
     messageId: '<hd.t.delivery@helpdock.io>',
   });
   const message = renderDelivery({
+    appUrl: 'https://desk.test',
     delivery,
     facts: {
       ...facts,
@@ -229,6 +252,7 @@ describe('renderDelivery, a reply aimed at one email (M14-31)', () => {
 
   it('appends the quote under the reply, in the customer language, in both parts', () => {
     const message = renderDelivery({
+      appUrl: 'https://desk.test',
       delivery: deliveryRow(),
       facts: { ...facts, replyTarget: target },
       thread,
@@ -246,6 +270,7 @@ describe('renderDelivery, a reply aimed at one email (M14-31)', () => {
 
   it('writes the intro in Arabic for an Arabic customer', () => {
     const message = renderDelivery({
+      appUrl: 'https://desk.test',
       delivery: deliveryRow({ locale: 'ar' }),
       facts: { ...facts, replyTarget: { ...target, senderName: 'منى خليل' } },
       thread,
@@ -257,7 +282,13 @@ describe('renderDelivery, a reply aimed at one email (M14-31)', () => {
   });
 
   it('draws no quote for an ordinary reply', () => {
-    const message = renderDelivery({ delivery: deliveryRow(), facts, thread, templates });
+    const message = renderDelivery({
+      appUrl: 'https://desk.test',
+      delivery: deliveryRow(),
+      facts,
+      thread,
+      templates,
+    });
 
     expect(message.html).not.toContain('<blockquote');
     expect(message.text).not.toContain('wrote:');
@@ -265,6 +296,7 @@ describe('renderDelivery, a reply aimed at one email (M14-31)', () => {
 
   it('never quotes into an auto-reply', () => {
     const message = renderDelivery({
+      appUrl: 'https://desk.test',
       delivery: deliveryRow({ kind: 'acknowledgment', ticketMessageId: null }),
       facts: { ...facts, message: null, author: null, replyTarget: target },
       thread: { inReplyTo: undefined, references: [] },
@@ -272,5 +304,106 @@ describe('renderDelivery, a reply aimed at one email (M14-31)', () => {
     });
 
     expect(message.html).not.toContain('<blockquote');
+  });
+});
+
+describe('renderDelivery, the portal link (M21-07)', () => {
+  const BILLING_DEPARTMENT = 'department-billing';
+  const portal: PortalReach = {
+    departmentIds: 'all',
+    ticketDepartmentId: BILLING_DEPARTMENT,
+    ticketEligible: true,
+    recipientContactId: 'mona',
+    primaryDomain: 'help.helpdock.io',
+  };
+  const owned: SendFacts = { ...facts, ticket: { ...facts.ticket, contactId: 'mona' }, portal };
+  const link = 'https://help.helpdock.io/tickets/HD-1042?lang=en';
+
+  const render = (
+    overrides: {
+      kind?: EmailDelivery['kind'];
+      locale?: 'en' | 'ar';
+      facts?: SendFacts;
+      appUrl?: string;
+    } = {},
+  ) =>
+    renderDelivery({
+      appUrl: overrides.appUrl ?? 'https://desk.test',
+      delivery: deliveryRow({
+        kind: overrides.kind ?? 'reply',
+        locale: overrides.locale ?? 'en',
+      }),
+      facts: overrides.facts ?? owned,
+      thread,
+      templates,
+      survey: { links: ['https://desk.test/csat/t?rating=1'], closedBy: null },
+    });
+
+  it.each(['reply', 'acknowledgment', 'out_of_hours', 'csat'] as const)(
+    'links a %s email to the ticket page',
+    (kind) => {
+      const message = render({ kind });
+
+      expect(message.text).toContain(`View this ticket: ${link}\n`);
+      expect(message.html).toContain(`href="${link}"`);
+    },
+  );
+
+  it('never links a transcript (DOMAIN-RULES §4.1)', () => {
+    expect(render({ kind: 'transcript' }).text).not.toContain('/tickets/');
+  });
+
+  it('writes the words and the page in the customer language', () => {
+    const message = render({ locale: 'ar' });
+
+    expect(message.text).toContain(
+      'عرض هذه التذكرة: https://help.helpdock.io/tickets/HD-1042?lang=ar\nتسجّل الدخول برابط',
+    );
+  });
+
+  it('uses the help center path on APP_URL while the brand has no domain', () => {
+    const message = render({ facts: { ...owned, portal: { ...portal, primaryDomain: null } } });
+
+    expect(message.text).toContain(
+      `View this ticket: https://desk.test/hc/${deliveryRow().brandId}/tickets/HD-1042?lang=en`,
+    );
+  });
+
+  it('links a ticket of a department the portal shows', () => {
+    const listed = { ...portal, departmentIds: [BILLING_DEPARTMENT] };
+
+    expect(render({ facts: { ...owned, portal: listed } }).text).toContain(link);
+  });
+
+  it.each<[string, Partial<SendFacts>]>([
+    ['the brand is not active or has the portal off', { portal: null }],
+    [
+      'the ticket is deleted, merged away or spam',
+      { portal: { ...portal, ticketEligible: false } },
+    ],
+    ['the department is hidden', { portal: { ...portal, departmentIds: ['another'] } }],
+    ['the address is nobody’s', { portal: { ...portal, recipientContactId: null } }],
+    ['the address is another contact’s', { portal: { ...portal, recipientContactId: 'karim' } }],
+    ['the ticket has no contact', { ticket: { ...owned.ticket, contactId: null } }],
+    [
+      'the reference is one the portal cannot read',
+      { ticket: { ...owned.ticket, reference: '1' } },
+    ],
+  ])('sends the email without a link when %s', (_reason, change) => {
+    const message = render({ facts: { ...owned, ...change } });
+
+    expect(message.text).toContain('Your refund was issued.');
+    expect(message.text).not.toContain('View this ticket');
+    expect(message.html).not.toContain('/tickets/');
+  });
+
+  it('sends the email without a link when no address can be built', () => {
+    const message = render({
+      appUrl: 'not a url',
+      facts: { ...owned, portal: { ...portal, primaryDomain: null } },
+    });
+
+    expect(message.text).toContain('Your refund was issued.');
+    expect(message.text).not.toContain('View this ticket');
   });
 });

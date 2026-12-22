@@ -299,7 +299,22 @@ test('a new customer with no tickets sees the empty state, and Solved is empty t
   );
 });
 
-test('a visitor who opens a ticket address is sent to sign in', async ({ page, pageLocale }) => {
-  await page.goto(`${BASE}/tickets/${TICKET_MINE.reference}?lang=${pageLocale}`);
+// The way in from an email's "View this ticket" link (M21-07).
+test('a visitor who opens a ticket address signs in and lands on that ticket', async ({
+  page,
+  pageLocale,
+}) => {
+  const t = strings(pageLocale);
+  const ticket = `${BASE}/tickets/${TICKET_MINE.reference}?lang=${pageLocale}`;
+  await page.goto(ticket);
   await expect(page).toHaveURL(/\/sign-in/);
+
+  await page.getByLabel(t('portal.signIn.email')).fill(portalMonaFor(pageLocale));
+  await page.getByRole('button', { name: t('portal.signIn.submit') }).click();
+  await expect(page.getByRole('heading', { level: 1, name: t('portal.sent.title') })).toBeVisible();
+  await page.goto(await emailedLink(page, portalMonaFor(pageLocale)));
+  await page.getByRole('button', { name: t('portal.confirm.submit') }).click();
+
+  await expect(page).toHaveURL(new RegExp(`${BASE}/tickets/${TICKET_MINE.reference}\\?lang=`));
+  await expect(page.locator('main')).toContainText(TICKET_MINE.reference);
 });

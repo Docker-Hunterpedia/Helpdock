@@ -31,6 +31,7 @@ const facts: SendFacts = {
   },
   replyTarget: null,
   transcript: [],
+  portal: null,
 };
 
 const thread = {
@@ -41,8 +42,31 @@ const thread = {
 describe('an ordinary reply', () => {
   it.each(['en', 'ar'] as const)('renders as it always did in %s', (locale) => {
     const message = renderDelivery({
+      appUrl: 'https://desk.test',
       delivery: deliveryRow({ locale }),
       facts,
+      thread,
+      templates: (kind) => templatesFor(undefined, kind),
+    });
+
+    expect(message).toMatchSnapshot();
+  });
+
+  it.each(['en', 'ar'] as const)('renders with the portal link in %s (M21-07)', (locale) => {
+    const message = renderDelivery({
+      appUrl: 'https://desk.test',
+      delivery: deliveryRow({ locale }),
+      facts: {
+        ...facts,
+        ticket: { ...facts.ticket, contactId: 'mona' },
+        portal: {
+          departmentIds: 'all',
+          ticketDepartmentId: 'billing',
+          ticketEligible: true,
+          recipientContactId: 'mona',
+          primaryDomain: 'help.helpdock.io',
+        },
+      },
       thread,
       templates: (kind) => templatesFor(undefined, kind),
     });

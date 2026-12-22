@@ -101,6 +101,64 @@ describe('renderCustomerEmail', () => {
   });
 });
 
+describe('renderCustomerEmail, the portal link (M21-07)', () => {
+  const view = {
+    label: 'View this ticket',
+    url: 'https://help.helpdock.io/tickets/HD-1042?lang=en',
+    note: 'You sign in with a link sent to your email. There is no password.',
+  };
+  const linked = { ...layout, reference: { ...layout.reference, view } };
+
+  it('draws the link under the hint, underlined in the accent, then the sign-in line', () => {
+    const { html, text } = renderCustomerEmail({ ...linked, accent: '#123456' });
+
+    expect(html).toContain(
+      `${layout.reference.hint}</span><div style="margin-top:8px"><a href="${view.url}" style="color:#123456;font-weight:500;font-size:14px;line-height:20px;text-decoration:underline">View this ticket</a><br>`,
+    );
+    expect(html).toContain(`${view.note}</span></div></div>`);
+    expect(text).toContain(
+      `${layout.reference.hint}\nView this ticket: ${view.url}\n${view.note}\n\nHelpdock`,
+    );
+  });
+
+  it('keeps the same box, mirrored, in Arabic', () => {
+    const { html } = renderCustomerEmail({
+      ...linked,
+      locale: 'ar',
+      dir: 'rtl',
+      reference: {
+        ...layout.reference,
+        view: { label: 'عرض هذه التذكرة', url: view.url, note: 'دون كلمة مرور.' },
+      },
+    });
+
+    expect(html).toContain('<html lang="ar" dir="rtl">');
+    expect(html).toContain('>عرض هذه التذكرة</a>');
+    expect(html).toContain('دون كلمة مرور.</span>');
+  });
+
+  it('escapes the label, the address and the note', () => {
+    const { html } = renderCustomerEmail({
+      ...linked,
+      reference: {
+        ...layout.reference,
+        view: { label: '<b>', url: 'https://x.test/"><script>', note: '<i>' },
+      },
+    });
+
+    expect(html).toContain('href="https://x.test/&quot;&gt;&lt;script&gt;"');
+    expect(html).toContain('>&lt;b&gt;</a>');
+    expect(html).toContain('>&lt;i&gt;</span>');
+  });
+
+  it('leaves no gap when there is no link', () => {
+    const { html, text } = renderCustomerEmail(layout);
+
+    expect(html).toContain(`${layout.reference.hint}</span></div>`);
+    expect(text).toContain(`${layout.reference.hint}\n\nHelpdock`);
+  });
+});
+
 describe('linkify', () => {
   it('escapes the text and links a URL in it', () => {
     expect(linkify('See <b> https://example.com/a?b=1&c=2')).toBe(

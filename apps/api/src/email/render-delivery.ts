@@ -1,5 +1,6 @@
 import {
   AUTO_REPLY_HEADERS,
+  type CustomerEmailViewLink,
   type EmailMessage,
   escapeHtml,
   paragraphsToHtml,
@@ -14,8 +15,12 @@ import {
   publicNameOf,
   renderSignature,
 } from '@helpdock/schemas';
+import { SiteLinks } from '../help-center/site/paths.js';
+import { helpCenterSiteUrl } from '../help-center/site/site-url.js';
+import { parseTicketReference } from '../portal/ticket-reference.js';
 import type { SendFacts } from './email.repository.js';
 import {
+  type CustomerCopy,
   csatSurveyCopy,
   customerCopy,
   fillPlaceholders,
@@ -40,6 +45,8 @@ import { buildReplyQuote } from './reply-quote.js';
 export interface RenderInput {
   readonly delivery: EmailDelivery;
   readonly facts: SendFacts;
+  /** `APP_URL`, which the help center of a brand with no domain is served under. */
+  readonly appUrl: string;
   readonly thread: {
     readonly inReplyTo: string | undefined;
     readonly references: readonly string[];
@@ -110,10 +117,49 @@ export const signatureFor = (
   return rendered.trim() === '' ? null : rendered;
 };
 
+/** M21-07: never a transcript (DOMAIN-RULES §4.1), and any new kind has to be added on purpose. */
+const VIEW_LINK_KINDS: ReadonlySet<EmailDelivery['kind']> = new Set([
+  'reply',
+  'acknowledgment',
+  'out_of_hours',
+  'csat',
+]);
+
+/**
+ * The "View this ticket" link, only for the ticket's own customer and only
+ * while the portal would show them the ticket. The address carries the
+ * reference and the language and nothing else: opening it asks for sign-in.
+ * A base that makes no valid address costs the link, never the email.
+ */
+const viewLinkFor = (
+  { delivery, facts, appUrl }: RenderInput,
+  copy: CustomerCopy,
+): CustomerEmailViewLink | undefined => {
+  const { portal, ticket } = facts;
+  if (
+    !VIEW_LINK_KINDS.has(delivery.kind) ||
+    portal === null ||
+    !portal.ticketEligible ||
+    ticket.contactId === null ||
+    portal.recipientContactId !== ticket.contactId ||
+    (portal.departmentIds !== 'all' && !portal.departmentIds.includes(portal.ticketDepartmentId)) ||
+    parseTicketReference(ticket.reference) === null
+  ) {
+    return undefined;
+  }
+  const { brandId } = delivery;
+  const site = helpCenterSiteUrl(appUrl, { brandId, primaryDomain: portal.primaryDomain });
+  const links = new SiteLinks({ base: '', origin: site, brandId });
+  const url = links.url(links.portalTicket(ticket.reference, delivery.locale));
+
+  return URL.canParse(url) ? { label: copy.viewTicket, url, note: copy.viewTicketNote } : undefined;
+};
+
 export const renderDelivery = (input: RenderInput): EmailMessage =>
   input.delivery.kind === 'csat' ? renderSurvey(input) : renderMessage(input);
 
-const renderMessage = ({ delivery, facts, thread, templates }: RenderInput): EmailMessage => {
+const renderMessage = (input: RenderInput): EmailMessage => {
+  const { delivery, facts, thread, templates } = input;
   const locale = delivery.locale;
   const copy = customerCopy(locale, facts.brandName);
   const auto = delivery.kind !== 'reply';
@@ -161,6 +207,7 @@ const renderMessage = ({ delivery, facts, thread, templates }: RenderInput): Ema
       token: `[${facts.ticket.reference}]`,
       subject: facts.ticket.subject,
       hint: auto ? copy.autoReplyHint : copy.replyHint,
+      view: viewLinkFor(input, copy),
     },
     footer: copy.footer,
   });
@@ -196,7 +243,8 @@ const renderMessage = ({ delivery, facts, thread, templates }: RenderInput): Ema
  * once-only validity line as the note. No reply marker — it asks for a click —
  * though a reply still threads into the request by its reference.
  */
-const renderSurvey = ({ delivery, facts, thread, survey }: RenderInput): EmailMessage => {
+const renderSurvey = (input: RenderInput): EmailMessage => {
+  const { delivery, facts, thread, survey } = input;
   if (survey === undefined) {
     throw new Error(`The survey email ${delivery.id} was rendered without its survey.`);
   }
@@ -235,6 +283,7 @@ const renderSurvey = ({ delivery, facts, thread, survey }: RenderInput): EmailMe
       token: `[${facts.ticket.reference}]`,
       subject: facts.ticket.subject,
       hint: copy.replyHint,
+      view: viewLinkFor(input, copy),
     },
     footer: copy.footer,
   });

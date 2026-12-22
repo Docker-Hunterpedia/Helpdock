@@ -1,0 +1,25 @@
+{
+  "title": "Se désabonner des e-mails de notification",
+  "loading": "Vérification de votre lien…",
+  "confirm": {
+    "heading": "Arrêter les e-mails de notification ?",
+    "body": "Pour {{email}}, de toutes les marques. La cloche dans Helpdock et les e-mails de sécurité continuent de fonctionner.",
+    "action": "Se désabonner"
+  },
+  "done": {
+    "status": "Vous êtes désabonné des e-mails de notification.",
+    "body": "Vous recevez toujours : la cloche dans Helpdock, les notifications push que vous avez activées et les e-mails de sécurité. Vous avez changé d’avis ? Réactivez les e-mails depuis Votre compte › Notifications.",
+    "settings": "Ouvrir les réglages de notification"
+  },
+  "invalid": {
+    "heading": "Ce lien a expiré",
+    "body": "Les liens de désabonnement sont valables un an. Connectez-vous et modifiez plutôt vos réglages de notification.",
+    "action": "Se connecter"
+  },
+  "unavailable": {
+    "heading": "Impossible de joindre Helpdock",
+    "body": "Rien n’a été modifié. Réessayez dans un instant.",
+    "retry": "Réessayer"
+  },
+  "failed": "Rien n’a été modifié. Réessayez dans un instant."
+}

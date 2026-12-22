@@ -58,6 +58,22 @@ Never put markup in a catalog. A string with a link inside it is a `<Trans>`
 component in the app with the text as one key — and in an email template, a
 plain string the renderer escapes and puts inside the markup it owns.
 
+## Partial locales
+
+A folder under `locales/` that is not in `SUPPORTED_LNGS` is a partial locale
+(ADR 0047 §5): its catalogs are not loaded by the apps yet, may leave keys out,
+and fall back key by key to English once M17-01 wires them in. `catalogs.test.ts`
+still checks what they carry: only keys English has, the same `{{placeholders}}`,
+every plural form `Intl.PluralRules` gives that language, and `{{count}}` in the
+`_other` form.
+
+`fr` is the first one. It covers the customer-facing namespaces of M17-03:
+`widget`, `webform`, `csat`, `hcSite`, `email`, `ticket`, `telegram`, `meta` and
+`unsubscribe`. French has three plural forms, `_one`, `_many` (round millions) and
+`_other`. Its typography is French: a narrow no-break space (U+202F) before
+`; ! ?`, a no-break space (U+00A0) before `:` and inside `« »`, and the
+apostrophe `’`.
+
 ## Plurals
 
 i18next picks the form from `Intl.PluralRules`, so the suffixes a language needs

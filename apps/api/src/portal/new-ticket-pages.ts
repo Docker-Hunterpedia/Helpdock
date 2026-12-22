@@ -47,7 +47,7 @@ const errorText = (view: NewTicketView, field: string, code: WebFormFieldError):
   if (code === 'required' && field === 'message') {
     return t('portal.newTicket.errorMessage');
   }
-  if (code === 'required' && field === 'department') {
+  if (field === 'department') {
     return t('portal.newTicket.errorDepartment');
   }
   switch (code) {

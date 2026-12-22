@@ -370,7 +370,7 @@ export const TICKET_CSS = `
 .hd-pt-row { display: flex; align-items: center; gap: 16px; min-block-size: 68px; padding: 10px 20px; color: var(--hd-text-primary); }
 .hd-pt-row:hover { background: var(--hd-bg-canvas); text-decoration: none; }
 .hd-pt-main { flex-grow: 1; min-inline-size: 0; display: flex; flex-direction: column; gap: 2px; }
-.hd-pt-subject { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: match-parent; }
+.hd-pt-subject { align-self: flex-start; max-inline-size: 100%; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hd-pt-sub { font-size: 14px; line-height: 20px; color: var(--hd-text-secondary); display: flex; gap: 12px; flex-wrap: wrap; }
 .hd-pt-ref { font-family: var(--hd-font-mono); }
 .hd-pt-only { display: inline-flex; align-items: center; gap: 4px; }

@@ -147,7 +147,7 @@ server as the help center's. It covers 25 states in `en` and `ar`:
 | Reflow at 640 and 320 CSS px | Nothing |
 | Forced colours: a ring on every Tab stop, the current filter and page told apart | The ticket search had no focus ring, in any mode. The current filter and the current "My tickets" link lost their mark |
 | Refused fields name their error and take focus; notices are announced | A refused multi-select group could not take focus |
-| Mixed direction | Names, companies, references, addresses and search words could reorder inside a sentence in the other script; each is isolated now |
+| Mixed direction | Names, companies, references, addresses and search words could reorder inside a sentence in the other script; each is isolated now. A subject in the other script started at the far edge of its row |
 
 Not covered: the built-in CAPTCHA strip on the sign-in form, and the page shown
 when the portal shows no department.

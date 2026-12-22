@@ -410,9 +410,7 @@ describe('GET /tickets/<ref>', () => {
     expect(body).toContain('Opened by you · 10 Nov 2026 · by email');
     expect(body.indexOf('Hello, I returned')).toBeLessThan(body.indexOf('Card refunds take'));
     expect(body.indexOf('Card refunds take')).toBeLessThan(body.indexOf('An assistant answer'));
-    expect(body).toContain(
-      'tabindex="-1" aria-label="Message from You, 10 Nov, 14:48">',
-    );
+    expect(body).toContain('tabindex="-1" aria-label="Message from You, 10 Nov, 14:48">');
     expect(body).toContain(
       '<bdi>Lina from Helpdock</bdi></strong><span class="hd-pt-tag">Support</span>',
     );
@@ -425,7 +423,7 @@ describe('GET /tickets/<ref>', () => {
     expect(body).toMatch(/class="hd-pt-back" href="\/tickets\?lang=en"/);
   });
 
-  it('draws the customer\'s controls (M21-04) and no internal field', async () => {
+  it("draws the customer's controls (M21-04) and no internal field", async () => {
     const s = setup();
     const body = mainOf(await get(s, '/tickets/HD-1042'));
 

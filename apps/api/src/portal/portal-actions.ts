@@ -92,6 +92,3 @@ export const mayMarkPrivate = (input: {
   readonly visibility: PortalVisibility;
   readonly accountId: string | null;
 }): boolean => input.accountId !== null && input.visibility !== 'own';
-
-/** How many files one reply takes, before the brand's own content policy lowers it. */
-export const PORTAL_MAX_FILES = 5;

@@ -1188,7 +1188,10 @@ export class PortalSite {
       if (outcome.kind === 'created') {
         return host.redirect(host.links.portalTicket(outcome.reference, locale));
       }
-      const form = await this.#deps.store.newTicketForm(live.session, locale, about);
+      const form =
+        outcome.kind === 'unavailable'
+          ? null
+          : await this.#deps.store.newTicketForm(live.session, locale, about);
       const state: NewTicketState = {
         values: body.fields,
         department: posted.department,

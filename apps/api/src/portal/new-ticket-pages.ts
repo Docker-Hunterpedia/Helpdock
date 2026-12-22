@@ -19,7 +19,7 @@ export interface NewTicketState {
   readonly values: ReadonlyMap<string, readonly string[]>;
   readonly department: string;
   readonly private: boolean;
-  readonly errors: ReadonlyMap<string, WebFormFieldError | 'stale'>;
+  readonly errors: ReadonlyMap<string, WebFormFieldError>;
   /** The refused file, for the attachment error's sentence. */
   readonly fileName: string | null;
   readonly key: string;
@@ -89,9 +89,8 @@ const label = (view: NewTicketView, field: PageField): string => {
 
 const control = (view: NewTicketView, field: PageField): string => {
   const id = fieldId(field.field);
-  const error = view.state.errors.get(field.field);
+  const code = view.state.errors.get(field.field);
   const errorId = `${id}-error`;
-  const code = error === undefined || error === 'stale' ? undefined : error;
   const value = view.state.values.get(field.field) ?? [];
   const current = value[0] ?? '';
   const name = esc(field.field);
@@ -141,8 +140,7 @@ const departmentControl = (view: NewTicketView): string => {
   if (form.departments.length < 2) {
     return '';
   }
-  const error = state.errors.get('department');
-  const code = error === undefined || error === 'stale' ? undefined : error;
+  const code = state.errors.get('department');
   const options = form.departments
     .map(
       (department) =>
@@ -157,8 +155,7 @@ const attachControl = (view: NewTicketView): string => {
   if (form.attachments === null) {
     return '';
   }
-  const error = view.state.errors.get('attachments');
-  const code = error === undefined || error === 'stale' ? undefined : error;
+  const code = view.state.errors.get('attachments');
   const described = ['hd-nt-files-hint', ...(code === undefined ? [] : ['hd-nt-files-error'])].join(
     ' ',
   );
@@ -167,9 +164,6 @@ const attachControl = (view: NewTicketView): string => {
 
 export const newTicketMain = (view: NewTicketView): string => {
   const { t, form, state } = view;
-  const stale = [...state.errors.values()].includes('stale')
-    ? `<p class="hd-portal-warning" role="alert">${icon('alert', 16)}<span>${esc(t('portal.newTicket.stale'))}</span></p>`
-    : '';
   const privateOption =
     form.privateOption === null
       ? ''
@@ -178,7 +172,7 @@ export const newTicketMain = (view: NewTicketView): string => {
     form.about === null
       ? ''
       : `<p class="hd-pt-quiet">${esc(t('portal.newTicket.about', { reference: form.about.reference }))}</p><input type="hidden" name="about" value="${esc(form.about.reference)}">`;
-  return `<main class="hd-portal-page" id="hd-main" tabindex="-1"><div class="hd-pt-newticket"><a class="hd-pt-back" href="${esc(view.cancelHref)}">${icon('chevronLeft', 14, true)}${esc(t('portal.nav.tickets'))}</a>${heading(t('portal.newTicket.title'))}${stale}<form class="hd-pt-card hd-pt-newform" method="post" action="${esc(view.action)}" enctype="multipart/form-data" novalidate><input type="hidden" name="csrf" value="${esc(view.csrf)}"><input type="hidden" name="lang" value="${view.locale}"><input type="hidden" name="key" value="${esc(state.key)}">${about}${departmentControl(view)}${form.fields.map((field) => control(view, field)).join('')}${privateOption}${attachControl(view)}<div class="hd-pt-actions"><a class="hd-button-secondary hd-button-lg" href="${esc(view.cancelHref)}">${esc(t('portal.newTicket.cancel'))}</a><button class="hd-button hd-button-lg" type="submit">${esc(t('portal.newTicket.send'))}</button></div></form><p class="hd-pt-quiet">${esc(t('portal.newTicket.replyTo', { email: view.address }))}</p></div></main>`;
+  return `<main class="hd-portal-page" id="hd-main" tabindex="-1"><div class="hd-pt-newticket"><a class="hd-pt-back" href="${esc(view.cancelHref)}">${icon('chevronLeft', 14, true)}${esc(t('portal.nav.tickets'))}</a>${heading(t('portal.newTicket.title'))}<form class="hd-pt-card hd-pt-newform" method="post" action="${esc(view.action)}" enctype="multipart/form-data" novalidate><input type="hidden" name="csrf" value="${esc(view.csrf)}"><input type="hidden" name="lang" value="${view.locale}"><input type="hidden" name="key" value="${esc(state.key)}">${about}${departmentControl(view)}${form.fields.map((field) => control(view, field)).join('')}${privateOption}${attachControl(view)}<div class="hd-pt-actions"><a class="hd-button-secondary hd-button-lg" href="${esc(view.cancelHref)}">${esc(t('portal.newTicket.cancel'))}</a><button class="hd-button hd-button-lg" type="submit">${esc(t('portal.newTicket.send'))}</button></div></form><p class="hd-pt-quiet">${esc(t('portal.newTicket.replyTo', { email: view.address }))}</p></div></main>`;
 };
 
 /** The page when the portal shows no department: nothing to file into. */

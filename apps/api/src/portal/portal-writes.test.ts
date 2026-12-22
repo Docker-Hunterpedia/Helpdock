@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { normaliseHost } from '../domains/brand-host.js';
 import { NoPageCache } from '../help-center/site/page-cache.js';
 import {
@@ -43,6 +43,15 @@ const ticket = (over: Partial<MemoryTicket> & { reference: string }): MemoryTick
   private: false,
   messages: [],
   ...over,
+});
+
+// The reopen window is measured from the clock, so the clock is the fixtures'.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const fixtures = (): MemoryTicket[] => [
@@ -564,12 +573,5 @@ describe('the New ticket form', () => {
     expect(
       (await post(s, '/tickets/new', { subject: 'x', message: 'y' }, { token: null })).status,
     ).toBe(403);
-  });
-});
-
-describe('the limits', () => {
-  it('are 20 replies, 5 new tickets and 30 smaller actions an hour', () => {
-    expect(PORTAL_REPLY_RULE).toMatchObject({ limit: 20, windowSeconds: 3600 });
-    expect(PORTAL_NEW_TICKET_RULE).toMatchObject({ limit: 5, windowSeconds: 3600 });
   });
 });

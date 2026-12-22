@@ -437,6 +437,9 @@ export class DbTicketWriter implements PortalWrites {
       return { kind: 'unavailable' };
     }
     return asJob(this.#deps.db, brandId, JOB.rate, async (tx) => {
+      if (await this.#blocked(tx, brandId, session.address)) {
+        return { kind: 'missing' } as const;
+      }
       const current = await this.#deps.tickets.findTicket(tx, found.id);
       if (current === undefined || current.ticket.mergedIntoId !== null) {
         return { kind: 'missing' } as const;
@@ -631,7 +634,7 @@ export class DbTicketWriter implements PortalWrites {
         return created;
       });
       return filed === null
-        ? { kind: 'invalid', errors: new Map(), fileName: null }
+        ? { kind: 'unavailable' }
         : { kind: 'created', reference: filed.reference };
     } catch (error) {
       await this.#discard(sink.uploaded);

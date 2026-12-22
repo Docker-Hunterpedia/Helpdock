@@ -256,8 +256,7 @@
         "attach": "Attach files",
         "chosen": "Selected files",
         "errorRequired": "Write a message before sending.",
-        "errorTooLong": "This message is too long. Keep it to {{max}} characters or fewer.",
-        "stale": "Your reply was not sent because this page was out of date. Reload the page and send it again."
+        "errorTooLong": "This message is too long. Keep it to {{max}} characters or fewer."
       },
       "solve": {
         "button": "Mark as solved"
@@ -309,7 +308,6 @@
       "errorRequired": "Fill in this field.",
       "errorInvalid": "Choose one of the options given.",
       "choose": "Choose an option",
-      "stale": "Your ticket was not sent because this page was out of date. Reload the page and send it again.",
       "unavailableTitle": "New tickets are not available here",
       "unavailableBody": "Write to us from the contact page instead."
     }

@@ -143,7 +143,6 @@ export const ticketListMain = (view: ListView): string => {
 export type ReplyError =
   | { readonly kind: 'required' }
   | { readonly kind: 'too_long' }
-  | { readonly kind: 'stale' }
   | {
       readonly kind: 'file';
       readonly code: 'too_many_files' | 'file_type' | 'file_too_large';
@@ -230,8 +229,6 @@ const replyErrorText = (view: TicketView, error: ReplyError, max: number): strin
       return t('portal.ticket.reply.errorRequired');
     case 'too_long':
       return t('portal.ticket.reply.errorTooLong', { max: String(PORTAL_REPLY_MAX) });
-    case 'stale':
-      return t('portal.ticket.reply.stale');
     case 'file':
       if (error.code === 'too_many_files') {
         return t('portal.ticket.files.too_many_files', { max: String(max) });
@@ -259,7 +256,7 @@ const attachControl = (
   return `<div class="hd-pt-attach"><label class="hd-button-secondary hd-button-lg hd-pt-attach-btn">${ATTACH_ICON}<span>${esc(t('portal.ticket.reply.attach'))}</span><input class="hd-pt-file-input" type="file" name="attachments" id="hd-reply-files"${attachments.max > 1 ? ' multiple' : ''} accept="${esc(attachments.accept.join(','))}" aria-describedby="${described}"${fileError === null ? '' : ' aria-invalid="true"'} data-files-label="${esc(t('portal.ticket.files.chosen', { names: '{names}' }))}"></label><span class="hd-pt-hint" id="${hint}">${esc(attachments.hint)}</span><span class="hd-pt-chosen" id="hd-reply-files-chosen" role="status"></span></div>`;
 };
 
-const replyForm = (view: TicketView, open: boolean): string => {
+const replyForm = (view: TicketView): string => {
   const { t, ticket, draft } = view;
   const attachments = ticket.actions.attachments;
   const coworker = ticket.openedBy.kind === 'person' ? ticket.openedBy.name : null;
@@ -271,7 +268,7 @@ const replyForm = (view: TicketView, open: boolean): string => {
   const fileError = draft.error?.kind === 'file' ? draft.error : null;
   const errorLine = (id: string, text: string): string =>
     `<p class="hd-error" id="${id}" role="alert">${icon('alert', 14)}<span>${text}</span></p>`;
-  return `<form class="hd-pt-form" method="post" action="${esc(view.actions.reply)}" enctype="multipart/form-data" novalidate${open ? '' : ' hidden'}>${hiddenFields(view)}<input type="hidden" name="key" value="${esc(draft.key)}">${note}<div class="hd-field"><label class="hd-label" for="hd-reply-text">${esc(t('portal.ticket.reply.label'))}</label><textarea class="hd-input hd-pt-text" id="hd-reply-text" name="text" rows="5" dir="auto"${textError === null ? '' : ' aria-invalid="true" aria-describedby="hd-reply-text-error"'}>${esc(draft.text)}</textarea>${textError === null ? '' : errorLine('hd-reply-text-error', esc(replyErrorText(view, textError, 0)))}</div><div class="hd-pt-actions">${attachments === null ? '<span></span>' : attachControl(view, attachments, draft.error)}<button class="hd-button hd-button-lg" type="submit">${esc(t('portal.ticket.reply.send'))}</button></div>${fileError === null ? '' : errorLine('hd-reply-files-error', replyErrorText(view, fileError, attachments?.max ?? 0))}</form>`;
+  return `<form class="hd-pt-form" method="post" action="${esc(view.actions.reply)}" enctype="multipart/form-data" novalidate>${hiddenFields(view)}<input type="hidden" name="key" value="${esc(draft.key)}">${note}<div class="hd-field"><label class="hd-label" for="hd-reply-text">${esc(t('portal.ticket.reply.label'))}</label><textarea class="hd-input hd-pt-text" id="hd-reply-text" name="text" rows="5" dir="auto"${textError === null ? '' : ' aria-invalid="true" aria-describedby="hd-reply-text-error"'}>${esc(draft.text)}</textarea>${textError === null ? '' : errorLine('hd-reply-text-error', esc(replyErrorText(view, textError, 0)))}</div><div class="hd-pt-actions">${attachments === null ? '<span></span>' : attachControl(view, attachments, draft.error)}<button class="hd-button hd-button-lg" type="submit">${esc(t('portal.ticket.reply.send'))}</button></div>${fileError === null ? '' : errorLine('hd-reply-files-error', replyErrorText(view, fileError, attachments?.max ?? 0))}</form>`;
 };
 
 const stars = (view: TicketView): string => {
@@ -308,9 +305,9 @@ const footerCard = (view: TicketView): string => {
   }
   if (reply.kind === 'reopens') {
     // A reply reopens it: native disclosure, so the Reply button opens the box without a script.
-    return `<section class="hd-pt-card" aria-labelledby="hd-solved-h"><h2 class="hd-pt-card-title" id="hd-solved-h">${icon('check', 18)}${esc(t('portal.ticket.solved.title'))}</h2><p class="hd-pt-quiet">${esc(t('portal.ticket.solved.body'))}</p><div class="hd-pt-solved-row">${stars(view)}<details class="hd-pt-reopen" id="reply"${view.draft.error === null ? '' : ' open'}><summary class="hd-button-secondary hd-button-lg">${esc(t('portal.ticket.solved.reply'))}</summary>${replyForm(view, true)}</details></div></section>`;
+    return `<section class="hd-pt-card" aria-labelledby="hd-solved-h"><h2 class="hd-pt-card-title" id="hd-solved-h">${icon('check', 18)}${esc(t('portal.ticket.solved.title'))}</h2><p class="hd-pt-quiet">${esc(t('portal.ticket.solved.body'))}</p><div class="hd-pt-solved-row">${stars(view)}<details class="hd-pt-reopen" id="reply"${view.draft.error === null ? '' : ' open'}><summary class="hd-button-secondary hd-button-lg">${esc(t('portal.ticket.solved.reply'))}</summary>${replyForm(view)}</details></div></section>`;
   }
-  return `<section class="hd-pt-card" id="reply" aria-labelledby="hd-reply-h"><h2 class="hd-pt-card-title" id="hd-reply-h">${esc(t('portal.ticket.reply.heading'))}</h2>${replyForm(view, true)}</section>`;
+  return `<section class="hd-pt-card" id="reply" aria-labelledby="hd-reply-h"><h2 class="hd-pt-card-title" id="hd-reply-h">${esc(t('portal.ticket.reply.heading'))}</h2>${replyForm(view)}</section>`;
 };
 
 export const ticketMain = (view: TicketView): string => {

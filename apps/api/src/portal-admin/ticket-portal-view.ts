@@ -3,7 +3,7 @@ import type { TicketPortalView } from '@helpdock/schemas';
 import { eq } from 'drizzle-orm';
 
 /**
- * The details panel's "Customer portal" card (`Admin/Account-PortalVisibility`
+ * The details panel's "Customer portal" card (`Admin/Portal-Settings`
  * board, M21-06): the private mark, the requester's name and, when the ticket
  * is not private and the requester's account shares tickets, the account's name
  * and who in it can see this one. It mirrors the policy of ADR 0060 in words

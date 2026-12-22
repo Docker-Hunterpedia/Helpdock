@@ -164,27 +164,43 @@ export class PortalAdminRepository {
       .where(eq(accounts.id, accountId));
   }
 
-  /** Sets the role of every listed contact of the account to manager, and every other member to member. */
+  /**
+   * Makes the listed contacts of the account its managers and every other one a
+   * member. Answers the ids whose role actually changed, so the audit row is
+   * right even for a manager the member list is too long to show.
+   */
   async setRoles(
     tx: DbTransaction,
     accountId: string,
     managerIds: readonly string[],
-  ): Promise<void> {
-    await tx
+  ): Promise<{ added: string[]; removed: string[] }> {
+    const removed = await tx
       .update(contacts)
       .set({ accountRole: 'member' })
       .where(
         and(
           eq(contacts.accountId, accountId),
+          eq(contacts.accountRole, 'manager'),
           managerIds.length === 0 ? undefined : notInArray(contacts.id, [...managerIds]),
         ),
-      );
-    if (managerIds.length > 0) {
-      await tx
-        .update(contacts)
-        .set({ accountRole: 'manager' })
-        .where(and(eq(contacts.accountId, accountId), inArray(contacts.id, [...managerIds])));
-    }
+      )
+      .returning({ id: contacts.id });
+    const added =
+      managerIds.length === 0
+        ? []
+        : await tx
+            .update(contacts)
+            .set({ accountRole: 'manager' })
+            .where(
+              and(
+                eq(contacts.accountId, accountId),
+                eq(contacts.accountRole, 'member'),
+                inArray(contacts.id, [...managerIds]),
+              ),
+            )
+            .returning({ id: contacts.id });
+
+    return { added: added.map((row) => row.id), removed: removed.map((row) => row.id) };
   }
 
   async contact(tx: DbTransaction, contactId: string): Promise<ContactPortalRow | undefined> {

@@ -136,19 +136,14 @@ export class PortalAdminService {
       throw new BadRequestException('A manager must be a contact of this account');
     }
 
-    const managersBefore = members
-      .filter((member) => member.role === 'manager')
-      .map((member) => member.contactId);
-    const managersAfter = [...request.managerContactIds];
-    const added = managersAfter.filter((id) => !managersBefore.includes(id));
-    const removed = managersBefore.filter((id) => !managersAfter.includes(id));
-
     if (request.visibility !== account.visibility) {
       await this.#repository.setVisibility(tx, accountId, request.visibility);
     }
-    if (added.length > 0 || removed.length > 0) {
-      await this.#repository.setRoles(tx, accountId, managersAfter);
-    }
+    const { added, removed } = await this.#repository.setRoles(
+      tx,
+      accountId,
+      request.managerContactIds,
+    );
 
     if (request.visibility !== account.visibility || added.length > 0 || removed.length > 0) {
       await this.#repository.audit(tx, {

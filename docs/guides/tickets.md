@@ -205,6 +205,8 @@ POST   /api/brands/:brandId/tickets/:ticketId/participants     { "email": "finan
 DELETE /api/brands/:brandId/tickets/:ticketId/participants/:participantId
 ```
 
+Each CC carries its `source` (`agent`, `merge`, `email` or `import`), `addedByName` (the staff member, or null) and `seesInPortal`. The panel says how each was added ("Added by Lina Haddad", "From email Cc", "From a merge", "Imported"), and marks **Sees it in the portal** for a staff-added or merge CC whose address is a verified identity. Adding an address that was already copied by email raises its source to `agent`, which is how one more person gets [portal access to one ticket](customer-portal.md#giving-one-more-person-access-to-one-ticket).
+
 All three answer `{ contact, ccs, staff }`. Adding is idempotent, and copying in
 the ticket's own contact changes nothing. An address that is not one answers
 400 with `contact.reason = identity-invalid` and a `problem`. Each change writes
@@ -828,6 +830,7 @@ which departments it reaches is the policies'.
 
 | Route | Declares | Answers |
 |---|---|---|
+| `PUT /tickets/:ticketId/portal-private` | `ticket:write` | `{ private }`: marks or unmarks the ticket private to its requester in the customer portal (M21-06). Answers `{ private, requester, company }`, which `GET /tickets/:ticketId` also carries as `portal`; 404 outside the caller's departments |
 | `GET /ticket-statuses` | `ticket:read` | The brand's statuses, for the picker and the badge |
 | `GET /ticket-mailboxes` | `ticket:read` | The brand's mailboxes (id, address, display name, department), for the list's Mailbox filter. No connection settings; those stay behind `brand:manage` |
 | `GET /tickets` | `ticket:read` | A filtered, sorted, cursor-paged list |
@@ -1359,6 +1362,8 @@ In the **details panel** the order is the contact, Assignee, Status, Priority,
 Department, SLA, Tags, custom fields and Participants. Each select has its label
 above it. Participants is one line, "2 participants · Add CC"; press it to see
 the list and the field for copying somebody in.
+
+While the brand's [customer portal](customer-portal.md) is on, a **Customer portal** card follows: the **Private to the requester** switch and who can now see the ticket (M21-06).
 
 `apps/admin/src/screens/tickets/` is the `Admin · ticket view` artboard: the
 list, the thread and the details panel, on one route. The boundary it reads

@@ -309,12 +309,19 @@ otherwise), as only an Admin may erase, and every export writes a
 their contents. There is no button for it yet: the contact screen's artboards
 have none, so it is an API call until they do.
 
+## Customer portal (M21-06)
+
+The [customer portal guide](customer-portal.md#who-sees-what-and-how-to-change-it) says what these control.
+
+- An **account** page has a **Customer portal** section: whether members see only their own tickets, managers see the company's, or everyone does, plus the **Company manager** mark per member.
+- A **contact** page has a **Customer portal** card: sign-in state, what the person sees and why, their sessions and **Sign out everywhere**. It is hidden for an erased contact.
+
 ## Permissions
 
 | Action | Needs |
 |---|---|
-| Read contacts, accounts, timeline | `contact:read` — every role, Viewer included |
-| Create, edit, add or remove an identifier, note, dismiss a duplicate, merge, undo a merge | `contact:write` — Admin, Team Leader, Agent |
+| Read contacts, accounts, timeline, portal access | `contact:read` — every role, Viewer included |
+| Create, edit, add or remove an identifier, note, dismiss a duplicate, merge, undo a merge, set an account's portal visibility and managers, sign a contact out of the portal | `contact:write` — Admin, Team Leader, Agent |
 | Erase a contact | `contact:write` **and** the Admin role in that brand |
 | Export a contact | `contact:read` **and** the Admin role in that brand |
 
@@ -343,6 +350,10 @@ tenant transaction.
 | `POST /accounts` | `contact:write` | Creates one. 409 if the domain is taken. |
 | `GET /accounts/:accountId` | `contact:read` | The account and the people filed under it. |
 | `PATCH /accounts/:accountId` | `contact:write` | Name and domain. |
+| `GET /accounts/:accountId/portal` | `contact:read` | `{ visibility, members }`, each member with `contactId`, `name`, `email`, `role` and `lastSignInAt`. |
+| `PUT /accounts/:accountId/portal` | `contact:write` | `{ visibility, managerContactIds }`; every id must be a contact of the account. |
+| `GET /contacts/:contactId/portal` | `contact:read` | `{ signedIn, signsInWith, sees, seesBecause, sessions }`; a session is `id`, `userAgentFamily`, `lastSeenAt`, `host`. |
+| `POST /contacts/:contactId/portal/sign-out` | `contact:write` | Ends every session. Answers `{ ended }`. |
 
 **Pagination is a keyset, not an offset.** `nextCursor` is the last id of the
 page; ids are UUIDv7 and therefore time-ordered, so a contact created while

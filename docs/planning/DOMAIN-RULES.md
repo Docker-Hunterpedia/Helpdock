@@ -726,6 +726,14 @@ How staff notification **email** reaches a person (M14-10, [ADR 0037](../decisio
 
 ---
 
+## 21. Contact fields
+
+M23; the screens and endpoints are in the [contacts](../guides/contacts.md#custom-fields) and [ticketing settings](../guides/ticketing-settings.md#option-codes-and-renaming-an-option) guides.
+
+1. **Renaming an option** moves every stored copy of the old text in the transaction that changes the definition: the values on tickets, contacts or accounts, the option's code, and for a ticket field the rule conditions and actions, template defaults and view filters, personal views included. A condition that names only part of an option, or a text another option also answers, is left as written. History is not rewritten. It needs a scope that reaches every department.
+2. **A field hidden from Agents is not searchable by them.** Contact search looks only at the fields the reader sees: Admins and Team Leaders all of them, everyone else (API keys included) those visible to Agents. This is what keeps a search from confirming a hidden value; it is still not a security boundary for someone who opens the contact.
+3. **Required contact fields** are asked of a create request that sends `custom`, and of no other: a request without it, and a contact made from a channel, is accepted. A required field hidden from Agents is not asked of an Agent. An import enforces required fields (M11).
+
 ## 16. Change log
 
 | Date | Change |
@@ -763,3 +771,4 @@ How staff notification **email** reaches a person (M14-10, [ADR 0037](../decisio
 | 2026-12-22 | The portal's writes: §1.3 system writes, the participant source `portal` (§2.5), §4.9 item 10; the address-shaped name sentence now matches the code (M21-04). |
 | 2026-12-22 | Portal lifecycle (M21-08): §4.4 the company manager mark is reset when the account changes; §4.9(6) what ends sessions and links, by trigger; §11 the nightly sweep. |
 | 2026-12-22 | §4.9 item 11: the portal link in customer emails (M21-07). |
+| 2026-12-24 | The new §21 Contact fields: option renames, hidden fields in contact search and required contact fields (M23). |

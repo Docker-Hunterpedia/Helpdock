@@ -89,9 +89,10 @@ Artboards: `Admin/Contact-Form`, `Admin/Ticketing-ContactFields`.
 
 - `POST /contacts` accepts `custom`. A request that sends it has to fill the
   required fields; a request without it is accepted as before, so an existing API
-  client keeps working. Contacts made from a channel or an import are never
-  refused for a missing field.
+  client keeps working. Contacts made from a channel are never refused for a
+  missing field.
 - A required field hidden from Agents is not asked of an Agent.
+  (As built: an import still enforces required fields, as since M11.)
 - Search also matches custom values: text, long text, number, email, link,
   options (by text or code) and countries (by name in English or Arabic, or by
   code). An Agent's search leaves out the fields hidden from Agents, so a match

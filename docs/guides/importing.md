@@ -225,7 +225,10 @@ through `mapping-field`. Confirming a page preserves mappings on other pages.
 Suggestions remain separate from saved choices. Unsaved edits block page/tab
 switches and dry-run/start actions until saved or discarded. Saving invalidates
 the previous review receipt. People may map to existing staff, an invited person
-with explicit departments and no email sent, or a name only. Fields may map to
+with explicit departments and no email sent, or a name only. A value has to be
+one of the destination's options: after an option is
+[renamed](ticketing-settings.md#option-codes-and-renaming-an-option), a source
+record that still carries the old text is refused. Fields may map to
 compatible existing definitions, be explicitly skipped, or be created at import
 time with all supported source options preserved. Over-limit options block a
 new definition rather than being truncated. The routed editor is implemented

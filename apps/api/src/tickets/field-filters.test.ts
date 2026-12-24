@@ -30,6 +30,7 @@ const FIELDS: FilterableField[] = [
   field('status_page', 'link'),
   field('billing_email', 'email'),
   field('owner', 'person'),
+  field('home', 'country'),
   field('internal_score', 'number', false),
 ];
 
@@ -40,6 +41,13 @@ describe('resolveFieldFilters', () => {
   it('reads the type from the definition, not from the request', () => {
     expect(resolve({ key: 'severity', op: 'any_of', values: ['Sev 1'] })[0]?.type).toBe('select');
     expect(resolve({ key: 'order_total', op: 'before', value: 10 })[0]?.type).toBe('number');
+  });
+
+  it('compares a country by its code, however the filter writes it', () => {
+    const [resolved] = resolve({ key: 'home', op: 'any_of', values: ['eg'] });
+
+    expect(resolved && render(fieldFilterClause(resolved)).params).toEqual(['{"home":"EG"}']);
+    expect(() => resolve({ key: 'home', op: 'contains', value: 'e' })).toThrow(FieldFilterFailure);
   });
 
   it('is empty when there is nothing to resolve', () => {

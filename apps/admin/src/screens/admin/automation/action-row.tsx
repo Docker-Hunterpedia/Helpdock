@@ -111,6 +111,8 @@ export function ActionRow({
   const hintId = `counts-hint-${String(n)}`;
   const valueId = useId();
   const def = useTicketFieldDef(action.type === 'set_field' ? action.key : undefined);
+  const customTypeOf = (key: string) =>
+    options?.customFields.find((field) => field.key === key)?.type;
 
   const pick = (
     label: string,
@@ -165,16 +167,14 @@ export function ActionRow({
               label={t('rules:builder.customField')}
               value={action.key}
               onChange={(key) => {
-                // A person's value is an id, which no other field's value is.
-                const was = options?.customFields.find((field) => field.key === action.key)?.type;
-                const now = options?.customFields.find((field) => field.key === key)?.type;
-                const picks = (type: typeof was): boolean =>
-                  type === 'person' || type === 'country';
+                // An id or a code is no other field's value.
+                const picks = [customTypeOf(action.key), customTypeOf(key)].some(
+                  (type) => type === 'person' || type === 'country',
+                );
                 onChange({
                   ...action,
                   key,
-                  // An id or a code is no other field's value.
-                  value: picks(was) || picks(now) ? '' : action.value,
+                  value: picks ? '' : action.value,
                 });
               }}
             >
@@ -185,7 +185,7 @@ export function ActionRow({
                 </option>
               ))}
             </Choice>
-            {options?.customFields.find((field) => field.key === action.key)?.type === 'country' ? (
+            {customTypeOf(action.key) === 'country' ? (
               <CountrySelect
                 id={valueId}
                 label={t('rules:builder.value')}
@@ -204,8 +204,7 @@ export function ActionRow({
                   onChange({ ...action, value });
                 }}
               />
-            ) : options?.customFields.find((field) => field.key === action.key)?.type ===
-              'person' ? (
+            ) : customTypeOf(action.key) === 'person' ? (
               <Choice
                 label={t('rules:builder.value')}
                 value={action.value ?? ''}

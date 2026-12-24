@@ -116,7 +116,7 @@
       "phone": "same phone",
       "telegram": "same Telegram chat",
       "visitor": "same visitor id",
-      "external": "same customer id",
+      "external": "same {{customerId}}",
       "similar_name": "similar name",
       "whatsapp": "same WhatsApp user",
       "messenger": "same Messenger user",

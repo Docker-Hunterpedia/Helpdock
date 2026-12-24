@@ -63,10 +63,17 @@ export const optionsOfRows = (
   };
 };
 
-/** By row id. The api refuses each of these; the editor says so first. */
-export const optionProblems = (rows: readonly OptionRow[]): ReadonlyMap<number, OptionProblem> => {
+/**
+ * By row id. The api refuses each of these; the editor says so first. `stored`
+ * is the field's saved options: a rename may not take one of those names, even
+ * one whose row has been removed here.
+ */
+export const optionProblems = (
+  rows: readonly OptionRow[],
+  stored: readonly string[],
+): ReadonlyMap<number, OptionProblem> => {
   const problems = new Map<number, OptionProblem>();
-  const originals = new Set(rows.flatMap((row) => (row.original === null ? [] : [row.original])));
+  const saved = new Set(stored);
   const names = new Set<string>();
   const codes = new Map<string, string>();
 
@@ -78,7 +85,7 @@ export const optionProblems = (rows: readonly OptionRow[]): ReadonlyMap<number, 
     }
     if (names.has(name)) {
       problems.set(row.id, { field: 'name', kind: 'duplicate', name });
-    } else if (row.original !== null && row.original !== name && originals.has(name)) {
+    } else if (row.original !== null && row.original !== name && saved.has(name)) {
       problems.set(row.id, { field: 'name', kind: 'taken', name });
     } else if (code !== '' && !CUSTOM_FIELD_OPTION_CODE_PATTERN.test(code)) {
       problems.set(row.id, { field: 'code', kind: 'invalid' });

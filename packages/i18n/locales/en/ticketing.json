@@ -423,7 +423,7 @@
       },
       "name": {
         "duplicate": "{{name}} is already in the list.",
-        "taken": "{{name}} was another option of this field. Use a new name."
+        "taken": "{{name}} is still a saved option of this field. Use another name, or first save with {{name}} removed or renamed, then rename this option."
       },
       "renameHint": {
         "contact": "Changing a name updates every contact that uses it. A code can be used once in this field.",

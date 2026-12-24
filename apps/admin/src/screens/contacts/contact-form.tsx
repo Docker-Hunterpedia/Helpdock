@@ -33,6 +33,7 @@ import { useContactFields, useCustomerIdLabel } from '../../custom-fields/use-fi
 import { type CustomDraft, fieldLabel } from '../../tickets/custom-values.js';
 import { Field, fieldErrorId } from '../../ui/field.tsx';
 import { editorFor } from '../custom-fields/field-control.tsx';
+import { useChannelLabel } from './use-contact-wording.js';
 
 /** The kinds an agent may add by hand. A visitor id is issued, never typed. */
 export const TYPEABLE_KINDS: readonly ContactIdentityKind[] =
@@ -84,6 +85,7 @@ export function ContactForm({
   const id = useId();
   const tokens = useSemanticTokens();
   const customerId = useCustomerIdLabel();
+  const channelLabel = useChannelLabel();
   const contactFields = useContactFields();
   const { locale: reading } = usePreferences();
   const form = useRef<HTMLFormElement>(null);
@@ -238,7 +240,7 @@ export function ContactForm({
                 },
                 TYPEABLE_KINDS.map((option) => (
                   <MenuItem key={option} value={option}>
-                    {t(`contacts:channel.${option}`)}
+                    {channelLabel(option)}
                   </MenuItem>
                 )),
               )}
@@ -327,13 +329,16 @@ export function ContactForm({
         )}
       </DialogContent>
       <DialogActions
+        // MUI's spacing is a margin on the second button, which would inset the stacked one.
+        disableSpacing
+        // The inline padding of DialogContent, so the buttons end where the fields do.
         sx={{
-          padding: 4,
+          paddingBlock: 4,
+          paddingInline: 6,
           gap: 2,
           '@media (max-width: 599.95px)': {
             flexDirection: 'column-reverse',
             alignItems: 'stretch',
-            '& > button': { marginInlineStart: 0 },
           },
         }}
       >

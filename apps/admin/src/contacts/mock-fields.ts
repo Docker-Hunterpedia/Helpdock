@@ -4,10 +4,7 @@ import {
   findCountryCodes,
   optionCodeOf,
 } from '@helpdock/schemas';
-import {
-  MOCK_CONTACT_FIELDS_STORAGE,
-  type MockRenameListener,
-} from '../ticketing/mock-contact-fields.js';
+import { contactFieldScenario, type MockRenameListener } from '../ticketing/mock-contact-fields.js';
 
 /** What the contact fixture reads of the ticketing one, which owns the definitions. */
 export interface MockContactFields {
@@ -65,10 +62,8 @@ export const matchedFieldOf = (
 };
 
 /** The values the board's contacts carry, when a browser test asks for its fields. */
-export const seededValues = (): Readonly<Record<string, Record<string, unknown>>> => {
-  const board = globalThis.localStorage?.getItem(MOCK_CONTACT_FIELDS_STORAGE) === 'board';
-
-  return board
+export const seededValues = (): Readonly<Record<string, Record<string, unknown>>> =>
+  contactFieldScenario() === 'board'
     ? {
         'Mona Khalil': {
           pilgrim_number: '1447-00312',
@@ -78,4 +73,3 @@ export const seededValues = (): Readonly<Record<string, Record<string, unknown>>
         'Jonas Weber': { pilgrim_number: '1447-00318', nationality: 'DE' },
       }
     : {};
-};

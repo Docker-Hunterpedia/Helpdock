@@ -38,17 +38,19 @@ describe('optionsOfRows', () => {
 });
 
 describe('optionProblems', () => {
+  const names = ['Cairo', 'Giza'];
   const withRow = (name: string, code: string) => [
     ...stored,
     { id: 2, name, code, original: null },
   ];
+  const problemsOf = (rows: readonly OptionRow[]) => optionProblems(rows, names);
 
   it('accepts the stored options', () => {
-    expect(optionProblems(stored).size).toBe(0);
+    expect(problemsOf(stored).size).toBe(0);
   });
 
   it('refuses a code another option holds, whatever the case, and names that option', () => {
-    expect(optionProblems(withRow('Luxor', 'cai')).get(2)).toEqual({
+    expect(problemsOf(withRow('Luxor', 'cai')).get(2)).toEqual({
       field: 'code',
       kind: 'used',
       code: 'cai',
@@ -57,19 +59,31 @@ describe('optionProblems', () => {
   });
 
   it.each(['a b', 'x'.repeat(21), 'é'])('refuses the code %s', (code) => {
-    expect(optionProblems(withRow('Luxor', code)).get(2)).toEqual({
-      field: 'code',
-      kind: 'invalid',
-    });
+    expect(problemsOf(withRow('Luxor', code)).get(2)).toEqual({ field: 'code', kind: 'invalid' });
   });
 
   it('refuses a name listed twice', () => {
-    expect(optionProblems(withRow('Giza', '')).get(2)).toMatchObject({ kind: 'duplicate' });
+    expect(problemsOf(withRow('Giza', '')).get(2)).toMatchObject({ kind: 'duplicate' });
   });
 
-  it('refuses renaming an option to another stored name', () => {
-    const rows = renamed(renamed(stored, 1, 'Luxor'), 0, 'Giza');
+  it('refuses renaming an option to the saved name of one that was removed', () => {
+    const rows = renamed(stored.slice(1), 1, 'Cairo');
 
-    expect(optionProblems(rows).get(0)).toMatchObject({ field: 'name', kind: 'taken' });
+    expect(problemsOf(rows).get(1)).toEqual({ field: 'name', kind: 'taken', name: 'Cairo' });
+  });
+
+  it('refuses both rows of two swapped names', () => {
+    const rows = renamed(renamed(stored, 0, 'Giza'), 1, 'Cairo');
+
+    expect([...problemsOf(rows).values()].map((problem) => problem.kind)).toEqual([
+      'taken',
+      'taken',
+    ]);
+  });
+
+  it('accepts a removed option typed again as a new one', () => {
+    expect(
+      problemsOf([...stored.slice(1), { id: 2, name: 'Cairo', code: '', original: null }]).size,
+    ).toBe(0);
   });
 });

@@ -18,11 +18,11 @@ import { type ReactNode, useEffect, useId, useState } from 'react';
 import { useT } from '../../app/i18n.js';
 import { useSemanticTokens } from '../../app/tokens.js';
 import { currentBrand, useContactsApi, useSession } from '../../auth/session.tsx';
-import { useOwnCustomerIdLabel } from '../../custom-fields/use-fields.js';
 import { useDebounced } from '../../ui/use-debounced.js';
 import { identityLabel } from './format.js';
 import { ContactAvatar } from './identity-pieces.tsx';
 import { MatchedLine } from './matched-line.tsx';
+import { useCustomerIdInSentence } from './use-contact-wording.js';
 
 /**
  * "Merge with…" — panel 5 of `Admin · view dialogs` (M1-15 part 2): pick any
@@ -60,7 +60,7 @@ export function MergeWithDialog({
   const session = useSession();
   const api = useContactsApi();
   const tokens = useSemanticTokens();
-  const ownCustomerId = useOwnCustomerIdLabel();
+  const customerId = useCustomerIdInSentence();
   const titleId = useId();
   const hintId = useId();
   const brand = currentBrand(session);
@@ -230,9 +230,7 @@ export function MergeWithDialog({
         )}
 
         <Typography id={hintId} variant="caption" sx={{ color: 'text.secondary' }}>
-          {t('contacts:mergeWith.hint', {
-            customerId: ownCustomerId ?? t('contacts:mergeWith.customerId'),
-          })}
+          {t('contacts:mergeWith.hint', { customerId })}
         </Typography>
       </DialogContent>
 

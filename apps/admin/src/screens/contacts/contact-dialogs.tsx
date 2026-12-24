@@ -16,6 +16,7 @@ import {
 import { type ReactNode, useId, useState } from 'react';
 import { useT } from '../../app/i18n.js';
 import { ContactForm, type ContactFormValue, TYPEABLE_KINDS } from './contact-form.tsx';
+import { useChannelLabel } from './use-contact-wording.js';
 
 /**
  * The forms the contact screens open: a contact, an identifier and an account.
@@ -70,6 +71,7 @@ export function IdentityDialog({
   onSubmit(value: ContactIdentityInput): void;
 }): ReactNode {
   const t = useT();
+  const channelLabel = useChannelLabel();
   const fieldId = useId();
   const [kind, setKind] = useState<ContactIdentityKind>('email');
   const [value, setValue] = useState('');
@@ -107,7 +109,7 @@ export function IdentityDialog({
           >
             {TYPEABLE_KINDS.map((option) => (
               <MenuItem key={option} value={option}>
-                {t(`contacts:channel.${option}`)}
+                {channelLabel(option)}
               </MenuItem>
             ))}
           </TextField>

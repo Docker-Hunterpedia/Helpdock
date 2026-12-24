@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useT } from '../../app/i18n.js';
 import { useSemanticTokens } from '../../app/tokens.js';
 import { identityLabel, initialsOf } from './format.js';
+import { useChannelLabel } from './use-contact-wording.js';
 
 /**
  * The three small pieces both contact screens draw: the avatar, the channel
@@ -32,7 +33,7 @@ export function ChannelIcons({
 }: {
   readonly channels: readonly ContactIdentityKind[];
 }): ReactNode {
-  const t = useT();
+  const channelLabel = useChannelLabel();
   const tokens = useSemanticTokens();
 
   return (
@@ -45,7 +46,7 @@ export function ChannelIcons({
             key={kind}
             size={14}
             color={tokens['text.secondary']}
-            aria-label={t(`contacts:channel.${kind}`)}
+            aria-label={channelLabel(kind)}
           />
         );
       })}

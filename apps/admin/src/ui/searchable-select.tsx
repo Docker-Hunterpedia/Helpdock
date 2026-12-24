@@ -36,9 +36,12 @@ interface CommonProps {
 }
 
 const LISTBOX_SX = {
-  '& li': { display: 'flex', gap: 3, justifyContent: 'space-between', fontSize: 14 },
+  '& li': { display: 'flex', gap: 3, fontSize: 14 },
+  // The code sits at the far end of the row. An auto margin, because MUI's own
+  // option style sets how the row is justified and wins over ours.
   '& [data-code]': {
     ...monoFontStyle,
+    marginInlineStart: 'auto',
     fontSize: 12,
     color: 'text.secondary',
     flexShrink: 0,
@@ -52,8 +55,9 @@ const row = (
   <li key={key} {...props}>
     <bdi>{choice.label}</bdi>
     {choice.code === null ? null : (
-      <span data-code="" dir="ltr">
-        {choice.code}
+      // The direction is on the text: on the span it would turn its auto margin around.
+      <span data-code="">
+        <bdi dir="ltr">{choice.code}</bdi>
       </span>
     )}
   </li>

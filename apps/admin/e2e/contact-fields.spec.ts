@@ -80,7 +80,8 @@ test.describe('the contact form with the brand’s fields', () => {
 
     await expect(dialog.getByText(t('contacts:dialog.required.country'))).toBeVisible();
     await expect(nationality).toBeFocused();
-    expect(await accessibilityViolations(page)).toEqual([]);
+    // Polled: a colour read while something is still fading fails the contrast rule.
+    await expect.poll(() => accessibilityViolations(page)).toEqual([]);
 
     await nationality.fill('eg');
     await page.getByRole('option', { name: countryName('EG', locale) }).click();
@@ -117,7 +118,12 @@ test.describe('the contact form with the brand’s fields', () => {
     await signInWithFields(page, locale);
     const dialog = await openNewContact(page, locale);
     await page.setViewportSize({ width: 390, height: 800 });
-    // Polled: crossing the shell's narrow breakpoint redraws the page under the dialog.
+    // Crossing the breakpoint redraws the page under the dialog: wait for the narrow shell first.
+    // It sits behind the open dialog, hence `includeHidden`.
+    await page
+      .getByRole('button', { name: t('admin:nav.open'), includeHidden: true })
+      .waitFor({ state: 'attached' });
+    // Polled: the new dialog is still opening.
     await expect
       .poll(async () => {
         const first = await dialog.locator('[data-field="pilgrim_number"]').boundingBox();
@@ -149,6 +155,25 @@ test.describe('the contact form with the brand’s fields', () => {
       dialog.getByRole('button', { name: t('contacts:dialog.createSubmit') }),
     ).toBeVisible();
     await expect(dialog.getByText(t('contacts:dialog.moreDetails'))).toHaveCount(0);
+  });
+});
+
+test.describe('a list of choices', () => {
+  test('puts each code at the far end of its row', async ({ page, appLocale: locale }) => {
+    await signInWithFields(page, locale);
+    const dialog = await openNewContact(page, locale);
+    await dialog.getByRole('combobox', { name: named(locale).center }).click();
+
+    const row = page.getByRole('option', { name: /Giza center/ });
+    const box = await row.boundingBox();
+    const code = await row.getByText('GIZ', { exact: true }).boundingBox();
+    if (box === null || code === null) {
+      throw new Error('the open list has a box');
+    }
+    const fromFarEnd = locale === 'ar' ? code.x - box.x : box.x + box.width - (code.x + code.width);
+
+    // The row's own padding, and nothing more.
+    expect(fromFarEnd).toBeLessThanOrEqual(20);
   });
 });
 
@@ -223,7 +248,8 @@ test.describe('the contact fields in Settings', () => {
       ),
     ).toBeVisible();
     await expect(save).toBeDisabled();
-    expect(await accessibilityViolations(page)).toEqual([]);
+    // Polled: a colour read while something is still fading fails the contrast rule.
+    await expect.poll(() => accessibilityViolations(page)).toEqual([]);
 
     await code.fill('ALX');
     const first = page.getByRole('textbox', {

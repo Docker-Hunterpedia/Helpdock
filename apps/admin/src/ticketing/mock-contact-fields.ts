@@ -31,7 +31,8 @@ export const renamedValue = (
   return typeof value === 'string' ? (to.get(value) ?? value) : value;
 };
 
-const scenario = (): string | null => {
+/** Which fixture was asked for, when one was. */
+export const contactFieldScenario = (): string | null => {
   try {
     return globalThis.localStorage?.getItem(MOCK_CONTACT_FIELDS_STORAGE) ?? null;
   } catch {
@@ -98,7 +99,7 @@ const boardFields = (): CustomFieldDef[] => [
 ];
 
 export const seedContactFieldScenario = (fields: CustomFieldDef[]): CustomFieldDef[] => {
-  const chosen = scenario();
+  const chosen = contactFieldScenario();
   if (chosen !== 'board' && chosen !== 'none') {
     return fields;
   }
@@ -108,7 +109,7 @@ export const seedContactFieldScenario = (fields: CustomFieldDef[]): CustomFieldD
 };
 
 export const seedContactFieldBrand = (brand: Brand): Brand =>
-  scenario() === 'board'
+  contactFieldScenario() === 'board'
     ? {
         ...brand,
         settings: {

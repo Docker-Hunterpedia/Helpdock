@@ -6,6 +6,7 @@ import { useT } from '../../app/i18n.js';
 import { contactRoute } from '../../app/route-paths.js';
 import { useSemanticTokens } from '../../app/tokens.js';
 import { identityLabel } from './format.js';
+import { useDuplicateReason } from './use-contact-wording.js';
 
 /**
  * The possible duplicates of one contact (M1-13), as the `Duplicate
@@ -33,6 +34,7 @@ export function DuplicateSuggestions({
 }): ReactNode {
   const t = useT();
   const tokens = useSemanticTokens();
+  const duplicateReason = useDuplicateReason();
 
   return (
     <Box component="ul" sx={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid' }}>
@@ -71,7 +73,7 @@ export function DuplicateSuggestions({
                 color: tokens['status.warning.text'],
               }}
             >
-              {t(`contacts:duplicates.reason.${duplicate.reason}`)}
+              {duplicateReason(duplicate.reason)}
             </Typography>
           </Box>
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>

@@ -68,13 +68,13 @@ function Option({
     <span>
       <bdi>{name}</bdi>
       {code === undefined ? null : (
+        // The direction is on the text, so the gap is on the side of the row's direction.
         <Typography
           variant="mono"
           component="span"
-          dir="ltr"
           sx={{ color: 'text.secondary', marginInlineStart: 2 }}
         >
-          {code}
+          <bdi dir="ltr">{code}</bdi>
         </Typography>
       )}
     </span>

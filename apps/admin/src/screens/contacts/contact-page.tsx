@@ -41,6 +41,7 @@ import { MergeContactsDialog } from './merge-contacts-dialog.tsx';
 import { MergeWithDialog } from './merge-with-dialog.tsx';
 import { TimelineTicket } from './timeline-ticket.tsx';
 import { useContactAction, useContactErrorMessage } from './use-contact-action.js';
+import { useDuplicateReason } from './use-contact-wording.js';
 
 /**
  * `Admin/Contact`: one person, everything known about them, and the history the
@@ -66,6 +67,7 @@ export function ContactPage(): ReactNode {
   const api = useContactsApi();
   const ticketsApi = useTicketsApi();
   const tokens = useSemanticTokens();
+  const duplicateReason = useDuplicateReason();
   const queryClient = useQueryClient();
   const noteId = useId();
   const { contactId = '' } = useParams();
@@ -656,7 +658,7 @@ export function ContactPage(): ReactNode {
         open={merging !== null || pickedOther !== null}
         contactId={detail.id}
         otherContactId={merging?.other.id ?? pickedOther ?? detail.id}
-        reason={merging === null ? null : t(`contacts:duplicates.reason.${merging.reason}`)}
+        reason={merging === null ? null : duplicateReason(merging.reason)}
         busy={merge.isPending}
         onClose={() => {
           setMerging(null);

@@ -94,6 +94,17 @@ describe('creating a contact', () => {
   });
 });
 
+describe('the brand’s name for Customer id', () => {
+  it('is what the identifier kind is called too', async () => {
+    const { user, dialog } = await openCreate();
+
+    await user.click(within(dialog).getByRole('combobox', { name: 'Identifier kind' }));
+
+    expect(await screen.findByRole('option', { name: 'Passport number' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Customer id' })).not.toBeInTheDocument();
+  });
+});
+
 describe('editing a contact', () => {
   it('sends only the key that changed, null for a cleared one', async () => {
     const { user, dialog, update } = await openEdit();
@@ -155,9 +166,9 @@ describe('a field agents do not see', () => {
   }
 
   it.each([
-    ['admin', 1],
-    ['agent', 0],
-  ] as const)('shows an %s %i of it', async (role, shown) => {
+    ['admin', 'in the form', 1],
+    ['agent', 'left out of the form', 0],
+  ] as const)('is, for an %s, %s', async (role, _reads, shown) => {
     localStorage.setItem(MOCK_CONTACT_FIELDS_STORAGE, 'board');
     const { auth, staff } = await signedInMockApis();
     const session = await auth.me();

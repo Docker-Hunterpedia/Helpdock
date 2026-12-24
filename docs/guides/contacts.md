@@ -27,7 +27,7 @@ timeline says how many are hidden rather than pretending they do not exist
 
 A contact carries a name, an optional account, an optional language and
 timezone, an optional customer id (`external_id`, the brand's own reference),
-a `custom` JSON object for the fields M1-06 will define, and a note count.
+a `custom` JSON object for the brand's contact fields, and a note count.
 `locale` and `timezone` are nullable because "we have not been told" is a
 different fact from "English, UTC": a null falls back to the brand's defaults.
 
@@ -50,7 +50,8 @@ details.
 
 The contact's **Details** card shows the same values, an option with its code and
 a country by name, with a dash where there is nothing. A brand may give
-"Customer id" its own name, which the contact screens then use.
+"Customer id" its own name, which the contact screens then use, for that kind
+of identifier too. Import mapping and the API keep the default name.
 
 When a search on the contact list finds somebody by one of these fields, the
 second line of the row says which, for example "Pilgrim number: 1447-00312".

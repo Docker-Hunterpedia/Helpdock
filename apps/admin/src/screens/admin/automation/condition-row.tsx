@@ -203,9 +203,7 @@ export function ConditionRow({
         <Choice
           label={t('rules:builder.value')}
           value={condition.values[0] ?? ''}
-          onChange={(value) => {
-            onChange({ ...condition, values: value === '' ? [] : [value] });
-          }}
+          onChange={pick}
           sx={{ width: '100%' }}
         >
           <option value="">{t('rules:builder.choose')}</option>
@@ -245,9 +243,7 @@ export function ConditionRow({
       <Choice
         label={t('rules:builder.value')}
         value={condition.values[0] ?? ''}
-        onChange={(value) => {
-          onChange({ ...condition, values: value === '' ? [] : [value] });
-        }}
+        onChange={pick}
         sx={{ width: '100%' }}
       >
         <option value="">{t('rules:builder.choose')}</option>
@@ -280,9 +276,9 @@ export function ConditionRow({
             const next = withField(condition, 'custom_field', key);
             // A person is compared for equality; `contains` has no meaning for an id.
             const picked = defs.find((field) => field.key === key);
+            const type = options?.customFields.find((field) => field.key === key)?.type;
             onChange(
-              isExactType(options?.customFields.find((field) => field.key === key)?.type) ||
-                (picked !== undefined && isSearchableChoice(picked))
+              isExactType(type) || (picked !== undefined && isSearchableChoice(picked))
                 ? { ...next, operator: 'is' }
                 : next,
             );

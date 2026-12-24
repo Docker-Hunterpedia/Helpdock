@@ -135,7 +135,9 @@ export function CustomFieldEditor({
 
   const choice = isChoiceField(type);
   const choices = optionsOfRows(rows);
-  const problems = choice ? optionProblems(rows) : new Map<number, OptionProblem>();
+  const problems = choice
+    ? optionProblems(rows, field?.options ?? [])
+    : new Map<number, OptionProblem>();
   // The chip is on every row, so only a ticket select that Agents may see can be pinned.
   const pinnable = placement === 'ticket' && type === 'select' && agentVisible;
   const effectiveKey = keyTouched ? key : keyFromLabel(label);

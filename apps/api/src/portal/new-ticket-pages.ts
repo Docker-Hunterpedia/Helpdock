@@ -1,6 +1,7 @@
 import type { HcLocale, WebFormFieldError } from '@helpdock/schemas';
 import { icon } from '../help-center/site/render/icons.js';
 import { esc, type Translate } from '../help-center/site/render/text.js';
+import { countryOptions } from '../web-form/page/country-options.js';
 import type { PageField } from '../web-form/page/render.js';
 import { heading } from './portal-pages.js';
 import type { NewTicketForm } from './portal-writes.js';
@@ -104,11 +105,17 @@ const control = (view: NewTicketView, field: PageField): string => {
   switch (field.type) {
     case 'long_text':
       return `<div class="hd-field">${lab}<textarea class="hd-input hd-pt-text" id="${id}" name="${name}" rows="6" dir="auto"${attrs}>${esc(current)}</textarea>${errorHtml}</div>`;
-    case 'select': {
-      const options = field.options
+    case 'select':
+    case 'country': {
+      // A country posts its code and is named in the page's language (M23-03).
+      const choices =
+        field.type === 'country'
+          ? countryOptions(view.locale)
+          : field.options.map((option) => ({ code: option, name: option }));
+      const options = choices
         .map(
-          (option) =>
-            `<option value="${esc(option)}"${option === current ? ' selected' : ''}>${esc(option)}</option>`,
+          ({ code, name: text }) =>
+            `<option value="${esc(code)}"${code === current ? ' selected' : ''}>${esc(text)}</option>`,
         )
         .join('');
       return `<div class="hd-field">${lab}<select class="hd-input" id="${id}" name="${name}"${attrs}><option value="">${esc(t('portal.newTicket.choose'))}</option>${options}</select>${errorHtml}</div>`;

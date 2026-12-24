@@ -1,5 +1,6 @@
 import {
   accounts,
+  brands,
   type CustomFieldDefRow,
   contacts,
   customFieldDefs,
@@ -9,7 +10,13 @@ import {
   userBrandRoles,
   users,
 } from '@helpdock/db';
-import { type CustomFieldTarget, publicNameOf } from '@helpdock/schemas';
+import {
+  type CustomerIdLabel,
+  type CustomFieldOptionRename,
+  type CustomFieldTarget,
+  parseBrandSettings,
+  publicNameOf,
+} from '@helpdock/schemas';
 import { and, asc, eq, inArray, ne, type SQL, sql } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 
@@ -193,6 +200,43 @@ export class CustomFieldsRepository {
     }
   }
 
+  // ------------------------------------------------------- customer id label
+
+  /**
+   * `brands` is a global table with no policy, so the id is named: the brand the
+   * permission guard resolved. `forUpdate` holds the row against a second writer
+   * between the read the audit row records and the write; `no key update`, so
+   * rows that only reference the brand are not held up.
+   */
+  async customerIdLabel(
+    tx: DbTransaction,
+    brandId: string,
+    { forUpdate = false }: { readonly forUpdate?: boolean } = {},
+  ): Promise<CustomerIdLabel> {
+    const query = tx
+      .select({ settings: brands.settings })
+      .from(brands)
+      .where(eq(brands.id, brandId))
+      .limit(1);
+    const [row] = await (forUpdate ? query.for('no key update') : query);
+
+    return parseBrandSettings(row?.settings).customerIdLabel;
+  }
+
+  /** Writes that one key of `brands.settings`, so no other setting can be lost. */
+  async writeCustomerIdLabel(
+    tx: DbTransaction,
+    brandId: string,
+    label: CustomerIdLabel,
+  ): Promise<void> {
+    await tx
+      .update(brands)
+      .set({
+        settings: sql`jsonb_set(${brands.settings}, '{customerIdLabel}', ${JSON.stringify(label)}::jsonb)`,
+      })
+      .where(eq(brands.id, brandId));
+  }
+
   // ------------------------------------------------------------------ values
 
   /**
@@ -207,19 +251,74 @@ export class CustomFieldsRepository {
     const { table, column } = VALUE_COLUMN[def.target];
 
     const rows = await countOf(tx, table, sql`jsonb_exists(${column}, ${def.key})`);
-
-    // Keyed by an *option*, which is any non-empty string a brand typed — so
-    // the object is built from entries rather than by assignment, and a choice
-    // somebody named `__proto__` is a count rather than a prototype.
-    const counted: [string, number][] = [];
-    for (const option of def.options) {
-      const count = await countOf(tx, table, optionPredicate(def, column, option));
-      if (count > 0) {
-        counted.push([option, count]);
-      }
+    if (def.options.length === 0) {
+      return { rows, optionRows: {} };
     }
 
-    return { rows, optionRows: Object.fromEntries(counted) };
+    // One grouped read for every option at once: a field may hold 500 of them.
+    // A multi-select is unnested, and the `CASE` keeps a stored value of another
+    // shape from raising.
+    const counted = await tx.execute<{ option: string; count: number }>(
+      def.type === 'multi_select'
+        ? sql`SELECT element AS option, count(*)::int AS count
+              FROM ${table}
+              CROSS JOIN LATERAL jsonb_array_elements_text(
+                CASE WHEN jsonb_typeof(${column} -> ${def.key}::text) = 'array'
+                THEN ${column} -> ${def.key}::text ELSE '[]'::jsonb END
+              ) AS element
+              WHERE jsonb_exists(${column}, ${def.key})
+              GROUP BY element`
+        : sql`SELECT ${column} ->> ${def.key}::text AS option, count(*)::int AS count
+              FROM ${table}
+              WHERE jsonb_exists(${column}, ${def.key})
+              GROUP BY 1`,
+    );
+    // Keyed by an *option*, which is any non-empty string a brand typed — so the
+    // object is built from entries, and a choice named `__proto__` is a count
+    // rather than a prototype.
+    const options = new Set(def.options);
+
+    return {
+      rows,
+      optionRows: Object.fromEntries(
+        counted.filter((row) => options.has(row.option)).map((row) => [row.option, row.count]),
+      ),
+    };
+  }
+
+  /**
+   * Rewrites every stored value that carries a renamed option, all renames in
+   * one statement so their order cannot matter. Bound by the same policies as
+   * {@link clearOption}, which is why the service first asks that the actor
+   * reaches every department.
+   */
+  async renameOptions(
+    tx: DbTransaction,
+    def: CustomFieldDefRow,
+    renames: readonly CustomFieldOptionRename[],
+  ): Promise<void> {
+    const { table, column } = VALUE_COLUMN[def.target];
+    const map = sql`${JSON.stringify(Object.fromEntries(renames.map(({ from, to }) => [from, to])))}::jsonb`;
+    const key = sql`${def.key}::text`;
+
+    if (def.type === 'select') {
+      await tx.execute(
+        sql`UPDATE ${table}
+            SET ${CUSTOM} = jsonb_set(${column}, array[${key}], ${map} -> (${column} ->> ${key}))
+            WHERE jsonb_exists(${map}, ${column} ->> ${key})`,
+      );
+      return;
+    }
+
+    await tx.execute(
+      sql`UPDATE ${table} SET ${CUSTOM} = jsonb_set(${column}, array[${key}], (
+            SELECT jsonb_agg(coalesce(${map} -> (element #>> '{}'), element) ORDER BY position)
+            FROM jsonb_array_elements(${column} -> ${key}) WITH ORDINALITY AS entries(element, position)
+          ))
+          WHERE CASE WHEN jsonb_typeof(${column} -> ${key}) = 'array'
+            THEN jsonb_exists_any(${column} -> ${key}, array(SELECT jsonb_object_keys(${map})))
+            ELSE false END`,
+    );
   }
 
   /**

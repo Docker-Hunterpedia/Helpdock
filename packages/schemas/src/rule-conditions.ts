@@ -70,7 +70,8 @@ export interface ConditionsOutcome {
 }
 
 /** Case- and form-insensitive, so "Refund" finds "refund" and Arabic presentation forms fold. */
-const fold = (text: string): string => text.normalize('NFKC').toLocaleLowerCase().trim();
+export const foldRuleText = (text: string): string =>
+  text.normalize('NFKC').toLocaleLowerCase().trim();
 
 const TEXT_FIELDS = new Set(['subject', 'body', 'contact_email', 'custom_field', 'to_address']);
 
@@ -122,8 +123,8 @@ export const minutesInStatus = (facts: RuleTicketFacts, now: Date): number =>
   Math.max(0, Math.floor((now.getTime() - facts.statusChangedAt.getTime()) / 60_000));
 
 const textMatches = (condition: RuleCondition, actual: readonly string[]): boolean => {
-  const needle = fold(condition.values[0] ?? '');
-  const haystacks = actual.map(fold);
+  const needle = foldRuleText(condition.values[0] ?? '');
+  const haystacks = actual.map(foldRuleText);
 
   switch (condition.operator) {
     case 'contains':

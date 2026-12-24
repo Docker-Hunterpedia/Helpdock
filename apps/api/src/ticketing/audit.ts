@@ -26,6 +26,8 @@ export type TicketingAuditAction =
   | 'custom_field.updated'
   | 'custom_field.deleted'
   | 'custom_field.reordered'
+  /** M23-02: the brand's own name for "Customer id". */
+  | 'brand.customer_id_label.updated'
   | 'ticket_template.created'
   | 'ticket_template.updated'
   | 'ticket_template.deleted'

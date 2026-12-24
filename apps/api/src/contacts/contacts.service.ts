@@ -28,6 +28,7 @@ import { writeContactAudit } from './audit.js';
 import { ContactFailure } from './contact-failure.js';
 import type { ContactMergesRepository } from './contact-merges.repository.js';
 import { withContactProfileChange } from './contact-profile-change.js';
+import { type FieldMatcher, matchedCustomField } from './contact-search.js';
 import { byContact, duplicateView, identityView, noteView, summaryView } from './contact-view.js';
 import type { ContactsRepository } from './contacts.repository.js';
 import {
@@ -125,9 +126,17 @@ export class ContactsService {
       mergeableOnly: query.mergeable,
       cursor: query.cursor,
       limit: query.limit ?? CONTACT_PAGE_SIZE,
+      // The same line as a ticket filter's: who manages the fields sees them all.
+      seesHiddenFields: context.actor.role === 'admin' || context.actor.role === 'team_leader',
     });
 
-    const summaries = await this.#summaries(context, page.rows);
+    const summaries = (await this.#summaries(context, page.rows)).map((summary, index) =>
+      withMatchedField(summary, {
+        row: page.rows[index],
+        term: query.search?.trim() ?? '',
+        matchers: page.customMatchers,
+      }),
+    );
     const filtered =
       query.hasOpenTickets === true
         ? await this.#withOpenTickets(context, summaries)
@@ -187,6 +196,19 @@ export class ContactsService {
 
     await this.#requireAccount(tx, request.accountId ?? null);
 
+    // Only a request that names `custom` is held to the required fields, so a
+    // client from before M23-01 keeps working.
+    const custom =
+      request.custom === undefined
+        ? undefined
+        : mergeCustomValues(
+            {},
+            (await parseCustomValues(tx, 'contact', request.custom, {
+              partial: false,
+              asAgent: actor.role === 'agent',
+            })) ?? {},
+          );
+
     const contact = await insertContact(tx, {
       brandId,
       name: request.name,
@@ -194,6 +216,7 @@ export class ContactsService {
       locale: request.locale ?? null,
       timezone: request.timezone ?? null,
       externalId: request.externalId ?? null,
+      ...(custom === undefined ? {} : { custom }),
     });
 
     for (const claim of claims) {
@@ -210,7 +233,11 @@ export class ContactsService {
       action: 'contact.created',
       targetType: 'contact',
       targetId: contact.id,
-      meta: { kinds: claims.map((claim) => claim.kind) },
+      meta: {
+        kinds: claims.map((claim) => claim.kind),
+        // Keys, never values: a custom value may be a passport number.
+        ...(custom === undefined ? {} : { customKeys: Object.keys(custom) }),
+      },
     });
 
     return this.detail(context, contact.id);
@@ -240,6 +267,7 @@ export class ContactsService {
       ...(request.timezone === undefined ? {} : { timezone: request.timezone }),
       ...(request.externalId === undefined ? {} : { externalId: request.externalId }),
       ...(request.accountId === undefined ? {} : { accountId: request.accountId }),
+      ...(request.custom === undefined ? {} : { custom: request.custom }),
     };
     await this.update(context, matchedId, changes);
     const contact = await this.#require(tx, matchedId);
@@ -731,6 +759,33 @@ export class ContactsService {
     );
   }
 }
+
+/**
+ * Says which custom value a row was found by, unless what the row already shows,
+ * its name or its primary identifier, explains the match.
+ */
+const withMatchedField = (
+  summary: ContactSummary,
+  {
+    row,
+    term,
+    matchers,
+  }: {
+    readonly row: ContactRow | undefined;
+    readonly term: string;
+    readonly matchers: readonly FieldMatcher[];
+  },
+): ContactSummary => {
+  if (row === undefined || matchers.length === 0) {
+    return summary;
+  }
+  const needle = term.toLowerCase();
+  const shown = [summary.name, summary.primaryIdentity?.value ?? ''];
+
+  return shown.some((text) => text.toLowerCase().includes(needle))
+    ? summary
+    : { ...summary, matchedField: matchedCustomField(matchers, row.custom) };
+};
 
 interface NormalisedClaim {
   readonly kind: ContactIdentityKind;

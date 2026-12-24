@@ -568,6 +568,13 @@
       "when": 1797940386510,
       "tag": "0082_portal_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798100687401,
+      "tag": "0083_contact_fields",
+      "breakpoints": true
     }
   ]
 }

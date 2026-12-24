@@ -459,7 +459,8 @@
         "checkbox": "Checkbox",
         "long_text": "Long text",
         "link": "Link",
-        "person": "Person"
+        "person": "Person",
+        "country": "Country"
       },
       "reorder": "Reorder {{field}}",
       "requiredField": "{{field}} is required",
@@ -623,7 +624,8 @@
         "multi_select": "Multi-select",
         "checkbox": "Checkbox",
         "link": "Link",
-        "person": "Person"
+        "person": "Person",
+        "country": "Country"
       }
     },
     "after": {

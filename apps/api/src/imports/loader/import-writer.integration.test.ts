@@ -2541,6 +2541,7 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
               label: 'Other label',
               type: 'text',
               options: [],
+              optionCodes: {},
               required: false,
               requiredToClose: false,
               agentVisible: true,

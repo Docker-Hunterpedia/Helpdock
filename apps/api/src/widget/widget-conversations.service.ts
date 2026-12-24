@@ -45,6 +45,7 @@ import type { AgentCards } from './agent-cards.js';
 import { conversationAccess } from './conversation-access.js';
 import { hostnamesOf } from './origin.js';
 import { plainTextToHtml, subjectFrom } from './plain-text.js';
+import { canBeAskedInPrechat } from './prechat-fields.js';
 import type { TicketWithStatus, WidgetRepository } from './widget.repository.js';
 import { WidgetFailure } from './widget-failure.js';
 import type { VisitorScope, WidgetGate, WidgetRequestFacts } from './widget-gate.js';
@@ -663,15 +664,15 @@ export class WidgetConversationsService {
         field.kind === 'custom' ? [field.key] : [],
       ),
     );
-    // A person field is staff-only. A visitor's answer to one is dropped, not
-    // refused: a refusal would tell them whether an id is staff of the brand.
-    const staffOnly = new Set(
+    // An answer to a field the pre-chat cannot ask is dropped, not refused: a
+    // refusal of a person field would tell a visitor whether an id is staff.
+    const notAsked = new Set(
       (await readFieldRules(scope.tx, 'ticket'))
-        .filter((rule) => rule.type === 'person')
+        .filter((rule) => !canBeAskedInPrechat(rule.type))
         .map((rule) => rule.key),
     );
     const answers = Object.fromEntries(
-      Object.entries(custom).filter(([key]) => asked.has(key) && !staffOnly.has(key)),
+      Object.entries(custom).filter(([key]) => asked.has(key) && !notAsked.has(key)),
     );
     if (Object.keys(answers).length === 0) {
       return undefined;

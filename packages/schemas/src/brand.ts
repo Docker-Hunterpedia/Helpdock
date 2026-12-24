@@ -307,9 +307,10 @@ export type BrandDeletion = z.infer<typeof brandDeletionSchema>;
  *
  * `settings` is sent whole rather than partially — a half-sent object would
  * silently reset the key it left out, and the screen always holds the complete
- * value. `portal` and `customerIdLabel` are the exceptions: each has a route and
- * a screen of its own (turning the portal off ends every customer's session,
- * M21-08), so leaving either out keeps what is stored.
+ * value. `portal` is the exception: it has a route and a screen of its own, and
+ * turning the portal off ends every customer's session (M21-08), so leaving it
+ * out keeps what is stored. `customerIdLabel` is not part of this body at all:
+ * only its own route writes it (M23-02).
  */
 export const brandUpdateRequestSchema = z
   .object({
@@ -320,10 +321,8 @@ export const brandUpdateRequestSchema = z
     // answers to one question, and SLA clocks run on this value.
     timezone: timezoneSchema.optional(),
     settings: brandSettingsSchema
-      .extend({
-        portal: portalSettingsSchema.optional(),
-        customerIdLabel: customerIdLabelSchema.optional(),
-      })
+      .omit({ customerIdLabel: true })
+      .extend({ portal: portalSettingsSchema.optional() })
       .optional(),
   })
   .refine(

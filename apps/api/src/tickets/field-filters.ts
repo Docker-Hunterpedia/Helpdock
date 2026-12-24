@@ -59,6 +59,8 @@ const OPERATORS: Readonly<Record<CustomFieldType, readonly TicketFieldFilter['op
   email: ['contains', 'not_set'],
   // A person is stored by id, so the filter names ids; the picker shows names.
   person: ['any_of', 'not_set'],
+  // Stored as an ISO code, so the filter names codes; the picker shows names.
+  country: ['any_of', 'not_set'],
 };
 
 /** The bound a range names, as the type carries it: a number, or a `YYYY-MM-DD` day. */
@@ -153,7 +155,10 @@ export const fieldFilterClause = (resolved: ResolvedFieldFilter): SQL => {
     case 'any_of': {
       const matches = filter.values.map((option) =>
         // A multi-select holds an array, and `@>` on it asks whether the array has the member.
-        contains(filter.key, type === 'multi_select' ? [option] : option),
+        contains(
+          filter.key,
+          type === 'multi_select' ? [option] : type === 'country' ? option.toUpperCase() : option,
+        ),
       );
 
       return sql`(${sql.join(matches, sql` OR `)})`;

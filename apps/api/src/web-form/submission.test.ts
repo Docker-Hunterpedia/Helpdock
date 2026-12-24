@@ -123,6 +123,17 @@ describe('readSubmission', () => {
     });
   });
 
+  it('stores a country as its upper-case code and refuses what is not one', () => {
+    const shown = [...SHOWN, field('custom:home', 'country')];
+    const post = (home: string) =>
+      read({ email: 'a@example.com', message: 'Hi', 'custom:home': home }, { shown });
+
+    const taken = post('eg');
+    expect(taken.ok && taken.submission.custom).toEqual({ home: 'EG' });
+    const refused = post('Egypt');
+    expect(refused.ok ? null : refused.errors.get('custom:home')).toBe('invalid');
+  });
+
   it('refuses a required custom field left empty and a choice nobody offered', () => {
     const shown = [
       ...SHOWN,

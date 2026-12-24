@@ -14,6 +14,7 @@ import {
 import type { Locale } from '@helpdock/i18n';
 import { type BrandSettings, parseBrandSettings } from '@helpdock/schemas';
 import { and, asc, count, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { brandSettingsValue } from '../../brands/brand-settings-write.js';
 
 /**
  * Every statement the lifecycle and the status list make.
@@ -396,7 +397,10 @@ export class TicketLifecycleRepository {
     brandId: string,
     settings: BrandSettings,
   ): Promise<void> {
-    await tx.update(brands).set({ settings }).where(eq(brands.id, brandId));
+    await tx
+      .update(brands)
+      .set({ settings: brandSettingsValue(settings) })
+      .where(eq(brands.id, brandId));
   }
 
   /**

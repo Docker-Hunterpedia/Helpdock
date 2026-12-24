@@ -321,6 +321,7 @@ describe('visibleCustomValues', () => {
     labelAr: null,
     type: 'text',
     options: [],
+    optionCodes: {},
     required: false,
     requiredToClose: false,
     agentVisible: true,

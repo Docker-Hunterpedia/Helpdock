@@ -117,13 +117,16 @@ test.describe('the contact form with the brand’s fields', () => {
     await signInWithFields(page, locale);
     const dialog = await openNewContact(page, locale);
     await page.setViewportSize({ width: 390, height: 800 });
-    const pilgrim = dialog.locator('[data-field="pilgrim_number"]');
-    const center = dialog.locator('[data-field="center"]');
-    await expect(pilgrim).toBeVisible();
-    await expect(center).toBeVisible();
+    // Polled: crossing the shell's narrow breakpoint redraws the page under the dialog.
+    await expect
+      .poll(async () => {
+        const first = await dialog.locator('[data-field="pilgrim_number"]').boundingBox();
+        const second = await dialog.locator('[data-field="center"]').boundingBox();
 
-    const first = await pilgrim.boundingBox();
-    const second = await center.boundingBox();
+        return first !== null && second !== null && second.x === first.x && second.y > first.y;
+      })
+      .toBe(true);
+
     const primary = await dialog
       .getByRole('button', { name: t('contacts:dialog.createSubmit') })
       .boundingBox();
@@ -131,8 +134,6 @@ test.describe('the contact form with the brand’s fields', () => {
       .getByRole('button', { name: t('common:actions.cancel'), exact: true })
       .boundingBox();
 
-    expect(second?.x).toBe(first?.x);
-    expect(second?.y).toBeGreaterThan(first?.y ?? Number.POSITIVE_INFINITY);
     expect(primary?.y).toBeLessThan(cancel?.y ?? 0);
   });
 

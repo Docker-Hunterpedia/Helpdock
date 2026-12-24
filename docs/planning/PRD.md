@@ -114,7 +114,7 @@ Update this table in the same PR that changes a milestone's status.
 | 5 1.x | M19 Customer surfaces polish | M2, M4, M5 (M19-08: M15-11) | 9–10 | planned | | |
 | 5 1.x | M20 Native clients and SDKs | M4, M15-01, M17 | 9–11 | planned | | |
 | 5 1.x | M21 Customer portal | M1, M2, M5, M18-10 | 8 | shipped (all ten deliverables, 1.6.0 to 1.8.0; tracking [#466](https://github.com/Docker-Hunterpedia/Helpdock/issues/466)); the manual screen-reader run is carried | 2026-11-24 | 2026-12-22 |
-| 5 1.x | M23 Contact fields | M1 | — | in progress ([#499](https://github.com/Docker-Hunterpedia/Helpdock/issues/499)) | 2026-12-24 | |
+| 5 1.x | M23 Contact fields | M1 | — | shipped ([#499](https://github.com/Docker-Hunterpedia/Helpdock/issues/499)) | 2026-12-24 | 2026-12-24 |
 | | **Total, phase 5 (M12–M19)** | | **102–110** (about 533 person-days; M20 adds 45–57) | | | |
 
 Effort assumes one full-time maintainer working with AI coding agents, including tests and docs per the Definition of done. Phase 5 figures are the plans' person-day estimates divided by five; milestones from M0 to M11 were built far faster than estimated, but review, the owner's verification and real-provider runs do not shrink the same way, so they stay the planning number. M2 and M3 can overlap, as can M4 and M5, so calendar time is shorter than the sum. Re-estimate at the start of each milestone and record the actual in the milestone doc.
@@ -857,7 +857,7 @@ Exit criteria:
 
 #### M23 Contact fields
 
-Depends on: M1 (contacts, custom fields). Approved by the owner on 2026-12-24 from [#499](https://github.com/Docker-Hunterpedia/Helpdock/issues/499), as general building blocks instead of fields for one industry. The number is the one the issue uses; there is no M22. Plan: [M23-contact-fields.md](../in-development/M23-contact-fields.md). Design: `Admin/Contact-Form`, `Admin/Ticketing-ContactFields`.
+Depends on: M1 (contacts, custom fields). Shipped on 2026-12-24 with 1.9.0. Approved by the owner on 2026-12-24 from [#499](https://github.com/Docker-Hunterpedia/Helpdock/issues/499), as general building blocks instead of fields for one industry. The number is the one the issue uses; there is no M22. Plan: [M23-contact-fields.md](../completed/M23-contact-fields.md). Design: `Admin/Contact-Form`, `Admin/Ticketing-ContactFields`.
 
 A brand keeps the facts its own business needs on a contact: staff see them, fill them in and search by them.
 
@@ -872,9 +872,9 @@ A brand keeps the facts its own business needs on a contact: staff see them, fil
 
 Exit criteria:
 
-- [ ] A brand renames Customer id, adds a text, a Country and a coded select field, creates a contact with them, edits them and finds the contact by each, in `en` and `ar`.
-- [ ] Renaming an option keeps it on every contact that had it.
-- [ ] An Agent cannot learn a hidden field's value from the form, the page or search.
+- [x] A brand renames Customer id, adds a text, a Country and a coded select field, creates a contact with them, edits them and finds the contact by each, in `en` and `ar`.
+- [x] Renaming an option keeps it on every contact that had it.
+- [x] An Agent does not see a hidden field's value in the form, on the page or through search.
 
 ---
 

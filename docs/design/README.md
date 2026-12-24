@@ -894,7 +894,7 @@ Customers sign in to a brand's help center by an emailed link and read their tic
 
 ### M23 Contact fields
 
-Custom fields on contacts, the Country type, options with codes and a brand's own name for Customer id ([M23 plan](../in-development/M23-contact-fields.md)). The pilgrim fields on the boards are an example of what one brand can set up.
+Custom fields on contacts, the Country type, options with codes and a brand's own name for Customer id ([M23 plan](../completed/M23-contact-fields.md)). The pilgrim fields on the boards are an example of what one brand can set up.
 
 | Artboard | Deliverables | Screen | Source |
 |---|---|---|---|

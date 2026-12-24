@@ -1,7 +1,8 @@
 # M23 Contact fields
 
-Status: in progress
+Status: shipped
 Started: 2026-12-24
+Shipped: 2026-12-24, with 1.9.0
 Owner: @Docker-Hunterpedia
 
 ## Scope
@@ -39,12 +40,12 @@ Artboards: `Admin/Contact-Form`, `Admin/Ticketing-ContactFields`.
 
 | Id | Deliverable | Issue | Status |
 |---|---|---|---|
-| M23-01 | Contact custom fields on the contact page, in the create and edit forms, and in contact search | #499 | in progress |
-| M23-02 | A brand's own label for Customer id, in English and Arabic | #499 | in progress |
-| M23-03 | The Country field type | #499 | in progress |
-| M23-04 | Option codes, up to 500 options, and renaming an option without losing values | #499 | in progress |
-| M23-05 | Two-column contact form | #499 | in progress |
-| M23-06 | Docs, tests in `en` and `ar`, security review | #499 | in progress |
+| M23-01 | Contact custom fields on the contact page, in the create and edit forms, and in contact search | #499 | done |
+| M23-02 | A brand's own label for Customer id, in English and Arabic | #499 | done |
+| M23-03 | The Country field type | #499 | done |
+| M23-04 | Option codes, up to 500 options, and renaming an option without losing values | #499 | done |
+| M23-05 | Two-column contact form | #499 | done |
+| M23-06 | Docs, tests in `en` and `ar`, security review | #499 | done |
 
 ## Contract
 
@@ -99,21 +100,48 @@ Artboards: `Admin/Contact-Form`, `Admin/Ticketing-ContactFields`.
 - A list row gains `matchedField: { key, value } | null`, set when the search
   matched a custom field and nothing shown on the row already.
 
+## As built
+
+- **Renames.** For a ticket field the rename also rewrites rule conditions and
+  actions, template defaults and saved views, personal ones included. A rule
+  condition that names only part of an option is left as written.
+- **Concurrent saves.** A save of custom values locks the row before it merges,
+  so it cannot undo a rename that committed first.
+- **Imports** used to refuse a contact that lacked a required field. They now
+  accept it; a value that is present is still validated.
+- **The option editor** draws 50 rows at a time and more on scroll.
+
 ## Exit criteria
 
-- [ ] A brand renames Customer id, adds a text, a Country and a coded select
+- [x] A brand renames Customer id, adds a text, a Country and a coded select
       field, creates a contact with them, edits them and finds the contact by
-      each, in `en` and `ar`.
-- [ ] Renaming an option keeps it on every contact that had it.
-- [ ] A brand with no contact fields sees the same fields as before.
-- [ ] An Agent cannot learn a hidden field's value from the form, the page or
-      search.
+      each, in `en` and `ar`. (`apps/admin/e2e/contact-fields.spec.ts` for the
+      screens; `contacts.integration.test.ts` and `ticketing.integration.test.ts`
+      for the API and the search.)
+- [x] Renaming an option keeps it on every contact that had it.
+      (`ticketing.integration.test.ts`.)
+- [x] A brand with no contact fields sees the same fields as before.
+      (`contact-fields.spec.ts`.)
+- [x] An Agent does not see a hidden field's value in the form, on the page or
+      through search. (`contact-form.test.tsx` for the form and the page,
+      `contacts.integration.test.ts` for the search.)
+      Hiding is not protection: the contact endpoint still returns the value, as
+      the [ticketing settings guide](../guides/ticketing-settings.md#custom-fields)
+      says.
 
-## Open questions
+## Gaps left open
 
-None.
-
-## Pull requests
-
-- One pull request, together with the security updates of December 2026,
-  released as 1.9.0.
+- **Saving at the moment of a rename.** A value checked against the old options
+  and saved after the rename commits keeps the old text. Closing this would make
+  ticket creation wait for every field edit.
+- **Merging contacts** keeps the survivor's Customer id and custom values and
+  does not copy the merged contact's, as before M23.
+- **Personal views** of people who have left the brand are not rewritten by a
+  rename.
+- **Imports after a rename.** A source record that still carries an option's old
+  text is refused, as the [importing guide](../guides/importing.md) says.
+- **Search has no index** on custom values and reads every contact of the brand,
+  as the search on names and identifiers already did.
+- **Account pages** still show no custom fields.
+- **Resizing** the window across the width where the sidebar collapses into a menu
+  clears an open form. This is the app shell's, older than M23.

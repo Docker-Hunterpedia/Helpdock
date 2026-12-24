@@ -87,10 +87,12 @@ export function ConversationCard({
     field.kind === 'custom'
       ? t(`channels:widget.conversation.types.${defByKey.get(field.key)?.type ?? 'text'}`)
       : t(`channels:widget.conversation.types.${field.kind === 'email' ? 'email' : 'text'}`);
-  // A visitor cannot choose a staff member, so a person field is never asked (M14-27).
+  // A visitor cannot choose a staff member, so a person field is never asked (M14-27),
+  // and the pre-chat form has no country list (M23-03).
   const unused = customFields.filter(
     (def) =>
       def.type !== 'person' &&
+      def.type !== 'country' &&
       !draft.prechatFields.some((field) => field.kind === 'custom' && field.key === def.key),
   );
 

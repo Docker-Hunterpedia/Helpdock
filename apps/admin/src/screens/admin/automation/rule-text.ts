@@ -2,6 +2,7 @@ import type { Locale } from '@helpdock/i18n';
 import {
   type ActionOutcome,
   type ConditionTrace,
+  countryName,
   RULE_FIELD_VALUE_KIND,
   type RuleAction,
   type RuleBuilderOptions,
@@ -99,9 +100,17 @@ export function useRuleText(options: RuleBuilderOptions | undefined): RuleText {
     return t('rules:fields.custom', { label });
   };
 
-  /** A person-field value is an id; words are what a rule's sentence shows. */
-  const isPerson = (key: string | undefined): boolean =>
-    options?.customFields.find((candidate) => candidate.key === key)?.type === 'person';
+  /** A person is stored as an id and a country as its code; the sentence shows names. */
+  const storedName = (key: string | undefined, raw: string): string | null => {
+    switch (options?.customFields.find((candidate) => candidate.key === key)?.type) {
+      case 'person':
+        return lookup(options?.members, raw);
+      case 'country':
+        return countryName(raw, locale);
+      default:
+        return null;
+    }
+  };
 
   const condition = (entry: RuleCondition): string => {
     const subject = field(entry);
@@ -116,18 +125,21 @@ export function useRuleText(options: RuleBuilderOptions | undefined): RuleText {
         value: t(`rules:text.duration.${entry.duration.unit}`, { count: entry.duration.amount }),
       });
     }
-    const person = isPerson(entry.key);
-    const values = entry.values.map((raw) =>
-      person ? lookup(options?.members, raw) : value(entry.field, raw),
-    );
-    const quoted =
-      RULE_FIELD_VALUE_KIND[entry.field] === 'text' && !person
-        ? values.map((text) => t('rules:text.quoted', { text }))
-        : values;
+    const values = entry.values.map((raw) => {
+      const name = storedName(entry.key, raw);
+      if (name !== null) {
+        return name;
+      }
+      const text = value(entry.field, raw);
+
+      return RULE_FIELD_VALUE_KIND[entry.field] === 'text'
+        ? t('rules:text.quoted', { text })
+        : text;
+    });
     return t('rules:text.condition', {
       field: subject,
       operator,
-      value: quoted.join(t('rules:text.listSeparator')),
+      value: values.join(t('rules:text.listSeparator')),
     });
   };
 
@@ -147,9 +159,7 @@ export function useRuleText(options: RuleBuilderOptions | undefined): RuleText {
       case 'set_field':
         return t('rules:text.action.set_field', {
           field: field({ field: 'custom_field', key: entry.key }),
-          value: isPerson(entry.key)
-            ? lookup(options?.members, entry.value ?? '')
-            : (entry.value ?? ''),
+          value: storedName(entry.key, entry.value ?? '') ?? entry.value ?? '',
         });
       case 'assign_team':
         return t('rules:text.action.assign_team', { team: lookup(options?.teams, entry.teamId) });

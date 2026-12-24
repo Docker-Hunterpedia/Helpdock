@@ -14,6 +14,7 @@ const def = (key: string, type: CustomFieldDef['type'], extra: Partial<CustomFie
   labelAr: null,
   type,
   options: type === 'select' ? ['Sev 1', 'Sev 2'] : [],
+  optionCodes: {},
   required: false,
   agentVisible: true,
   requiredToClose: false,

@@ -1,5 +1,10 @@
-import type { CustomFieldDef, CustomFieldTarget } from '@helpdock/schemas';
-import { customFieldTargetSchema } from '@helpdock/schemas';
+import type {
+  CustomerIdLabel,
+  CustomerIdLabelUpdateRequest,
+  CustomFieldDef,
+  CustomFieldTarget,
+} from '@helpdock/schemas';
+import { customFieldTargetSchema, isChoiceField, resolveCustomerIdLabel } from '@helpdock/schemas';
 import { monoFontStyle } from '@helpdock/ui';
 import {
   Box,
@@ -28,6 +33,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
+import { usePreferences } from '../../../app/providers.tsx';
 import { useSemanticTokens } from '../../../app/tokens.js';
 import { currentBrand, useSession, useTicketingApi } from '../../../auth/session.tsx';
 import { EmptyState } from '../../../shell/empty-state.tsx';
@@ -35,6 +41,7 @@ import { isTicketingError } from '../../../ticketing/api.js';
 import { ConfirmDialog } from '../../../ui/confirm-dialog.tsx';
 import { Label } from '../../../ui/label.tsx';
 import { type CustomFieldDraft, CustomFieldEditor } from './custom-field-editor.tsx';
+import { CustomerIdDialog } from './customer-id-dialog.tsx';
 import { nameButtonSx } from './name-button.js';
 import { moveBy, moveTo } from './reorder.js';
 import { useTicketingAction, useTicketingReport } from './use-ticketing-action.js';
@@ -73,6 +80,7 @@ export function CustomFieldsTab(): ReactNode {
     null,
   );
   const [dragging, setDragging] = useState<string | null>(null);
+  const [renamingCustomerId, setRenamingCustomerId] = useState(false);
 
   const fields = useQuery({
     queryKey: ['custom-fields', brand.id],
@@ -80,6 +88,7 @@ export function CustomFieldsTab(): ReactNode {
   });
 
   const rows = fields.data?.fields ?? [];
+  const customerIdLabel = fields.data?.customerIdLabel ?? { en: null, ar: null };
   const selected = rows.find((row) => row.id === selectedId) ?? null;
 
   const refresh = async (): Promise<void> => {
@@ -87,12 +96,16 @@ export function CustomFieldsTab(): ReactNode {
   };
 
   const create = useTicketingAction(
-    (draft: CustomFieldDraft) =>
-      api.createCustomField(brand.id, {
-        ...draft,
+    (draft: CustomFieldDraft) => {
+      const { renamedOptions: _none, ...request } = draft;
+
+      return api.createCustomField(brand.id, {
+        ...request,
         options: [...draft.options],
+        optionCodes: { ...draft.optionCodes },
         requiredToClose: draft.requiredToClose ?? false,
-      }),
+      });
+    },
     (draft) => t('ticketing:toast.fieldCreated', { name: draft.label }),
     refresh,
     report,
@@ -105,6 +118,10 @@ export function CustomFieldsTab(): ReactNode {
         labelAr: input.draft.labelAr,
         type: input.draft.type,
         options: [...input.draft.options],
+        ...(isChoiceField(input.draft.type) ? { optionCodes: { ...input.draft.optionCodes } } : {}),
+        ...(input.draft.renamedOptions.length === 0
+          ? {}
+          : { renamedOptions: [...input.draft.renamedOptions] }),
         required: input.draft.required,
         requiredToClose: input.draft.requiredToClose,
         agentVisible: input.draft.agentVisible,
@@ -132,7 +149,16 @@ export function CustomFieldsTab(): ReactNode {
     report,
   );
 
-  const busy = [create, update, remove, reorder].some((mutation) => mutation.isPending);
+  const renameCustomerId = useTicketingAction(
+    (request: CustomerIdLabelUpdateRequest) => api.updateCustomerIdLabel(brand.id, request),
+    () => t('ticketing:toast.customerIdRenamed'),
+    refresh,
+    report,
+  );
+
+  const busy = [create, update, remove, reorder, renameCustomerId].some(
+    (mutation) => mutation.isPending,
+  );
 
   const applyOrder = (target: CustomFieldTarget, next: readonly string[]): void => {
     reorder.mutate({ target, fieldIds: next });
@@ -198,7 +224,7 @@ export function CustomFieldsTab(): ReactNode {
                 </Button>
               </Box>
 
-              {ofTarget.length === 0 && !fields.isPending ? (
+              {ofTarget.length === 0 && !fields.isPending && target !== 'contact' ? (
                 <EmptyState
                   icon={SlidersHorizontal}
                   heading={t('ticketing:customFields.empty.heading')}
@@ -229,6 +255,15 @@ export function CustomFieldsTab(): ReactNode {
                       </TableRow>
                     </TableHead>
                     <TableBody>
+                      {target === 'contact' ? (
+                        <CustomerIdRow
+                          label={customerIdLabel}
+                          disabled={busy || fields.isPending}
+                          onRename={() => {
+                            setRenamingCustomerId(true);
+                          }}
+                        />
+                      ) : null}
                       {ofTarget.map((field) => (
                         <TableRow
                           key={field.id}
@@ -273,7 +308,7 @@ export function CustomFieldsTab(): ReactNode {
                               <GripVertical size={16} aria-hidden="true" />
                             </IconButton>
                           </TableCell>
-                          <TableCell>
+                          <TableCell sx={{ paddingBlock: 2 }}>
                             <Button
                               variant="text"
                               aria-label={t('ticketing:customFields.table.select', {
@@ -287,6 +322,17 @@ export function CustomFieldsTab(): ReactNode {
                             >
                               {field.label}
                             </Button>
+                            {isChoiceField(field.type) ? (
+                              <Typography
+                                variant="caption"
+                                component="p"
+                                sx={{ color: 'text.secondary' }}
+                              >
+                                {t('ticketing:customFields.optionCount', {
+                                  count: field.options.length,
+                                })}
+                              </Typography>
+                            ) : null}
                             {field.pinned ? (
                               <Box component="span" sx={{ marginInlineStart: 2 }}>
                                 <Label>{t('ticketing:customFields.pinned')}</Label>
@@ -338,7 +384,7 @@ export function CustomFieldsTab(): ReactNode {
         })}
       </Box>
 
-      <Box sx={{ flex: '0 0 300px', maxWidth: 300 }}>
+      <Box sx={{ flex: '0 1 380px', maxWidth: 380, minWidth: 0 }}>
         {creatingIn !== null || selected !== null ? (
           <CustomFieldEditor
             field={selected}
@@ -377,6 +423,22 @@ export function CustomFieldsTab(): ReactNode {
           />
         )}
       </Box>
+
+      <CustomerIdDialog
+        open={renamingCustomerId}
+        label={customerIdLabel}
+        busy={renameCustomerId.isPending}
+        onClose={() => {
+          setRenamingCustomerId(false);
+        }}
+        onSubmit={(request) => {
+          renameCustomerId.mutate(request, {
+            onSuccess: () => {
+              setRenamingCustomerId(false);
+            },
+          });
+        }}
+      />
 
       <Menu
         anchorEl={menuFor?.anchor ?? null}
@@ -501,3 +563,50 @@ export function CustomFieldsTab(): ReactNode {
 /** The one refusal this tab answers with a question rather than with a toast. */
 const isOptionInUse = (error: unknown): boolean =>
   isTicketingError(error) && error.reason === 'option-in-use';
+
+/** "Customer id" (M23-02): listed first among a contact's fields, renamed and never deleted. */
+function CustomerIdRow({
+  label,
+  disabled,
+  onRename,
+}: {
+  readonly label: CustomerIdLabel;
+  readonly disabled: boolean;
+  onRename(): void;
+}): ReactNode {
+  const t = useT();
+  const tokens = useSemanticTokens();
+  const { locale } = usePreferences();
+  const name = resolveCustomerIdLabel(label, locale) ?? t('contacts:details.customerId');
+
+  return (
+    <TableRow sx={{ height: 44, backgroundColor: tokens['bg.canvas'] }}>
+      <TableCell />
+      <TableCell>
+        <Typography variant="bodyStrong" component="p" dir="auto">
+          {name}
+        </Typography>
+        <Typography variant="caption" component="p" sx={{ color: 'text.secondary' }}>
+          {t('ticketing:customFields.builtIn')}
+        </Typography>
+      </TableCell>
+      <TableCell>
+        <Typography component="code" dir="ltr" sx={{ ...monoFontStyle, fontSize: 13 }}>
+          external_id
+        </Typography>
+      </TableCell>
+      <TableCell>{t('ticketing:customFields.types.text')}</TableCell>
+      <TableCell>{t('ticketing:customFields.no')}</TableCell>
+      <TableCell>{t('ticketing:customFields.shown.agents')}</TableCell>
+      <TableCell align="right">
+        <IconButton
+          aria-label={t('ticketing:customFields.table.rename', { name })}
+          disabled={disabled}
+          onClick={onRename}
+        >
+          <Pencil size={16} aria-hidden="true" />
+        </IconButton>
+      </TableCell>
+    </TableRow>
+  );
+}

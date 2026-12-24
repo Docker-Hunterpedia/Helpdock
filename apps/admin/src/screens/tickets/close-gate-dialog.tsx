@@ -6,7 +6,7 @@ import { usePreferences } from '../../app/providers.tsx';
 import { useSemanticTokens } from '../../app/tokens.js';
 import { type CustomDraft, draftOf, valueOfDraft } from '../../tickets/custom-values.js';
 import { ConfirmDialog } from '../../ui/confirm-dialog.tsx';
-import { editorFor } from './custom-fields-card.tsx';
+import { editorFor } from '../custom-fields/field-control.tsx';
 
 /**
  * "Fill in before closing" (`Admin/Ticketing-FieldFilters`, M14-17): what a

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MockTicketingApi } from '../ticketing/mock-api.js';
 import { isContactError } from './api.js';
 import {
   MOCK_BRAND,
@@ -296,5 +297,35 @@ describe('MockContactsApi', () => {
 
     expect(reasonOf(merge)).toBe('merge-self');
     expect(reasonOf(preview)).toBe('merge-self');
+  });
+});
+
+describe('MockContactsApi and the brand’s fields (M23)', () => {
+  it('follows a renamed option, and finds the contact by its new name', async () => {
+    const fields = new MockTicketingApi();
+    const api = new MockContactsApi(undefined, fields);
+    const center = await fields.createCustomField(MOCK_BRAND, {
+      target: 'contact',
+      key: 'center',
+      label: 'Center',
+      type: 'select',
+      options: ['Cairo'],
+      optionCodes: { Cairo: 'CAI' },
+      required: false,
+      requiredToClose: false,
+      agentVisible: true,
+      pinned: false,
+    });
+    await api.updateContact(MOCK_BRAND, MOCK_CONTACT_MONA, { custom: { center: 'Cairo' } });
+
+    await fields.updateCustomField(MOCK_BRAND, center.id, {
+      options: ['Nasr City'],
+      renamedOptions: [{ from: 'Cairo', to: 'Nasr City' }],
+      force: false,
+    });
+
+    await expect(api.listContacts(MOCK_BRAND, { search: 'cai' })).resolves.toMatchObject({
+      contacts: [{ id: MOCK_CONTACT_MONA, matchedField: { key: 'center', value: 'Nasr City' } }],
+    });
   });
 });

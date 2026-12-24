@@ -11,11 +11,14 @@ import {
 } from '@helpdock/schemas';
 import { Box, Checkbox, IconButton, TextField, Typography } from '@mui/material';
 import { GripVertical, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { useT } from '../../../app/i18n.js';
 import { usePreferences } from '../../../app/providers.tsx';
 import { useSemanticTokens } from '../../../app/tokens.js';
+import { isSearchableChoice } from '../../../custom-fields/choices.js';
+import { useTicketFieldDef } from '../../../custom-fields/use-fields.js';
 import { usePriorityLabel } from '../../../ticketing/priority-labels.tsx';
+import { CountrySelect, OptionSelect } from '../../custom-fields/choice-controls.tsx';
 import { Choice } from './choice.tsx';
 import { newAction } from './rule-draft.js';
 
@@ -106,6 +109,10 @@ export function ActionRow({
   const named = (entry: { name: string; nameAr?: string | null }) =>
     locale === 'ar' && entry.nameAr ? entry.nameAr : entry.name;
   const hintId = `counts-hint-${String(n)}`;
+  const valueId = useId();
+  const def = useTicketFieldDef(action.type === 'set_field' ? action.key : undefined);
+  const customTypeOf = (key: string) =>
+    options?.customFields.find((field) => field.key === key)?.type;
 
   const pick = (
     label: string,
@@ -160,13 +167,14 @@ export function ActionRow({
               label={t('rules:builder.customField')}
               value={action.key}
               onChange={(key) => {
-                // A person's value is an id, which no other field's value is.
-                const was = options?.customFields.find((field) => field.key === action.key)?.type;
-                const now = options?.customFields.find((field) => field.key === key)?.type;
+                // An id or a code is no other field's value.
+                const picks = [customTypeOf(action.key), customTypeOf(key)].some(
+                  (type) => type === 'person' || type === 'country',
+                );
                 onChange({
                   ...action,
                   key,
-                  value: (was === 'person') !== (now === 'person') ? '' : action.value,
+                  value: picks ? '' : action.value,
                 });
               }}
             >
@@ -177,7 +185,26 @@ export function ActionRow({
                 </option>
               ))}
             </Choice>
-            {options?.customFields.find((field) => field.key === action.key)?.type === 'person' ? (
+            {customTypeOf(action.key) === 'country' ? (
+              <CountrySelect
+                id={valueId}
+                label={t('rules:builder.value')}
+                value={action.value ?? ''}
+                onChange={(value) => {
+                  onChange({ ...action, value });
+                }}
+              />
+            ) : def !== undefined && isSearchableChoice(def) ? (
+              <OptionSelect
+                def={def}
+                id={valueId}
+                label={t('rules:builder.value')}
+                value={action.value ?? ''}
+                onChange={(value) => {
+                  onChange({ ...action, value });
+                }}
+              />
+            ) : customTypeOf(action.key) === 'person' ? (
               <Choice
                 label={t('rules:builder.value')}
                 value={action.value ?? ''}

@@ -16,5 +16,15 @@
   },
   "placeholder": {
     "empty": "—"
+  },
+  "list": {
+    "clear": "Clear",
+    "close": "Close the list",
+    "open": "Open the list",
+    "none": "Nothing matches",
+    "chooseCountry": "Choose a country",
+    "chooseOption": "Choose an option",
+    "optionCount_one": "{{count}} option",
+    "optionCount_other": "{{count}} options"
   }
 }

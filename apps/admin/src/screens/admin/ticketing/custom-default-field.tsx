@@ -1,7 +1,13 @@
 import type { CustomFieldDef } from '@helpdock/schemas';
 import { Checkbox, FormControlLabel, MenuItem, Select, TextField } from '@mui/material';
 import { type ReactNode, useId } from 'react';
+import { isSearchableChoice } from '../../../custom-fields/choices.js';
 import { Field } from '../../../ui/field.tsx';
+import {
+  CountrySelect,
+  OptionMultiSelect,
+  OptionSelect,
+} from '../../custom-fields/choice-controls.tsx';
 import { PersonSelect } from '../../tickets/custom-field-values.tsx';
 
 /**
@@ -44,6 +50,53 @@ export function CustomDefaultField({
         }
         label={def.label}
       />
+    );
+  }
+
+  if (def.type === 'country') {
+    return (
+      <Field id={id} label={def.label}>
+        <CountrySelect
+          id={id}
+          value={typeof value === 'string' ? value : ''}
+          disabled={disabled}
+          onChange={(next) => {
+            onChange(next === '' ? undefined : next);
+          }}
+        />
+      </Field>
+    );
+  }
+
+  if (def.type === 'select' && isSearchableChoice(def)) {
+    return (
+      <Field id={id} label={def.label}>
+        <OptionSelect
+          def={def}
+          id={id}
+          value={typeof value === 'string' ? value : ''}
+          disabled={disabled}
+          onChange={(next) => {
+            onChange(next === '' ? undefined : next);
+          }}
+        />
+      </Field>
+    );
+  }
+
+  if (def.type === 'multi_select' && isSearchableChoice(def)) {
+    return (
+      <Field id={id} label={def.label}>
+        <OptionMultiSelect
+          def={def}
+          id={id}
+          values={Array.isArray(value) ? (value as string[]) : []}
+          disabled={disabled}
+          onChange={(next) => {
+            onChange(next.length === 0 ? undefined : next);
+          }}
+        />
+      </Field>
     );
   }
 

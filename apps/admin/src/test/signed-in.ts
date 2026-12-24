@@ -52,7 +52,7 @@ export async function signedInMockApis(): Promise<AdminApis> {
   const blockList = new MockBlockList();
   const ticketing = new MockTicketingApi(blockList);
 
-  const contacts = new MockContactsApi();
+  const contacts = new MockContactsApi(undefined, ticketing);
   const tickets = new MockTicketsApi(undefined, Date.now(), blockList, undefined, ticketing);
   const helpCenter = new MockHelpCenterApi();
 

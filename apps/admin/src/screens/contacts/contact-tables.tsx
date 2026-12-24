@@ -19,6 +19,7 @@ import { useSemanticTokens } from '../../app/tokens.js';
 import { formatDay } from '../../ui/format.js';
 import { csatLabel, DASH, isAnonymousVisitor } from './format.js';
 import { ChannelIcons, ContactAvatar, IdentityLine } from './identity-pieces.tsx';
+import { MatchedLine } from './matched-line.tsx';
 
 /**
  * The two tables the contact list draws, one per tab. They are here rather than
@@ -118,6 +119,14 @@ export function ContactsTable({
 function ContactCell({ contact }: { readonly contact: ContactSummary }): ReactNode {
   const t = useT();
   const anonymous = isAnonymousVisitor(contact);
+  const usualLine =
+    contact.primaryIdentity === null ? (
+      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+        {t('contacts:identity.none')}
+      </Typography>
+    ) : (
+      <IdentityLine identity={contact.primaryIdentity} component="div" />
+    );
 
   return (
     <Box sx={{ display: 'flex', gap: 3, alignItems: 'center' }}>
@@ -132,12 +141,10 @@ function ContactCell({ contact }: { readonly contact: ContactSummary }): ReactNo
         >
           {contact.name}
         </MuiLink>
-        {contact.primaryIdentity === null ? (
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            {t('contacts:identity.none')}
-          </Typography>
+        {contact.matchedField === null ? (
+          usualLine
         ) : (
-          <IdentityLine identity={contact.primaryIdentity} component="div" />
+          <MatchedLine matched={contact.matchedField} fallback={usualLine} />
         )}
         {anonymous ? (
           <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>

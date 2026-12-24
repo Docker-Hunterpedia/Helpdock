@@ -10,6 +10,8 @@ import type {
   BrandUpdateRequest,
   BusinessHoursOverview,
   BusinessHoursUpdateRequest,
+  CustomerIdLabel,
+  CustomerIdLabelUpdateRequest,
   CustomFieldCreateRequest,
   CustomFieldDef,
   CustomFieldDefList,
@@ -69,6 +71,7 @@ import {
   brandSchema,
   brandSettingsSchema,
   businessHoursOverviewSchema,
+  customerIdLabelSchema,
   customFieldDefListSchema,
   customFieldDefSchema,
   customFieldPeopleSchema,
@@ -373,6 +376,15 @@ export class HttpTicketingApi implements TicketingApi {
 
     return customFieldDefListSchema.parse(
       await this.#transport.request('GET', `${this.#fields(brandId)}${query}`),
+    );
+  }
+
+  async updateCustomerIdLabel(
+    brandId: string,
+    request: CustomerIdLabelUpdateRequest,
+  ): Promise<CustomerIdLabel> {
+    return customerIdLabelSchema.parse(
+      await this.#transport.request('PATCH', `${this.#fields(brandId)}/customer-id-label`, request),
     );
   }
 

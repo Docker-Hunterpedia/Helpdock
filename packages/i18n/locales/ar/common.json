@@ -16,5 +16,19 @@
   },
   "placeholder": {
     "empty": "—"
+  },
+  "list": {
+    "clear": "مسح",
+    "close": "إغلاق القائمة",
+    "open": "فتح القائمة",
+    "none": "لا نتائج مطابقة",
+    "chooseCountry": "اختر دولة",
+    "chooseOption": "اختر خيارًا",
+    "optionCount_zero": "لا خيارات",
+    "optionCount_one": "خيار واحد",
+    "optionCount_two": "خياران",
+    "optionCount_few": "{{count}} خيارات",
+    "optionCount_many": "{{count}} خيارًا",
+    "optionCount_other": "{{count}} خيار"
   }
 }

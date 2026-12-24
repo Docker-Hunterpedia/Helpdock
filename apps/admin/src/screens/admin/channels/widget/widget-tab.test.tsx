@@ -5,6 +5,7 @@ import { MockChannelsApi } from '../../../../channels/mock-api.js';
 import { renderApp } from '../../../../test/render.tsx';
 import { settingsLink } from '../../../../test/settings-nav.js';
 import { signedInMockApis } from '../../../../test/signed-in.js';
+import type { TicketingApi } from '../../../../ticketing/api.js';
 import { embedSnippet } from './widget-tab.tsx';
 
 /**
@@ -15,8 +16,12 @@ import { embedSnippet } from './widget-tab.tsx';
 
 const BRAND = '0192c3f0-1a2b-7c3d-8e4f-0000000000b1';
 
-const renderWidget = async (role: 'admin' | 'teamLeader' = 'admin') => {
+const renderWidget = async (
+  role: 'admin' | 'teamLeader' = 'admin',
+  prepare: (ticketing: TicketingApi) => Promise<void> = async () => undefined,
+) => {
   const apis = await signedInMockApis();
+  await prepare(apis.ticketing);
   const channelsApi = new MockChannelsApi();
   if (role !== 'admin') {
     const session = await apis.auth.me();
@@ -220,5 +225,34 @@ describe('embedSnippet', () => {
     expect(embedSnippet('https://support.example.com', BRAND)).toBe(
       `<script type="module" src="https://support.example.com/widget.js" data-brand="${BRAND}"></script>`,
     );
+  });
+});
+
+describe('the pre-chat field picker', () => {
+  it('leaves out a country field, which the pre-chat form cannot ask (M23-03)', async () => {
+    const { user } = await renderWidget('admin', async (ticketing) => {
+      for (const [key, label, type] of [
+        ['nationality', 'Nationality', 'country'],
+        ['passport', 'Passport', 'text'],
+      ] as const) {
+        await ticketing.createCustomField(BRAND, {
+          target: 'ticket',
+          key,
+          label,
+          type,
+          options: [],
+          optionCodes: {},
+          required: false,
+          requiredToClose: false,
+          agentVisible: true,
+          pinned: false,
+        });
+      }
+    });
+
+    await user.click(within(card('Conversation')).getByRole('combobox', { name: /field/i }));
+
+    expect(await screen.findByRole('option', { name: 'Passport' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Nationality' })).not.toBeInTheDocument();
   });
 });

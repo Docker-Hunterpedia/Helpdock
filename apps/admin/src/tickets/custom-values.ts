@@ -1,4 +1,5 @@
 import type { CustomFieldDef } from '@helpdock/schemas';
+import { fieldsFor } from '../custom-fields/choices.js';
 
 /**
  * What a custom field's editor holds, and what it sends (M1-06, M1-15).
@@ -74,10 +75,7 @@ export const draftChanges = (def: CustomFieldDef, stored: unknown, draft: Custom
 export const ticketFieldsFor = (
   defs: readonly CustomFieldDef[],
   seesHidden: boolean,
-): CustomFieldDef[] =>
-  defs
-    .filter((def) => def.target === 'ticket' && (seesHidden || def.agentVisible))
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+): CustomFieldDef[] => fieldsFor(defs, 'ticket', seesHidden);
 
 /** A field's label in the reader's language, falling back to the Latin one it was given. */
 export const fieldLabel = (

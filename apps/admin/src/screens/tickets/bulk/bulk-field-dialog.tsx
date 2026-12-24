@@ -14,7 +14,7 @@ import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'reac
 import { useT } from '../../../app/i18n.js';
 import { usePreferences } from '../../../app/providers.tsx';
 import { type CustomDraft, draftOf, valueOfDraft } from '../../../tickets/custom-values.js';
-import { editorFor } from '../custom-fields-card.tsx';
+import { editorFor } from '../../custom-fields/field-control.tsx';
 
 /**
  * "Set a field" under More (M14-04): one of the brand's ticket fields and a

@@ -22,6 +22,7 @@ const fields: CustomFieldDef[] = [
     labelAr: 'الخطورة',
     type: 'select',
     options: ['Sev 1', 'Sev 2'],
+    optionCodes: {},
     required: false,
     agentVisible: true,
     requiredToClose: false,
@@ -137,5 +138,32 @@ describe('a person filter in words (M14-27)', () => {
       expect(screen.getByTestId('sentence')).toHaveTextContent(/^Owner is \S+$/);
     });
     expect(screen.getByTestId('sentence')).not.toHaveTextContent('Omar Nasser');
+  });
+});
+
+describe('a country filter in words (M23-03)', () => {
+  function CountryProbe(): React.ReactNode {
+    const summary = useFilterSummary({
+      statuses: [],
+      departments: [],
+      tags: [],
+      staff: [],
+      fields: [{ ...(fields[0] as CustomFieldDef), key: 'from', label: 'From', type: 'country' }],
+    });
+
+    return (
+      <p data-testid="sentence">
+        {summary.sentence({
+          ...EMPTY_FILTERS,
+          fieldFilter: [{ key: 'from', op: 'any_of', values: ['EG', 'DE'] }],
+        })}
+      </p>
+    );
+  }
+
+  it('names the countries instead of their codes', () => {
+    renderApp(<CountryProbe />);
+
+    expect(screen.getByTestId('sentence')).toHaveTextContent('From is Egypt or Germany');
   });
 });

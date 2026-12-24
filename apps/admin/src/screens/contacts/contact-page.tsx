@@ -23,10 +23,13 @@ import { usePreferences } from '../../app/providers.tsx';
 import { accountRoute, contactRoute, ROUTES } from '../../app/route-paths.js';
 import { useSemanticTokens } from '../../app/tokens.js';
 import { currentBrand, useContactsApi, useSession, useTicketsApi } from '../../auth/session.tsx';
+import { useContactFields, useCustomerIdLabel } from '../../custom-fields/use-fields.js';
+import { fieldLabel } from '../../tickets/custom-values.js';
 import { ticketKeys } from '../../tickets/keys.js';
 import { ActionsMenu, type MenuAction } from '../../ui/actions-menu.tsx';
 import { formatDay } from '../../ui/format.js';
 import { useToast } from '../../ui/toasts.tsx';
+import { CustomValueView } from '../custom-fields/value-view.tsx';
 import { AnonymiseDialog } from './anonymise-dialog.tsx';
 import { ContactDialog, IdentityDialog } from './contact-dialogs.tsx';
 import { ContactPortalCard } from './contact-portal-card.tsx';
@@ -38,6 +41,7 @@ import { MergeContactsDialog } from './merge-contacts-dialog.tsx';
 import { MergeWithDialog } from './merge-with-dialog.tsx';
 import { TimelineTicket } from './timeline-ticket.tsx';
 import { useContactAction, useContactErrorMessage } from './use-contact-action.js';
+import { useDuplicateReason } from './use-contact-wording.js';
 
 /**
  * `Admin/Contact`: one person, everything known about them, and the history the
@@ -63,6 +67,7 @@ export function ContactPage(): ReactNode {
   const api = useContactsApi();
   const ticketsApi = useTicketsApi();
   const tokens = useSemanticTokens();
+  const duplicateReason = useDuplicateReason();
   const queryClient = useQueryClient();
   const noteId = useId();
   const { contactId = '' } = useParams();
@@ -79,6 +84,8 @@ export function ContactPage(): ReactNode {
   const [pickedOther, setPickedOther] = useState<string | null>(null);
   const toast = useToast();
   const navigate = useNavigate();
+  const customerId = useCustomerIdLabel();
+  const { fields: contactFields } = useContactFields();
 
   const contact = useQuery({
     queryKey: ['contact', brand.id, contactId],
@@ -552,11 +559,16 @@ export function ContactPage(): ReactNode {
               {detail.locale === null ? DASH : languageName(detail.locale, locale)}
             </Detail>
             <Detail label={t('contacts:details.timezone')}>{detail.timezone ?? DASH}</Detail>
-            <Detail label={t('contacts:details.customerId')}>
+            <Detail label={customerId}>
               <Typography variant="mono">
                 <bdi>{detail.externalId ?? DASH}</bdi>
               </Typography>
             </Detail>
+            {contactFields.map((def) => (
+              <Detail key={def.id} label={fieldLabel(def, locale)}>
+                <CustomValueView def={def} value={detail.custom[def.key]} />
+              </Detail>
+            ))}
             <Button
               size="small"
               variant="text"
@@ -599,14 +611,22 @@ export function ContactPage(): ReactNode {
           setEditing(false);
         }}
         onSubmit={(value) => {
-          setEditing(false);
-          save.mutate({
-            name: value.name,
-            accountId: value.accountId,
-            locale: value.locale,
-            timezone: value.timezone,
-            externalId: value.externalId,
-          });
+          save.mutate(
+            {
+              name: value.name,
+              accountId: value.accountId,
+              locale: value.locale,
+              timezone: value.timezone,
+              externalId: value.externalId,
+              ...(value.custom === undefined ? {} : { custom: value.custom }),
+            },
+            // A refusal leaves the dialog, and what was typed in it, where it is.
+            {
+              onSuccess: () => {
+                setEditing(false);
+              },
+            },
+          );
         }}
       />
 
@@ -638,7 +658,7 @@ export function ContactPage(): ReactNode {
         open={merging !== null || pickedOther !== null}
         contactId={detail.id}
         otherContactId={merging?.other.id ?? pickedOther ?? detail.id}
-        reason={merging === null ? null : t(`contacts:duplicates.reason.${merging.reason}`)}
+        reason={merging === null ? null : duplicateReason(merging.reason)}
         busy={merge.isPending}
         onClose={() => {
           setMerging(null);
@@ -696,11 +716,11 @@ function Card({ title, children }: { readonly title: string; readonly children: 
 
 function Detail({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
-    <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 3 }}>
-      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: '112px minmax(0, 1fr)', gap: 3 }}>
+      <Typography variant="caption" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>
         {label}
       </Typography>
-      <Typography variant="body2" component="div">
+      <Typography variant="body2" component="div" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         {children}
       </Typography>
     </Box>

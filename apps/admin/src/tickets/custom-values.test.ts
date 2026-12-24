@@ -16,6 +16,7 @@ const def = (type: CustomFieldType, overrides: Partial<CustomFieldDef> = {}): Cu
   labelAr: null,
   type,
   options: type === 'select' || type === 'multi_select' ? ['a', 'b'] : [],
+  optionCodes: {},
   required: false,
   requiredToClose: false,
   agentVisible: true,

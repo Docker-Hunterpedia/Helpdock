@@ -99,3 +99,27 @@ describe('ActionRow, set field', () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ value: OMAR }));
   });
 });
+
+describe('ConditionRow, a country', () => {
+  it('picks it by name and keeps the code', async () => {
+    const onChange = vi.fn();
+    const withCountry: RuleBuilderOptions = {
+      ...options,
+      customFields: [{ key: 'from', label: 'From', labelAr: null, type: 'country' }],
+    };
+    const { user } = renderApp(
+      <ConditionRow
+        condition={newCondition('custom_field', 'from')}
+        options={withCountry}
+        text={{ field: () => 'From' } as never}
+        onChange={onChange}
+        onRemove={() => undefined}
+      />,
+    );
+
+    await user.type(screen.getByRole('combobox', { name: 'Value' }), 'eg');
+    await user.click(await screen.findByRole('option', { name: /Egypt/ }));
+
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ values: ['EG'] }));
+  });
+});

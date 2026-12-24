@@ -458,7 +458,7 @@ reaches a column.
 | Person | the id of a member of staff of this brand | the id |
 | Country | an ISO 3166-1 alpha-2 code, in either case | the code in upper case |
 
-The last four are M14-27. They work on tickets, contacts and accounts, through the
+Long text, Link, Email and Person are M14-27. They work on tickets, contacts and accounts, through the
 API, in rules (`is`, `is not`, `is set`, and `contains` for long text), in
 [ticket filters](tickets.md#filtering-by-a-custom-field) and in templates'
 defaults. A **link** other than `https` (`http:`, `javascript:`, `data:`) is
@@ -494,7 +494,7 @@ the wrong field must not become the number one.
 | Label, Label (Arabic) | What a person reads. Correctable at any time. |
 | Key | snake_case, suggested from the label while the field is new, and **fixed once the field exists**. It is written into every stored value, every template default and (from M3) every rule condition; renaming it would orphan all of them silently. |
 | Type | Fixed while rows carry a value — see below. |
-| Options | Only for Select and Multi-select. One choice per row, reordered with the arrow buttons or with `↑`/`↓` inside the row. The order is the order the menu offers. |
+| Options | Only for Select and Multi-select, up to 500. A row holds a name, an optional code and buttons to move and remove it; `↑`/`↓` inside a row also move it. The order is the order the menu offers. From 11 options there is a find box, and moving is off while it filters. A code is 1 to 20 letters, digits or dashes and is used once in a field; the editor says which row is wrong and **Save** stays off. Changing the name of a stored option renames it on everything that uses it; removing it and adding another does not. One save cannot rename an option to another saved option's name, even one removed in the same edit: save that change first. |
 | Required | Enforced when a ticket is **created**, not when one is patched: a `PATCH` that names two fields says nothing about the other eight. |
 | Required to close | Ticket fields only. A person — an agent, or an API key acting for one — cannot close a ticket while the field is empty. See below. |
 | Placement | Which target the field hangs off. Fixed after creation. |
@@ -506,6 +506,12 @@ field named Severity with Sev 1 to Sev 4, pins it, saves a "Sev 1 open" view and
 adds a rule on it; the steps are the **Severity recipe** in
 [Tickets](tickets.md#filtering-by-a-custom-field).
 
+### The contact list's built-in row
+
+The Contact table starts with **Customer id**, the built-in `external_id`. Its
+pencil opens a dialog with a name in English and one in Arabic; both left empty
+go back to "Customer id". Only the name on screen changes: the field, its
+values, imports and the API stay the same.
 ### Option codes and renaming an option
 
 A Select or Multi-select holds up to 500 options. Each option may have a **code**

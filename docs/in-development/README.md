@@ -1,7 +1,7 @@
 # In development
 
-No milestone is in progress. 1.0.0 was released on 2026-10-20, when M9
-Hardening and 1.0 shipped.
+[M23 Contact fields](M23-contact-fields.md) is in progress since 2026-12-24.
+1.0.0 was released on 2026-10-20, when M9 Hardening and 1.0 shipped.
 
 The 1.x milestones of [PRD Phase 5](../planning/PRD.md#phase-5--1x) are
 planned, and their plan documents are here with `Status: planned (not

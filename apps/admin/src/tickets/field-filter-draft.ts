@@ -37,6 +37,7 @@ const OPERATORS: Readonly<Record<CustomFieldType, readonly FieldFilterOp[]>> = {
   link: ['contains', 'not_set'],
   email: ['contains', 'not_set'],
   person: ['any_of', 'not_set'],
+  country: ['any_of', 'not_set'],
 };
 
 export const operatorsOf = (type: CustomFieldType): readonly FieldFilterOp[] => OPERATORS[type];

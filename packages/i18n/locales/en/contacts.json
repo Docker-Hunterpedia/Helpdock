@@ -151,9 +151,10 @@
     "subtitle": "Pick the other contact. You choose which one survives on the next step.",
     "searchLabel": "Find a contact",
     "results": "Contacts",
-    "hint": "Search by name, email, phone or customer id. This contact and anonymised contacts are not listed.",
+    "hint": "Search by name, email, phone or {{customerId}}. This contact and anonymised contacts are not listed.",
     "none": "No other contact matches that search.",
-    "continue": "Continue"
+    "continue": "Continue",
+    "customerId": "customer id"
   },
   "details": {
     "title": "Details",
@@ -188,7 +189,16 @@
     "accountCreateTitle": "New account",
     "accountCreateSubmit": "Create account",
     "accountEditTitle": "Edit {{name}}",
-    "accountEditSubmit": "Save changes"
+    "accountEditSubmit": "Save changes",
+    "moreDetails": "More details",
+    "requiredMarker": "(required)",
+    "fieldsFailed": "The brand’s other fields could not be loaded. You can still save the details above.",
+    "required": {
+      "country": "Choose a country to create the contact.",
+      "choice": "Choose {{field}} to create the contact.",
+      "other": "Fill in {{field}} to create the contact.",
+      "kept": "{{field}} is required and cannot be emptied."
+    }
   },
   "confirm": {
     "anonymiseTitle": "Anonymise {{name}}?",

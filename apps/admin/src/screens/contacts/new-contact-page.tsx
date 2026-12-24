@@ -60,6 +60,7 @@ export function NewContactPage(): ReactNode {
             timezone: value.timezone,
             externalId: value.externalId,
             identities: value.identity === null ? [] : [value.identity],
+            ...(value.custom === undefined ? {} : { custom: value.custom }),
           });
         }}
       />

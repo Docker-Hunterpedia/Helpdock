@@ -36,6 +36,7 @@ const summary = (channels: ContactSummary['channels']): ContactSummary => ({
     lastTicketAt: null,
   },
   anonymised: false,
+  matchedField: null,
   createdAt: '2026-09-19T09:00:00.000Z',
   updatedAt: '2026-09-19T09:00:00.000Z',
 });

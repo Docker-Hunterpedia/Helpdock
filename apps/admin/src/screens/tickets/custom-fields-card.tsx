@@ -1,23 +1,18 @@
 import type { CustomFieldDef } from '@helpdock/schemas';
-import { Autocomplete, Box, Checkbox, Chip, MenuItem, TextField, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { useT } from '../../app/i18n.js';
 import { usePreferences } from '../../app/providers.tsx';
 import { useSemanticTokens } from '../../app/tokens.js';
+import { customValueText } from '../../custom-fields/choices.js';
 import {
   type CustomDraft,
   draftChanges,
   draftOf,
   valueOfDraft,
 } from '../../tickets/custom-values.js';
-import {
-  EmailValue,
-  LinkInput,
-  LinkValue,
-  LongTextValue,
-  PersonSelect,
-  PersonValue,
-} from './custom-field-values.tsx';
+import { editorFor } from '../custom-fields/field-control.tsx';
+import { EmailValue, LinkValue, LongTextValue, PersonValue } from './custom-field-values.tsx';
 
 /**
  * The details panel's custom fields, editable (`AdminTicketTags`, panel 3;
@@ -116,7 +111,9 @@ function CustomFieldEditor({
 
   const label = locale === 'ar' && def.labelAr !== null ? def.labelAr : def.label;
   // A reader who cannot write sees the M14-27 types as they read, not as disabled inputs.
-  const display = disabled ? displayFor(def, label, stored, t('tickets:details.customNone')) : null;
+  const display = disabled
+    ? displayFor(def, label, stored, t('tickets:details.customNone'), locale)
+    : null;
   // The marker and a refusal both describe the control, so a reader hears the former first.
   const described =
     [def.requiredToClose ? markerId : undefined, refused ? errorId : undefined]
@@ -189,8 +186,9 @@ function displayFor(
   label: string,
   stored: unknown,
   none: string,
+  locale: 'en' | 'ar',
 ): ReactNode | null {
-  if (!['long_text', 'link', 'email', 'person'].includes(def.type)) {
+  if (!['long_text', 'link', 'email', 'person', 'country'].includes(def.type)) {
     return null;
   }
   if (typeof stored !== 'string' || stored === '') {
@@ -208,182 +206,9 @@ function displayFor(
       return <LinkValue value={stored} label={label} />;
     case 'email':
       return <EmailValue value={stored} />;
+    case 'country':
+      return <Typography variant="body2">{customValueText(def, stored, locale)}</Typography>;
     default:
       return <PersonValue userId={stored} />;
-  }
-}
-
-export interface EditorProps {
-  readonly def: CustomFieldDef;
-  readonly id: string;
-  readonly label: string;
-  readonly draft: CustomDraft;
-  readonly disabled: boolean;
-  readonly refused: boolean;
-  readonly described: string | undefined;
-  /** The "nothing chosen" option of a select. */
-  readonly none: string;
-  onDraft(next: CustomDraft): void;
-  /** Save this state: on blur for what is typed, on change for what is chosen. */
-  onCommit(next: CustomDraft): void;
-}
-
-/** One control per type (M1-06's six). The bulk bar's Field dialog (M14-04) draws the same ones. */
-export function editorFor(props: EditorProps): ReactNode {
-  const { def, id, label, draft, disabled, refused, described, none, onDraft, onCommit } = props;
-  const aria = { 'aria-invalid': refused, 'aria-describedby': described };
-
-  switch (def.type) {
-    case 'checkbox':
-      return (
-        <Checkbox
-          id={id}
-          checked={draft === true}
-          disabled={disabled}
-          onChange={(event) => {
-            onDraft(event.target.checked);
-            onCommit(event.target.checked);
-          }}
-          slotProps={{ input: aria }}
-          sx={{ justifySelf: 'start', padding: 0 }}
-        />
-      );
-
-    case 'select':
-      return (
-        <TextField
-          id={id}
-          select
-          size="small"
-          disabled={disabled}
-          value={typeof draft === 'string' ? draft : ''}
-          onChange={(event) => {
-            onDraft(event.target.value);
-            onCommit(event.target.value);
-          }}
-          slotProps={{
-            select: {
-              displayEmpty: true,
-              SelectDisplayProps: { 'aria-label': label, ...aria },
-            },
-          }}
-        >
-          <MenuItem value="">{none}</MenuItem>
-          {def.options.map((option) => (
-            <MenuItem key={option} value={option}>
-              {option}
-            </MenuItem>
-          ))}
-        </TextField>
-      );
-
-    case 'multi_select':
-      return (
-        <Autocomplete
-          id={id}
-          multiple
-          size="small"
-          disabled={disabled}
-          options={def.options}
-          value={Array.isArray(draft) ? [...draft] : []}
-          onChange={(_event, next) => {
-            onDraft(next);
-            onCommit(next);
-          }}
-          renderValue={(value, getItemProps) =>
-            value.map((option, index) => {
-              const { key, ...chipProps } = getItemProps({ index });
-
-              return <Chip key={key} size="small" label={option} {...chipProps} />;
-            })
-          }
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              slotProps={{
-                ...params.slotProps,
-                htmlInput: { ...params.slotProps.htmlInput, ...aria },
-              }}
-            />
-          )}
-        />
-      );
-
-    case 'person':
-      return (
-        <PersonSelect
-          id={id}
-          value={typeof draft === 'string' ? draft : ''}
-          disabled={disabled}
-          describedBy={described}
-          invalid={refused}
-          label={label}
-          onChange={(next) => {
-            onDraft(next);
-            onCommit(next);
-          }}
-        />
-      );
-
-    case 'long_text':
-      return (
-        <TextField
-          id={id}
-          size="small"
-          multiline
-          minRows={3}
-          maxRows={8}
-          disabled={disabled}
-          value={typeof draft === 'string' ? draft : ''}
-          error={refused}
-          onChange={(event) => {
-            onDraft(event.target.value);
-          }}
-          onBlur={(event) => {
-            onCommit(event.target.value);
-          }}
-          slotProps={{ htmlInput: aria }}
-        />
-      );
-
-    case 'link':
-      return (
-        <LinkInput
-          id={id}
-          label={label}
-          value={typeof draft === 'string' ? draft : ''}
-          disabled={disabled}
-          invalid={refused}
-          describedBy={described}
-          onDraft={onDraft}
-          onCommit={onCommit}
-        />
-      );
-
-    default:
-      return (
-        <TextField
-          id={id}
-          size="small"
-          disabled={disabled}
-          type={def.type === 'number' ? 'number' : def.type === 'date' ? 'date' : 'text'}
-          value={typeof draft === 'string' ? draft : ''}
-          error={refused}
-          onChange={(event) => {
-            onDraft(event.target.value);
-          }}
-          onBlur={(event) => {
-            onCommit(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              (event.target as HTMLInputElement).blur();
-            }
-          }}
-          slotProps={{
-            htmlInput: def.type === 'email' ? { ...aria, dir: 'ltr' } : aria,
-          }}
-        />
-      );
   }
 }

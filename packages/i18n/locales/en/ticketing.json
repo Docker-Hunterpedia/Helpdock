@@ -154,7 +154,8 @@
     "pinConflict": "The pinned field changed at the same moment. Try again.",
     "shortcutTaken": "Another saved reply or macro already uses that shortcut. Pick a different one.",
     "statusHasClosedTickets": "This status still holds closed tickets. Move or merge them first.",
-    "statusChangeNeedsConfirmation": "The number of tickets changed. Review the confirmation and try again."
+    "statusChangeNeedsConfirmation": "The number of tickets changed. Review the confirmation and try again.",
+    "customerIdRenamed": "Field name saved."
   },
   "statuses": {
     "add": "Add status",
@@ -343,7 +344,8 @@
       "long_text": "Long text",
       "link": "Link",
       "email": "Email",
-      "person": "Person"
+      "person": "Person",
+      "country": "Country"
     },
     "table": {
       "caption": "Custom fields on a {{target}}",
@@ -354,7 +356,8 @@
       "shownOn": "Shown to",
       "rowActions": "Actions for {{name}}",
       "dragHandle": "Reorder {{name}}",
-      "select": "Edit {{name}}"
+      "select": "Edit {{name}}",
+      "rename": "Rename {{name}}"
     },
     "yes": "Yes",
     "no": "No",
@@ -406,7 +409,27 @@
       "pinnedHint": "One select field per brand can be pinned.",
       "requiredToClose": "Required to close",
       "requiredToCloseHint": "Agents cannot close a ticket while this field is empty. Rules, merges and spam still close, and the activity log says so.",
-      "requiredToCloseHidden": "Agents cannot fill in a field they cannot see, so a hidden field cannot be required to close."
+      "requiredToCloseHidden": "Agents cannot fill in a field they cannot see, so a hidden field cannot be required to close.",
+      "optionsOf": "{{total}} of {{max}}",
+      "find": "Find an option",
+      "nameColumn": "Name",
+      "codeColumn": "Code (optional)",
+      "codeLabel": "Code of {{name}}",
+      "more_one": "{{count}} more. Scroll or search to see it.",
+      "more_other": "{{count}} more. Scroll or search to see them.",
+      "code": {
+        "invalid": "A code is 1 to 20 letters, digits or dashes.",
+        "used": "{{code}} is already used by {{name}}."
+      },
+      "name": {
+        "duplicate": "{{name}} is already in the list.",
+        "taken": "{{name}} was another option of this field. Use a new name."
+      },
+      "renameHint": {
+        "contact": "Changing a name updates every contact that uses it. A code can be used once in this field.",
+        "ticket": "Changing a name updates every ticket that uses it. A code can be used once in this field.",
+        "account": "Changing a name updates every account that uses it. A code can be used once in this field."
+      }
     },
     "confirm": {
       "delete": {
@@ -422,7 +445,17 @@
       }
     },
     "addTo": "Add {{target}} field",
-    "pinned": "Pinned"
+    "pinned": "Pinned",
+    "builtIn": "Built in · default name “Customer id”",
+    "optionCount_one": "{{count}} option",
+    "optionCount_other": "{{count}} options",
+    "customerId": {
+      "title": "Rename Customer id",
+      "body": "Your own name for this field on contacts. The field, its values, imports and the API stay the same.",
+      "en": "Name (English)",
+      "ar": "Name (Arabic)",
+      "hint": "Leave both empty to go back to “Customer id”."
+    }
   },
   "templates": {
     "add": "Add template",

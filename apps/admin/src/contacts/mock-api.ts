@@ -26,12 +26,16 @@ import type {
   ContactPortalSignOut,
   ContactSearchQuery,
   ContactStats,
+  ContactSummary,
   ContactTimeline,
   ContactUpdateRequest,
+  CustomFieldDef,
 } from '@helpdock/schemas';
 import {
   CONTACT_PAGE_SIZE,
   customerSees,
+  customValuesSchema,
+  mergeCustomValues,
   normaliseIdentity,
   type PortalVisibility,
   portalSeesBecause,
@@ -42,7 +46,10 @@ import {
   MOCK_CONTACT_MESSENGER_USER,
   MOCK_CONTACT_SARA,
 } from '../meta/mock-conversations.js';
+import { MockTicketingApi } from '../ticketing/mock-api.js';
+import { renamedValue } from '../ticketing/mock-contact-fields.js';
 import { ContactError, type ContactsApi } from './api.js';
+import { type MockContactFields, matchedFieldOf, seededValues } from './mock-fields.js';
 
 /**
  * The fixture the contact screens run against until an install is in front of
@@ -410,13 +417,37 @@ export class MockContactsApi implements ContactsApi {
   #roles = new Map<string, AccountRole>();
   #portalSessions = seedPortalSessions();
   #accounts = seedAccounts();
-  #contacts = seedContacts();
+  #contacts = seedContacts().map((contact) => {
+    const values = seededValues()[contact.name];
+
+    return values === undefined ? contact : { ...contact, custom: values };
+  });
   #duplicates = seedDuplicates();
   #merges: MockMerge[] = [];
   #sequence = 0;
 
-  constructor(history: MockTicketHistory = NO_TICKETS) {
+  readonly #fields: MockContactFields;
+
+  constructor(
+    history: MockTicketHistory = NO_TICKETS,
+    fields: MockContactFields = new MockTicketingApi(),
+  ) {
     this.#history = history;
+    this.#fields = fields;
+    fields.onOptionsRenamed?.((target, key, renames) => {
+      if (target !== 'contact') {
+        return;
+      }
+      for (const contact of this.#contacts) {
+        if (contact.custom[key] !== undefined) {
+          contact.custom = { ...contact.custom, [key]: renamedValue(contact.custom[key], renames) };
+        }
+      }
+    });
+  }
+
+  async #contactFields(brandId: string): Promise<readonly CustomFieldDef[]> {
+    return (await this.#fields.customFields(brandId, 'contact')).fields;
   }
 
   /** The name the api would embed in a ticket naming this contact, including one created here. */
@@ -424,14 +455,21 @@ export class MockContactsApi implements ContactsApi {
     return this.#contacts.find((row) => row.id === contactId)?.name;
   }
 
-  async listContacts(_brandId: string, query: ContactSearchQuery = {}): Promise<ContactList> {
+  async listContacts(brandId: string, query: ContactSearchQuery = {}): Promise<ContactList> {
+    const fields = await this.#contactFields(brandId);
+    const matched = new Map<string, ContactSummary['matchedField']>();
     const term = query.search?.trim().toLowerCase() ?? '';
     const matches = (isMockEmpty('contacts') ? [] : this.#live()).filter((contact) => {
+      const shown =
+        contact.name.toLowerCase().includes(term) ||
+        contact.identities.some((row) => row.value.toLowerCase().includes(term));
+      const found = term === '' || shown ? null : matchedFieldOf(fields, contact.custom, term);
+      matched.set(contact.id, found);
       const searched =
         term === '' ||
-        contact.name.toLowerCase().includes(term) ||
-        (contact.externalId?.toLowerCase().includes(term) ?? false) ||
-        contact.identities.some((row) => row.value.toLowerCase().includes(term));
+        shown ||
+        found !== null ||
+        (contact.externalId?.toLowerCase().includes(term) ?? false);
       const mergeable = query.mergeable !== true || !contact.anonymised;
       const account = query.accountId === undefined || contact.accountId === query.accountId;
       const open = query.hasOpenTickets !== true || contact.stats.openTickets > 0;
@@ -449,7 +487,10 @@ export class MockContactsApi implements ContactsApi {
     const page = matches.slice(start, start + limit);
 
     return {
-      contacts: page.map((contact) => this.#summary(contact)),
+      contacts: page.map((contact) => ({
+        ...this.#summary(contact),
+        matchedField: matched.get(contact.id) ?? null,
+      })),
       total: matches.length,
       nextCursor: start + limit < matches.length ? String(start + limit) : null,
       duplicateCount: this.#duplicates.filter((row) => this.#isLivePair(row)).length,
@@ -466,7 +507,14 @@ export class MockContactsApi implements ContactsApi {
     return { ...this.#history(contactId), notes: contact.notes };
   }
 
-  async createContact(_brandId: string, request: ContactCreateRequest): Promise<ContactDetail> {
+  async createContact(brandId: string, request: ContactCreateRequest): Promise<ContactDetail> {
+    const custom =
+      request.custom === undefined
+        ? {}
+        : mergeCustomValues(
+            {},
+            customValuesSchema(await this.#contactFields(brandId)).parse(request.custom),
+          );
     const identities = (request.identities ?? []).map((input) => this.#normalise(input));
 
     for (const candidate of identities) {
@@ -480,7 +528,7 @@ export class MockContactsApi implements ContactsApi {
       locale: request.locale ?? null,
       timezone: request.timezone ?? null,
       externalId: request.externalId ?? null,
-      custom: {},
+      custom,
       identities: identities.map((value) =>
         identity(this.#nextId('e'), value.kind, value.value, false),
       ),
@@ -497,11 +545,17 @@ export class MockContactsApi implements ContactsApi {
   }
 
   async updateContact(
-    _brandId: string,
+    brandId: string,
     contactId: string,
     request: ContactUpdateRequest,
   ): Promise<ContactDetail> {
     const contact = this.#writable(contactId);
+    if (request.custom !== undefined) {
+      const patch = customValuesSchema(await this.#contactFields(brandId), { partial: true }).parse(
+        request.custom,
+      );
+      contact.custom = mergeCustomValues(contact.custom, patch);
+    }
 
     if (request.name !== undefined) {
       contact.name = request.name;
@@ -953,6 +1007,8 @@ export class MockContactsApi implements ContactsApi {
       anonymised: contact.anonymised,
       createdAt: contact.createdAt,
       updatedAt: contact.updatedAt,
+      // Only a search sets it.
+      matchedField: null,
     };
   }
 

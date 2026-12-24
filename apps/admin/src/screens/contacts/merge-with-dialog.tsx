@@ -18,9 +18,11 @@ import { type ReactNode, useEffect, useId, useState } from 'react';
 import { useT } from '../../app/i18n.js';
 import { useSemanticTokens } from '../../app/tokens.js';
 import { currentBrand, useContactsApi, useSession } from '../../auth/session.tsx';
+import { useOwnCustomerIdLabel } from '../../custom-fields/use-fields.js';
 import { useDebounced } from '../../ui/use-debounced.js';
 import { identityLabel } from './format.js';
 import { ContactAvatar } from './identity-pieces.tsx';
+import { MatchedLine } from './matched-line.tsx';
 
 /**
  * "Merge with…" — panel 5 of `Admin · view dialogs` (M1-15 part 2): pick any
@@ -58,6 +60,7 @@ export function MergeWithDialog({
   const session = useSession();
   const api = useContactsApi();
   const tokens = useSemanticTokens();
+  const ownCustomerId = useOwnCustomerIdLabel();
   const titleId = useId();
   const hintId = useId();
   const brand = currentBrand(session);
@@ -86,6 +89,13 @@ export function MergeWithDialog({
     // clicked is not pulled from under the pointer.
     placeholderData: keepPreviousData,
   });
+
+  const identityOf = (candidate: ContactSummary): ReactNode =>
+    candidate.primaryIdentity === null ? null : (
+      <Typography variant="caption" component="span" noWrap sx={{ color: 'text.secondary' }}>
+        <bdi>{identityLabel(candidate.primaryIdentity)}</bdi>
+      </Typography>
+    );
 
   const candidates = mergeWithCandidates(found.data?.contacts ?? [], contact.id).slice(
     0,
@@ -197,15 +207,13 @@ export function MergeWithDialog({
                     <Typography variant="bodyStrong" component="span" noWrap>
                       {candidate.name}
                     </Typography>
-                    {candidate.primaryIdentity === null ? null : (
-                      <Typography
-                        variant="caption"
-                        component="span"
-                        noWrap
-                        sx={{ color: 'text.secondary' }}
-                      >
-                        <bdi>{identityLabel(candidate.primaryIdentity)}</bdi>
-                      </Typography>
+                    {candidate.matchedField === null ? (
+                      identityOf(candidate)
+                    ) : (
+                      <MatchedLine
+                        matched={candidate.matchedField}
+                        fallback={identityOf(candidate)}
+                      />
                     )}
                   </Box>
                   <Typography
@@ -222,7 +230,9 @@ export function MergeWithDialog({
         )}
 
         <Typography id={hintId} variant="caption" sx={{ color: 'text.secondary' }}>
-          {t('contacts:mergeWith.hint')}
+          {t('contacts:mergeWith.hint', {
+            customerId: ownCustomerId ?? t('contacts:mergeWith.customerId'),
+          })}
         </Typography>
       </DialogContent>
 

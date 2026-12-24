@@ -2,6 +2,7 @@ import type { Locale } from '@helpdock/i18n';
 import {
   type ActionOutcome,
   type ConditionTrace,
+  countryName,
   RULE_FIELD_VALUE_KIND,
   type RuleAction,
   type RuleBuilderOptions,
@@ -103,6 +104,10 @@ export function useRuleText(options: RuleBuilderOptions | undefined): RuleText {
   const isPerson = (key: string | undefined): boolean =>
     options?.customFields.find((candidate) => candidate.key === key)?.type === 'person';
 
+  /** A country is stored as its code. */
+  const isCountry = (key: string | undefined): boolean =>
+    options?.customFields.find((candidate) => candidate.key === key)?.type === 'country';
+
   const condition = (entry: RuleCondition): string => {
     const subject = field(entry);
     const operator = t(`rules:operators.${entry.operator}`);
@@ -117,11 +122,16 @@ export function useRuleText(options: RuleBuilderOptions | undefined): RuleText {
       });
     }
     const person = isPerson(entry.key);
+    const country = isCountry(entry.key);
     const values = entry.values.map((raw) =>
-      person ? lookup(options?.members, raw) : value(entry.field, raw),
+      person
+        ? lookup(options?.members, raw)
+        : country
+          ? countryName(raw, locale)
+          : value(entry.field, raw),
     );
     const quoted =
-      RULE_FIELD_VALUE_KIND[entry.field] === 'text' && !person
+      RULE_FIELD_VALUE_KIND[entry.field] === 'text' && !person && !country
         ? values.map((text) => t('rules:text.quoted', { text }))
         : values;
     return t('rules:text.condition', {
@@ -149,7 +159,9 @@ export function useRuleText(options: RuleBuilderOptions | undefined): RuleText {
           field: field({ field: 'custom_field', key: entry.key }),
           value: isPerson(entry.key)
             ? lookup(options?.members, entry.value ?? '')
-            : (entry.value ?? ''),
+            : isCountry(entry.key)
+              ? countryName(entry.value ?? '', locale)
+              : (entry.value ?? ''),
         });
       case 'assign_team':
         return t('rules:text.action.assign_team', { team: lookup(options?.teams, entry.teamId) });

@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { AppRoutes } from '../../app/routes.tsx';
 import { renderApp } from '../../test/render.tsx';
 import { signedInMockApis } from '../../test/signed-in.js';
+import { MOCK_CONTACT_FIELDS_STORAGE } from '../../ticketing/mock-contact-fields.js';
 
 /**
  * `Admin/Contacts` against the fixture. What is worth asserting is what the
@@ -178,5 +179,20 @@ describe('the accounts tab', () => {
     expect(
       await screen.findByText('Another account of this brand already claims that domain.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('searching by one of the brand’s fields (M23-01)', () => {
+  afterEach(() => {
+    localStorage.removeItem(MOCK_CONTACT_FIELDS_STORAGE);
+  });
+
+  it('says which field matched on the row’s second line', async () => {
+    localStorage.setItem(MOCK_CONTACT_FIELDS_STORAGE, 'board');
+    const { user } = await renderContacts();
+
+    await user.type(screen.getByRole('textbox', { name: /Name, email/ }), 'cai');
+
+    expect(await screen.findByText('Cairo center', { selector: 'bdi' })).toBeInTheDocument();
   });
 });

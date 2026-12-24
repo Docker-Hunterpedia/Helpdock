@@ -286,3 +286,66 @@ describe('deleting', () => {
     expect(await screen.findByText('Renews on deleted')).toBeInTheDocument();
   });
 });
+
+describe('option names and codes (M23-04)', () => {
+  const openTier = async () => {
+    const rendered = await renderFields();
+    await rendered.user.click(screen.getByRole('button', { name: 'Edit Plan tier' }));
+    const update = vi.spyOn(rendered.ticketingApi, 'updateCustomField');
+
+    return { ...rendered, update };
+  };
+
+  it('saves a changed name as a rename, without asking about its rows', async () => {
+    const { user, update } = await openTier();
+
+    const first = screen.getByRole('textbox', { name: 'Option 1' });
+    await user.clear(first);
+    await user.type(first, 'platinum');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(update).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(String),
+      expect.objectContaining({ renamedOptions: [{ from: 'gold', to: 'platinum' }] }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('says who holds a code used twice and keeps Save off', async () => {
+    const { user } = await openTier();
+
+    await user.type(screen.getByRole('textbox', { name: 'Code of gold' }), 'G1');
+    await user.type(screen.getByRole('textbox', { name: 'Code of silver' }), 'g1');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('g1 is already used by gold.');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('finds among many options and stops moving them meanwhile', async () => {
+    const { user } = await openTier();
+    for (let added = 0; added < 8; added += 1) {
+      await user.click(screen.getByRole('button', { name: 'Add option' }));
+      await user.keyboard(`extra-${String(added)}`);
+    }
+
+    await user.type(screen.getByRole('searchbox', { name: 'Find an option' }), 'silver');
+
+    expect(screen.queryByDisplayValue('gold')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Move silver up' })).toBeDisabled();
+  });
+});
+
+describe('renaming Customer id (M23-02)', () => {
+  it('saves a name per language and shows the new name in the list', async () => {
+    const { user } = await renderFields();
+    const table = screen.getByRole('table', { name: 'Custom fields on a Contact' });
+
+    await user.click(within(table).getByRole('button', { name: 'Rename Customer id' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename Customer id' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name (English)' }), 'Passport');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(await within(table).findByText('Passport')).toBeInTheDocument();
+  });
+});

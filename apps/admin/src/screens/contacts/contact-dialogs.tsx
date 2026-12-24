@@ -4,7 +4,6 @@ import type {
   ContactIdentityInput,
   ContactIdentityKind,
 } from '@helpdock/schemas';
-import { contactIdentityKindSchema } from '@helpdock/schemas';
 import {
   Button,
   Dialog,
@@ -14,8 +13,9 @@ import {
   MenuItem,
   TextField,
 } from '@mui/material';
-import { type FormEvent, type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { useT } from '../../app/i18n.js';
+import { ContactForm, type ContactFormValue, TYPEABLE_KINDS } from './contact-form.tsx';
 
 /**
  * The forms the contact screens open: a contact, an identifier and an account.
@@ -31,28 +31,11 @@ import { useT } from '../../app/i18n.js';
  * without a glyph nobody reads out.
  */
 
-/** The kinds an agent may add by hand. A visitor id is issued, never typed. */
-const TYPEABLE_KINDS: readonly ContactIdentityKind[] = contactIdentityKindSchema.options.filter(
-  (kind) => kind !== 'visitor',
-);
-
-export interface ContactFormValue {
-  readonly name: string;
-  readonly accountId: string | null;
-  readonly locale: 'en' | 'ar' | null;
-  readonly timezone: string | null;
-  readonly externalId: string | null;
-  /** Only the create form collects one; editing manages identifiers separately. */
-  readonly identity: ContactIdentityInput | null;
-}
+export type { ContactFormValue } from './contact-form.tsx';
 
 export function ContactDialog({
   open,
-  contact,
-  accounts,
-  busy,
-  onClose,
-  onSubmit,
+  ...form
 }: {
   readonly open: boolean;
   /** Null for the create form. */
@@ -62,151 +45,15 @@ export function ContactDialog({
   onClose(): void;
   onSubmit(value: ContactFormValue): void;
 }): ReactNode {
-  const t = useT();
-  const fieldId = useId();
-  const [name, setName] = useState(contact?.name ?? '');
-  const [accountId, setAccountId] = useState(contact?.account?.id ?? '');
-  const [locale, setLocale] = useState<'' | 'en' | 'ar'>(contact?.locale ?? '');
-  const [timezone, setTimezone] = useState(contact?.timezone ?? '');
-  const [externalId, setExternalId] = useState(contact?.externalId ?? '');
-  const [kind, setKind] = useState<ContactIdentityKind>('email');
-  const [value, setValue] = useState('');
-  const [key, setKey] = useState(contact?.id ?? 'new');
-
-  // Reset when the dialog is opened for a different contact. Deriving it from a
-  // key rather than an effect keeps the fields in one render.
-  const identity = contact?.id ?? 'new';
-  if (open && key !== identity) {
-    setKey(identity);
-    setName(contact?.name ?? '');
-    setAccountId(contact?.account?.id ?? '');
-    setLocale(contact?.locale ?? '');
-    setTimezone(contact?.timezone ?? '');
-    setExternalId(contact?.externalId ?? '');
-    setKind('email');
-    setValue('');
-  }
-
-  const submit = (event: FormEvent): void => {
-    event.preventDefault();
-    onSubmit({
-      name: name.trim(),
-      accountId: accountId === '' ? null : accountId,
-      locale: locale === '' ? null : locale,
-      timezone: timezone.trim() === '' ? null : timezone.trim(),
-      externalId: externalId.trim() === '' ? null : externalId.trim(),
-      identity: contact === null && value.trim() !== '' ? { kind, value: value.trim() } : null,
-    });
-  };
-
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <form onSubmit={submit}>
-        <DialogTitle sx={{ fontSize: 16, fontWeight: 600 }}>
-          {contact === null
-            ? t('contacts:dialog.createTitle')
-            : t('contacts:dialog.editTitle', { name: contact.name })}
-        </DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4, paddingBlock: 2 }}>
-          <TextField
-            id={`${fieldId}-name`}
-            label={t('contacts:dialog.nameLabel')}
-            value={name}
-            size="small"
-            onChange={(event) => {
-              setName(event.target.value);
-            }}
-          />
-          <TextField
-            id={`${fieldId}-account`}
-            select
-            label={t('contacts:dialog.accountLabel')}
-            value={accountId}
-            size="small"
-            onChange={(event) => {
-              setAccountId(event.target.value);
-            }}
-          >
-            <MenuItem value="">{t('contacts:details.noAccount')}</MenuItem>
-            {accounts.map((account) => (
-              <MenuItem key={account.id} value={account.id}>
-                {account.name}
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            id={`${fieldId}-locale`}
-            select
-            label={t('contacts:dialog.localeLabel')}
-            value={locale}
-            size="small"
-            onChange={(event) => {
-              setLocale(event.target.value as '' | 'en' | 'ar');
-            }}
-          >
-            <MenuItem value="">{t('common:placeholder.empty')}</MenuItem>
-            <MenuItem value="en">English</MenuItem>
-            <MenuItem value="ar">العربية</MenuItem>
-          </TextField>
-          <TextField
-            id={`${fieldId}-timezone`}
-            label={t('contacts:dialog.timezoneLabel')}
-            value={timezone}
-            size="small"
-            onChange={(event) => {
-              setTimezone(event.target.value);
-            }}
-          />
-          <TextField
-            id={`${fieldId}-external`}
-            label={t('contacts:dialog.externalIdLabel')}
-            value={externalId}
-            size="small"
-            onChange={(event) => {
-              setExternalId(event.target.value);
-            }}
-          />
-
-          {contact === null ? (
-            <>
-              <TextField
-                id={`${fieldId}-kind`}
-                select
-                label={t('contacts:dialog.identityKindLabel')}
-                value={kind}
-                size="small"
-                onChange={(event) => {
-                  setKind(event.target.value as ContactIdentityKind);
-                }}
-              >
-                {TYPEABLE_KINDS.map((option) => (
-                  <MenuItem key={option} value={option}>
-                    {t(`contacts:channel.${option}`)}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <TextField
-                id={`${fieldId}-value`}
-                label={t('contacts:dialog.identityValueLabel')}
-                value={value}
-                size="small"
-                helperText={t('contacts:identity.hint')}
-                onChange={(event) => {
-                  setValue(event.target.value);
-                }}
-              />
-            </>
-          ) : null}
-        </DialogContent>
-        <DialogActions sx={{ padding: 4, gap: 2 }}>
-          <Button variant="text" onClick={onClose} disabled={busy}>
-            {t('common:actions.cancel')}
-          </Button>
-          <Button type="submit" variant="contained" disabled={busy || name.trim() === ''}>
-            {contact === null ? t('contacts:dialog.createSubmit') : t('contacts:dialog.editSubmit')}
-          </Button>
-        </DialogActions>
-      </form>
+    <Dialog
+      open={open}
+      onClose={form.onClose}
+      maxWidth={false}
+      fullWidth
+      slotProps={{ paper: { sx: { maxWidth: 720 } } }}
+    >
+      <ContactForm key={form.contact?.id ?? 'new'} {...form} />
     </Dialog>
   );
 }

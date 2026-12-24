@@ -215,6 +215,7 @@ describe('the pinned field on a row (M14-16)', () => {
     labelAr: null,
     type: 'select' as const,
     options: ['Pro', 'Free'],
+    optionCodes: {},
     required: false,
     agentVisible: true,
     requiredToClose: false,

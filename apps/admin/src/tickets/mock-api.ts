@@ -99,6 +99,7 @@ import type { TicketingApi } from '../ticketing/api.js';
 import { MockTicketingApi } from '../ticketing/mock-api.js';
 import { mockAssignable } from '../ticketing/mock-assignment.js';
 import { MockBlockList } from '../ticketing/mock-block-list.js';
+import { type MockRenameListener, renamedValue } from '../ticketing/mock-contact-fields.js';
 import type { MockMacros } from '../ticketing/mock-macros.js';
 import {
   ReplyTargetError,
@@ -906,6 +907,7 @@ const senderOf = (ticket: Ticket): TicketSpamSender['sender'] => {
  */
 type MockCatalog = Pick<TicketingApi, 'tags' | 'customFields'> & {
   readonly macroStore?: MockMacros;
+  onOptionsRenamed?(listener: MockRenameListener): void;
 };
 
 /** Who the mock session is, for `{{agent.first_name}}`; `staff/mock-api.ts` seeds her. */
@@ -997,6 +999,19 @@ export class MockTicketsApi implements TicketsApi {
     catalog: MockCatalog = new MockTicketingApi(blockList),
   ) {
     this.#catalog = catalog;
+    catalog.onOptionsRenamed?.((target, key, renames) => {
+      if (target !== 'ticket') {
+        return;
+      }
+      this.#tickets = this.#tickets.map((ticket) =>
+        ticket.custom[key] === undefined
+          ? ticket
+          : {
+              ...ticket,
+              custom: { ...ticket.custom, [key]: renamedValue(ticket.custom[key], renames) },
+            },
+      );
+    });
     this.#uploads = uploads;
     this.#now = now;
     this.#blockList = blockList;

@@ -18,6 +18,7 @@ import { useT } from '../../app/i18n.js';
 import { useSemanticTokens } from '../../app/tokens.js';
 import { usePriorityLabel } from '../../ticketing/priority-labels.tsx';
 import { Field, fieldDescribedBy } from '../../ui/field.tsx';
+import { MatchedLine } from '../contacts/matched-line.tsx';
 
 /**
  * The 520 px dialog for a ticket typed in by hand.
@@ -69,6 +70,16 @@ export function NewTicketDialog({
   const t = useT();
   const priorityLabel = usePriorityLabel();
   const tokens = useSemanticTokens();
+  const identityOf = (contact: ContactSummary): ReactNode =>
+    contact.primaryIdentity === null ? null : (
+      <Typography
+        variant="caption"
+        component="span"
+        sx={{ color: 'text.secondary', marginInlineStart: 2 }}
+      >
+        <bdi>{contact.primaryIdentity.value}</bdi>
+      </Typography>
+    );
   const subjectId = useId();
   const departmentFieldId = useId();
   const priorityId = useId();
@@ -242,14 +253,13 @@ export function NewTicketDialog({
                         <Typography variant="body2" component="span">
                           {contact.name}
                         </Typography>
-                        {contact.primaryIdentity === null ? null : (
-                          <Typography
-                            variant="caption"
-                            component="span"
-                            sx={{ color: 'text.secondary', marginInlineStart: 2 }}
-                          >
-                            <bdi>{contact.primaryIdentity.value}</bdi>
-                          </Typography>
+                        {contact.matchedField === null ? (
+                          identityOf(contact)
+                        ) : (
+                          <MatchedLine
+                            matched={contact.matchedField}
+                            fallback={identityOf(contact)}
+                          />
                         )}
                       </Box>
                     </Box>

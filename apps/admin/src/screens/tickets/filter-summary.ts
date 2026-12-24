@@ -1,12 +1,13 @@
-import type {
-  CustomFieldDef,
-  Department,
-  StaffMember,
-  TagSummary,
-  TicketFieldFilter,
-  TicketMailbox,
-  TicketPriority,
-  TicketStatus,
+import {
+  type CustomFieldDef,
+  countryName,
+  type Department,
+  type StaffMember,
+  type TagSummary,
+  type TicketFieldFilter,
+  type TicketMailbox,
+  type TicketPriority,
+  type TicketStatus,
 } from '@helpdock/schemas';
 import { useT } from '../../app/i18n.js';
 import { usePreferences } from '../../app/providers.tsx';
@@ -110,7 +111,9 @@ export function useFilterSummary(directory: FilterDirectory): FilterSummary {
                   directory.staff.find((member) => member.userId === id)?.name ??
                   shortId(id),
               )
-            : filter.values
+            : filter.values.map((value) =>
+                def?.type === 'country' ? countryName(value, locale) : value,
+              )
           ).join(t('tickets:summary.or')),
         });
       case 'not_set':

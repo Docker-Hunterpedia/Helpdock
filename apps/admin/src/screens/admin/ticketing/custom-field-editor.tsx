@@ -2,6 +2,7 @@ import type { CustomFieldDef, CustomFieldTarget, CustomFieldType } from '@helpdo
 import {
   CUSTOM_FIELD_KEY_MAX,
   CUSTOM_FIELD_LABEL_MAX,
+  type CustomFieldOptionRename,
   customFieldTargetSchema,
   customFieldTypeSchema,
   isChoiceField,
@@ -20,6 +21,13 @@ import {
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
 import { useSemanticTokens } from '../../../app/tokens.js';
+import {
+  type OptionProblem,
+  type OptionRow,
+  optionProblems,
+  optionRowsOf,
+  optionsOfRows,
+} from '../../../custom-fields/option-rows.js';
 import { Field } from '../../../ui/field.tsx';
 import { OptionListEditor } from './option-list-editor.tsx';
 
@@ -44,6 +52,9 @@ export interface CustomFieldDraft {
   readonly labelAr: string | null;
   readonly type: CustomFieldType;
   readonly options: readonly string[];
+  readonly optionCodes: Readonly<Record<string, string>>;
+  /** Only an edit renames; the stored values follow. */
+  readonly renamedOptions: readonly CustomFieldOptionRename[];
   readonly required: boolean;
   /** Only ever sent for a ticket field: nothing else closes (M14-17). */
   readonly requiredToClose?: boolean;
@@ -92,7 +103,7 @@ export function CustomFieldEditor({
   const [key, setKey] = useState(field?.key ?? '');
   const [keyTouched, setKeyTouched] = useState(field !== null);
   const [type, setType] = useState<CustomFieldType>(field?.type ?? 'text');
-  const [options, setOptions] = useState<readonly string[]>(field?.options ?? []);
+  const [rows, setRows] = useState<readonly OptionRow[]>(() => optionRowsOf(field));
   const [required, setRequired] = useState(field?.required ?? false);
   const [requiredToClose, setRequiredToClose] = useState(field?.requiredToClose ?? false);
   const [agentVisible, setAgentVisible] = useState(field?.agentVisible ?? true);
@@ -106,7 +117,6 @@ export function CustomFieldEditor({
     setKey(field?.key ?? '');
     setKeyTouched(field !== null);
     setType(field?.type ?? 'text');
-    setOptions(field?.options ?? []);
     setRequired(field?.required ?? false);
     setRequiredToClose(field?.requiredToClose ?? false);
     setAgentVisible(field?.agentVisible ?? true);
@@ -114,12 +124,26 @@ export function CustomFieldEditor({
     setPlacement(field?.target ?? target);
   }, [field?.id, target]);
 
+  // A save moves the stored options, and the rows have to take their new names as
+  // stored, or the next save would rename from a name that is gone. A refused save
+  // moves nothing, so what was typed stays.
+  const storedOptions = JSON.stringify([field?.id, field?.options, field?.optionCodes]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `storedOptions` is the field's options by value.
+  useEffect(() => {
+    setRows(optionRowsOf(field));
+  }, [storedOptions]);
+
   const choice = isChoiceField(type);
+  const choices = optionsOfRows(rows);
+  const problems = choice ? optionProblems(rows) : new Map<number, OptionProblem>();
   // The chip is on every row, so only a ticket select that Agents may see can be pinned.
   const pinnable = placement === 'ticket' && type === 'select' && agentVisible;
   const effectiveKey = keyTouched ? key : keyFromLabel(label);
   const complete =
-    label.trim() !== '' && effectiveKey !== '' && (!choice || options.some((o) => o.trim() !== ''));
+    label.trim() !== '' &&
+    effectiveKey !== '' &&
+    (!choice || choices.options.length > 0) &&
+    problems.size === 0;
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
@@ -133,7 +157,9 @@ export function CustomFieldEditor({
       label: label.trim(),
       labelAr: labelAr.trim() === '' ? null : labelAr.trim(),
       type,
-      options: choice ? options.map((option) => option.trim()).filter(Boolean) : [],
+      options: choice ? choices.options : [],
+      optionCodes: choice ? choices.optionCodes : {},
+      renamedOptions: choice && field !== null ? choices.renamedOptions : [],
       required,
       // A flag about closing means nothing on a target that never closes, so
       // the request stays silent about it there.
@@ -244,7 +270,17 @@ export function CustomFieldEditor({
         </Select>
       </Field>
 
-      {choice ? <OptionListEditor options={options} disabled={busy} onChange={setOptions} /> : null}
+      {choice ? (
+        <OptionListEditor
+          key={field?.id ?? 'new'}
+          rows={rows}
+          problems={problems}
+          target={placement}
+          stored={field !== null}
+          disabled={busy}
+          onChange={setRows}
+        />
+      ) : null}
 
       <FormControlLabel
         control={

@@ -9,7 +9,11 @@ import type {
 } from '@helpdock/schemas';
 import { CONTACT_PAGE_SIZE } from '@helpdock/schemas';
 import { NotFoundException } from '@nestjs/common';
-import { mergeCustomValues, parseCustomValues } from '../ticketing/custom-values.js';
+import {
+  lockCustomValues,
+  mergeCustomValues,
+  parseCustomValues,
+} from '../ticketing/custom-values.js';
 import { enqueueWebhookEvent } from '../webhooks/enqueue-webhook-event.js';
 import { writeContactAudit } from './audit.js';
 import { ContactFailure } from './contact-failure.js';
@@ -119,7 +123,7 @@ export class AccountsService {
       request.custom === undefined
         ? undefined
         : mergeCustomValues(
-            existing.custom,
+            await lockCustomValues(tx, 'account', accountId),
             (await parseCustomValues(tx, 'account', request.custom, { partial: true })) ?? {},
           );
 

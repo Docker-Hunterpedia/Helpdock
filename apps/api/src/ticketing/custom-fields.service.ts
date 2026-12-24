@@ -206,6 +206,7 @@ export class CustomFieldsService {
     // The request may name options without naming a type, so the schema cannot
     // check the pair on its own: only the stored row knows what the type is.
     assertOptionsMatchType(request.type ?? def.type, options ?? def.options);
+    assertDistinctOptions(options ?? []);
     assertRenamesFit(def, movesType, renames);
     const optionCodes = nextOptionCodes(def, request, renames);
     // Likewise the close gate: visibility and the flag may arrive in separate requests.
@@ -455,6 +456,13 @@ const assertOptionsMatchType = (type: CustomFieldType, options: readonly string[
   if (!isChoiceField(type) && options.length > 0) {
     throw new BadRequestException('Only select fields carry options');
   }
+};
+
+/**
+ * Only for options a request sends: a field stored before this rule may hold one
+ * twice, and its label or visibility must stay changeable.
+ */
+const assertDistinctOptions = (options: readonly string[]): void => {
   if (new Set(options).size !== options.length) {
     throw new BadRequestException('Options have to be distinct');
   }

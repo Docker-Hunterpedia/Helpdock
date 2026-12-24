@@ -19,7 +19,11 @@ import { requestAutoAssign } from '../assignment/assignment-events.js';
 import { canWorkDepartment } from '../assignment/rotation.js';
 import { routesAutomatically } from '../assignment/ticket-assignment.js';
 import { escapeHtml } from '../auth/email-templates.js';
-import { mergeCustomValues, parseCustomValues } from '../ticketing/custom-values.js';
+import {
+  lockCustomValues,
+  mergeCustomValues,
+  parseCustomValues,
+} from '../ticketing/custom-values.js';
 import { replaceTicketTags, tagsOfTicket } from '../ticketing/ticket-tags.js';
 import { missingRequiredToCloseKeys } from '../tickets/close-requirements.js';
 import type {
@@ -461,12 +465,14 @@ const setField = async (
     return UNAVAILABLE;
   }
 
-  const merged = mergeCustomValues(state.ticket.custom, patch ?? {});
-  if (JSON.stringify(merged) === JSON.stringify(state.ticket.custom)) {
+  // The engine read the ticket without a lock, so the object is read again.
+  const stored = await lockCustomValues(context.tx, 'ticket', state.ticket.id);
+  const merged = mergeCustomValues(stored, patch ?? {});
+  if (JSON.stringify(merged) === JSON.stringify(stored)) {
     return UNCHANGED;
   }
 
-  await writeUpdate(deps, context, state, { custom: merged }, { custom: state.ticket.custom });
+  await writeUpdate(deps, context, state, { custom: merged }, { custom: stored });
   state.changes.add('custom');
   return CHANGED;
 };

@@ -22,7 +22,11 @@ import type {
 } from '@helpdock/schemas';
 import { CONTACT_PAGE_SIZE } from '@helpdock/schemas';
 import { NotFoundException } from '@nestjs/common';
-import { mergeCustomValues, parseCustomValues } from '../ticketing/custom-values.js';
+import {
+  lockCustomValues,
+  mergeCustomValues,
+  parseCustomValues,
+} from '../ticketing/custom-values.js';
 import { ERASED_CONTACT_NAME, erasedIdentityValue, erasureSummary } from './anonymise.js';
 import { writeContactAudit } from './audit.js';
 import { ContactFailure } from './contact-failure.js';
@@ -319,7 +323,7 @@ export class ContactsService {
       request.custom === undefined
         ? undefined
         : mergeCustomValues(
-            contact.custom,
+            await lockCustomValues(tx, 'contact', contactId),
             (await parseCustomValues(tx, 'contact', request.custom, { partial: true })) ?? {},
           );
 

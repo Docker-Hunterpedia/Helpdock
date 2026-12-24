@@ -1,7 +1,15 @@
-import { customFieldDefs, type DbTransaction, userBrandRoles, users } from '@helpdock/db';
+import {
+  accounts,
+  contacts,
+  customFieldDefs,
+  type DbTransaction,
+  tickets,
+  userBrandRoles,
+  users,
+} from '@helpdock/db';
 import type { CustomFieldRule, CustomFieldTarget } from '@helpdock/schemas';
 import { customValuesSchema, mergeCustomValues } from '@helpdock/schemas';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { z } from 'zod';
 
@@ -149,6 +157,33 @@ export const parseCustomValues = async (
   await assertPeopleInBrand(tx, rules, result.data);
 
   return result.data;
+};
+
+const CUSTOM_VALUE_TABLES = { ticket: tickets, contact: contacts, account: accounts } as const;
+
+/**
+ * The stored `custom` object a patch is about to be merged into, read with the
+ * row locked. The merge writes the whole object back, so an unlocked read would
+ * undo whatever another writer committed in between, an option rename above all
+ * (M23-04). No lock on the definitions is taken, so a rename, which holds them
+ * and then wants rows, cannot deadlock with this.
+ */
+export const lockCustomValues = async (
+  tx: DbTransaction,
+  target: CustomFieldTarget,
+  rowId: string,
+): Promise<Record<string, unknown>> => {
+  const table = CUSTOM_VALUE_TABLES[target];
+  const [row] = await tx
+    .select({ custom: table.custom })
+    .from(table)
+    .where(eq(table.id, rowId))
+    .for('no key update');
+  if (row === undefined) {
+    throw new NotFoundException(`No such ${target}`);
+  }
+
+  return row.custom;
 };
 
 export { mergeCustomValues };

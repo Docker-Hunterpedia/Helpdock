@@ -1,6 +1,8 @@
 import { decodeMasterKey, type Env } from '@helpdock/config';
 import {
+  accounts,
   auditLog,
+  brands,
   contactIdentities,
   contacts,
   createDb,
@@ -9,6 +11,7 @@ import {
   departments,
   outbox,
   ticketActivity,
+  tickets,
   ticketTags,
   userBrandRoles,
   users,
@@ -29,6 +32,7 @@ import type {
   TicketTemplate,
   TicketTemplatePreview,
 } from '@helpdock/schemas';
+import { parseAiAssistantModes } from '@helpdock/schemas';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { and, eq, sql } from 'drizzle-orm';
@@ -38,6 +42,7 @@ import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../boots
 import { createLogger } from '../logging/logger.js';
 import { type SeededInstall, seedDevInstall } from '../seed/dev-seed.js';
 import { dockerAvailable } from '../testing/docker-available.js';
+import { sendWhileHeld } from '../testing/send-while-held.js';
 import { signInForTest } from '../testing/staff-sign-in.js';
 
 /**
@@ -801,24 +806,118 @@ describe.skipIf(!hasDocker)('tags, custom fields and templates', () => {
       expect(audits).toHaveLength(1);
     });
 
-    it('survives a settings save made at the same moment, and loses nothing itself', async () => {
-      const brandSettings = async () =>
-        (await call<{ settings: Record<string, unknown> }>('GET', brandPath(), ada)).body.settings;
+    const brandSettings = async () =>
+      (await call<{ settings: Record<string, unknown> }>('GET', brandPath(), ada)).body.settings;
+
+    it('survives a save of a settings object read before it was written', async () => {
+      await call('PATCH', labelPath(), ada, { en: null, ar: null });
       const before = await brandSettings();
+      await call('PATCH', labelPath(), ada, { en: 'Booking number', ar: null });
 
-      const [label, settings] = await Promise.all([
-        call('PATCH', labelPath(), ada, { en: 'Booking number', ar: null }),
-        call('PATCH', brandPath(), ada, {
-          settings: { ...before, autoAwaitOnAgentReply: false, customerIdLabel: { en: 'No' } },
-        }),
-      ]);
+      const saved = await call('PATCH', brandPath(), ada, {
+        settings: { ...before, autoAwaitOnAgentReply: false },
+      });
 
-      expect([label.status, settings.status]).toEqual([200, 200]);
+      expect(saved.status).toBe(200);
       expect(await brandSettings()).toMatchObject({
         autoAwaitOnAgentReply: false,
         customerIdLabel: { en: 'Booking number', ar: null },
       });
     });
+
+    // Each save reads the settings before the label is committed and writes after.
+    it.each<[string, 'PATCH' | 'PUT', string, object]>([
+      ['the brand form', 'PATCH', '', { settings: { autoAwaitOnAgentReply: true } }],
+      ['reply behaviour', 'PATCH', '/ticketing/reply-behaviour', { autoAwaitOnAgentReply: false }],
+      ['priority names', 'PUT', '/priority-labels', { high: { en: 'P2' } }],
+      ['SLA settings', 'PATCH', '/ticketing/sla-settings', { slaCountReopens: true }],
+      ['the block list', 'PATCH', '/ticketing/spam-settings', { offerBlockSender: false }],
+      [
+        'the portal',
+        'PUT',
+        '/portal-settings',
+        { enabled: true, newCustomers: true, departmentIds: 'all' },
+      ],
+      [
+        'the AI modes',
+        'PUT',
+        '/ai/modes',
+        { ...parseAiAssistantModes(undefined), aiCountsAsFirstResponse: false },
+      ],
+    ])('is kept by a save of %s made at the same moment', async (writer, method, path, body) => {
+      await call('PATCH', labelPath(), ada, { en: null, ar: null });
+      // The brand form sends the whole object; the others only what they change.
+      const payload =
+        writer === 'the brand form'
+          ? { settings: { ...(await brandSettings()), autoAwaitOnAgentReply: true } }
+          : body;
+      const label = { en: writer, ar: null };
+
+      const saved = await sendWhileHeld(
+        runtime.db,
+        seeded.brandId,
+        (tx) =>
+          tx
+            .update(brands)
+            .set({
+              settings: sql`jsonb_set(${brands.settings}, '{customerIdLabel}', ${JSON.stringify(label)}::jsonb)`,
+            })
+            .where(eq(brands.id, seeded.brandId)),
+        () => call(method, `${brandPath()}${path}`, ada, payload),
+      );
+
+      expect(saved.status).toBeLessThan(300);
+      expect((await brandSettings()).customerIdLabel).toEqual(label);
+    });
+  });
+
+  // --------------------------------------------- value writes against a rename
+
+  describe('a patch of custom values while another write holds the row (M23-04)', () => {
+    /** Stands for a rename that has rewritten the row and not yet committed. */
+    const renamed = (key: string) => JSON.stringify({ [key]: 'Tent City' });
+
+    const fields = async (target: string) => {
+      const suffix = name(target).replaceAll(' ', '_');
+      const zone = await addField({ target, key: `z_${suffix}`, label: 'Zone', type: 'text' });
+      const note = await addField({ target, key: `n_${suffix}`, label: 'Note', type: 'text' });
+
+      return { zone: zone.key, note: note.key };
+    };
+
+    it.each(['ticket', 'contact', 'account'] as const)(
+      'keeps what the other write stored on a %s',
+      async (target) => {
+        const { zone, note } = await fields(target);
+        const table = { ticket: tickets, contact: contacts, account: accounts }[target];
+        const id =
+          target === 'ticket'
+            ? (await createTicket(ada)).ticket.id
+            : (
+                await call<{ id: string }>('POST', `${brandPath()}/${target}s`, ada, {
+                  name: name('Held'),
+                })
+              ).body.id;
+        const path = `${brandPath()}/${target}s/${id}`;
+
+        const patched = await sendWhileHeld(
+          runtime.db,
+          seeded.brandId,
+          (tx) =>
+            tx
+              .update(table)
+              .set({ custom: sql`${renamed(zone)}::jsonb` })
+              .where(eq(table.id, id)),
+          () => call('PATCH', path, ada, { custom: { [note]: 'kept' } }),
+        );
+
+        expect(patched.status).toBe(200);
+        const [row] = await withSystem(runtime.db, seeded.brandId, (tx) =>
+          tx.select({ custom: table.custom }).from(table).where(eq(table.id, id)),
+        );
+        expect(row?.custom).toEqual({ [zone]: 'Tent City', [note]: 'kept' });
+      },
+    );
   });
 
   // ------------------------------------------------------- custom fields

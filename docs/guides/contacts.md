@@ -174,6 +174,9 @@ away is hidden until that merge is undone.
 The agent chooses **which contact survives** — its name and details are kept —
 and the other is folded into it:
 
+- The survivor's **profile values** are kept, Customer id and
+  [custom fields](#custom-fields) included. The merged contact's are **not**
+  copied, even into a field the survivor has left empty.
 - **Identifiers** move to the survivor **as they are**. Verification never
   upgrades by merging: a typed address stays "unverified" beside a proven one,
   because a merge is an agent's judgement, not proof.

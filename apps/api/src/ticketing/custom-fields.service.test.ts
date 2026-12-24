@@ -651,3 +651,24 @@ describe('the customer id label (M23-02)', () => {
     expect(transaction.audit).toEqual([]);
   });
 });
+
+describe('a field that already holds one option twice', () => {
+  beforeEach(() => {
+    rows.push(def({ id: 'old', key: 'old', type: 'select', options: ['a', 'a'] }));
+  });
+
+  it('can still have its label changed', async () => {
+    const updated = await service.update(contextFor(transaction.tx), 'old', {
+      force: false,
+      label: 'Renamed field',
+    });
+
+    expect(updated.label).toBe('Renamed field');
+  });
+
+  it('refuses options sent with one twice', async () => {
+    await expect(
+      service.update(contextFor(transaction.tx), 'old', { force: false, options: ['a', 'a'] }),
+    ).rejects.toThrow(BadRequestException);
+  });
+});

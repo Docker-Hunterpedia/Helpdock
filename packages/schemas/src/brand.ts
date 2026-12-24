@@ -52,6 +52,34 @@ export const reopenPolicySchema = z.discriminatedUnion('kind', [
 ]);
 export type ReopenPolicy = z.infer<typeof reopenPolicySchema>;
 
+export const CUSTOMER_ID_LABEL_MAX = 120;
+
+const customerIdLabelTextSchema = z.string().trim().min(1).max(CUSTOMER_ID_LABEL_MAX).nullable();
+
+/** M23-02: the brand's own name for "Customer id" (`external_id`), per language. */
+export const customerIdLabelSchema = z.object({
+  en: customerIdLabelTextSchema.default(null),
+  ar: customerIdLabelTextSchema.default(null),
+});
+export type CustomerIdLabel = z.infer<typeof customerIdLabelSchema>;
+
+/** The reader's language, then the other one. `null` means "Customer id". */
+export const resolveCustomerIdLabel = (
+  label: CustomerIdLabel,
+  locale: 'en' | 'ar',
+): string | null => (locale === 'ar' ? (label.ar ?? label.en) : (label.en ?? label.ar));
+
+/** A field left blank is a field not set. */
+const blankAsNull = (value: unknown): unknown =>
+  typeof value === 'string' && value.trim() === '' ? null : value;
+
+/** `PATCH …/custom-fields/customer-id-label`: both languages, each a text or `null`. */
+export const customerIdLabelUpdateRequestSchema = z.object({
+  en: z.preprocess(blankAsNull, customerIdLabelTextSchema),
+  ar: z.preprocess(blankAsNull, customerIdLabelTextSchema),
+});
+export type CustomerIdLabelUpdateRequest = z.infer<typeof customerIdLabelUpdateRequestSchema>;
+
 /**
  * The `brands.settings` column: per-brand ticketing behaviour that later
  * deliverables read. M1-01 stores and serves it; M1-08 is what acts on it.
@@ -117,6 +145,8 @@ export const brandSettingsSchema = z.object({
    * {@link ./priority-labels.js}.
    */
   priorityLabels: priorityLabelsSchema.default({}),
+  /** M23-02; written by its own route. See {@link customerIdLabelSchema}. */
+  customerIdLabel: customerIdLabelSchema.default({ en: null, ar: null }),
   /** The customer portal (M21-01); see {@link portalSettingsSchema}. Off by default. */
   portal: portalSettingsSchema.default(portalSettingsSchema.parse({})),
 });
@@ -194,6 +224,7 @@ export const parseBrandSettings = (value: unknown): BrandSettings => {
       ...stored,
       priorityLabels: validOrEmpty(priorityLabelsSchema, stored.priorityLabels),
       portal: validOrEmpty(portalSettingsSchema, stored.portal),
+      customerIdLabel: validOrEmpty(customerIdLabelSchema, stored.customerIdLabel),
     });
     if (withoutBadBlocks.success) {
       return withoutBadBlocks.data;
@@ -276,9 +307,9 @@ export type BrandDeletion = z.infer<typeof brandDeletionSchema>;
  *
  * `settings` is sent whole rather than partially — a half-sent object would
  * silently reset the key it left out, and the screen always holds the complete
- * value. `portal` is the exception: it has a route and a screen of its own, and
- * turning the portal off ends every customer's session (M21-08), so leaving it
- * out keeps what is stored.
+ * value. `portal` and `customerIdLabel` are the exceptions: each has a route and
+ * a screen of its own (turning the portal off ends every customer's session,
+ * M21-08), so leaving either out keeps what is stored.
  */
 export const brandUpdateRequestSchema = z
   .object({
@@ -288,7 +319,12 @@ export const brandUpdateRequestSchema = z
     // accepts and this route refuses — or the other way round — would be two
     // answers to one question, and SLA clocks run on this value.
     timezone: timezoneSchema.optional(),
-    settings: brandSettingsSchema.extend({ portal: portalSettingsSchema.optional() }).optional(),
+    settings: brandSettingsSchema
+      .extend({
+        portal: portalSettingsSchema.optional(),
+        customerIdLabel: customerIdLabelSchema.optional(),
+      })
+      .optional(),
   })
   .refine(
     (value) => Object.values(value).some((field) => field !== undefined),

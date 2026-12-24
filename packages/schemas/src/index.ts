@@ -11,6 +11,7 @@ export * from './brand.js';
 export * from './business-hours.js';
 export * from './contact.js';
 export * from './contact-merge.js';
+export * from './countries.js';
 export * from './csat.js';
 export * from './custom-fields.js';
 export * from './domain-check.js';

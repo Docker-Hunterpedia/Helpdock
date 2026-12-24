@@ -4,9 +4,11 @@ import {
   brandSchema,
   brandSettingsSchema,
   brandUpdateRequestSchema,
+  customerIdLabelUpdateRequestSchema,
   defaultBrandSettings,
   feedbackSettingsUpdateRequestSchema,
   parseBrandSettings,
+  resolveCustomerIdLabel,
 } from './brand.js';
 import { DEFAULT_CONTENT_POLICY } from './media.js';
 
@@ -25,6 +27,7 @@ const settings = {
   aiCountsAsFirstResponse: true,
   slaCountReopens: false,
   priorityLabels: {},
+  customerIdLabel: { en: null, ar: null },
   portal: { enabled: false, newCustomers: false, departmentIds: 'all' },
 };
 
@@ -73,6 +76,7 @@ describe('brandSettingsSchema', () => {
       aiCountsAsFirstResponse: true,
       slaCountReopens: false,
       priorityLabels: {},
+      customerIdLabel: { en: null, ar: null },
       portal: { enabled: false, newCustomers: false, departmentIds: 'all' },
     });
   });
@@ -177,6 +181,7 @@ describe('parseBrandSettings', () => {
       aiCountsAsFirstResponse: true,
       slaCountReopens: false,
       priorityLabels: {},
+      customerIdLabel: { en: null, ar: null },
       portal: { enabled: false, newCustomers: false, departmentIds: 'all' },
     });
   });
@@ -234,5 +239,42 @@ describe('feedbackSettingsUpdateRequestSchema', () => {
         autoAwaitOnAgentReply: false,
       }),
     ).toEqual({ timeTrackingEnabled: true });
+  });
+});
+
+describe('customerIdLabel (M23-02)', () => {
+  it('is unset until a brand names it', () => {
+    expect(brandSettingsSchema.parse({}).customerIdLabel).toEqual({ en: null, ar: null });
+  });
+
+  it('trims, and reads a blank box as unset', () => {
+    expect(customerIdLabelUpdateRequestSchema.parse({ en: ' Passport ', ar: '  ' })).toEqual({
+      en: 'Passport',
+      ar: null,
+    });
+  });
+
+  it('asks for both languages and at most 120 characters', () => {
+    expect(customerIdLabelUpdateRequestSchema.safeParse({ en: 'Passport' }).success).toBe(false);
+    expect(
+      customerIdLabelUpdateRequestSchema.safeParse({ en: 'a'.repeat(121), ar: null }).success,
+    ).toBe(false);
+  });
+
+  it.each([
+    ['en', { en: 'Passport', ar: 'جواز السفر' }, 'Passport'],
+    ['ar', { en: 'Passport', ar: 'جواز السفر' }, 'جواز السفر'],
+    ['ar', { en: 'Passport', ar: null }, 'Passport'],
+    ['en', { en: null, ar: 'جواز السفر' }, 'جواز السفر'],
+    ['en', { en: null, ar: null }, null],
+  ] as const)('reads %s from %j', (locale, label, expected) => {
+    expect(resolveCustomerIdLabel(label, locale)).toBe(expected);
+  });
+
+  it('loses only itself when the stored value is bad', () => {
+    const settings = parseBrandSettings({ csatEnabled: false, customerIdLabel: { en: 7 } });
+
+    expect(settings.customerIdLabel).toEqual({ en: null, ar: null });
+    expect(settings.csatEnabled).toBe(false);
   });
 });

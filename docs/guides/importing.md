@@ -600,6 +600,11 @@ source aliases may link to the same existing local profile. Linking preserves
 local names, company links and verification. Imports do not automatically merge
 people or send invitations.
 
+A contact is never refused for a missing required
+[contact field](contacts.md#custom-fields), whether it is a contact record, a
+requester or a CC; a value the source does carry still has to fit its field.
+Required ticket and account fields are enforced, in the dry run as at load.
+
 Knowledge ancestry uses staged edits first and existing same-account receipts
 second. Cycles through existing categories/sections, missing ancestors, deleted
 targets and wrong category/section bindings block validation. Physical target keys

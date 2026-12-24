@@ -327,8 +327,8 @@ every write (M23-01).
 
 - `POST /contacts` accepts `custom`. A request that sends it, even empty, has to
   fill the required fields. A request without it is accepted as before, and a
-  contact made from a channel is never refused for a missing field. An import
-  still enforces required fields, as since M11.
+  contact made from a channel or an import is never refused for a missing field.
+  A value an import does carry still has to fit its field.
 - A required field hidden from Agents is not asked of an Agent.
 - `search` also matches text, long text, number, email and link values, options
   by their text or code, and countries by their name in English or Arabic or by

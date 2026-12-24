@@ -732,7 +732,7 @@ M23; the screens and endpoints are in the [contacts](../guides/contacts.md#custo
 
 1. **Renaming an option** moves every stored copy of the old text in the transaction that changes the definition: the values on tickets, contacts or accounts, the option's code, and for a ticket field the rule conditions and actions, template defaults and view filters, personal views included. A condition that names only part of an option, or a text another option also answers, is left as written. History is not rewritten. It needs a scope that reaches every department.
 2. **A field hidden from Agents is not searchable by them.** Contact search looks only at the fields the reader sees: Admins and Team Leaders all of them, everyone else (API keys included) those visible to Agents. This is what keeps a search from confirming a hidden value; it is still not a security boundary for someone who opens the contact.
-3. **Required contact fields** are asked of a create request that sends `custom`, and of no other: a request without it, and a contact made from a channel, is accepted. A required field hidden from Agents is not asked of an Agent. An import enforces required fields (M11).
+3. **Required contact fields** are asked of a create request that sends `custom`, and of no other: a request without it, and a contact made from a channel or an import, is accepted. A required field hidden from Agents is not asked of an Agent. A value that is sent or imported is validated either way. Imports still enforce required ticket and account fields.
 
 ## 16. Change log
 

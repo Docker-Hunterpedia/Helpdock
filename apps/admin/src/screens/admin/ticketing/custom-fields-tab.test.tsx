@@ -28,8 +28,19 @@ const rowFor = (table: string, text: string): HTMLElement => {
   return row;
 };
 
-const renderFields = async () => {
+const renderFields = async (extraTierOptions: readonly string[] = []) => {
   const { auth, staff, ticketing } = await signedInMockApis();
+  if (extraTierOptions.length > 0) {
+    const list = await ticketing.customFields('');
+    vi.spyOn(ticketing, 'customFields').mockResolvedValue({
+      ...list,
+      fields: list.fields.map((field) =>
+        field.key === 'tier'
+          ? { ...field, options: [...(field.options ?? []), ...extraTierOptions] }
+          : field,
+      ),
+    });
+  }
   const rendered = renderApp(<AppRoutes />, {
     authApi: auth,
     staffApi: staff,
@@ -288,8 +299,8 @@ describe('deleting', () => {
 });
 
 describe('option names and codes (M23-04)', () => {
-  const openTier = async () => {
-    const rendered = await renderFields();
+  const openTier = async (extraOptions: readonly string[] = []) => {
+    const rendered = await renderFields(extraOptions);
     await rendered.user.click(screen.getByRole('button', { name: 'Edit Plan tier' }));
     const update = vi.spyOn(rendered.ticketingApi, 'updateCustomField');
 
@@ -323,11 +334,7 @@ describe('option names and codes (M23-04)', () => {
   });
 
   it('finds among many options and stops moving them meanwhile', async () => {
-    const { user } = await openTier();
-    for (let added = 0; added < 8; added += 1) {
-      await user.click(screen.getByRole('button', { name: 'Add option' }));
-      await user.keyboard(`extra-${String(added)}`);
-    }
+    const { user } = await openTier(Array.from({ length: 8 }, (_, index) => `extra-${index}`));
 
     await user.type(screen.getByRole('searchbox', { name: 'Find an option' }), 'silver');
 

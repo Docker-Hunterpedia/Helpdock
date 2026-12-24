@@ -30,6 +30,7 @@ import {
 } from '@helpdock/schemas';
 import { and, asc, count, eq, exists, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { brandSettingsValue } from '../brands/brand-settings-write.js';
 import type { Clock } from './clock.js';
 import type { MatchablePolicy } from './policy-match.js';
 import type { TicketSlaColumns } from './ticket-clocks.js';
@@ -253,7 +254,10 @@ export class SlaRepository {
     brandId: string,
     settings: BrandSettings,
   ): Promise<void> {
-    await tx.update(brands).set({ settings }).where(eq(brands.id, brandId));
+    await tx
+      .update(brands)
+      .set({ settings: brandSettingsValue(settings) })
+      .where(eq(brands.id, brandId));
   }
 
   // ------------------------------------------------------------- policies

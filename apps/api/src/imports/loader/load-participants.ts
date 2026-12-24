@@ -8,7 +8,6 @@ import {
 import { normaliseEmail } from '@helpdock/schemas';
 import { and, eq, isNull, notInArray, sql } from 'drizzle-orm';
 import { ImportLoadError, type TicketLoad } from './contracts.js';
-import { validatedImportedCustom } from './custom-values.js';
 
 async function importedCcContact(
   tx: DbTransaction,
@@ -34,13 +33,7 @@ async function importedCcContact(
     return contact.id;
   }
   const id = uuidv7();
-  const custom = await validatedImportedCustom(tx, {
-    brandId: scope.brandId,
-    target: 'contact',
-    custom: {},
-    operation: 'create',
-  });
-  await tx.insert(contacts).values({ id, brandId: scope.brandId, name: scope.email, custom });
+  await tx.insert(contacts).values({ id, brandId: scope.brandId, name: scope.email });
   const inserted = await tx
     .insert(contactIdentities)
     .values({

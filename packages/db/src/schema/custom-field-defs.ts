@@ -55,6 +55,15 @@ export const customFieldDefs = pgTable(
      * editor reorders the whole list at once.
      */
     options: jsonb('options').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    /**
+     * M23-04. Option text to its short code, `{}` when no option has one. Keyed
+     * by text because an option has no other identity; a rename moves the code
+     * with it (DOMAIN-RULES).
+     */
+    optionCodes: jsonb('option_codes')
+      .$type<Record<string, string>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     required: boolean('required').notNull().default(false),
     /**
      * M14-17. A ticket field a person cannot close a ticket while it is empty.

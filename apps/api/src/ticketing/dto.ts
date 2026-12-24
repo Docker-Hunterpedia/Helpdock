@@ -5,6 +5,8 @@ import {
   blockedSenderSchema,
   brandIdParamSchema,
   brandSettingsSchema,
+  customerIdLabelSchema,
+  customerIdLabelUpdateRequestSchema,
   customFieldCreateRequestSchema,
   customFieldDefListSchema,
   customFieldDefSchema,
@@ -67,6 +69,10 @@ export class TicketTagParamDto extends createZodDto(ticketParamSchema) {}
 
 export class CustomFieldDefDto extends createZodDto(customFieldDefSchema) {}
 export class CustomFieldDefListDto extends createZodDto(customFieldDefListSchema) {}
+export class CustomerIdLabelDto extends createZodDto(customerIdLabelSchema) {}
+export class CustomerIdLabelUpdateRequestDto extends createZodDto(
+  customerIdLabelUpdateRequestSchema,
+) {}
 export class CustomFieldUsageDto extends createZodDto(customFieldUsageSchema) {}
 export class CustomFieldParamDto extends createZodDto(customFieldParamSchema) {}
 export class CustomFieldQueryDto extends createZodDto(customFieldQuerySchema) {}

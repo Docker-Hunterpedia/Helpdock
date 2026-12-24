@@ -25,6 +25,8 @@ import type { z } from 'zod';
  */
 
 export interface ParseCustomOptions {
+  /** A create by an Agent: a required field hidden from Agents is not asked of them (M23-01). */
+  readonly asAgent?: boolean;
   /**
    * `true` for a patch: absent keys are left alone and `required` is not
    * enforced. `false` for a create, where every required field has to arrive.
@@ -36,13 +38,14 @@ export interface ParseCustomOptions {
 export const readFieldRules = async (
   tx: DbTransaction,
   target: CustomFieldTarget,
-): Promise<CustomFieldRule[]> => {
+): Promise<(CustomFieldRule & { readonly agentVisible: boolean })[]> => {
   const rows = await tx
     .select({
       key: customFieldDefs.key,
       type: customFieldDefs.type,
       options: customFieldDefs.options,
       required: customFieldDefs.required,
+      agentVisible: customFieldDefs.agentVisible,
     })
     .from(customFieldDefs)
     .where(eq(customFieldDefs.target, target))
@@ -125,9 +128,12 @@ export const parseCustomValues = async (
   tx: DbTransaction,
   target: CustomFieldTarget,
   input: Record<string, unknown> | undefined,
-  { partial }: ParseCustomOptions,
+  { partial, asAgent = false }: ParseCustomOptions,
 ): Promise<Record<string, unknown> | undefined> => {
-  const rules = await readFieldRules(tx, target);
+  const stored = await readFieldRules(tx, target);
+  const rules = asAgent
+    ? stored.map((rule) => (rule.agentVisible ? rule : { ...rule, required: false }))
+    : stored;
 
   // A create has to be checked even when the request said nothing, because a
   // required field that is merely absent is still missing.

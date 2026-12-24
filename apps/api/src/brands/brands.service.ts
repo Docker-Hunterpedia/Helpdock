@@ -2,9 +2,10 @@ import { type Brand as BrandRow, brands, type DbTransaction } from '@helpdock/db
 import type { Brand, BrandUpdateRequest } from '@helpdock/schemas';
 import { parseBrandSettings } from '@helpdock/schemas';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { asc, eq, inArray, sql } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { getTx } from '../context/request-context.js';
 import { writeBrandAudit } from './audit.js';
+import { brandSettingsValue } from './brand-settings-write.js';
 
 /**
  * Reads and writes of the `brands` table. `brands` is a global table — it is
@@ -62,7 +63,13 @@ export class BrandsService {
         ...(request.name === undefined ? {} : { name: request.name }),
         ...(request.defaultLocale === undefined ? {} : { defaultLocale: request.defaultLocale }),
         ...(request.timezone === undefined ? {} : { timezone: request.timezone }),
-        ...(request.settings === undefined ? {} : { settings: storedSettings(request.settings) }),
+        ...(request.settings === undefined
+          ? {}
+          : {
+              settings: brandSettingsValue(request.settings, {
+                keepPortal: request.settings.portal === undefined,
+              }),
+            }),
       })
       .where(eq(brands.id, brandId))
       .returning();
@@ -86,12 +93,6 @@ export class BrandsService {
     return toBrand(row);
   }
 }
-
-/** The settings to store: whole, except that a `portal` left out keeps the stored one. */
-const storedSettings = (settings: NonNullable<BrandUpdateRequest['settings']>) =>
-  settings.portal === undefined
-    ? sql`${JSON.stringify(settings)}::jsonb || jsonb_strip_nulls(jsonb_build_object('portal', ${brands.settings} -> 'portal'))`
-    : settings;
 
 const toBrand = (row: BrandRow): Brand => ({
   id: row.id,

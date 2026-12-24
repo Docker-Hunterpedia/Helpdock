@@ -303,7 +303,7 @@
       "link": "Enter an https address, such as https://example.com.",
       "email": "Enter an email address.",
       "person": "Choose a member of staff.",
-      "country": "Choose a country from the list."
+      "country": "Choose a country."
     },
     "personFormer": "Former staff member",
     "personNone": "Nobody",

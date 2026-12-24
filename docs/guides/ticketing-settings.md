@@ -456,8 +456,9 @@ reaches a column.
 | Link | an `https` address, up to 2,000 characters, with no user name or password | the trimmed address |
 | Email | an email address, up to 254 characters | the trimmed, lower-cased address |
 | Person | the id of a member of staff of this brand | the id |
+| Country | an ISO 3166-1 alpha-2 code, in either case | the code in upper case |
 
-The last four are M14-27. They work on tickets, contacts and accounts, through the
+Long text, Link, Email and Person are M14-27. They work on tickets, contacts and accounts, through the
 API, in rules (`is`, `is not`, `is set`, and `contains` for long text), in
 [ticket filters](tickets.md#filtering-by-a-custom-field) and in templates'
 defaults. A **link** other than `https` (`http:`, `javascript:`, `data:`) is
@@ -474,6 +475,14 @@ is not staff is refused when saved, and a template default whose person has sinc
 left the brand is dropped when a ticket is filed from it; a multi-line field from a migration source can map to
 a Long text field. The picker reads `GET /api/brands/:brandId/custom-fields/people`
 (`ticket:read`: id and public name only).
+
+**Country** (M23-03) has no options. The list of codes is in
+`packages/schemas/src/countries.ts`; a name is never stored, it is written in the
+reader's language from `Intl.DisplayNames`. It works on tickets, contacts and
+accounts, on the web form and on the portal's new-ticket form. The chat widget's
+pre-chat form does not ask it. In [ticket
+filters](tickets.md#filtering-by-a-custom-field) it takes `any of` and `not set`.
+An export keeps the code.
 
 `true`, `[]` and `null` are **not** coerced into numbers. A checkbox ticked in
 the wrong field must not become the number one.
@@ -503,6 +512,32 @@ The Contact table starts with **Customer id**, the built-in `external_id`. Its
 pencil opens a dialog with a name in English and one in Arabic; both left empty
 go back to "Customer id". Only the name on screen changes: the field, its
 values, imports and the API stay the same.
+### Option codes and renaming an option
+
+A Select or Multi-select holds up to 500 options. Each option may have a **code**
+(M23-04), up to 20 Latin letters, digits and hyphens, unique in the field without
+regard to case. `optionCodes` is an object from option text to code; `{}` when no
+option has one. An update that leaves it out keeps the codes of the options that
+remain. Codes are read by staff: the web form, the portal and the widget do not
+show them.
+
+An update renames options with `renamedOptions: [{ "from", "to" }]`, where
+`from` is a current option, `to` is in the new `options` and was not an option
+before. One request may also remove and add options. A rename is not a removal,
+so it needs no `force`; a restricted Team Leader is refused (`out-of-scope`), as
+for a forced removal. In the same transaction the rename rewrites:
+
+- the stored values on every ticket, contact or account, and the option's code;
+- for a ticket field, rule conditions and "set field" actions, ticket templates'
+  defaults, and the field filters of shared and personal views.
+
+A rule condition written as **part** of an option (`contains "Min"` for `Mina`),
+or as a text that also matches another option, is left as written: check such
+rules by hand. History (ticket activity, rule run logs) keeps the old text, the
+Undo of a bulk edit made in the last minute skips a ticket whose value the rename
+changed, and a [repeat import](importing.md) whose source still has the old text
+is refused for that record. The audit row, `custom_field.updated`, names the
+renames and how much was rewritten.
 
 ### The two rules that exist because values are already stored
 
@@ -521,8 +556,9 @@ values, imports and the API stay the same.
   that leaves out the rest — and the rows left behind would carry an option
   that no longer exists and would fail validation the next time anybody saved
   them. Changing a type or forcing an option removal therefore answers
-  `out-of-scope` for a restricted actor. Renaming, reordering and changing the
-  flags are unaffected, because nothing stored changes. An Admin always reaches
+  `out-of-scope` for a restricted actor, and so does renaming an option.
+  Renaming a field's label, reordering and changing the flags are unaffected,
+  because no stored value changes. An Admin always reaches
   every department, and so does an unrestricted Team Leader.
 
 A template's `customDefaults` are validated the same way when the **template**
@@ -882,11 +918,12 @@ there as well as in the brand it creates.
 | `PATCH/DELETE /api/brands/:brandId/tags/:tagId` | `@Requires('ticketing:manage')` | Name, Arabic name, colour. Delete detaches. |
 | `GET /api/brands/:brandId/tickets/:ticketId/tags` | `@Requires('ticket:read')` | The chips on one ticket. |
 | `PUT /api/brands/:brandId/tickets/:ticketId/tags` | `@Requires('ticket:write')` | Replaces the whole set. Writes `ticket.tags.changed` and one outbox row. |
-| `GET /api/brands/:brandId/custom-fields` | `@Requires('ticket:read')` | Every definition, or one target's with `?target=`. |
+| `GET /api/brands/:brandId/custom-fields` | `@Requires('ticket:read')` | Every definition, or one target's with `?target=`, and `customerIdLabel`. |
 | `POST /api/brands/:brandId/custom-fields` | `@Requires('ticketing:manage')` | Creates one. The key is refused if the target has it. |
 | `POST /api/brands/:brandId/custom-fields/reorder` | `@Requires('ticketing:manage')` | One target's whole order. |
 | `GET /api/brands/:brandId/custom-fields/:fieldId/usage` | `@Requires('ticketing:manage')` | Rows carrying a value, and rows per option. |
-| `PATCH/DELETE /api/brands/:brandId/custom-fields/:fieldId` | `@Requires('ticketing:manage')` | Never the key. `force` clears an option in use. |
+| `PATCH/DELETE /api/brands/:brandId/custom-fields/:fieldId` | `@Requires('ticketing:manage')` | Never the key. `force` clears an option in use; `renamedOptions` renames. |
+| `PATCH /api/brands/:brandId/custom-fields/customer-id-label` | `@Requires('ticketing:manage')` | `{ en, ar }`, the brand's name for [Customer id](contacts.md#the-brands-name-for-customer-id). |
 | `GET /api/brands/:brandId/ticket-templates` | `@Requires('ticket:write')` | The picker's list. |
 | `GET …/ticket-templates/:templateId/preview` | `@Requires('ticket:write')` | The template rendered, with `?contactId=` optional. |
 | `POST/PATCH/DELETE …/ticket-templates[/:templateId]` | `@Requires('ticketing:manage')` | A Team Leader only inside the departments they lead. |

@@ -109,6 +109,8 @@ export const summaryView = (
     anonymised: contact.anonymisedAt !== null,
     createdAt: contact.createdAt.toISOString(),
     updatedAt: contact.updatedAt.toISOString(),
+    // Set by the contact list alone, for a search (M23-01).
+    matchedField: null,
   };
 };
 

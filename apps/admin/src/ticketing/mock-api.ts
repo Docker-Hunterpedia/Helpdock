@@ -758,8 +758,8 @@ export class MockTicketingApi implements TicketingApi {
             settings: {
               ...request.settings,
               portal: request.settings.portal ?? this.#brand.settings.portal,
-              customerIdLabel:
-                request.settings.customerIdLabel ?? this.#brand.settings.customerIdLabel,
+              // Only `updateCustomerIdLabel` writes it (M23-02).
+              customerIdLabel: this.#brand.settings.customerIdLabel,
             },
           }),
     };

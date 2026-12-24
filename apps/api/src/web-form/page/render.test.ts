@@ -229,3 +229,23 @@ describe('thankYouText', () => {
     );
   });
 });
+
+describe('a Country field (M23-03)', () => {
+  const state: PageState = {
+    ...FORM,
+    fields: [
+      { field: 'custom:home', label: 'Home', type: 'country', required: false, options: [] },
+    ],
+    values: new Map([['custom:home', ['EG']]]),
+  };
+
+  it.each([
+    ['en', 'Egypt'],
+    ['ar', 'مصر'],
+  ] as const)('is a select of codes named in %s, keeping the choice', (locale, name) => {
+    const html = renderWebFormPage(view(state, { locale }));
+
+    expect(html).toContain(`<option value="EG" selected>${name}</option>`);
+    expect(html.match(/<option /g)).toHaveLength(250);
+  });
+});

@@ -455,7 +455,7 @@ describe.skipIf(!hasDocker)('the staff side of the customer portal (M21-06)', ()
         departmentIds: [supportId],
       });
       const { portal: _before, ...restBefore } = parseBrandSettings(before);
-      const { portal: _after, ...restAfter } = after;
+      const { portal: _after, ...restAfter } = parseBrandSettings(after);
       expect(restAfter).toEqual(restBefore);
     });
 

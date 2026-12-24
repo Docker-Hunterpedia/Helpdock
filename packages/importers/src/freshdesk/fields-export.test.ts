@@ -1,3 +1,4 @@
+import { CUSTOM_FIELD_OPTIONS_MAX } from '@helpdock/schemas';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { collectAsync } from '../testing/collect.js';
 import { FreshdeskClient } from './client.js';
@@ -142,7 +143,10 @@ it('preserves dropdown values through a text mapping proposal when the source op
         name: 'cf_large',
         label: 'Large choice set',
         type: 'custom_dropdown',
-        choices: Array.from({ length: 51 }, (_, index) => `value-${index}`),
+        choices: Array.from(
+          { length: CUSTOM_FIELD_OPTIONS_MAX + 1 },
+          (_, index) => `value-${index}`,
+        ),
       },
     ],
   });

@@ -16,6 +16,7 @@ import {
   parseBrandSettings,
 } from '@helpdock/schemas';
 import { and, asc, desc, eq, gt, inArray, isNull, max, notInArray } from 'drizzle-orm';
+import { brandSettingsValue } from '../brands/brand-settings-write.js';
 
 /**
  * The reads and writes behind the staff side of the customer portal (M21-06),
@@ -76,7 +77,10 @@ export class PortalAdminRepository {
     brandId: string,
     settings: BrandSettings,
   ): Promise<void> {
-    await tx.update(brands).set({ settings }).where(eq(brands.id, brandId));
+    await tx
+      .update(brands)
+      .set({ settings: brandSettingsValue(settings) })
+      .where(eq(brands.id, brandId));
   }
 
   /** How many of these ids are departments of the brand this transaction is bound to. */

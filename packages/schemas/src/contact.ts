@@ -315,6 +315,12 @@ export const contactSummarySchema = z.object({
   anonymised: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  /**
+   * M23-01: the custom field a search matched, when nothing the row already
+   * shows matched. `value` is the stored value as a string (an option's text, a
+   * country's code, the one matching choice of a multi-select). Null otherwise.
+   */
+  matchedField: z.object({ key: z.string(), value: z.string() }).nullable().default(null),
 });
 export type ContactSummary = z.infer<typeof contactSummarySchema>;
 
@@ -573,6 +579,11 @@ export const contactCreateRequestSchema = z.object({
   timezone: z.string().max(64).nullish(),
   externalId: z.string().max(MAX_IDENTITY_LENGTH).nullish(),
   identities: z.array(contactIdentityInputSchema).max(20).default([]),
+  /**
+   * Custom field values (M23-01), by key. Sending it, even empty, asks for the
+   * brand's required contact fields; leaving it out does not.
+   */
+  custom: z.record(z.string(), z.unknown()).optional(),
 });
 export type ContactCreateRequest = z.infer<typeof contactCreateRequestSchema>;
 

@@ -80,6 +80,7 @@ export async function resolveImportedCustom(
     custom: request.custom,
     bindings,
     definitions,
+    target: request.target,
     operation: request.operation,
   });
 }

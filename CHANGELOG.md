@@ -14,6 +14,47 @@ is the procedure.
 Versions follow [semantic versioning](https://semver.org). Before 1.0 a minor
 bump may change behaviour; upgrade notes call it out when it does.
 
+## 1.9.0 — 2026-12-24
+
+Contacts can hold the facts your business needs, in fields you name and set up
+yourself ([#499](https://github.com/Docker-Hunterpedia/Helpdock/issues/499)),
+and three dependencies get security updates.
+
+- **Upgrade note.** One migration, `0083_contact_fields`, runs on start. It adds
+  a field type and a column and changes no stored data. Take a database dump
+  first, as always.
+- **Custom fields on contacts.** The fields under **Settings › Inbox › Custom
+  fields › Contact** now appear on the contact page and in the New contact and
+  Edit forms. Until now they could be defined, but only the API could fill them.
+  A required field is asked for when staff create a contact. Contacts made from
+  email, chat or an import are never refused for a missing one; the importers
+  refused them before.
+- **Search.** Contact search also looks in these fields and says which one
+  matched. A field hidden from Agents is not shown to them or searched for them.
+- **Your own name for Customer id.** Give it the name your team uses, in English
+  and Arabic, for example "Passport number". Its name in the API, exports and
+  imports does not change.
+- **Country fields.** A new field type for tickets, contacts and accounts. It
+  shows the country in the reader's language and can be searched by name in
+  English or Arabic, or by its two-letter code. The widget's pre-chat form does
+  not offer it.
+- **Longer lists, with codes.** A select field holds up to 500 options, from 50,
+  and each option can have a short code of its own. Long lists are searchable by
+  name or code.
+- **Renaming an option** now updates every ticket, contact and account that uses
+  it, and the rules, templates and saved views that name it. Before, a rename
+  counted as removing the option.
+- **A wider contact form.** Two columns on a computer, one on a phone.
+- **API.** `POST /api/v1/contacts` accepts `custom`. A request that sends it has
+  to fill the required fields; one that leaves it out works as before.
+- **Security updates.** `domutils` 4.1.2, used to read incoming email and crawled
+  pages: earlier versions could use too much CPU or fail on deeply nested HTML
+  (two high and four moderate advisories). `sanitize-html` 2.18.2 closes a script
+  injection through SVG animation tags; Helpdock's sanitiser does not allow those
+  tags, so earlier releases are not known to be affected. `pnpm` 12.30.1 fixes a
+  critical advisory about installing a malicious package: if you build Helpdock
+  from source, run `corepack enable` so the pinned version is used.
+
 ## 1.8.0 — 2026-12-22
 
 A security fix for the customer portal, and the last parts of the portal.

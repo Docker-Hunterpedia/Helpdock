@@ -11,6 +11,7 @@ import { HttpTicketingApi } from './http-api.js';
  * integration suite.
  */
 
+const NO_LABEL = { en: null, ar: null };
 const BRAND = '0192c3f0-1a2b-7c3d-8e4f-000000000001';
 const DEPARTMENT = '0192c3f0-1a2b-7c3d-8e4f-0000000000d1';
 const TEAM = '0192c3f0-1a2b-7c3d-8e4f-0000000000c1';
@@ -226,6 +227,7 @@ const field = {
   labelAr: null,
   type: 'select',
   options: ['gold'],
+  optionCodes: {},
   required: false,
   requiredToClose: false,
   agentVisible: true,
@@ -307,14 +309,17 @@ describe('tags', () => {
 
 describe('custom fields', () => {
   it('asks for every target at once when none is named', async () => {
-    fetchMock.mockResolvedValue(json({ fields: [field] }));
+    fetchMock.mockResolvedValue(json({ fields: [field], customerIdLabel: NO_LABEL }));
 
-    await expect(api.customFields(BRAND)).resolves.toEqual({ fields: [field] });
+    await expect(api.customFields(BRAND)).resolves.toEqual({
+      fields: [field],
+      customerIdLabel: NO_LABEL,
+    });
     expect(lastCall().url).not.toContain('target=');
   });
 
   it('narrows to one target when one is', async () => {
-    fetchMock.mockResolvedValue(json({ fields: [field] }));
+    fetchMock.mockResolvedValue(json({ fields: [field], customerIdLabel: NO_LABEL }));
 
     await api.customFields(BRAND, 'contact');
 
@@ -330,6 +335,7 @@ describe('custom fields', () => {
       label: 'Plan tier',
       type: 'select',
       options: ['gold'],
+      optionCodes: {},
       required: false,
       requiredToClose: false,
       agentVisible: true,
@@ -348,11 +354,21 @@ describe('custom fields', () => {
   });
 
   it('sends the target with a reorder, because each target has its own order', async () => {
-    fetchMock.mockResolvedValue(json({ fields: [field] }));
+    fetchMock.mockResolvedValue(json({ fields: [field], customerIdLabel: NO_LABEL }));
 
     await api.reorderCustomFields(BRAND, 'ticket', [FIELD]);
 
     expect(String(lastCall().init.body)).toContain('"target":"ticket"');
+  });
+
+  it('renames Customer id and reads the names back', async () => {
+    fetchMock.mockResolvedValue(json({ en: 'Passport number', ar: null }));
+
+    await expect(
+      api.updateCustomerIdLabel(BRAND, { en: 'Passport number', ar: null }),
+    ).resolves.toEqual({ en: 'Passport number', ar: null });
+    expect(lastCall().init.method).toBe('PATCH');
+    expect(lastCall().url).toContain('/custom-fields/customer-id-label');
   });
 
   it('reads the usage, options included', async () => {

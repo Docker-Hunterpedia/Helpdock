@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   contactCreateRequestSchema,
   contactSearchQuerySchema,
+  contactSummarySchema,
   contactUpdateRequestSchema,
   MAX_IDENTITY_LENGTH,
   normaliseEmail,
@@ -249,6 +250,33 @@ describe('the request schemas', () => {
 
   it('trims the name, so "  Mona " and "Mona" are one person', () => {
     expect(contactCreateRequestSchema.parse({ name: '  Mona  ' }).name).toBe('Mona');
+  });
+
+  it('keeps a create without `custom` apart from one that sends it empty', () => {
+    expect(contactCreateRequestSchema.parse({ name: 'Mona' })).not.toHaveProperty('custom');
+    expect(contactCreateRequestSchema.parse({ name: 'Mona', custom: {} }).custom).toEqual({});
+  });
+
+  it('reads a list row with no matched field as matching none', () => {
+    const row = {
+      id: '01937f5e-7e53-7000-8000-00000000000a',
+      name: 'Mona',
+      account: null,
+      primaryIdentity: null,
+      channels: [],
+      stats: {
+        openTickets: 0,
+        totalTickets: 0,
+        csat: null,
+        averageFirstReplySeconds: null,
+        lastTicketAt: null,
+      },
+      anonymised: false,
+      createdAt: '2026-12-24T00:00:00.000Z',
+      updatedAt: '2026-12-24T00:00:00.000Z',
+    };
+
+    expect(contactSummarySchema.parse(row).matchedField).toBeNull();
   });
 
   it('refuses an update that changes nothing', () => {

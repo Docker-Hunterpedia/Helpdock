@@ -12,6 +12,7 @@ import {
 import type { AiAssistantModes, BrandSettings } from '@helpdock/schemas';
 import { parseBrandSettings } from '@helpdock/schemas';
 import { and, desc, eq, gte, sql } from 'drizzle-orm';
+import { brandSettingsValue } from '../brands/brand-settings-write.js';
 
 /**
  * Every statement M7-01 and M7-08 make against the brand's AI tables. Nothing
@@ -109,7 +110,10 @@ export class AiRepository {
     brandId: string,
     settings: BrandSettings,
   ): Promise<void> {
-    await tx.update(brands).set({ settings }).where(eq(brands.id, brandId));
+    await tx
+      .update(brands)
+      .set({ settings: brandSettingsValue(settings) })
+      .where(eq(brands.id, brandId));
   }
 
   /** Brands whose override names this provider. Run in a widened install scope. */

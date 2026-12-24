@@ -12,11 +12,14 @@ import {
 } from '@helpdock/schemas';
 import { Box, IconButton, TextField, Typography } from '@mui/material';
 import { X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { useT } from '../../../app/i18n.js';
 import { usePreferences } from '../../../app/providers.tsx';
 import { useSemanticTokens } from '../../../app/tokens.js';
+import { isSearchableChoice } from '../../../custom-fields/choices.js';
+import { useTicketFieldDef, useTicketFieldDefs } from '../../../custom-fields/use-fields.js';
 import { usePriorityLabel } from '../../../ticketing/priority-labels.tsx';
+import { CountrySelect, OptionSelect } from '../../custom-fields/choice-controls.tsx';
 import { Choice } from './choice.tsx';
 import { type ConditionDraft, withField, withOperator } from './rule-draft.js';
 import type { RuleText } from './rule-text.js';
@@ -93,7 +96,11 @@ export function useValueOptions(
   };
 }
 
-const PERSON_OPERATORS: readonly RuleOperator[] = ['is', 'is_not', 'is_set'];
+/** A person and a country are compared for equality: `contains` means nothing to an id or a code. */
+const EXACT_OPERATORS: readonly RuleOperator[] = ['is', 'is_not', 'is_set'];
+
+const isExactType = (type: CustomFieldType | undefined): boolean =>
+  type === 'person' || type === 'country';
 
 /** The type of the custom field a condition names, or `undefined` for any other condition. */
 const customFieldType = (
@@ -120,12 +127,21 @@ export function ConditionRow({
   const t = useT();
   const tokens = useSemanticTokens();
   const valueOptions = useValueOptions(options);
+  const searchId = useId();
+  const defs = useTicketFieldDefs();
   const kind = RULE_FIELD_VALUE_KIND[condition.field];
   const choices = valueOptions(condition.field);
   const described = text.field({ field: condition.field, key: condition.customKey });
   const customType = customFieldType(options, condition);
   // A person is chosen by name and stored by id, so a custom field of that type is an id field.
   const personField = customType === 'person';
+  const def = useTicketFieldDef(
+    condition.field === 'custom_field' ? condition.customKey : undefined,
+  );
+  const searchable = def !== undefined && isSearchableChoice(def);
+  const pick = (value: string): void => {
+    onChange({ ...condition, values: value === '' ? [] : [value] });
+  };
 
   const valueEditor = (): ReactNode => {
     if (condition.operator === 'is_set') {
@@ -161,14 +177,33 @@ export function ConditionRow({
         </Box>
       );
     }
+    if (customType === 'country') {
+      return (
+        <CountrySelect
+          id={searchId}
+          label={t('rules:builder.value')}
+          value={condition.values[0] ?? ''}
+          onChange={pick}
+        />
+      );
+    }
+    if (def !== undefined && searchable) {
+      return (
+        <OptionSelect
+          def={def}
+          id={searchId}
+          label={t('rules:builder.value')}
+          value={condition.values[0] ?? ''}
+          onChange={pick}
+        />
+      );
+    }
     if (personField) {
       return (
         <Choice
           label={t('rules:builder.value')}
           value={condition.values[0] ?? ''}
-          onChange={(value) => {
-            onChange({ ...condition, values: value === '' ? [] : [value] });
-          }}
+          onChange={pick}
           sx={{ width: '100%' }}
         >
           <option value="">{t('rules:builder.choose')}</option>
@@ -208,9 +243,7 @@ export function ConditionRow({
       <Choice
         label={t('rules:builder.value')}
         value={condition.values[0] ?? ''}
-        onChange={(value) => {
-          onChange({ ...condition, values: value === '' ? [] : [value] });
-        }}
+        onChange={pick}
         sx={{ width: '100%' }}
       >
         <option value="">{t('rules:builder.choose')}</option>
@@ -242,8 +275,10 @@ export function ConditionRow({
             const key = value.slice(CUSTOM_PREFIX.length);
             const next = withField(condition, 'custom_field', key);
             // A person is compared for equality; `contains` has no meaning for an id.
+            const picked = defs.find((field) => field.key === key);
+            const type = options?.customFields.find((field) => field.key === key)?.type;
             onChange(
-              options?.customFields.find((field) => field.key === key)?.type === 'person'
+              isExactType(type) || (picked !== undefined && isSearchableChoice(picked))
                 ? { ...next, operator: 'is' }
                 : next,
             );
@@ -279,7 +314,7 @@ export function ConditionRow({
         }}
       >
         {RULE_OPERATORS_BY_FIELD[condition.field]
-          .filter((operator) => !personField || PERSON_OPERATORS.includes(operator))
+          .filter((operator) => !isExactType(customType) || EXACT_OPERATORS.includes(operator))
           .map((operator) => (
             <option key={operator} value={operator}>
               {t(`rules:operators.${operator}`)}

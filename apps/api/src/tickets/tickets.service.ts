@@ -51,7 +51,11 @@ import { uploaderFor } from '../media/uploader.js';
 import { readTicketPortalView } from '../portal-admin/ticket-portal-view.js';
 import type { SlaService } from '../sla/sla.service.js';
 // M1-06 lives in `ticketing/`; these five are what a ticket needs of it.
-import { mergeCustomValues, parseCustomValues } from '../ticketing/custom-values.js';
+import {
+  lockCustomValues,
+  mergeCustomValues,
+  parseCustomValues,
+} from '../ticketing/custom-values.js';
 import type { TagsService } from '../ticketing/tags.service.js';
 import { paragraphsFrom } from '../ticketing/template-render.js';
 import type { TemplatesService } from '../ticketing/templates.service.js';
@@ -540,9 +544,10 @@ export class TicketsService {
     // about the other eight.
     if (input.custom !== undefined) {
       const patch = await parseCustomValues(tx, 'ticket', input.custom, { partial: true });
-      const merged = mergeCustomValues(ticket.custom, patch ?? {});
+      const stored = await lockCustomValues(tx, 'ticket', ticketId);
+      const merged = mergeCustomValues(stored, patch ?? {});
       values.custom = merged;
-      from.custom = ticket.custom;
+      from.custom = stored;
       to.custom = merged;
     }
     // ------------------------------------------------------------------------

@@ -10,6 +10,8 @@ import type {
   BrandUpdateRequest,
   BusinessHoursOverview,
   BusinessHoursUpdateRequest,
+  CustomerIdLabel,
+  CustomerIdLabelUpdateRequest,
   CustomFieldCreateRequest,
   CustomFieldDef,
   CustomFieldDefList,
@@ -186,6 +188,11 @@ export interface TicketingApi {
     target: CustomFieldTarget,
     fieldIds: string[],
   ): Promise<CustomFieldDefList>;
+  /** The brand's own name for "Customer id" (M23-02); `customFields` reads it. */
+  updateCustomerIdLabel(
+    brandId: string,
+    request: CustomerIdLabelUpdateRequest,
+  ): Promise<CustomerIdLabel>;
   /** The staff a `person` field can name, by public name (M14-27). */
   customFieldPeople(brandId: string): Promise<CustomFieldPeople>;
   customFieldUsage(brandId: string, fieldId: string): Promise<CustomFieldUsage>;

@@ -27,7 +27,7 @@ The page is plain HTML with no script of its own, so it works with JavaScript of
 | Check for bots before sending | The check chosen on the **Widget** tab: the built-in check (no keys, nothing sent to a third party), Turnstile or hCaptcha. Turnstile or hCaptcha on without their keys means the form takes nothing and the page says it is not available; the tab warns about it. |
 | Thank-you message | One per language, shown on the page after a successful send. `{{ticket.number}}` becomes the reference, like `HD-1043`. Left as it ships, it follows the catalog's wording as that improves. |
 
-Showing a custom field sets its **Show on web form** flag (`custom_field_defs.web_form`). The answers are validated against the field's type and stored on the ticket's custom fields like any other. Every save writes an audit row, `web_form.updated`, naming what changed.
+Showing a custom field sets its **Show on web form** flag (`custom_field_defs.web_form`). The answers are validated against the field's type and stored on the ticket's custom fields like any other. A [Country](ticketing-settings.md#the-types) field is a list of countries named in the page's language; option codes are not shown. Every save writes an audit row, `web_form.updated`, naming what changed.
 
 Attachments follow the brand's [content policy](attachments.md#the-content-policy): the image and file kinds only (voice and video belong to the chat widget), at most five files and at most the policy's per-message count, each within its kind's size cap. The page lists the types and sizes it takes. The whole request is capped at 30 MB.
 

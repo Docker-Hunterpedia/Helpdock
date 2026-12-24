@@ -79,3 +79,8 @@ overrides:
   'parse5@>=7.0.0 <8.1.1': '8.1.1'
   # medium, via cheerio > cheerio-select, and site > astro > svgo
   'css-what@>=2.0.0 <8.1.0': '8.1.0'
+  # high, via mailparser > html-to-text, cheerio, sanitize-html, and site > astro > svgo
+  # (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr, GHSA-qx47-vpjg-465w, GHSA-5pwf-qwq7-cwxj)
+  'domutils@<4.1.0': '4.1.2'
+patchedDependencies:
+  domutils@4.1.2: patches/domutils@4.1.2.patch

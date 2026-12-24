@@ -208,6 +208,7 @@ describe('the pinned field (M14-16)', () => {
     labelAr: 'الخطورة',
     type: 'select' as const,
     options: ['Sev 1', 'Sev 2'],
+    optionCodes: {},
     required: false,
     agentVisible: true,
     requiredToClose: false,

@@ -27,9 +27,35 @@ timeline says how many are hidden rather than pretending they do not exist
 
 A contact carries a name, an optional account, an optional language and
 timezone, an optional customer id (`external_id`, the brand's own reference),
-a `custom` JSON object for the fields M1-06 will define, and a note count.
+a `custom` JSON object for the brand's contact fields, and a note count.
 `locale` and `timezone` are nullable because "we have not been told" is a
 different fact from "English, UTC": a null falls back to the brand's defaults.
+
+### The contact form and card
+
+Creating and editing a contact use one form: two columns from 600 px of width,
+one below. The brand's own contact fields
+([Custom fields](ticketing-settings.md#custom-fields)) are under **More details**,
+in the order Settings lists them; the section is absent when there are none, and
+an Agent is not shown a hidden field. A field with more than ten options is
+searched by name or code, and a country by its name in either language or by
+its code.
+
+A required field is marked "(required)" and checked when a contact is created:
+the form says what is missing under the field and moves focus to the first one.
+Editing sends only the values that changed, so an older contact that lacks a
+required value can still be saved; a required value cannot be cleared. If the
+list of fields cannot be loaded, the form says so and still saves the built-in
+details.
+
+The contact's **Details** card shows the same values, an option with its code and
+a country by name, with a dash where there is nothing. A brand may give
+"Customer id" its own name, which the contact screens then use, for that kind
+of identifier too. Import mapping and the API keep the default name.
+
+When a search on the contact list finds somebody by one of these fields, the
+second line of the row says which, for example "Pilgrim number: 1447-00312".
+The new-ticket contact picker and **Merge with** do the same.
 
 ## Identities
 
@@ -174,6 +200,9 @@ away is hidden until that merge is undone.
 The agent chooses **which contact survives** — its name and details are kept —
 and the other is folded into it:
 
+- The survivor's **profile values** are kept, Customer id and
+  [custom fields](#custom-fields) included. The merged contact's are **not**
+  copied, even into a field the survivor has left empty.
 - **Identifiers** move to the survivor **as they are**. Verification never
   upgrades by merging: a typed address stays "unverified" beside a proven one,
   because a merge is an agent's judgement, not proof.
@@ -319,6 +348,41 @@ The [customer portal guide](customer-portal.md#who-sees-what-and-how-to-change-i
 - A merge signs the merged contact out of the portal; erasing or removing a verified email address signs out the sessions that stood on it ([what ends a session](customer-portal.md#sessions)).
 - A **contact** page has a **Customer portal** card: sign-in state, what the person sees and why, their sessions and **Sign out everywhere**. It is hidden for an erased contact.
 
+## Custom fields
+
+A brand's contact fields ([ticketing settings](ticketing-settings.md#custom-fields))
+are values in the contact's `custom` object, checked against the definitions on
+every write (M23-01).
+
+- `POST /contacts` accepts `custom`. A request that sends it, even empty, has to
+  fill the required fields. A request without it is accepted as before, and a
+  contact made from a channel or an import is never refused for a missing field.
+  A value an import does carry still has to fit its field.
+- A required field hidden from Agents is not asked of an Agent.
+- `search` also matches text, long text, number, email and link values, options
+  by their text or code, and countries by their name in English or Arabic or by
+  their code. Dates, checkboxes and people are not searched.
+- For an Agent or a Viewer, and for `GET /api/v1/contacts`, the search leaves out
+  the fields hidden from Agents, so a match cannot reveal one. The contact itself
+  still carries every value: **Visible to agents** hides a field, it does not
+  protect it.
+- A list row has `matchedField: { key, value }` when the search matched a custom
+  field and neither the name nor the primary identifier already contains the
+  term; otherwise `null`.
+
+Custom values are not indexed: like the name, they are matched by reading the
+brand's contacts.
+
+## The brand's name for Customer id
+
+A brand may call `external_id` by its own name (M23-02), in English and Arabic,
+up to 120 characters each. `GET /api/brands/:brandId/custom-fields` returns it as
+`customerIdLabel: { en, ar }`, and
+`PATCH …/custom-fields/customer-id-label` writes it (`ticketing:manage`,
+audited). A reader sees the label of their language, then the other language's,
+then "Customer id". The name `externalId` does not change in the API, exports or
+imports.
+
 ## Permissions
 
 | Action | Needs |
@@ -335,10 +399,10 @@ tenant transaction.
 
 | Route | Declaration | Answers |
 |---|---|---|
-| `GET /contacts` | `contact:read` | The list. `search` (name, identifier or customer id), `accountId`, `hasOpenTickets`, `tag`, `duplicates`, `mergeable` (`true` leaves out erased contacts), `cursor`, `limit`. |
-| `POST /contacts` | `contact:write` | Creates one, with any identifiers given. 409 if one is taken. |
+| `GET /contacts` | `contact:read` | The list. `search` (name, identifier, customer id or [custom value](#custom-fields)), `accountId`, `hasOpenTickets`, `tag`, `duplicates`, `mergeable` (`true` leaves out erased contacts), `cursor`, `limit`. |
+| `POST /contacts` | `contact:write` | Creates one, with any identifiers and `custom` values given. 409 if an identifier is taken. |
 | `GET /contacts/:contactId` | `contact:read` | The contact, its identifiers, account, notes, duplicate suggestions and stats. |
-| `PATCH /contacts/:contactId` | `contact:write` | Name, account, language, timezone, customer id. |
+| `PATCH /contacts/:contactId` | `contact:write` | Name, account, language, timezone, customer id, `custom`. |
 | `GET /contacts/:contactId/timeline` | `contact:read` | `{ items, notes, visibleCount, hiddenCount }`: the newest 50 tickets the caller may see, deleted and spam ones left out, each with its status name and `statusId`; how many they may see in all; and how many are hidden from them. |
 | `POST /contacts/:contactId/identities` | `contact:write` | Adds one, normalised. |
 | `DELETE /contacts/:contactId/identities/:identityId` | `contact:write` | Removes one, never the last. |
@@ -463,11 +527,9 @@ setting resolution lands (the open gap in
 - **Tags are a placeholder.** The `tag` query parameter is accepted and ignored.
   Tagging a *contact* is nobody's deliverable yet: M1-06's tags hang off
   tickets, and REQUIREMENTS §4.1 gives a contact custom fields instead.
-- **Custom field values are validated, not yet edited here.** `PATCH` on a
-  contact or an account takes a `custom` object and checks it against the
-  brand's own definitions ([ticketing settings](ticketing-settings.md#custom-fields));
-  the details card reads the values, and the screen that edits them field by
-  field is M1-15's.
+- **Account custom fields have no screen.** `PATCH` on an account takes a
+  `custom` object and checks it against the brand's account definitions, but the
+  account page does not show it.
 - **Erasure reaches what exists today.** DOMAIN-RULES §11 also says it deletes
   the attachments the person sent and rewrites message author fields. Neither
   table exists yet — messages are M1-03 and attachments are M1-10 — so the

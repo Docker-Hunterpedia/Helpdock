@@ -11,7 +11,7 @@ A rendered snapshot of every artboard on the Helpdock design canvas, so contribu
 | Path | Contents |
 |---|---|
 | [`artboards/`](artboards/) | The source of each artboard (`*.dc.html`) and `canvas.json`, the canvas manifest with every board's title, size and position. Diff these in a PR to review a design change. |
-| [`screens/`](screens/) | One PNG per artboard at its canvas size, grouped by the canvas section it sits under: `foundations`, `applications`, then `m0` to `m11`, and the 1.1 sections `m14`, `m18` and `m21`, which are work in progress. |
+| [`screens/`](screens/) | One PNG per artboard at its canvas size, grouped by the canvas section it sits under: `foundations`, `applications`, then `m0` to `m11`, and the 1.1 sections `m14`, `m18`, `m21` and `m23`, which are work in progress. |
 
 The artboards are static mockups. Names, numbers, domains and size caps on them are sample values; behaviour comes from [DOMAIN-RULES.md](../planning/DOMAIN-RULES.md).
 
@@ -891,6 +891,15 @@ Customers sign in to a brand's help center by an emailed link and read their tic
 | `HelpCenter/Portal-Ticket` | M21-03, M21-04, M21-05 | [HelpCenter-Portal-Ticket.png](screens/m21/HelpCenter-Portal-Ticket.png) | [HelpCenterPortalTicket.dc.html](artboards/HelpCenterPortalTicket.dc.html) |
 | `Admin/Portal-Settings` | M21-06 | [Admin-Portal-Settings.png](screens/m21/Admin-Portal-Settings.png) | [AdminPortalSettings.dc.html](artboards/AdminPortalSettings.dc.html) |
 | `Email/Customer-ViewTicket` | M21-07 | [Email-Customer-ViewTicket.png](screens/m21/Email-Customer-ViewTicket.png) | [EmailCustomerViewTicket.dc.html](artboards/EmailCustomerViewTicket.dc.html) |
+
+### M23 Contact fields
+
+Custom fields on contacts, the Country type, options with codes and a brand's own name for Customer id ([M23 plan](../completed/M23-contact-fields.md)). The pilgrim fields on the boards are an example of what one brand can set up.
+
+| Artboard | Deliverables | Screen | Source |
+|---|---|---|---|
+| `Admin/Contact-Form` | M23-01, M23-03, M23-05 | [Admin-Contact-Form.png](screens/m23/Admin-Contact-Form.png) | [AdminContactForm.dc.html](artboards/AdminContactForm.dc.html) |
+| `Admin/Ticketing-ContactFields` | M23-02, M23-03, M23-04 | [Admin-Ticketing-ContactFields.png](screens/m23/Admin-Ticketing-ContactFields.png) | [AdminTicketingContactFields.dc.html](artboards/AdminTicketingContactFields.dc.html) |
 
 #### `HelpCenter/Portal-SignIn`
 

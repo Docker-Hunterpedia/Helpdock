@@ -3,6 +3,7 @@ import { decodeMasterKey, type Env } from '@helpdock/config';
 import {
   auditLog,
   createDb,
+  customFieldDefs,
   type Db,
   type DbHandle,
   departments,
@@ -48,7 +49,7 @@ import { signInForTest } from '../testing/staff-sign-in.js';
 import { wakeStatusFor, wakeTicket, writeWokeActivity } from '../tickets/snooze/snooze-wake.js';
 import { createTicketSnoozedHandler } from '../tickets/snooze/snooze-worker.js';
 import { enqueueTicketEvent, TICKET_EVENTS } from '../tickets/ticket-events.js';
-import { applyTriageActions } from './actions.js';
+import { applyRuleActions, applyTriageActions } from './actions.js';
 import { evaluateEventRules, runScheduledRules } from './engine.js';
 import { createRulesEngineDeps } from './engine-deps.js';
 import { createRulesSourceHandler } from './rules-jobs.js';
@@ -1919,6 +1920,48 @@ describe.skipIf(!hasDocker)('workflow rules', () => {
         log.body.runs.find((run) => run.ticketId === spam.id)?.actions.map((o) => o.effect),
       ).toEqual(['changed', 'changed']);
       await disableAll();
+    });
+  });
+
+  describe('set field on a ticket that changed after it was read (M23-04)', () => {
+    it('keeps the value written meanwhile, such as a renamed option', async () => {
+      await inBrand((tx) =>
+        tx.insert(customFieldDefs).values([
+          { brandId: seeded.brandId, target: 'ticket', key: 'held_zone', label: 'Z', type: 'text' },
+          { brandId: seeded.brandId, target: 'ticket', key: 'held_note', label: 'N', type: 'text' },
+        ]),
+      );
+      const HELD_RULE = uuidv7();
+      const { id } = await createTicket('Held ticket');
+
+      await inBrand(async (tx) => {
+        const deps = engine();
+        const target = await deps.tickets.findTicket(tx, id);
+        if (target === undefined) {
+          throw new Error('The ticket was not found');
+        }
+        await tx
+          .update(tickets)
+          .set({ custom: { held_zone: 'Tent City' } })
+          .where(eq(tickets.id, id));
+
+        await applyRuleActions(
+          deps,
+          {
+            tx,
+            brandId: seeded.brandId,
+            ruleId: HELD_RULE,
+            runId: uuidv7(),
+            chain: [HELD_RULE],
+            now: new Date(),
+          },
+          target,
+          [{ type: 'set_field', key: 'held_note', value: 'kept' }],
+        );
+      });
+
+      const row = await ticketRow(id);
+      expect(row?.custom).toEqual({ held_zone: 'Tent City', held_note: 'kept' });
     });
   });
 });

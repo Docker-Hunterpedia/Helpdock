@@ -6,6 +6,7 @@ import {
   type WebFormFormError,
 } from '@helpdock/schemas';
 import { ATTACHMENTS_FIELD } from '../submission.js';
+import { countryOptions } from './country-options.js';
 import { POW_SCRIPT } from './pow-script.js';
 import { pageStylesheet } from './styles.js';
 
@@ -161,6 +162,7 @@ const control = (
   value: readonly string[],
   error: WebFormFieldError | undefined,
   t: Translate,
+  locale: Locale,
 ): string => {
   const id = fieldId(field.field);
   const errorId = `${id}-e`;
@@ -175,11 +177,17 @@ const control = (
   switch (field.type) {
     case 'long_text':
       return `<div class="hd-field${wide}"><label class="hd-label" for="${id}">${labelFor(field, t)}</label><textarea class="hd-input" id="${id}" name="${name}" rows="5"${required}${invalid}${described}>${escapeHtml(current)}</textarea>${errorHtml}</div>`;
-    case 'select': {
-      const options = field.options
+    case 'select':
+    case 'country': {
+      // A country posts its code and is named in the page's language (M23-03).
+      const choices =
+        field.type === 'country'
+          ? countryOptions(locale)
+          : field.options.map((option) => ({ code: option, name: option }));
+      const options = choices
         .map(
-          (option) =>
-            `<option value="${escapeHtml(option)}"${option === current ? ' selected' : ''}>${escapeHtml(option)}</option>`,
+          ({ code, name: text }) =>
+            `<option value="${escapeHtml(code)}"${code === current ? ' selected' : ''}>${escapeHtml(text)}</option>`,
         )
         .join('');
       return `<div class="hd-field${wide}"><label class="hd-label" for="${id}">${labelFor(field, t)}</label><select class="hd-input" id="${id}" name="${name}"${required}${invalid}${described}><option value="">${escapeHtml(t('choose'))}</option>${options}</select>${errorHtml}</div>`;
@@ -256,7 +264,13 @@ const formBody = (
         : formBanner(state.formError, t);
   const controls = state.fields
     .map((field) =>
-      control(field, state.values.get(field.field) ?? [], state.fieldErrors.get(field.field), t),
+      control(
+        field,
+        state.values.get(field.field) ?? [],
+        state.fieldErrors.get(field.field),
+        t,
+        view.locale,
+      ),
     )
     .join('\n');
   const attachments =

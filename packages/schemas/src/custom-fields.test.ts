@@ -9,6 +9,7 @@ import {
   isHttpsUrl,
   mergeCustomValues,
   missingRequiredToClose,
+  optionCodeOf,
   type RequiredToCloseRule,
   visibleCustomValues,
 } from './custom-fields.js';
@@ -320,6 +321,7 @@ describe('visibleCustomValues', () => {
     labelAr: null,
     type: 'text',
     options: [],
+    optionCodes: {},
     required: false,
     requiredToClose: false,
     agentVisible: true,
@@ -528,5 +530,126 @@ describe('missingRequiredToClose (M14-17)', () => {
   it('answers an empty list for values that are not there at all', () => {
     expect(missingRequiredToClose([gate()], null)).toEqual(['plan']);
     expect(missingRequiredToClose([], undefined)).toEqual([]);
+  });
+});
+
+describe('option codes (M23-04)', () => {
+  const create = (over: Record<string, unknown>) =>
+    customFieldCreateRequestSchema.safeParse({
+      target: 'contact',
+      key: 'center',
+      label: 'Center',
+      type: 'select',
+      options: ['Mina', 'Arafat'],
+      ...over,
+    });
+
+  it('defaults to no codes', () => {
+    expect(create({}).data?.optionCodes).toEqual({});
+  });
+
+  it('accepts a code per option', () => {
+    expect(create({ optionCodes: { Mina: 'MN-1', Arafat: 'ar2' } }).success).toBe(true);
+  });
+
+  it.each([
+    ['one with a space', { Mina: 'M 1' }],
+    ['an empty one', { Mina: '' }],
+    ['one of 21 characters', { Mina: 'a'.repeat(21) }],
+    ['one for a text that is not an option', { Muzdalifah: 'MZ' }],
+    ['two that differ only by case', { Mina: 'mn', Arafat: 'MN' }],
+  ])('refuses %s', (_name, optionCodes) => {
+    expect(create({ optionCodes }).success).toBe(false);
+  });
+
+  it('refuses codes on a type with no options', () => {
+    expect(create({ type: 'text', options: [], optionCodes: { Mina: 'MN' } }).success).toBe(false);
+  });
+
+  it('holds 500 options and not 501', () => {
+    const options = Array.from({ length: 501 }, (_, index) => `Center ${index}`);
+
+    expect(create({ options: options.slice(0, 500) }).success).toBe(true);
+    expect(create({ options }).success).toBe(false);
+  });
+
+  it('reads no code for an option named like a property of every object', () => {
+    expect(optionCodeOf({}, 'constructor')).toBeUndefined();
+    expect(optionCodeOf({ constructor: 'C1' }, 'constructor')).toBe('C1');
+  });
+
+  it('accepts codes without options on an update, for the stored ones to judge', () => {
+    expect(customFieldUpdateRequestSchema.safeParse({ optionCodes: { Mina: 'MN' } }).success).toBe(
+      true,
+    );
+    expect(
+      customFieldUpdateRequestSchema.safeParse({ optionCodes: { Mina: 'MN', Arafat: 'mn' } })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('renamedOptions (M23-04)', () => {
+  const update = (renamedOptions: unknown, options: readonly string[] | undefined) =>
+    customFieldUpdateRequestSchema.safeParse({ options, renamedOptions }).success;
+
+  it('accepts a rename beside a removal and an addition', () => {
+    expect(update([{ from: 'Mina', to: 'Mina 1' }], ['Mina 1', 'Muzdalifah'])).toBe(true);
+  });
+
+  it.each([
+    ['no options', [{ from: 'A', to: 'B' }], undefined],
+    ['a `to` that is not in the options', [{ from: 'A', to: 'B' }], ['C']],
+    [
+      'two renames of one option',
+      [
+        { from: 'A', to: 'B' },
+        { from: 'A', to: 'C' },
+      ],
+      ['B', 'C'],
+    ],
+    [
+      'two renames to one text',
+      [
+        { from: 'A', to: 'C' },
+        { from: 'B', to: 'C' },
+      ],
+      ['C'],
+    ],
+    [
+      'a swap',
+      [
+        { from: 'A', to: 'B' },
+        { from: 'B', to: 'A' },
+      ],
+      ['A', 'B'],
+    ],
+    ['a rename to itself', [{ from: 'A', to: 'A' }], ['A']],
+  ] as const)('refuses %s', (_name, renames, options) => {
+    expect(update(renames, options)).toBe(false);
+  });
+});
+
+describe('a country value (M23-03)', () => {
+  const rules = [rule({ key: 'nationality', type: 'country' })];
+
+  it('accepts either case and stores upper case', () => {
+    expect(parse(rules, { nationality: ' eg ' })).toEqual({ nationality: 'EG' });
+  });
+
+  it.each(['XX', 'EGY', 'Egypt', '', 1])('refuses %s', (value) => {
+    expect(parse(rules, { nationality: value })).toBe('failed');
+  });
+
+  it('is a field with no options', () => {
+    const request = { target: 'contact', key: 'nationality', label: 'Nationality' };
+
+    expect(customFieldCreateRequestSchema.safeParse({ ...request, type: 'country' }).success).toBe(
+      true,
+    );
+    expect(
+      customFieldCreateRequestSchema.safeParse({ ...request, type: 'country', options: ['EG'] })
+        .success,
+    ).toBe(false);
   });
 });

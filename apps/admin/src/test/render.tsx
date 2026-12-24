@@ -130,8 +130,8 @@ export function renderApp(ui: ReactNode, options: RenderAppOptions = {}): Render
     options.authApi ?? new MockAuthApi(staffApi instanceof MockStaffApi ? staffApi : undefined);
   const ssoApi =
     options.ssoApi ?? new MockSsoApi(authApi instanceof MockAuthApi ? authApi : undefined);
-  const contactsApi = options.contactsApi ?? new MockContactsApi();
   const ticketingApi = options.ticketingApi ?? new MockTicketingApi();
+  const contactsApi = options.contactsApi ?? new MockContactsApi(undefined, ticketingApi);
   const importsApi =
     options.importsApi ?? new MockImportsApi('happy', { ticketing: ticketingApi, staff: staffApi });
   const ticketsApi = options.ticketsApi ?? new MockTicketsApi();

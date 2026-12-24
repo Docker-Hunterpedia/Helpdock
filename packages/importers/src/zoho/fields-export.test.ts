@@ -1,3 +1,4 @@
+import { CUSTOM_FIELD_OPTIONS_MAX } from '@helpdock/schemas';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { collectAsync } from '../testing/collect.js';
 import { zohoCustomValues } from './field-values.js';
@@ -137,7 +138,9 @@ it('preserves large or empty choice catalogs as text with a review warning', asy
     tickets: [
       {
         ...field('1', 'cf_many', 'Picklist'),
-        allowedValues: Array.from({ length: 51 }, (_, index) => ({ value: `Option ${index}` })),
+        allowedValues: Array.from({ length: CUSTOM_FIELD_OPTIONS_MAX + 1 }, (_, index) => ({
+          value: `Option ${index}`,
+        })),
       },
       { ...field('2', 'cf_empty', 'PickList'), allowedValues: [] },
     ],

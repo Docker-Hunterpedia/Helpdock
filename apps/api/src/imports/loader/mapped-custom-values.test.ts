@@ -13,7 +13,12 @@ const binding: ImportedFieldBinding = {
   },
   destination: number,
 };
-const request = { bindings: [binding], definitions: [number], operation: 'create' as const };
+const request = {
+  bindings: [binding],
+  definitions: [number],
+  target: 'ticket' as const,
+  operation: 'create' as const,
+};
 
 it('maps native numeric IDs to destination keys using normal coercion while preserving explicit clears on patch', () => {
   expect(mappedImportedCustom({ ...request, custom: { '801': '12.5' } })).toEqual({ amount: 12.5 });
@@ -28,6 +33,7 @@ it('drops only explicitly skipped values and rejects unknown source keys', () =>
     mappedImportedCustom({
       bindings: [skip],
       definitions: [],
+      target: 'ticket',
       operation: 'create',
       custom: { '801': { nested: 'Original value' } },
     }),
@@ -71,8 +77,16 @@ it('blocks required values missing after mapping and values outside destination 
     mappedImportedCustom({
       bindings: [{ ...binding, destination: choice }],
       definitions: [choice],
+      target: 'ticket',
       operation: 'create',
       custom: { '801': 'south' },
     }),
   ).toThrow();
+});
+
+it('lets a new contact miss a required field, and still refuses a value that does not fit', () => {
+  const contact = { ...request, target: 'contact' as const };
+
+  expect(mappedImportedCustom({ ...contact, custom: {} })).toEqual({});
+  expect(() => mappedImportedCustom({ ...contact, custom: { '801': 'twelve' } })).toThrow();
 });

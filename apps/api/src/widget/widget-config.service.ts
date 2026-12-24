@@ -15,6 +15,7 @@ import { readContentPolicy } from '../media/content-policy.js';
 import type { BusinessHoursService } from '../sla/business-hours.service.js';
 import { popularSummaries, WIDGET_POPULAR_ARTICLES } from './article-view.js';
 import type { OnlineAgents } from './online-agents.js';
+import { canBeAskedInPrechat } from './prechat-fields.js';
 import type { ResolvedWidgetSettings } from './resolved-settings.js';
 import { WidgetFailure } from './widget-failure.js';
 import type { WidgetGate, WidgetRequestFacts, WidgetScope } from './widget-gate.js';
@@ -195,8 +196,9 @@ const prechatFields = async (
       ];
     }
     const def = byKey.get(field.key);
-    // A person field is staff-only: the visitor is never asked it (M14-27).
-    return def === undefined || def.type === 'person'
+    // A person field is staff-only, and the pre-chat offers no country picker
+    // (M14-27, M23-03): the visitor is asked neither.
+    return def === undefined || !canBeAskedInPrechat(def.type)
       ? []
       : [
           {

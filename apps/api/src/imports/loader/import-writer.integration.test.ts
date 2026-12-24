@@ -1554,7 +1554,7 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
     expect(await owner.db.select().from(outbox)).toEqual([]);
   });
 
-  it('does not create an email-only CC that bypasses required contact fields', async () => {
+  it('creates a CC or a contact without a required contact field, and refuses a value that does not fit', async () => {
     const brandId = uuidv7();
     const departmentId = uuidv7();
     const statusId = uuidv7();
@@ -1595,11 +1595,42 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
     input.messages = [];
     input.authors = {};
     input.record.ccEmails = ['required-cc@example.invalid'];
+    const loaded = await withSystem(app.db, brandId, (tx) => writer.ticket(tx, input));
+    const contact = (custom: Record<string, unknown>, externalId: string) =>
+      contactLoadSchema.parse({
+        brandId,
+        runId,
+        source: 'zendesk',
+        accountId: null,
+        custom,
+        record: {
+          externalId,
+          name: 'From the source',
+          emails: [`${externalId}@example.invalid`],
+          phones: [],
+          custom: {},
+        },
+      });
+    await withSystem(app.db, brandId, (tx) => writer.contact(tx, contact({}, 'without-value')));
     await expect(
-      withSystem(app.db, brandId, (tx) => writer.ticket(tx, input)),
+      withSystem(app.db, brandId, (tx) =>
+        writer.contact(tx, contact({ account_reference: 7 }, 'invalid-value')),
+      ),
     ).rejects.toMatchObject({ name: 'ZodError' });
-    expect(await owner.db.select().from(contacts).where(eq(contacts.brandId, brandId))).toEqual([]);
-    expect(await owner.db.select().from(tickets).where(eq(tickets.brandId, brandId))).toEqual([]);
+
+    expect(await owner.db.select().from(tickets).where(eq(tickets.brandId, brandId))).toMatchObject(
+      [{ id: loaded.ticketId }],
+    );
+    expect(
+      await owner.db
+        .select({ name: contacts.name, custom: contacts.custom })
+        .from(contacts)
+        .where(eq(contacts.brandId, brandId))
+        .orderBy(contacts.name),
+    ).toEqual([
+      { name: 'From the source', custom: {} },
+      { name: 'required-cc@example.invalid', custom: {} },
+    ]);
   });
 
   it('preserves mapped tags and CC identities, repeats without writes and replaces source tags on delta', async () => {
@@ -2541,6 +2572,7 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
               label: 'Other label',
               type: 'text',
               options: [],
+              optionCodes: {},
               required: false,
               requiredToClose: false,
               agentVisible: true,

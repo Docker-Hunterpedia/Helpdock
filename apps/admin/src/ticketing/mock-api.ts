@@ -10,6 +10,8 @@ import type {
   BrandUpdateRequest,
   BusinessHoursOverview,
   BusinessHoursUpdateRequest,
+  CustomerIdLabel,
+  CustomerIdLabelUpdateRequest,
   CustomFieldCreateRequest,
   CustomFieldDef,
   CustomFieldDefList,
@@ -86,6 +88,11 @@ import {
   worksIn,
 } from './mock-assignment.js';
 import { MockBlockList } from './mock-block-list.js';
+import {
+  type MockRenameListener,
+  seedContactFieldBrand,
+  seedContactFieldScenario,
+} from './mock-contact-fields.js';
 import { MockMacros } from './mock-macros.js';
 import { MockSlaSettings } from './mock-sla.js';
 
@@ -307,6 +314,7 @@ const seedFields = (): CustomFieldDef[] => [
     labelAr: 'فئة الاشتراك',
     type: 'select',
     options: ['gold', 'silver', 'bronze'],
+    optionCodes: {},
     required: true,
     requiredToClose: false,
     agentVisible: true,
@@ -321,6 +329,7 @@ const seedFields = (): CustomFieldDef[] => [
     labelAr: 'يتجدد في',
     type: 'date',
     options: [],
+    optionCodes: {},
     required: false,
     requiredToClose: false,
     agentVisible: true,
@@ -335,6 +344,7 @@ const seedFields = (): CustomFieldDef[] => [
     labelAr: 'رقم الطلب',
     type: 'text',
     options: [],
+    optionCodes: {},
     required: false,
     requiredToClose: false,
     agentVisible: true,
@@ -349,6 +359,7 @@ const seedFields = (): CustomFieldDef[] => [
     labelAr: 'المقاعد',
     type: 'number',
     options: [],
+    optionCodes: {},
     required: false,
     requiredToClose: false,
     agentVisible: false,
@@ -363,6 +374,7 @@ const seedFields = (): CustomFieldDef[] => [
     labelAr: 'حساب استراتيجي',
     type: 'checkbox',
     options: [],
+    optionCodes: {},
     required: false,
     requiredToClose: false,
     agentVisible: true,
@@ -421,6 +433,24 @@ const MOCK_PLACEHOLDER_VALUES: ReadonlyMap<string, string> = new Map([
 const renderMock = (text: string): RenderedTemplate =>
   renderTemplate(text, MOCK_PLACEHOLDER_VALUES);
 
+/** The codes after an update: the ones sent, else those of the options that remain. */
+const codesAfter = (
+  field: CustomFieldDef,
+  request: CustomFieldUpdateRequest,
+): Record<string, string> => {
+  if (request.optionCodes !== undefined) {
+    return { ...request.optionCodes };
+  }
+  const to = new Map((request.renamedOptions ?? []).map((rename) => [rename.from, rename.to]));
+  const kept = new Set(request.options ?? field.options);
+
+  return Object.fromEntries(
+    Object.entries(field.optionCodes)
+      .map(([option, code]): [string, string] => [to.get(option) ?? option, code])
+      .filter(([option]) => kept.has(option)),
+  );
+};
+
 /** Sort order first, then name, as every list in this module is ordered. */
 const byOrder = (a: TagSummary, b: TagSummary): number =>
   a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
@@ -465,11 +495,12 @@ const seedRetention = (): RetentionOverview => ({
 export class MockTicketingApi implements TicketingApi {
   #departments = seedDepartments();
   #teams: Team[] = [];
-  #brand = seedBrand();
+  #brand = seedContactFieldBrand(seedBrand());
   #retention = seedRetention();
   #statuses = seedStatuses();
   #tags = seedTags();
-  #fields = seedFields();
+  #fields = seedContactFieldScenario(seedFields());
+  #renameListeners: MockRenameListener[] = [];
   #templates = seedTemplates();
   /** M1-11. Shared with `MockTicketsApi` when `createApis` builds the pair. */
   readonly #blockList: MockBlockList;
@@ -727,6 +758,8 @@ export class MockTicketingApi implements TicketingApi {
             settings: {
               ...request.settings,
               portal: request.settings.portal ?? this.#brand.settings.portal,
+              // Only `updateCustomerIdLabel` writes it (M23-02).
+              customerIdLabel: this.#brand.settings.customerIdLabel,
             },
           }),
     };
@@ -1030,7 +1063,24 @@ export class MockTicketingApi implements TicketingApi {
       .filter((field) => target === undefined || field.target === target)
       .sort((a, b) => a.target.localeCompare(b.target) || a.sortOrder - b.sortOrder);
 
-    return { fields };
+    return { fields, customerIdLabel: this.#brand.settings.customerIdLabel };
+  }
+
+  async updateCustomerIdLabel(
+    _brandId: string,
+    request: CustomerIdLabelUpdateRequest,
+  ): Promise<CustomerIdLabel> {
+    this.#brand = {
+      ...this.#brand,
+      settings: { ...this.#brand.settings, customerIdLabel: { ...request } },
+    };
+
+    return this.#brand.settings.customerIdLabel;
+  }
+
+  /** The contact and ticket fixtures hold the values a renamed option has to reach. */
+  onOptionsRenamed(listener: MockRenameListener): void {
+    this.#renameListeners.push(listener);
   }
 
   async createCustomField(
@@ -1051,6 +1101,7 @@ export class MockTicketingApi implements TicketingApi {
       labelAr: request.labelAr ?? null,
       type: request.type,
       options: [...request.options],
+      optionCodes: { ...request.optionCodes },
       required: request.required,
       requiredToClose: request.requiredToClose,
       agentVisible: request.agentVisible,
@@ -1078,7 +1129,8 @@ export class MockTicketingApi implements TicketingApi {
     }
 
     if (request.options !== undefined && isChoiceField(field.type)) {
-      const kept = new Set(request.options);
+      const renamedFrom = (request.renamedOptions ?? []).map((rename) => rename.from);
+      const kept = new Set([...request.options, ...renamedFrom]);
       const inUse = field.options.filter(
         (option) => !kept.has(option) && (used.optionRows[option] ?? 0) > 0,
       );
@@ -1093,6 +1145,7 @@ export class MockTicketingApi implements TicketingApi {
       ...(request.labelAr === undefined ? {} : { labelAr: request.labelAr }),
       ...(request.type === undefined ? {} : { type: request.type }),
       ...(request.options === undefined ? {} : { options: [...request.options] }),
+      optionCodes: codesAfter(field, request),
       ...(request.required === undefined ? {} : { required: request.required }),
       ...(request.requiredToClose === undefined
         ? {}
@@ -1104,6 +1157,13 @@ export class MockTicketingApi implements TicketingApi {
     this.#fields = this.#fields.map((row) =>
       row.id === fieldId ? updated : request.pinned === true ? { ...row, pinned: false } : row,
     );
+
+    const renames = request.renamedOptions ?? [];
+    if (renames.length > 0) {
+      for (const listener of this.#renameListeners) {
+        listener(field.target, field.key, renames);
+      }
+    }
 
     return updated;
   }

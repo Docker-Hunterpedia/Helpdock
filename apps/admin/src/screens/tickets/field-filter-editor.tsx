@@ -13,6 +13,7 @@ import { Plus, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { useT } from '../../app/i18n.js';
 import { usePreferences } from '../../app/providers.tsx';
+import { countryChoices, isSearchableChoice, optionChoices } from '../../custom-fields/choices.js';
 import { fieldLabel } from '../../tickets/custom-values.js';
 import {
   blankDraft,
@@ -23,6 +24,7 @@ import {
   operatorsOf,
 } from '../../tickets/field-filter-draft.js';
 import { useCustomFieldPeople } from '../../tickets/use-people.js';
+import { SearchableMultiSelect } from '../../ui/searchable-select.tsx';
 
 /**
  * The custom-field rows of the Filter popover and of the view editor
@@ -266,6 +268,8 @@ function ValueControl({
   onPatch(change: Partial<FieldFilterDraft>): void;
 }): ReactNode {
   const t = useT();
+  const { locale } = usePreferences();
+  const searchId = useId();
   // Only a person field names people; every other brand never asks.
   const { people } = useCustomFieldPeople(def.type === 'person');
   // A person is chosen by name and filtered by id; a choice field lists its options.
@@ -293,6 +297,22 @@ function ValueControl({
     case 'not_set':
       return <span />;
     case 'any_of':
+      // A long list is searched; chips for five hundred options would be a wall.
+      if (isSearchableChoice(def)) {
+        return (
+          <SearchableMultiSelect
+            id={searchId}
+            label={t('tickets:fieldFilters.valueOf', { field: label })}
+            choices={def.type === 'country' ? countryChoices(locale) : optionChoices(def)}
+            values={row.values}
+            disabled={disabled}
+            onChange={(values) => {
+              onPatch({ values });
+            }}
+          />
+        );
+      }
+
       return (
         <Box
           role="group"

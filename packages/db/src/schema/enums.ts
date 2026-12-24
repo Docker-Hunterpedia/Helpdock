@@ -275,6 +275,8 @@ export const customFieldTypeEnum = pgEnum('custom_field_type', [
   'link',
   'email',
   'person',
+  // M23-03. Added by 0083; a new value cannot be used in that migration's transaction.
+  'country',
 ]);
 
 /**

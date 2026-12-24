@@ -1,4 +1,5 @@
 import type {
+  CustomerIdLabel,
   CustomFieldDef,
   CustomFieldDefList,
   CustomFieldPeople,
@@ -22,6 +23,8 @@ import { Requires } from '../auth/route-declaration.js';
 import { getTx } from '../context/request-context.js';
 import { CustomFieldsService } from './custom-fields.service.js';
 import {
+  CustomerIdLabelDto,
+  CustomerIdLabelUpdateRequestDto,
   CustomFieldCreateRequestDto,
   CustomFieldDefDto,
   CustomFieldDefListDto,
@@ -59,10 +62,22 @@ export class CustomFieldsController {
   @Requires('ticket:read')
   @ZodSerializerDto(CustomFieldDefListDto)
   list(
-    @Param(new ZodValidationPipe(TicketingBrandParamDto)) _params: TicketingBrandParamDto,
+    @Param(new ZodValidationPipe(TicketingBrandParamDto)) { brandId }: TicketingBrandParamDto,
     @Query(new ZodValidationPipe(CustomFieldQueryDto)) query: CustomFieldQueryDto,
   ): Promise<CustomFieldDefList> {
-    return this.#fields.list(getTx(), query.target);
+    return this.#fields.list(getTx(), brandId, query.target);
+  }
+
+  /** M23-02. Declared before `:fieldId`, which would otherwise take the path. */
+  @Patch('customer-id-label')
+  @Requires('ticketing:manage')
+  @ZodSerializerDto(CustomerIdLabelDto)
+  setCustomerIdLabel(
+    @Param(new ZodValidationPipe(TicketingBrandParamDto)) _params: TicketingBrandParamDto,
+    @Body(new ZodValidationPipe(CustomerIdLabelUpdateRequestDto))
+    body: CustomerIdLabelUpdateRequestDto,
+  ): Promise<CustomerIdLabel> {
+    return this.#fields.setCustomerIdLabel(requireTicketingContext(), body);
   }
 
   @Get('people')

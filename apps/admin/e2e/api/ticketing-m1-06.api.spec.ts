@@ -157,6 +157,7 @@ test.describe('M1-06 against the real api', () => {
     await page
       .getByRole('textbox', {
         name: t('ticketing:customFields.editor.optionLabel', { position: 1 }),
+        exact: true,
       })
       .fill('gold');
     await page

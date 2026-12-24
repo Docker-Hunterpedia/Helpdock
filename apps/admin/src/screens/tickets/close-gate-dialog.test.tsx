@@ -12,6 +12,7 @@ const def = (over: Partial<CustomFieldDef> & Pick<CustomFieldDef, 'key' | 'label
     labelAr: null,
     type: 'text',
     options: [],
+    optionCodes: {},
     required: false,
     requiredToClose: true,
     agentVisible: true,

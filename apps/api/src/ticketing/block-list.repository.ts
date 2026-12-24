@@ -11,6 +11,7 @@ import {
 } from '@helpdock/db';
 import { type BrandSettings, parseBrandSettings } from '@helpdock/schemas';
 import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { brandSettingsValue } from '../brands/brand-settings-write.js';
 import type { SenderKey } from './block-rules.js';
 
 /**
@@ -146,6 +147,9 @@ export class BlockListRepository {
     brandId: string,
     settings: BrandSettings,
   ): Promise<void> {
-    await tx.update(brands).set({ settings }).where(eq(brands.id, brandId));
+    await tx
+      .update(brands)
+      .set({ settings: brandSettingsValue(settings) })
+      .where(eq(brands.id, brandId));
   }
 }

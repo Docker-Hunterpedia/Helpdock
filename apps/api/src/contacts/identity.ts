@@ -605,6 +605,7 @@ export const insertContact = async (
     readonly locale?: 'en' | 'ar' | null;
     readonly timezone?: string | null;
     readonly externalId?: string | null;
+    readonly custom?: Record<string, unknown>;
   },
 ): Promise<ContactRow> => {
   const inserted = await tx
@@ -616,6 +617,7 @@ export const insertContact = async (
       locale: values.locale ?? null,
       timezone: values.timezone ?? null,
       externalId: values.externalId ?? null,
+      ...(values.custom === undefined ? {} : { custom: values.custom }),
     })
     .returning();
 

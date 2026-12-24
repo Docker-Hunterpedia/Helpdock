@@ -1,8 +1,11 @@
 import type { CustomFieldDefRow, DbTransaction } from '@helpdock/db';
 import type {
+  CustomerIdLabel,
+  CustomerIdLabelUpdateRequest,
   CustomFieldCreateRequest,
   CustomFieldDef,
   CustomFieldDefList,
+  CustomFieldOptionRename,
   CustomFieldPeople,
   CustomFieldReorderRequest,
   CustomFieldTarget,
@@ -10,12 +13,18 @@ import type {
   CustomFieldUpdateRequest,
   CustomFieldUsage,
 } from '@helpdock/schemas';
-import { isChoiceField, requiredToCloseProblem } from '@helpdock/schemas';
+import {
+  isChoiceField,
+  optionCodeOf,
+  optionCodesProblem,
+  requiredToCloseProblem,
+} from '@helpdock/schemas';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TicketingFailure } from '../brands/ticketing-failure.js';
 import { isUniqueViolation } from '../http/unique-violation.js';
 import { writeTicketingAudit } from './audit.js';
 import type { CustomFieldsRepository, FieldUsage } from './custom-fields.repository.js';
+import { renameOptionReferences } from './option-renames.js';
 import type { TicketingActor, TicketingContext } from './ticketing-context.js';
 
 /**
@@ -39,7 +48,8 @@ import type { TicketingActor, TicketingContext } from './ticketing-context.js';
  * **An option in use is not removed by accident.** The api refuses and answers
  * with how many rows carry it; the editor asks; the same request with `force`
  * removes the option *and* clears it from those rows, so nothing is left
- * pointing at a choice that no longer exists.
+ * pointing at a choice that no longer exists. A **rename** says which new text
+ * an option became, and every stored copy of the old one follows it (M23-04).
  */
 export class CustomFieldsService {
   readonly #repository: CustomFieldsRepository;
@@ -55,10 +65,47 @@ export class CustomFieldsService {
    * applies and never a security boundary — the value sits in the same jsonb
    * column either way.
    */
-  async list(tx: DbTransaction, target?: CustomFieldTarget): Promise<CustomFieldDefList> {
+  async list(
+    tx: DbTransaction,
+    brandId: string,
+    target?: CustomFieldTarget,
+  ): Promise<CustomFieldDefList> {
     const rows = await this.#repository.list(tx, target);
 
-    return { fields: rows.map(toDef) };
+    return {
+      fields: rows.map(toDef),
+      customerIdLabel: await this.#repository.customerIdLabel(tx, brandId),
+    };
+  }
+
+  /** M23-02: the brand's own name for "Customer id", both languages at once. */
+  async setCustomerIdLabel(
+    context: TicketingContext,
+    request: CustomerIdLabelUpdateRequest,
+  ): Promise<CustomerIdLabel> {
+    const before = await this.#repository.customerIdLabel(context.tx, context.brandId, {
+      forUpdate: true,
+    });
+    const after: CustomerIdLabel = { en: request.en, ar: request.ar };
+    const changed = (['en', 'ar'] as const).filter((locale) => before[locale] !== after[locale]);
+    if (changed.length === 0) {
+      return before;
+    }
+
+    await this.#repository.writeCustomerIdLabel(context.tx, context.brandId, after);
+    await writeTicketingAudit(context.tx, {
+      brandId: context.brandId,
+      actorId: context.actor.userId,
+      action: 'brand.customer_id_label.updated',
+      targetType: 'brand',
+      targetId: context.brandId,
+      meta: {
+        before: Object.fromEntries(changed.map((locale) => [locale, before[locale]])),
+        after: Object.fromEntries(changed.map((locale) => [locale, after[locale]])),
+      },
+    });
+
+    return after;
   }
 
   /** Who a `person` field can name: readable by anybody who reads the field itself. */
@@ -96,6 +143,7 @@ export class CustomFieldsService {
       labelAr: request.labelAr ?? null,
       type: request.type,
       options: [...request.options],
+      optionCodes: request.optionCodes,
       required: request.required,
       requiredToClose: request.requiredToClose,
       agentVisible: request.agentVisible,
@@ -135,6 +183,7 @@ export class CustomFieldsService {
     const def = await this.#require(context.tx, fieldId);
     const usage = await this.#repository.usage(context.tx, def);
     const movesType = request.type !== undefined && request.type !== def.type;
+    const renames = request.renamedOptions ?? [];
 
     // A count is only ever of rows the actor can see (`custom-fields.repository.ts`),
     // and `tickets` is department-scoped. So an actor who does not reach every
@@ -143,7 +192,8 @@ export class CustomFieldsService {
     // the rows left behind would fail validation the next time anybody saved
     // them. An Admin always reaches every department, and so does an
     // unrestricted Team Leader.
-    if ((movesType || request.force) && !seesEveryDepartment(context.actor)) {
+    const rewrites = movesType || request.force || renames.length > 0;
+    if (rewrites && !seesEveryDepartment(context.actor)) {
       throw new TicketingFailure('out-of-scope');
     }
 
@@ -156,6 +206,9 @@ export class CustomFieldsService {
     // The request may name options without naming a type, so the schema cannot
     // check the pair on its own: only the stored row knows what the type is.
     assertOptionsMatchType(request.type ?? def.type, options ?? def.options);
+    assertDistinctOptions(options ?? []);
+    assertRenamesFit(def, movesType, renames);
+    const optionCodes = nextOptionCodes(def, request, renames);
     // Likewise the close gate: visibility and the flag may arrive in separate requests.
     const problem = requiredToCloseProblem({
       target: def.target,
@@ -167,8 +220,10 @@ export class CustomFieldsService {
     }
 
     if (options !== undefined) {
-      await this.#applyOptionRemovals(context, def, options, usage, request.force);
+      await this.#applyOptionRemovals(context, def, options, renames, usage, request.force);
     }
+    const references =
+      renames.length === 0 ? undefined : await this.#renameEverywhere(context, def, renames);
 
     // The unique index allows one pinned field, so the old one is let go first.
     const unpinned = pins ? await this.#repository.unpinOthers(context.tx, fieldId) : [];
@@ -179,6 +234,7 @@ export class CustomFieldsService {
         ...(request.labelAr === undefined ? {} : { labelAr: request.labelAr }),
         ...(request.type === undefined ? {} : { type: request.type }),
         ...(options === undefined ? {} : { options }),
+        ...(optionCodes === undefined ? {} : { optionCodes }),
         ...(request.required === undefined ? {} : { required: request.required }),
         ...(request.requiredToClose === undefined
           ? {}
@@ -200,6 +256,11 @@ export class CustomFieldsService {
         ...(request.labelAr === undefined ? {} : { labelAr: request.labelAr }),
         ...(request.type === undefined ? {} : { type: request.type, wasTyped: def.type }),
         ...(options === undefined ? {} : { options, wasOptioned: def.options }),
+        ...(renames.length === 0 ? {} : { renamedOptions: renames }),
+        ...(references === undefined ? {} : { rewritten: references }),
+        ...(optionCodes === undefined || sameCodes(optionCodes, def.optionCodes)
+          ? {}
+          : { optionCodes, wasCoded: def.optionCodes }),
         ...(request.required === undefined ? {} : { required: request.required }),
         ...(request.requiredToClose === undefined
           ? {}
@@ -213,6 +274,22 @@ export class CustomFieldsService {
     });
 
     return toDef(await this.#require(context.tx, fieldId));
+  }
+
+  /** The stored values first, then the rules, templates and views that quote them. */
+  async #renameEverywhere(
+    context: TicketingContext,
+    def: CustomFieldDefRow,
+    renames: readonly CustomFieldOptionRename[],
+  ) {
+    await this.#repository.renameOptions(context.tx, def, renames);
+
+    return renameOptionReferences(
+      context.tx,
+      { brandId: context.brandId, actorId: context.actor.userId },
+      def,
+      renames,
+    );
   }
 
   /** Pins a field and returns the keys of the ones that let go. */
@@ -308,7 +385,7 @@ export class CustomFieldsService {
       meta: { target: request.target, order: request.fieldIds },
     });
 
-    return this.list(context.tx, request.target);
+    return this.list(context.tx, context.brandId, request.target);
   }
 
   // ------------------------------------------------------------------
@@ -324,6 +401,7 @@ export class CustomFieldsService {
     context: TicketingContext,
     def: CustomFieldDefRow,
     options: readonly string[],
+    renames: readonly CustomFieldOptionRename[],
     usage: FieldUsage,
     force: boolean,
   ): Promise<void> {
@@ -331,7 +409,8 @@ export class CustomFieldsService {
       return;
     }
 
-    const kept = new Set(options);
+    // A renamed option is not a removed one.
+    const kept = new Set([...options, ...renames.map((rename) => rename.from)]);
     const removed = def.options.filter((option) => !kept.has(option));
     if (removed.length === 0) {
       return;
@@ -379,6 +458,79 @@ const assertOptionsMatchType = (type: CustomFieldType, options: readonly string[
   }
 };
 
+/**
+ * Only for options a request sends: a field stored before this rule may hold one
+ * twice, and its label or visibility must stay changeable.
+ */
+const assertDistinctOptions = (options: readonly string[]): void => {
+  if (new Set(options).size !== options.length) {
+    throw new BadRequestException('Options have to be distinct');
+  }
+};
+
+/** The half of the rename rules that needs the stored row; the schema has the rest. */
+const assertRenamesFit = (
+  def: CustomFieldDefRow,
+  movesType: boolean,
+  renames: readonly CustomFieldOptionRename[],
+): void => {
+  if (renames.length === 0) {
+    return;
+  }
+  if (movesType || !isChoiceField(def.type)) {
+    throw new BadRequestException('Only the options of a select field can be renamed');
+  }
+
+  const stored = new Set(def.options);
+  if (renames.some((rename) => !stored.has(rename.from))) {
+    throw new BadRequestException('A rename names an option the field does not have');
+  }
+  if (renames.some((rename) => stored.has(rename.to))) {
+    throw new BadRequestException('An option cannot be renamed to a text that was an option');
+  }
+};
+
+/**
+ * The codes the field holds after this update, or `undefined` when it says
+ * nothing that could move them. Sent codes replace the stored ones; otherwise
+ * each option that remains keeps its own, under its new text if it was renamed.
+ */
+const nextOptionCodes = (
+  def: CustomFieldDefRow,
+  request: CustomFieldUpdateRequest,
+  renames: readonly CustomFieldOptionRename[],
+): Record<string, string> | undefined => {
+  const options = request.options ?? def.options;
+  if (request.optionCodes !== undefined) {
+    const problem = optionCodesProblem(request.optionCodes, options);
+    if (problem !== null) {
+      throw new BadRequestException(problem);
+    }
+
+    return request.optionCodes;
+  }
+  if (request.options === undefined) {
+    return undefined;
+  }
+
+  const formerly = new Map(renames.map((rename) => [rename.to, rename.from]));
+  const renamedAway = new Set(renames.map((rename) => rename.from));
+
+  return Object.fromEntries(
+    options.flatMap((option) => {
+      const was = formerly.get(option) ?? (renamedAway.has(option) ? undefined : option);
+      const code = was === undefined ? undefined : optionCodeOf(def.optionCodes, was);
+
+      return code === undefined ? [] : [[option, code]];
+    }),
+  );
+};
+
+/** `jsonb` does not keep key order, so two maps are compared entry by entry. */
+const sameCodes = (a: Record<string, string>, b: Record<string, string>): boolean =>
+  Object.keys(a).length === Object.keys(b).length &&
+  Object.entries(a).every(([option, code]) => optionCodeOf(b, option) === code);
+
 const assertPinnableShape = (
   target: CustomFieldTarget,
   type: CustomFieldType,
@@ -397,6 +549,7 @@ const toDef = (row: CustomFieldDefRow): CustomFieldDef => ({
   labelAr: row.labelAr,
   type: row.type,
   options: row.options,
+  optionCodes: row.optionCodes,
   required: row.required,
   requiredToClose: row.requiredToClose,
   agentVisible: row.agentVisible,

@@ -641,6 +641,7 @@ describe.skipIf(!hasDocker)('the api', () => {
           slaCountReopens: false,
           priorityLabels: {},
           portal: { enabled: false, newCustomers: false, departmentIds: 'all' },
+          customerIdLabel: { en: null, ar: null },
         },
       });
     });

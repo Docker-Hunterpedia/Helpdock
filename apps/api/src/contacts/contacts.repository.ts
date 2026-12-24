@@ -33,6 +33,12 @@ import {
   sql,
 } from 'drizzle-orm';
 import { withContactProfileChange } from './contact-profile-change.js';
+import {
+  customSearchClauses,
+  type FieldMatcher,
+  planCustomSearch,
+  readSearchableFields,
+} from './contact-search.js';
 
 /**
  * Every read and write the contacts module makes, through the transaction the
@@ -52,10 +58,17 @@ export interface ContactPage {
   readonly rows: readonly ContactRow[];
   readonly total: number;
   readonly nextCursor: string | null;
+  /** What the search looked for in custom values; empty without a search. */
+  readonly customMatchers: readonly FieldMatcher[];
 }
 
 export interface ContactFilters {
   readonly search?: string | undefined;
+  /**
+   * Whether the search may look in fields hidden from Agents (M23-01). Left out,
+   * it may not, so a new caller cannot reveal one by forgetting to say.
+   */
+  readonly seesHiddenFields?: boolean;
   readonly accountId?: string | undefined;
   readonly duplicatesOnly?: boolean | undefined;
   /** Leave out anonymised contacts, which a merge refuses. */
@@ -85,12 +98,20 @@ export class ContactsRepository {
    * range scan, and a contact created while somebody pages does not shift the
    * rows under them.
    *
-   * `search` matches the name or any identifier of the contact, case
-   * insensitively. The identifier half is a subquery rather than a join so one
-   * contact with three matching addresses is still one row.
+   * `search` matches the name, the customer id, any identifier of the contact
+   * or a custom value (`contact-search.ts`), case insensitively. The identifier
+   * half is a subquery rather than a join so one contact with three matching
+   * addresses is still one row.
    */
   async list(tx: DbTransaction, filters: ContactFilters): Promise<ContactPage> {
-    const where = this.#listPredicate(filters);
+    const term = filters.search?.trim() ?? '';
+    const customMatchers =
+      term === ''
+        ? []
+        : planCustomSearch(await readSearchableFields(tx), term, {
+            seesHidden: filters.seesHiddenFields === true,
+          });
+    const where = this.#listPredicate(filters, term, customMatchers);
 
     const [totals] = await tx.select({ total: count() }).from(contacts).where(where);
 
@@ -104,12 +125,11 @@ export class ContactsRepository {
     const rows = page.slice(0, filters.limit);
     const nextCursor = page.length > filters.limit ? (rows.at(-1)?.id ?? null) : null;
 
-    return { rows, total: totals?.total ?? 0, nextCursor };
+    return { rows, total: totals?.total ?? 0, nextCursor, customMatchers };
   }
 
-  #listPredicate(filters: ContactFilters) {
-    const term = filters.search?.trim();
-    const pattern = term === undefined || term === '' ? null : `%${escapeLike(term)}%`;
+  #listPredicate(filters: ContactFilters, term: string, custom: readonly FieldMatcher[]) {
+    const pattern = term === '' ? null : `%${escapeLike(term)}%`;
 
     const matchesSearch =
       pattern === null
@@ -121,6 +141,7 @@ export class ContactsRepository {
               SELECT 1 FROM ${contactIdentities} i
               WHERE i.contact_id = ${contacts.id} AND i.value ILIKE ${pattern} ESCAPE '\\'
             )`,
+            ...customSearchClauses(custom, pattern),
           );
 
     const matchesAccount =

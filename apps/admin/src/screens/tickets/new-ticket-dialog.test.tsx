@@ -26,6 +26,7 @@ const MONA = {
     verifiedAt: null,
     source: 'agent',
   },
+  matchedField: null,
 } as unknown as ContactSummary;
 
 const openDialog = (contacts: readonly ContactSummary[] = [MONA]) => {

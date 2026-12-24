@@ -8,6 +8,7 @@ import {
   type DbHandle,
   departments,
   userBrandRoles,
+  users,
   withSystem,
 } from '@helpdock/db';
 import type {
@@ -24,11 +25,12 @@ import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redi
 import { and, eq, sql } from 'drizzle-orm';
 import { generate } from 'otplib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PasswordHasher } from '../auth/password.js';
 import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../bootstrap.js';
 import { createLogger } from '../logging/logger.js';
 import { type SeededInstall, seedDevInstall } from '../seed/dev-seed.js';
 import { dockerAvailable } from '../testing/docker-available.js';
-import { forgetUsedTotpSteps } from '../testing/staff-sign-in.js';
+import { forgetUsedTotpSteps, signInForTest } from '../testing/staff-sign-in.js';
 import { findOrCreateContactByIdentity } from './identity.js';
 
 /**
@@ -875,6 +877,150 @@ describe.skipIf(!hasDocker)('contacts and accounts', () => {
       });
 
       expect(actions).toEqual(['contact.created', 'contact.updated']);
+    });
+  });
+
+  // ------------------------------------------------------------------
+
+  describe('contact fields on create and in search (M23)', () => {
+    let agentToken: string;
+
+    const addField = async (body: Record<string, unknown>, brandId = seeded.brandId) => {
+      const response = await request('POST', `/api/brands/${brandId}/custom-fields`, {
+        body: { target: 'contact', ...body },
+        headers: auth(),
+      });
+      expect(response.statusCode).toBe(201);
+    };
+
+    const create = (body: Record<string, unknown>, as = token) =>
+      request('POST', base(), { body, headers: { authorization: `Bearer ${as}` } });
+
+    /** Each contact the search finds, with what it says matched. */
+    const search = async (term: string, as = token, brandId = seeded.brandId) => {
+      const response = await request('GET', `${base(brandId)}?search=${encodeURIComponent(term)}`, {
+        headers: { authorization: `Bearer ${as}` },
+      });
+      expect(response.statusCode).toBe(200);
+
+      return (response.json() as ContactList).contacts.map((contact) => ({
+        name: contact.name,
+        matched: contact.matchedField,
+      }));
+    };
+
+    beforeAll(async () => {
+      await addField({ key: 'pilgrim', label: 'Pilgrim number', type: 'text', required: true });
+      await addField({
+        key: 'center',
+        label: 'Center',
+        type: 'select',
+        options: ['Tent City', 'Arafat'],
+        optionCodes: { 'Tent City': 'MN-7' },
+      });
+      await addField({ key: 'nationality', label: 'Nationality', type: 'country' });
+      await addField({
+        key: 'passport',
+        label: 'Passport',
+        type: 'text',
+        required: true,
+        agentVisible: false,
+      });
+
+      const email = 'fields-agent@helpdock.test';
+      const password = 'an agent password';
+      const [department] = await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .insert(departments)
+          .values({ brandId: seeded.brandId, name: 'Field agents' })
+          .returning({ id: departments.id }),
+      );
+      const [agent] = await runtime.db
+        .insert(users)
+        .values({
+          email,
+          name: 'Sam',
+          status: 'active',
+          passwordHash: await new PasswordHasher(Buffer.alloc(32, 17)).hash(password),
+        })
+        .returning({ id: users.id });
+      await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx.insert(userBrandRoles).values({
+          userId: agent?.id ?? '',
+          brandId: seeded.brandId,
+          role: 'agent',
+          departmentIds: [department?.id ?? ''],
+        }),
+      );
+      agentToken = await signInForTest(app, { email, password });
+
+      const created = await create({
+        name: 'Huda Nasser',
+        custom: {
+          pilgrim: 'PL-55% 1423',
+          center: 'Tent City',
+          nationality: 'eg',
+          passport: 'SECRET-99',
+        },
+      });
+      expect(created.statusCode).toBe(201);
+      expect((created.json() as ContactDetail).custom).toMatchObject({ nationality: 'EG' });
+    });
+
+    it.each([
+      ['an unknown key', { pilgrim: 'x', passport: 'y', nothing: 'z' }],
+      ['a required field left out', { passport: 'y' }],
+      ['a hidden required field an Admin left out', { pilgrim: 'x' }],
+      ['a country that is not a code', { pilgrim: 'x', passport: 'y', nationality: 'Egypt' }],
+    ])('refuses %s', async (_name, custom) => {
+      expect((await create({ name: 'Refused', custom })).statusCode).toBe(400);
+    });
+
+    it('does not ask an Agent for a hidden required field, and asks for the others', async () => {
+      const taken = await create({ name: 'By an agent', custom: { pilgrim: 'A-1' } }, agentToken);
+      const refused = await create({ name: 'By an agent', custom: {} }, agentToken);
+
+      expect([taken.statusCode, refused.statusCode]).toEqual([201, 400]);
+    });
+
+    it('asks for nothing when no custom values are sent', async () => {
+      expect((await create({ name: 'No values' })).statusCode).toBe(201);
+    });
+
+    it.each([
+      ['text', 'pl-55', 'pilgrim', 'PL-55% 1423'],
+      ['option text', 'tent', 'center', 'Tent City'],
+      ['option code', 'mn-7', 'center', 'Tent City'],
+      ['country name', 'egypt', 'nationality', 'EG'],
+      ['Arabic country name', 'مصر', 'nationality', 'EG'],
+      ['country code', 'EG', 'nationality', 'EG'],
+      ['a percent sign, literally', '5%', 'pilgrim', 'PL-55% 1423'],
+    ])('finds a contact by %s', async (_name, term, key, value) => {
+      expect(await search(term, agentToken)).toEqual([
+        { name: 'Huda Nasser', matched: { key, value } },
+      ]);
+    });
+
+    it('says nothing matched a field when the name already shows why', async () => {
+      expect(await search('huda', agentToken)).toEqual([{ name: 'Huda Nasser', matched: null }]);
+    });
+
+    it.each(['%', '_'])('treats %s as text, not as a wildcard', async (wildcard) => {
+      expect(await search(`Huda${wildcard}`)).toEqual([]);
+      expect(await search(`PL${wildcard}55`)).toEqual([]);
+    });
+
+    it('finds a hidden value for an Admin and never for an Agent', async () => {
+      expect(await search('secret-99')).toEqual([
+        { name: 'Huda Nasser', matched: { key: 'passport', value: 'SECRET-99' } },
+      ]);
+      expect(await search('secret-99', agentToken)).toEqual([]);
+    });
+
+    it('never finds the values of another brand', async () => {
+      await addField({ key: 'pilgrim', label: 'Pilgrim number', type: 'text' }, otherBrandId);
+
+      expect(await search('pl-55', token, otherBrandId)).toEqual([]);
     });
   });
 });

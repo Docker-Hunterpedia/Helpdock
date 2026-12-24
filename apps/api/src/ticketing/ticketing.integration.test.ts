@@ -1,6 +1,8 @@
 import { decodeMasterKey, type Env } from '@helpdock/config';
 import {
+  accounts,
   auditLog,
+  brands,
   contactIdentities,
   contacts,
   createDb,
@@ -9,6 +11,7 @@ import {
   departments,
   outbox,
   ticketActivity,
+  tickets,
   ticketTags,
   userBrandRoles,
   users,
@@ -29,6 +32,7 @@ import type {
   TicketTemplate,
   TicketTemplatePreview,
 } from '@helpdock/schemas';
+import { parseAiAssistantModes } from '@helpdock/schemas';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { and, eq, sql } from 'drizzle-orm';
@@ -38,6 +42,7 @@ import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../boots
 import { createLogger } from '../logging/logger.js';
 import { type SeededInstall, seedDevInstall } from '../seed/dev-seed.js';
 import { dockerAvailable } from '../testing/docker-available.js';
+import { sendWhileHeld } from '../testing/send-while-held.js';
 import { signInForTest } from '../testing/staff-sign-in.js';
 
 /**
@@ -582,6 +587,337 @@ describe.skipIf(!hasDocker)('tags, custom fields and templates', () => {
         { id: tag.id, name: tag.name, nameAr: null, color: tag.color },
       ]);
     });
+  });
+
+  // ------------------------------------------------- option renames (M23)
+
+  describe('renaming the options of a custom field', () => {
+    /** A field and everything that can quote one of its options, on all three targets. */
+    const conditionsOn = (key: string, value: string) => ({
+      match: 'all',
+      groups: [
+        {
+          match: 'all',
+          conditions: [{ field: 'custom_field', operator: 'is', key, values: [value] }],
+        },
+      ],
+    });
+
+    it('moves every stored value of a select and a multi-select, on each target', async () => {
+      const suffix = name('zone').split(' ').at(-1);
+      const options = ['Mina', 'Arafat', 'Aziziya'];
+      const fieldOn = (target: string, key: string, type: string) =>
+        addField({ target, key: `${key}_${suffix}`, label: key, type, options });
+      const ticketField = await fieldOn('ticket', 'zone', 'select');
+      const contactField = await fieldOn('contact', 'sites', 'multi_select');
+      const accountField = await fieldOn('account', 'base', 'select');
+
+      const { ticket } = await createTicket(ada, { custom: { [ticketField.key]: 'Mina' } });
+      const contact = await call<{ id: string }>('POST', `${brandPath()}/contacts`, ada, {
+        name: name('Pilgrim'),
+        custom: { [contactField.key]: ['Arafat', 'Mina'] },
+      });
+      const account = await call<{ id: string }>('POST', `${brandPath()}/accounts`, ada, {
+        name: name('Group'),
+      });
+      const accountPath = `${brandPath()}/accounts/${account.body.id}`;
+      await call('PATCH', accountPath, ada, { custom: { [accountField.key]: 'Mina' } });
+
+      for (const field of [ticketField, contactField, accountField]) {
+        const renamed = await call<CustomFieldDef>(
+          'PATCH',
+          `${brandPath()}/custom-fields/${field.id}`,
+          ada,
+          {
+            options: ['Tent City', 'Arafat', 'Aziziya'],
+            renamedOptions: [{ from: 'Mina', to: 'Tent City' }],
+          },
+        );
+        expect(renamed.status).toBe(200);
+      }
+
+      const after = {
+        ticket: await call<{ ticket: TicketDetail['ticket'] }>(
+          'GET',
+          `${brandPath()}/tickets/${ticket.id}`,
+          ada,
+        ),
+        contact: await call<{ custom: unknown }>(
+          'GET',
+          `${brandPath()}/contacts/${contact.body.id}`,
+          ada,
+        ),
+        account: await call<{ account: { custom: unknown } }>('GET', accountPath, ada),
+      };
+      expect(after.ticket.body.ticket.custom).toEqual({ [ticketField.key]: 'Tent City' });
+      expect(after.contact.body.custom).toEqual({ [contactField.key]: ['Arafat', 'Tent City'] });
+      expect(after.account.body.account.custom).toEqual({ [accountField.key]: 'Tent City' });
+    });
+
+    it('rewrites the rules, templates and views that name the option, and audits it', async () => {
+      const field = await addField({
+        target: 'ticket',
+        key: name('gate').replace(' ', '_'),
+        label: 'Gate',
+        type: 'select',
+        options: ['North', 'South'],
+        optionCodes: { North: 'N-1' },
+      });
+      const rule = await call<{ id: string }>('POST', `${brandPath()}/rules`, ada, {
+        name: name('Gate rule'),
+        kind: 'event',
+        trigger: 'ticket_created',
+        conditions: conditionsOn(field.key, 'north'),
+        actions: [{ type: 'set_field', key: field.key, value: 'North' }],
+      });
+      const template = await addTemplate({
+        name: name('Gate template'),
+        subject: 'Gate',
+        bodyText: 'Body',
+        customDefaults: { [field.key]: 'North' },
+      });
+      const viewOf = async (who: Person, visibility: { kind: string }) => {
+        const view = await call<{ id: string }>('POST', `${brandPath()}/views`, who, {
+          name: name('Gate view'),
+          visibility,
+          filters: { fieldFilter: [{ key: field.key, op: 'any_of', values: ['North'] }] },
+        });
+        expect(view.status).toBe(201);
+
+        return view.body.id;
+      };
+      const shared = await viewOf(ada, { kind: 'brand' });
+      // Only its owner can read it, so the rename has to reach it on their behalf.
+      const personal = await viewOf(sam, { kind: 'personal' });
+
+      const renamed = await call<CustomFieldDef>(
+        'PATCH',
+        `${brandPath()}/custom-fields/${field.id}`,
+        ada,
+        {
+          options: ['North Gate', 'West'],
+          renamedOptions: [{ from: 'North', to: 'North Gate' }],
+          force: true,
+        },
+      );
+
+      expect(renamed.body.options).toEqual(['North Gate', 'West']);
+      expect(renamed.body.optionCodes).toEqual({ 'North Gate': 'N-1' });
+      const rules = await call<{ rules: { id: string }[] }>(
+        'GET',
+        `${brandPath()}/rules?kind=event`,
+        ada,
+      );
+      expect(rules.body.rules.find((row) => row.id === rule.body.id)).toMatchObject({
+        conditions: conditionsOn(field.key, 'North Gate'),
+        actions: [{ type: 'set_field', key: field.key, value: 'North Gate' }],
+      });
+      const savedTemplate = await call<TicketTemplate>(
+        'GET',
+        `${brandPath()}/ticket-templates/${template.id}`,
+        ada,
+      );
+      expect(savedTemplate.body.customDefaults).toEqual({ [field.key]: 'North Gate' });
+      for (const [who, id] of [
+        [ada, shared],
+        [sam, personal],
+      ] as const) {
+        const views = await call<{ views: { id: string; filters: unknown }[] }>(
+          'GET',
+          `${brandPath()}/views`,
+          who,
+        );
+        expect(views.body.views.find((view) => view.id === id)?.filters).toMatchObject({
+          fieldFilter: [{ key: field.key, op: 'any_of', values: ['North Gate'] }],
+        });
+      }
+      const [audit] = await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .select({ meta: auditLog.meta })
+          .from(auditLog)
+          .where(and(eq(auditLog.targetId, field.id), eq(auditLog.action, 'custom_field.updated'))),
+      );
+      expect(audit?.meta).toMatchObject({
+        renamedOptions: [{ from: 'North', to: 'North Gate' }],
+        rewritten: { ruleIds: [rule.body.id], templateIds: [template.id], viewCount: 2 },
+      });
+    });
+
+    it('refuses a rename by a leader whose scope does not reach every department', async () => {
+      const field = await addField({
+        target: 'contact',
+        key: name('hotel').replace(' ', '_'),
+        label: 'Hotel',
+        type: 'select',
+        options: ['Dar'],
+      });
+
+      const refused = await call<Refusal>(
+        'PATCH',
+        `${brandPath()}/custom-fields/${field.id}`,
+        tess,
+        { options: ['Dar 2'], renamedOptions: [{ from: 'Dar', to: 'Dar 2' }] },
+      );
+
+      expect(refused.status).toBe(403);
+      expect(refused.body.error.ticketing?.reason).toBe('out-of-scope');
+    });
+
+    it('refuses two options with one code', async () => {
+      const refused = await call('POST', `${brandPath()}/custom-fields`, ada, {
+        target: 'contact',
+        key: name('codes').replace(' ', '_'),
+        label: 'Codes',
+        type: 'select',
+        options: ['A', 'B'],
+        optionCodes: { A: 'x1', B: 'X1' },
+      });
+
+      expect(refused.status).toBe(400);
+    });
+  });
+
+  // -------------------------------------------- the customer id label (M23)
+
+  describe('the customer id label', () => {
+    const labelPath = () => `${brandPath()}/custom-fields/customer-id-label`;
+    const readLabel = async (who: Person) =>
+      (await call<CustomFieldDefList>('GET', `${brandPath()}/custom-fields`, who)).body
+        .customerIdLabel;
+
+    it('is written by a ticketing manager, read by any agent, and audited', async () => {
+      expect(await readLabel(sam)).toEqual({ en: null, ar: null });
+
+      const refused = await call('PATCH', labelPath(), sam, { en: 'Passport', ar: null });
+      const written = await call('PATCH', labelPath(), ada, {
+        en: ' Passport number ',
+        ar: 'رقم الجواز',
+      });
+
+      expect(refused.status).toBe(403);
+      expect(written.status).toBe(200);
+      expect(await readLabel(sam)).toEqual({ en: 'Passport number', ar: 'رقم الجواز' });
+      const audits = await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .select({ meta: auditLog.meta })
+          .from(auditLog)
+          .where(eq(auditLog.action, 'brand.customer_id_label.updated')),
+      );
+      expect(audits).toHaveLength(1);
+    });
+
+    const brandSettings = async () =>
+      (await call<{ settings: Record<string, unknown> }>('GET', brandPath(), ada)).body.settings;
+
+    it('survives a save of a settings object read before it was written', async () => {
+      await call('PATCH', labelPath(), ada, { en: null, ar: null });
+      const before = await brandSettings();
+      await call('PATCH', labelPath(), ada, { en: 'Booking number', ar: null });
+
+      const saved = await call('PATCH', brandPath(), ada, {
+        settings: { ...before, autoAwaitOnAgentReply: false },
+      });
+
+      expect(saved.status).toBe(200);
+      expect(await brandSettings()).toMatchObject({
+        autoAwaitOnAgentReply: false,
+        customerIdLabel: { en: 'Booking number', ar: null },
+      });
+    });
+
+    // Each save reads the settings before the label is committed and writes after.
+    it.each<[string, 'PATCH' | 'PUT', string, object]>([
+      ['the brand form', 'PATCH', '', { settings: { autoAwaitOnAgentReply: true } }],
+      ['reply behaviour', 'PATCH', '/ticketing/reply-behaviour', { autoAwaitOnAgentReply: false }],
+      ['priority names', 'PUT', '/priority-labels', { high: { en: 'P2' } }],
+      ['SLA settings', 'PATCH', '/ticketing/sla-settings', { slaCountReopens: true }],
+      ['the block list', 'PATCH', '/ticketing/spam-settings', { offerBlockSender: false }],
+      [
+        'the portal',
+        'PUT',
+        '/portal-settings',
+        { enabled: true, newCustomers: true, departmentIds: 'all' },
+      ],
+      [
+        'the AI modes',
+        'PUT',
+        '/ai/modes',
+        { ...parseAiAssistantModes(undefined), aiCountsAsFirstResponse: false },
+      ],
+    ])('is kept by a save of %s made at the same moment', async (writer, method, path, body) => {
+      await call('PATCH', labelPath(), ada, { en: null, ar: null });
+      // The brand form sends the whole object; the others only what they change.
+      const payload =
+        writer === 'the brand form'
+          ? { settings: { ...(await brandSettings()), autoAwaitOnAgentReply: true } }
+          : body;
+      const label = { en: writer, ar: null };
+
+      const saved = await sendWhileHeld(
+        runtime.db,
+        seeded.brandId,
+        (tx) =>
+          tx
+            .update(brands)
+            .set({
+              settings: sql`jsonb_set(${brands.settings}, '{customerIdLabel}', ${JSON.stringify(label)}::jsonb)`,
+            })
+            .where(eq(brands.id, seeded.brandId)),
+        () => call(method, `${brandPath()}${path}`, ada, payload),
+      );
+
+      expect(saved.status).toBeLessThan(300);
+      expect((await brandSettings()).customerIdLabel).toEqual(label);
+    });
+  });
+
+  // --------------------------------------------- value writes against a rename
+
+  describe('a patch of custom values while another write holds the row (M23-04)', () => {
+    /** Stands for a rename that has rewritten the row and not yet committed. */
+    const renamed = (key: string) => JSON.stringify({ [key]: 'Tent City' });
+
+    const fields = async (target: string) => {
+      const suffix = name(target).replaceAll(' ', '_');
+      const zone = await addField({ target, key: `z_${suffix}`, label: 'Zone', type: 'text' });
+      const note = await addField({ target, key: `n_${suffix}`, label: 'Note', type: 'text' });
+
+      return { zone: zone.key, note: note.key };
+    };
+
+    it.each(['ticket', 'contact', 'account'] as const)(
+      'keeps what the other write stored on a %s',
+      async (target) => {
+        const { zone, note } = await fields(target);
+        const table = { ticket: tickets, contact: contacts, account: accounts }[target];
+        const id =
+          target === 'ticket'
+            ? (await createTicket(ada)).ticket.id
+            : (
+                await call<{ id: string }>('POST', `${brandPath()}/${target}s`, ada, {
+                  name: name('Held'),
+                })
+              ).body.id;
+        const path = `${brandPath()}/${target}s/${id}`;
+
+        const patched = await sendWhileHeld(
+          runtime.db,
+          seeded.brandId,
+          (tx) =>
+            tx
+              .update(table)
+              .set({ custom: sql`${renamed(zone)}::jsonb` })
+              .where(eq(table.id, id)),
+          () => call('PATCH', path, ada, { custom: { [note]: 'kept' } }),
+        );
+
+        expect(patched.status).toBe(200);
+        const [row] = await withSystem(runtime.db, seeded.brandId, (tx) =>
+          tx.select({ custom: table.custom }).from(table).where(eq(table.id, id)),
+        );
+        expect(row?.custom).toEqual({ [zone]: 'Tent City', [note]: 'kept' });
+      },
+    );
   });
 
   // ------------------------------------------------------- custom fields

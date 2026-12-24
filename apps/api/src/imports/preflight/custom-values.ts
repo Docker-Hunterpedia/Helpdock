@@ -99,6 +99,7 @@ export async function previewImportedCustom(
     custom: request.custom,
     bindings,
     definitions,
+    target: request.target,
     operation: request.operation,
   });
 }

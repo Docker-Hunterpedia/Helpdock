@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { customerIdLabelSchema } from './brand.js';
+import { isCountryCode } from './countries.js';
 
 /**
  * Custom fields (M1-06): the definitions a brand writes, and the Zod schema
@@ -25,6 +27,7 @@ import { z } from 'zod';
  * | `link` | an `https` URL | the trimmed URL |
  * | `email` | an email address | the trimmed, lower-cased address |
  * | `person` | the id of a staff member | the id |
+ * | `country` | an ISO 3166-1 alpha-2 code, either case | the upper-case code |
  *
  * Three rules sit on top of the table. A key the brand has not defined is
  * **rejected**, never ignored, because a typo that is silently dropped is a
@@ -54,6 +57,7 @@ export const customFieldTypeSchema = z.enum([
   'link',
   'email',
   'person',
+  'country',
 ]);
 export type CustomFieldType = z.infer<typeof customFieldTypeSchema>;
 
@@ -65,7 +69,9 @@ export const isChoiceField = (type: CustomFieldType): boolean => CHOICE_FIELD_TY
 export const CUSTOM_FIELD_KEY_MAX = 60;
 export const CUSTOM_FIELD_LABEL_MAX = 120;
 export const CUSTOM_FIELD_OPTION_MAX = 80;
-export const CUSTOM_FIELD_OPTIONS_MAX = 50;
+export const CUSTOM_FIELD_OPTIONS_MAX = 500;
+/** A short code of an option, unique in its field ignoring case (M23-04). */
+export const CUSTOM_FIELD_OPTION_CODE_PATTERN = /^[A-Za-z0-9-]{1,20}$/;
 export const CUSTOM_FIELD_TEXT_VALUE_MAX = 2000;
 export const CUSTOM_FIELD_LONG_TEXT_VALUE_MAX = 5000;
 export const CUSTOM_FIELD_LINK_VALUE_MAX = 2000;
@@ -89,6 +95,46 @@ export const customFieldKeySchema = z
 const customFieldLabelSchema = z.string().trim().min(1).max(CUSTOM_FIELD_LABEL_MAX);
 const customFieldOptionSchema = z.string().trim().min(1).max(CUSTOM_FIELD_OPTION_MAX);
 const customFieldOptionsSchema = z.array(customFieldOptionSchema).max(CUSTOM_FIELD_OPTIONS_MAX);
+const customFieldOptionCodeSchema = z
+  .string()
+  .trim()
+  .regex(CUSTOM_FIELD_OPTION_CODE_PATTERN, 'A code is 1 to 20 letters, digits or hyphens');
+/** Option text to code. */
+export const customFieldOptionCodesSchema = z.record(
+  customFieldOptionSchema,
+  customFieldOptionCodeSchema,
+);
+export type CustomFieldOptionCodes = z.infer<typeof customFieldOptionCodesSchema>;
+
+const renamedOptionsSchema = z
+  .array(z.object({ from: customFieldOptionSchema, to: customFieldOptionSchema }))
+  .max(CUSTOM_FIELD_OPTIONS_MAX);
+export type CustomFieldOptionRename = z.infer<typeof renamedOptionsSchema>[number];
+
+/** `Object.hasOwn`, because an option may be called `constructor`. */
+export const optionCodeOf = (
+  codes: Readonly<Record<string, string>>,
+  option: string,
+): string | undefined => (Object.hasOwn(codes, option) ? codes[option] : undefined);
+
+/**
+ * What is wrong with a set of codes against the options they belong to, or
+ * `null`. The api asks this again with the stored options when a request sends
+ * codes without options.
+ */
+export const optionCodesProblem = (
+  codes: Readonly<Record<string, string>>,
+  options: readonly string[],
+): string | null => {
+  const known = new Set(options);
+  if (Object.keys(codes).some((option) => !known.has(option))) {
+    return 'A code belongs to one of the options';
+  }
+
+  const values = Object.values(codes).map((code) => code.toLowerCase());
+
+  return new Set(values).size === values.length ? null : 'Codes have to be different';
+};
 
 // --------------------------------------------------------------------------
 // The definition
@@ -104,6 +150,8 @@ export const customFieldDefSchema = z.object({
   type: customFieldTypeSchema,
   /** Empty for every type but `select` and `multi_select`. */
   options: z.array(z.string()),
+  /** Option text to its code (M23-04); `{}` when no option has one. */
+  optionCodes: z.record(z.string(), z.string()),
   required: z.boolean(),
   /**
    * A ticket field the brand will not let a person close a ticket without
@@ -123,7 +171,11 @@ export const customFieldDefSchema = z.object({
 });
 export type CustomFieldDef = z.infer<typeof customFieldDefSchema>;
 
-export const customFieldDefListSchema = z.object({ fields: z.array(customFieldDefSchema) });
+export const customFieldDefListSchema = z.object({
+  fields: z.array(customFieldDefSchema),
+  /** M23-02. Here because every role that opens a contact reads this route. */
+  customerIdLabel: customerIdLabelSchema,
+});
 export type CustomFieldDefList = z.infer<typeof customFieldDefListSchema>;
 
 /**
@@ -160,6 +212,61 @@ const assertOptionsMatchType = (
   }
   if (new Set(options).size !== options.length) {
     ctx.addIssue({ code: 'custom', path: ['options'], message: 'Options have to be distinct' });
+  }
+};
+
+const assertOptionCodes = (
+  value: {
+    readonly options?: readonly string[] | undefined;
+    readonly optionCodes?: Readonly<Record<string, string>> | undefined;
+  },
+  ctx: z.RefinementCtx,
+): void => {
+  if (value.optionCodes === undefined) {
+    return;
+  }
+
+  // Without `options` the stored ones decide, which only the api knows.
+  const options = value.options ?? Object.keys(value.optionCodes);
+  const problem = optionCodesProblem(value.optionCodes, options);
+  if (problem !== null) {
+    ctx.addIssue({ code: 'custom', path: ['optionCodes'], message: problem });
+  }
+};
+
+/** The checks on renames that need no stored row; the api makes the rest. */
+const assertRenames = (
+  value: {
+    readonly options?: readonly string[] | undefined;
+    readonly renamedOptions?: readonly CustomFieldOptionRename[] | undefined;
+  },
+  ctx: z.RefinementCtx,
+): void => {
+  const renames = value.renamedOptions ?? [];
+  if (renames.length === 0) {
+    return;
+  }
+
+  const refuse = (message: string): void => {
+    ctx.addIssue({ code: 'custom', path: ['renamedOptions'], message });
+  };
+  const froms = new Set(renames.map((rename) => rename.from));
+  const tos = new Set(renames.map((rename) => rename.to));
+  if (froms.size !== renames.length || tos.size !== renames.length) {
+    refuse('An option is renamed once, and to a text of its own');
+  }
+  // `from` is a stored option, so a `to` that is one too was an option before.
+  if (renames.some((rename) => froms.has(rename.to))) {
+    refuse('An option cannot be renamed to a text that was an option');
+  }
+  if (value.options === undefined) {
+    refuse('Send the new options with a rename');
+
+    return;
+  }
+  const options = new Set(value.options);
+  if (renames.some((rename) => !options.has(rename.to))) {
+    refuse('A renamed option has to be in the new options');
   }
 };
 
@@ -201,6 +308,7 @@ export const customFieldCreateRequestSchema = z
     labelAr: customFieldLabelSchema.nullish(),
     type: customFieldTypeSchema,
     options: customFieldOptionsSchema.default([]),
+    optionCodes: customFieldOptionCodesSchema.default({}),
     required: z.boolean().default(false),
     requiredToClose: z.boolean().default(false),
     agentVisible: z.boolean().default(true),
@@ -209,6 +317,7 @@ export const customFieldCreateRequestSchema = z
   })
   .superRefine((value, ctx) => {
     assertOptionsMatchType(value, ctx);
+    assertOptionCodes(value, ctx);
     const problem = requiredToCloseProblem(value);
     if (problem !== null) {
       ctx.addIssue({ code: 'custom', path: [problem.path], message: problem.message });
@@ -232,6 +341,10 @@ export const customFieldUpdateRequestSchema = z
     labelAr: customFieldLabelSchema.nullable().optional(),
     type: customFieldTypeSchema.optional(),
     options: customFieldOptionsSchema.optional(),
+    /** Replaces the codes. Left out, the options that remain keep theirs. */
+    optionCodes: customFieldOptionCodesSchema.optional(),
+    /** Stored values, and the code, follow each rename. It is not a removal. */
+    renamedOptions: renamedOptionsSchema.optional(),
     required: z.boolean().optional(),
     requiredToClose: z.boolean().optional(),
     agentVisible: z.boolean().optional(),
@@ -249,6 +362,8 @@ export const customFieldUpdateRequestSchema = z
     if (value.type !== undefined) {
       assertOptionsMatchType(value, ctx);
     }
+    assertOptionCodes(value, ctx);
+    assertRenames(value, ctx);
   });
 export type CustomFieldUpdateRequest = z.infer<typeof customFieldUpdateRequestSchema>;
 
@@ -390,6 +505,12 @@ const emailValueSchema = z.preprocess(
  */
 const personValueSchema = z.uuid();
 
+const countryValueSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine(isCountryCode, 'A country is a two-letter ISO code');
+
 /**
  * What a choice field with no options accepts: nothing. The definition
  * endpoints refuse to write one, so this catches a row that predates the rule
@@ -416,6 +537,8 @@ export const customValueSchema = (rule: CustomFieldRule): z.ZodType<unknown> => 
       return emailValueSchema;
     case 'person':
       return personValueSchema;
+    case 'country':
+      return countryValueSchema;
     case 'select':
       return rule.options.length === 0
         ? noChoices
@@ -543,6 +666,7 @@ export const customValueIsEmpty = (type: CustomFieldType, value: unknown): boole
     case 'link':
     case 'email':
     case 'person':
+    case 'country':
       return typeof value !== 'string' || value.trim() === '';
     case 'checkbox':
       return value !== true;

@@ -1,11 +1,21 @@
 import type { CustomFieldDefRow, DbTransaction, NewCustomFieldDef } from '@helpdock/db';
-import type { CustomFieldTarget } from '@helpdock/schemas';
+import type {
+  CustomerIdLabel,
+  CustomFieldOptionRename,
+  CustomFieldTarget,
+} from '@helpdock/schemas';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TicketingFailure } from '../brands/ticketing-failure.js';
 import type { CustomFieldsRepository, FieldUsage } from './custom-fields.repository.js';
 import { CustomFieldsService } from './custom-fields.service.js';
-import { ADMIN, contextFor, type FakeTransaction, fakeTransaction } from './service-fakes.js';
+import {
+  ADMIN,
+  BRAND,
+  contextFor,
+  type FakeTransaction,
+  fakeTransaction,
+} from './service-fakes.js';
 
 /**
  * The custom field rules, against a repository that remembers.
@@ -22,6 +32,8 @@ let cleared: { key: string; option: string }[];
 let ordered: readonly string[];
 let locked: number;
 let failNextWrite: Error | undefined;
+let label: CustomerIdLabel;
+let renamedRows: readonly CustomFieldOptionRename[];
 
 const def = (over: Partial<CustomFieldDefRow> & { id: string }): CustomFieldDefRow => ({
   brandId: '01937f5e-7e53-7000-8000-0000000000b1',
@@ -31,6 +43,7 @@ const def = (over: Partial<CustomFieldDefRow> & { id: string }): CustomFieldDefR
   labelAr: null,
   type: 'text',
   options: [],
+  optionCodes: {},
   requiredToClose: false,
   required: false,
   agentVisible: true,
@@ -94,6 +107,17 @@ const repository = {
   clearOption: async (_tx: DbTransaction, field: CustomFieldDefRow, option: string) => {
     cleared.push({ key: field.key, option });
   },
+  customerIdLabel: async () => label,
+  writeCustomerIdLabel: async (_tx: DbTransaction, _brandId: string, next: CustomerIdLabel) => {
+    label = next;
+  },
+  renameOptions: async (
+    _tx: DbTransaction,
+    _def: CustomFieldDefRow,
+    renames: readonly CustomFieldOptionRename[],
+  ) => {
+    renamedRows = renames;
+  },
 } satisfies Partial<CustomFieldsRepository> as unknown as CustomFieldsRepository;
 
 let service: CustomFieldsService;
@@ -109,6 +133,8 @@ beforeEach(() => {
   ordered = [];
   locked = 0;
   failNextWrite = undefined;
+  label = { en: null, ar: null };
+  renamedRows = [];
   service = new CustomFieldsService(repository);
   transaction = fakeTransaction();
 });
@@ -123,13 +149,13 @@ describe('people (M14-27)', () => {
 
 describe('list', () => {
   it('answers every target at once when none is named', async () => {
-    const { fields } = await service.list(transaction.tx);
+    const { fields } = await service.list(transaction.tx, BRAND);
 
     expect(fields.map((field) => field.key)).toEqual(['tier', 'seats']);
   });
 
   it('narrows to one target when one is', async () => {
-    const { fields } = await service.list(transaction.tx, 'contact');
+    const { fields } = await service.list(transaction.tx, BRAND, 'contact');
 
     expect(fields.map((field) => field.key)).toEqual(['seats']);
   });
@@ -157,6 +183,7 @@ describe('create', () => {
       label: 'Renews on',
       type: 'date',
       options: [],
+      optionCodes: {},
       required: false,
       requiredToClose: false,
       agentVisible: true,
@@ -177,6 +204,7 @@ describe('create', () => {
         label: 'Another tier',
         type: 'text',
         options: [],
+        optionCodes: {},
         required: false,
         requiredToClose: false,
         agentVisible: true,
@@ -193,6 +221,7 @@ describe('create', () => {
         label: 'Account tier',
         type: 'text',
         options: [],
+        optionCodes: {},
         required: false,
         requiredToClose: false,
         agentVisible: true,
@@ -363,6 +392,7 @@ describe('pinning (M14-16)', () => {
       label: 'Severity',
       type: 'select',
       options: ['Sev 1'],
+      optionCodes: {},
       required: false,
       agentVisible: true,
       requiredToClose: false,
@@ -476,6 +506,7 @@ describe('concurrent pins (M14-16)', () => {
       label: 'Plain',
       type: 'text',
       options: [],
+      optionCodes: {},
       required: false,
       agentVisible: true,
       requiredToClose: false,
@@ -489,6 +520,7 @@ describe('concurrent pins (M14-16)', () => {
       label: 'Severity',
       type: 'select',
       options: ['Sev 1'],
+      optionCodes: {},
       required: false,
       agentVisible: true,
       requiredToClose: false,
@@ -511,5 +543,132 @@ describe('concurrent pins (M14-16)', () => {
     await expect(
       service.update(contextFor(transaction.tx), 'tier', { pinned: true, force: false }),
     ).rejects.toThrow('connection lost');
+  });
+});
+
+// A contact field: nothing quotes its options outside the stored values, so
+// these rules are judged without a database. `option-renames.test.ts` has the rest.
+describe('renaming options (M23-04)', () => {
+  const center = () =>
+    def({
+      id: 'center',
+      key: 'center',
+      target: 'contact',
+      type: 'select',
+      options: ['Mina', 'Arafat', 'Aziziya'],
+      optionCodes: { Mina: 'MN', Arafat: 'AR', Aziziya: 'AZ' },
+    });
+  const rename = (request: Record<string, unknown>, actor = ADMIN) =>
+    service.update(contextFor(transaction.tx, actor), 'center', {
+      force: false,
+      options: ['Mina 1', 'Arafat', 'Aziziya'],
+      renamedOptions: [{ from: 'Mina', to: 'Mina 1' }],
+      ...request,
+    });
+
+  beforeEach(() => {
+    rows.push(center());
+    usage.center = { rows: 3, optionRows: { Mina: 2, Aziziya: 1 } };
+  });
+
+  it('rewrites the stored values and needs no `force`, carrying the code', async () => {
+    const updated = await rename({});
+
+    expect(renamedRows).toEqual([{ from: 'Mina', to: 'Mina 1' }]);
+    expect(cleared).toEqual([]);
+    expect(updated.optionCodes).toEqual({ 'Mina 1': 'MN', Arafat: 'AR', Aziziya: 'AZ' });
+    expect(transaction.audit[0]?.meta).toMatchObject({
+      renamedOptions: [{ from: 'Mina', to: 'Mina 1' }],
+    });
+  });
+
+  it('keeps only the codes of options that remain, beside a removal and an addition', async () => {
+    const updated = await rename({ options: ['Mina 1', 'Arafat', 'Muzdalifah'], force: true });
+
+    expect(cleared).toEqual([{ key: 'center', option: 'Aziziya' }]);
+    expect(updated.optionCodes).toEqual({ 'Mina 1': 'MN', Arafat: 'AR' });
+  });
+
+  it('gives a new option that takes a renamed text no code of its own', async () => {
+    const updated = await rename({ options: ['Mina 1', 'Arafat', 'Aziziya', 'Mina'] });
+
+    expect(updated.optionCodes).not.toHaveProperty('Mina');
+  });
+
+  it('takes sent codes over the carried ones, and audits old and new', async () => {
+    const updated = await rename({ optionCodes: { 'Mina 1': 'M1' } });
+
+    expect(updated.optionCodes).toEqual({ 'Mina 1': 'M1' });
+    expect(transaction.audit[0]?.meta).toMatchObject({
+      optionCodes: { 'Mina 1': 'M1' },
+      wasCoded: { Mina: 'MN', Arafat: 'AR', Aziziya: 'AZ' },
+    });
+  });
+
+  it('refuses codes for a text that is not an option, against the stored ones', async () => {
+    await expect(
+      service.update(contextFor(transaction.tx), 'center', {
+        force: false,
+        optionCodes: { Muzdalifah: 'MZ' },
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it.each([
+    ['an option the field does not have', { from: 'Jamarat', to: 'Mina 1' }],
+    ['a text that already was an option', { from: 'Mina', to: 'Arafat' }],
+  ])('refuses a rename of %s', async (_name, pair) => {
+    await expect(
+      rename({ options: ['Arafat', pair.to, 'Aziziya'], renamedOptions: [pair] }),
+    ).rejects.toThrow(BadRequestException);
+    expect(renamedRows).toEqual([]);
+  });
+
+  it('refuses a rename by someone who does not reach every department', async () => {
+    await expect(
+      rename({}, { ...ADMIN, role: 'team_leader', departmentIds: [] }),
+    ).rejects.toMatchObject({ reason: 'out-of-scope' });
+  });
+});
+
+describe('the customer id label (M23-02)', () => {
+  it('writes it and audits the languages that changed', async () => {
+    await service.setCustomerIdLabel(contextFor(transaction.tx), { en: 'Passport', ar: null });
+
+    expect(label).toEqual({ en: 'Passport', ar: null });
+    expect(transaction.audit).toEqual([
+      expect.objectContaining({
+        action: 'brand.customer_id_label.updated',
+        targetId: BRAND,
+        meta: { before: { en: null }, after: { en: 'Passport' } },
+      }),
+    ]);
+  });
+
+  it('writes and audits nothing when nothing changed', async () => {
+    await service.setCustomerIdLabel(contextFor(transaction.tx), { en: null, ar: null });
+
+    expect(transaction.audit).toEqual([]);
+  });
+});
+
+describe('a field that already holds one option twice', () => {
+  beforeEach(() => {
+    rows.push(def({ id: 'old', key: 'old', type: 'select', options: ['a', 'a'] }));
+  });
+
+  it('can still have its label changed', async () => {
+    const updated = await service.update(contextFor(transaction.tx), 'old', {
+      force: false,
+      label: 'Renamed field',
+    });
+
+    expect(updated.label).toBe('Renamed field');
+  });
+
+  it('refuses options sent with one twice', async () => {
+    await expect(
+      service.update(contextFor(transaction.tx), 'old', { force: false, options: ['a', 'a'] }),
+    ).rejects.toThrow(BadRequestException);
   });
 });

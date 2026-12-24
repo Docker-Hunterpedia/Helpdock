@@ -71,12 +71,5 @@ export async function previewImportedContactSource(
     custom,
     accountId: organization?.accountId ?? null,
   });
-  if (contact.action === 'create')
-    await previewImportedCustom(tx, {
-      ...scope,
-      target: 'contact',
-      custom: record.custom,
-      operation: 'create',
-    });
   return { ...contact, organization };
 }

@@ -25,6 +25,7 @@ const def = (
   labelAr: null,
   type,
   options: type === 'select' || type === 'multi_select' ? ['DHL', 'UPS'] : [],
+  optionCodes: {},
   required: false,
   requiredToClose: false,
   agentVisible: true,
@@ -325,5 +326,36 @@ describe('CustomFieldsCard, a person field when the people cannot be read (M14-2
     expect(select).toHaveTextContent('—');
     expect(select).not.toHaveTextContent('Nobody');
     expect(screen.queryByText('Former staff member')).toBeNull();
+  });
+});
+
+describe('CustomFieldsCard, the long lists (M23-03, M23-04)', () => {
+  it('saves a country by its code, found by its name', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const { user } = renderApp(
+      <CustomFieldsCard fields={[def('country', 'From')]} values={{}} canWrite onSave={onSave} />,
+    );
+
+    await user.type(screen.getByRole('combobox', { name: 'From' }), 'egy');
+    await user.click(await screen.findByRole('option', { name: /Egypt/ }));
+
+    expect(onSave).toHaveBeenLastCalledWith('country', 'EG');
+  });
+
+  it('finds an option of a long list by its code', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const centers = {
+      ...def('select', 'Center'),
+      options: Array.from({ length: 11 }, (_unused, index) => `Center ${String(index)}`),
+      optionCodes: { 'Center 7': 'CAI' },
+    };
+    const { user } = renderApp(
+      <CustomFieldsCard fields={[centers]} values={{}} canWrite onSave={onSave} />,
+    );
+
+    await user.type(screen.getByRole('combobox', { name: 'Center' }), 'cai');
+    await user.click(await screen.findByRole('option', { name: /Center 7/ }));
+
+    expect(onSave).toHaveBeenLastCalledWith('select', 'Center 7');
   });
 });

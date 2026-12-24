@@ -1,4 +1,8 @@
-import { type CustomFieldRule, customValuesSchema } from '@helpdock/schemas';
+import {
+  type CustomFieldRule,
+  type CustomFieldTarget,
+  customValuesSchema,
+} from '@helpdock/schemas';
 import { z } from 'zod';
 import { ImportLoadError } from './contracts.js';
 import type { FieldLoad } from './field-contracts.js';
@@ -8,11 +12,22 @@ export type ImportedFieldBinding = {
   destination: CustomFieldRule | null;
 };
 
+/**
+ * Whether absent required fields are let through. A patch says nothing about the
+ * fields it leaves out, and an import never refuses a contact for a field its
+ * source does not have (M23-01). A value that is there is validated either way.
+ */
+export const allowsMissingRequired = (
+  target: CustomFieldTarget,
+  operation: 'create' | 'patch',
+): boolean => operation === 'patch' || target === 'contact';
+
 /** A null destination is a confirmed skip, never an inferred treatment of an unknown key. */
 export function mappedImportedCustom(request: {
   custom: Record<string, unknown>;
   bindings: readonly ImportedFieldBinding[];
   definitions: readonly CustomFieldRule[];
+  target: CustomFieldTarget;
   operation: 'create' | 'patch';
 }) {
   const custom = z.record(z.string(), z.json()).parse(request.custom);
@@ -39,7 +54,7 @@ export function mappedImportedCustom(request: {
   const validated = customValuesSchema(
     request.definitions.filter((definition) => definition.type !== 'person'),
     {
-      partial: request.operation === 'patch',
+      partial: allowsMissingRequired(request.target, request.operation),
     },
   ).parse(Object.fromEntries(mapped));
   return z

@@ -1,5 +1,17 @@
 # @helpdock/api
 
+## 1.9.0
+
+### Minor Changes
+
+- Contact fields (M23, [#499](https://github.com/Docker-Hunterpedia/Helpdock/issues/499)). Custom fields on contacts are shown, edited and searched in the admin app, `custom` is accepted when a contact is created, and a list row names the field a search matched. A brand can rename Customer id in English and Arabic. New `country` field type (ISO 3166-1 alpha-2). Choice options carry optional unique codes, a field holds up to 500 of them, and a renamed option is rewritten on every row, rule, template and view that names it. The contact form has two columns. An import no longer refuses a contact for a missing required field. Migration `0083_contact_fields`.
+
+### Patch Changes
+
+- Custom values are merged under a row lock, so two saves of one ticket, contact or account at the same moment no longer undo each other's fields.
+
+- Security updates: `domutils` 4.1.2 (two high and four moderate advisories about slow or crashing reads of deeply nested HTML, reached through incoming email and crawled pages) and `sanitize-html` 2.18.2 (a script injection through SVG animation tags, which Helpdock's sanitiser does not allow). `pnpm` moves to 12.30.1 for a critical advisory in the build tool, which is not used while Helpdock runs.
+
 ## 1.8.0
 
 ### Minor Changes

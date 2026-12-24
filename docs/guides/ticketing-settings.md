@@ -485,7 +485,7 @@ the wrong field must not become the number one.
 | Label, Label (Arabic) | What a person reads. Correctable at any time. |
 | Key | snake_case, suggested from the label while the field is new, and **fixed once the field exists**. It is written into every stored value, every template default and (from M3) every rule condition; renaming it would orphan all of them silently. |
 | Type | Fixed while rows carry a value — see below. |
-| Options | Only for Select and Multi-select. One choice per row, reordered with the arrow buttons or with `↑`/`↓` inside the row. The order is the order the menu offers. |
+| Options | Only for Select and Multi-select, up to 500. A row holds a name, an optional code and buttons to move and remove it; `↑`/`↓` inside a row also move it. The order is the order the menu offers. From 11 options there is a find box, and moving is off while it filters. A code is 1 to 20 letters, digits or dashes and is used once in a field; the editor says which row is wrong and **Save** stays off. Changing the name of a stored option renames it on everything that uses it; removing it and adding another does not. |
 | Required | Enforced when a ticket is **created**, not when one is patched: a `PATCH` that names two fields says nothing about the other eight. |
 | Required to close | Ticket fields only. A person — an agent, or an API key acting for one — cannot close a ticket while the field is empty. See below. |
 | Placement | Which target the field hangs off. Fixed after creation. |
@@ -496,6 +496,13 @@ Helpdock has no Severity field of its own. A team that wants one adds a Select
 field named Severity with Sev 1 to Sev 4, pins it, saves a "Sev 1 open" view and
 adds a rule on it; the steps are the **Severity recipe** in
 [Tickets](tickets.md#filtering-by-a-custom-field).
+
+### The contact list's built-in row
+
+The Contact table starts with **Customer id**, the built-in `external_id`. Its
+pencil opens a dialog with a name in English and one in Arabic; both left empty
+go back to "Customer id". Only the name on screen changes: the field, its
+values, imports and the API stay the same.
 
 ### The two rules that exist because values are already stored
 

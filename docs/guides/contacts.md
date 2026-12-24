@@ -341,9 +341,8 @@ every write (M23-01).
   field and neither the name nor the primary identifier already contains the
   term; otherwise `null`.
 
-Custom values are not indexed. On a seeded brand with 100,000 contacts and seven
-searchable fields, one search took about 0.3 to 0.7 seconds on a developer's
-laptop, against 0.3 to 0.5 without contact fields.
+Custom values are not indexed: like the name, they are matched by reading the
+brand's contacts.
 
 ## The brand's name for Customer id
 

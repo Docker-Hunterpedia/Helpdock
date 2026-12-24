@@ -33,6 +33,8 @@ RUN corepack enable
 # copy inside the image and never to the file in the repository; `COPY . .`
 # below puts the repository's own version back.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# `patchedDependencies` in pnpm-workspace.yaml names files here.
+COPY patches ./patches
 RUN printf '\ntrustLockfile: true\n' >> pnpm-workspace.yaml && pnpm fetch
 
 COPY . .

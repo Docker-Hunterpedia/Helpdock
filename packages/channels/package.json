@@ -29,7 +29,7 @@
     "imapflow": "2.0.7",
     "mailparser": "3.9.47",
     "nodemailer": "10.1.7",
-    "sanitize-html": "2.18.1",
+    "sanitize-html": "2.18.2",
     "zod": "4.6.7"
   },
   "devDependencies": {

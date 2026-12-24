@@ -14,6 +14,21 @@ is the procedure.
 Versions follow [semantic versioning](https://semver.org). Before 1.0 a minor
 bump may change behaviour; upgrade notes call it out when it does.
 
+## 1.8.1 — 2026-12-24
+
+Security updates to three dependencies. No migrations and no configuration
+changes.
+
+- **Reading HTML.** `domutils`, used to read incoming email and crawled web
+  pages, moves to 4.1.2. Earlier versions could use too much CPU or fail on
+  deeply nested HTML (two high and four moderate advisories).
+- **Sanitising HTML.** `sanitize-html` moves to 2.18.2, which closes a script
+  injection through SVG animation tags. Helpdock's sanitiser does not allow
+  those tags, so earlier releases are not known to be affected.
+- **Building from source.** `pnpm` moves to 12.30.1 for a critical advisory
+  about installing a malicious package. If you build Helpdock yourself, run
+  `corepack enable` so the pinned version is used.
+
 ## 1.8.0 — 2026-12-22
 
 A security fix for the customer portal, and the last parts of the portal.

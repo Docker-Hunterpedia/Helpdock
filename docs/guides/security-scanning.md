@@ -105,6 +105,14 @@ particular check after they are touched:
   has no release that takes them: run the `packages/ai` tests, which parse and
   select HTML through it. `css-what` also moves from 7 to 8 under the website's
   `svgo`: build the site.
+- `domutils` goes from 3 to 4 under `cheerio`, `html-to-text` (through
+  `mailparser`) and the website's `svgo`. Version 4 no longer re-exports
+  `isTag` and five similar functions from `domhandler`, which `cheerio-select`
+  and `css-select` still call, so
+  [`patches/domutils@4.1.2.patch`](../../patches/domutils@4.1.2.patch) puts them
+  back. Run the `packages/ai` and `packages/channels` tests and build the site.
+  Remove the override and the patch together, once `cheerio`, `html-to-text` and
+  `svgo` take a patched `domutils`.
 - `engine.io` and `ws` carry the widget's and the admin's live connections: run
   the realtime integration tests.
 

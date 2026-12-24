@@ -1,5 +1,11 @@
 # @helpdock/api
 
+## 1.8.1
+
+### Patch Changes
+
+- Security updates: `domutils` 4.1.2 (two high and four moderate advisories about slow or crashing reads of deeply nested HTML, reached through incoming email and crawled pages) and `sanitize-html` 2.18.2 (a script injection through SVG animation tags, which Helpdock's sanitiser does not allow). `pnpm` moves to 12.30.1 for a critical advisory in the build tool, which is not used while Helpdock runs.
+
 ## 1.8.0
 
 ### Minor Changes

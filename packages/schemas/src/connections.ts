@@ -183,7 +183,17 @@ export const shopifyCredentialSchema = z
   .trim()
   .regex(/^[\x21-\x7e]{10,200}$/);
 
-/** The other shops add their member here with their connector (M24-05, M24-06). */
+/** Where every Zid store is read from; the merchant types no address. */
+export const ZID_BASE_URL = 'https://api.zid.sa';
+
+/** A token or id of a Zid app as pasted, with a copied `Bearer ` taken off. */
+export const zidTokenSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/^Bearer(\s+|$)/i, ''))
+  .pipe(z.string().regex(/^[\x21-\x7e]{1,8000}$/));
+
+/** Salla adds its member here with its connector (M24-06). */
 export const connectionCreateRequestSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('custom'),
@@ -214,6 +224,18 @@ export const connectionCreateRequestSchema = z.discriminatedUnion('kind', [
     baseUrl: shopifyAddressSchema,
     clientId: shopifyCredentialSchema,
     clientSecret: shopifyCredentialSchema,
+    ...connectionSwitches,
+  }),
+  z.strictObject({
+    kind: z.literal('zid'),
+    name: connectionNameSchema.optional(),
+    clientId: zidTokenSchema,
+    clientSecret: zidTokenSchema,
+    /** `authorization` of Zid's token response. */
+    authorizationToken: zidTokenSchema,
+    /** `access_token` of Zid's token response. */
+    managerToken: zidTokenSchema,
+    refreshToken: zidTokenSchema,
     ...connectionSwitches,
   }),
 ]);

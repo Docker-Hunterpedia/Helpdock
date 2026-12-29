@@ -233,7 +233,56 @@ describe.skipIf(!hasDocker)('connected systems', () => {
     return json({ data: { nodes: [] } });
   };
 
+  const ZID = {
+    clientId: '42',
+    clientSecret: 'zid-client-secret-value',
+    authorizationToken: 'zid-authorization-1',
+    managerToken: 'zid-manager-1',
+    refreshToken: 'zid-refresh-1',
+  };
+  /** The stand-in Zid: the one refresh token it takes, and every request it got. */
+  let zidRefreshToken = ZID.refreshToken;
+  let zidManagerToken = ZID.managerToken;
+  const zidAsked: { url: URL; body: string }[] = [];
+
+  const zid: ConnectionFetch = async (href, init) => {
+    const url = new URL(href);
+    zidAsked.push({ url, body: String(init.body ?? '') });
+    const json = (body: unknown, status = 200) => ({
+      status,
+      headers: {},
+      body: Buffer.from(JSON.stringify(body)),
+      url: href,
+      redirects: [],
+    });
+    if (url.hostname === 'oauth.zid.sa') {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const form = new URLSearchParams(String(init.body));
+      // A refresh token works once.
+      if (form.get('refresh_token') !== zidRefreshToken) {
+        return json({ error: 'invalid_request' }, 400);
+      }
+      const next = Number(zidRefreshToken.split('-').at(-1)) + 1;
+      zidRefreshToken = `zid-refresh-${next}`;
+      zidManagerToken = `zid-manager-${next}`;
+      return json({
+        authorization: `zid-authorization-${next}`,
+        access_token: zidManagerToken,
+        refresh_token: zidRefreshToken,
+      });
+    }
+    if (init.headers?.['x-manager-token'] !== zidManagerToken) {
+      return json({ status: 'error' }, 401);
+    }
+    return url.pathname.endsWith('/account/store')
+      ? json({ store: { title: 'Acme Perfumes' } })
+      : json({ orders: [] });
+  };
+
   const system: ConnectionFetch = async (url, init, policy) => {
+    if (['api.zid.sa', 'oauth.zid.sa'].includes(new URL(url).hostname)) {
+      return zid(url, init, policy);
+    }
     if (new URL(url).hostname === SHOPIFY_HOST) {
       return shopify(url, init, policy);
     }
@@ -457,6 +506,9 @@ describe.skipIf(!hasDocker)('connected systems', () => {
     asked.length = 0;
     shopAsked.length = 0;
     shopifyAsked.length = 0;
+    zidAsked.length = 0;
+    zidRefreshToken = ZID.refreshToken;
+    zidManagerToken = ZID.managerToken;
     granted = 'read_customers,read_orders';
     refusing = false;
     tokens = [];
@@ -1588,6 +1640,113 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       expect(written).not.toContain(APP.clientSecret);
       expect(written).not.toContain('shpat_');
       expect(written).not.toContain(EMAIL);
+    });
+  });
+
+  describe('a Zid store', () => {
+    const connections = () => `${base()}/connections`;
+    const addZid = async () => {
+      const created = await call<ConnectionCreated & ErrorResponse>('POST', connections(), ada, {
+        kind: 'zid',
+        ...ZID,
+      });
+      expect(created.status).toBe(201);
+      return created.body;
+    };
+    const readShop = async (id: string) =>
+      (await call<ConnectionShop>('POST', `${connections()}/${id}/shop`, ada)).body;
+    const refreshes = () => zidAsked.filter(({ url }) => url.hostname === 'oauth.zid.sa').length;
+    const sealed = async (id: string) =>
+      decryptSecret((await row(id))?.secretEncrypted ?? '', createKeyring(envFor()));
+    const connectedZid = async () => {
+      const { id } = await addZid();
+      const shown = await readShop(id);
+      expect(shown.outcome).toBe('ok');
+      const revision = shown.outcome === 'ok' ? shown.revision : -1;
+      expect((await patch(id, { confirm: true, revision })).status).toBe(200);
+      return id;
+    };
+    /** Zid no longer takes the held tokens, as before they end. */
+    const revoke = () => {
+      zidManagerToken = 'no-longer';
+    };
+
+    it('stores the pasted values sealed, returns none and asks nothing yet', async () => {
+      const created = await addZid();
+
+      expect(created).toMatchObject({
+        status: 'pending',
+        baseUrl: 'https://api.zid.sa',
+        searchesBy: ['externalId', 'phone'],
+      });
+      for (const value of [ZID.clientSecret, ZID.managerToken, ZID.refreshToken]) {
+        expect(JSON.stringify(created)).not.toContain(value);
+        expect((await row(created.id))?.secretEncrypted).not.toContain(value);
+      }
+      expect(zidAsked).toEqual([]);
+    });
+
+    it('shows the store’s name, then connects and has no email to search by', async () => {
+      const { id } = await addZid();
+
+      const shown = await readShop(id);
+      expect(shown).toMatchObject({ outcome: 'ok', name: 'Acme Perfumes' });
+      const revision = shown.outcome === 'ok' ? shown.revision : -1;
+      expect((await patch(id, { confirm: true, revision })).status).toBe(200);
+      zidAsked.length = 0;
+
+      const records = await recordsOf(supportTicket);
+
+      // Sara has an email address and no phone number.
+      expect(records.body.results).toMatchObject([
+        { kind: 'zid', status: 'error', code: 'no_identifier' },
+      ]);
+      expect(zidAsked).toEqual([]);
+    });
+
+    it('spends the refresh token once when two look-ups are refused together', async () => {
+      const id = await connectedZid();
+      revoke();
+
+      const [first, second] = await Promise.all([
+        call<ConnectionShop>('POST', `${connections()}/${id}/shop`, ada),
+        call<ConnectionShop>('POST', `${connections()}/${id}/shop`, ada),
+      ]);
+
+      expect([first.body.outcome, second.body.outcome]).toEqual(['ok', 'ok']);
+      expect(refreshes()).toBe(1);
+      expect(JSON.parse(await sealed(id))).toMatchObject({ refreshToken: 'zid-refresh-2' });
+      expect((await row(id))?.status).toBe('connected');
+    });
+
+    it('asks the admin to connect again when the refresh token is refused', async () => {
+      const id = await connectedZid();
+      revoke();
+      zidRefreshToken = 'spent-elsewhere';
+
+      expect(await readShop(id)).toEqual({ outcome: 'error', code: 'auth_failed' });
+      expect(await row(id)).toMatchObject({ status: 'needs_auth', lastErrorCode: 'auth_failed' });
+    });
+
+    it('removes a store whose tokens are refused, leaving nothing', async () => {
+      revoke();
+      zidRefreshToken = 'spent-elsewhere';
+      const { id } = await addZid();
+
+      expect(await readShop(id)).toEqual({ outcome: 'error', code: 'auth_failed' });
+      expect((await call('DELETE', `${connections()}/${id}`, ada)).status).toBe(204);
+      expect(await row(id)).toBeUndefined();
+    });
+
+    it('writes no secret or token to a log line or the audit', async () => {
+      const id = await connectedZid();
+      revoke();
+      await readShop(id);
+
+      const written = logLines.join('') + JSON.stringify(await auditsOf(id));
+
+      expect(written).not.toContain(ZID.clientSecret);
+      expect(written).not.toMatch(/zid-(authorization|manager|refresh)-/);
     });
   });
 });

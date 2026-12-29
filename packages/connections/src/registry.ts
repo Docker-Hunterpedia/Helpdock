@@ -9,9 +9,10 @@ import {
   readWooCommerceShop,
   WOOCOMMERCE_SEARCHES_BY,
 } from './woocommerce.js';
+import { createZidConnector, readZidShop, ZID_SEARCHES_BY } from './zid.js';
 
 /**
- * Which kinds have a connector. M24-05 and M24-06 add the other shops here; a
+ * Which kinds have a connector. M24-06 adds Salla here; a
  * row of a kind without one answers `unsupported`.
  */
 
@@ -50,6 +51,11 @@ const CONNECTORS: Readonly<Partial<Record<ConnectionKind, ConnectorKind>>> = {
     searchesBy: SHOPIFY_SEARCHES_BY,
     create: (config) => createShopifyConnector(config),
     readShop: (config, signal) => readShopifyShop(config, signal),
+  },
+  zid: {
+    searchesBy: ZID_SEARCHES_BY,
+    create: (config) => createZidConnector(config),
+    readShop: (config, signal) => readZidShop(config, signal),
   },
 };
 

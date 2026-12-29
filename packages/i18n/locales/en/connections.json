@@ -124,7 +124,8 @@
     "kindHints": {
       "custom": "Your developer adds one address that Helpdock calls.",
       "woocommerce": "Connects your shop in a few clicks.",
-      "shopify": "Orders and tracking from your Shopify store."
+      "shopify": "Orders and tracking from your Shopify store.",
+      "zid": "Orders and shipping from your Zid store."
     },
     "setup": {
       "title": "Connect your own system",
@@ -305,6 +306,32 @@
         "invalid_response": "Shopify sent an answer Helpdock cannot read.",
         "response_too_large": "Shopify sent more than Helpdock accepts.",
         "no_identifier": "There was nothing to search by.",
+        "unsupported": "This store cannot be searched that way."
+      }
+    },
+    "zid": {
+      "title": "Connect Zid",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "authorizationToken": "Authorization token",
+      "managerToken": "Manager token",
+      "refreshToken": "Refresh token",
+      "hint": "Paste the values of your private app for this store. Give it read access to orders and store details, and nothing that writes.",
+      "guide": "Step-by-step guide",
+      "check": "Check and connect",
+      "valueInvalid": "Paste this value on one line, with no spaces.",
+      "problem": {
+        "timeout": "Zid did not answer in 5 seconds.",
+        "unreachable": "Zid could not be reached. Try again.",
+        "blocked_destination": "Helpdock may not connect to this address.",
+        "auth_failed": "Zid refused these tokens. Get a new set for your app and paste all of them.",
+        "key_can_write": "This app can change your store. Set every permission to read or none, then get new tokens.",
+        "missing_access": "This app may not read this store. Give it read access to orders and store details, and check that your Zid plan includes the API.",
+        "rate_limited": "Too many look-ups just now. Try again in a minute.",
+        "server_error": "Zid answered with an error. Try again.",
+        "invalid_response": "Zid sent an answer Helpdock cannot read.",
+        "response_too_large": "Zid sent more than Helpdock accepts.",
+        "no_identifier": "There was nothing to search by. Zid is searched by phone number or customer id.",
         "unsupported": "This store cannot be searched that way."
       }
     }

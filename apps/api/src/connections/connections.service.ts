@@ -4,6 +4,7 @@ import {
   searchesByKind,
   shopifySecret,
   wooCommerceSecret,
+  zidSecret,
 } from '@helpdock/connections';
 import type { Db, DbTransaction, ExternalConnectionRow } from '@helpdock/db';
 import {
@@ -20,6 +21,7 @@ import {
   connectionStatusSchema,
   MAX_CONNECTIONS_PER_BRAND,
   normalisePhone,
+  ZID_BASE_URL,
 } from '@helpdock/schemas';
 import { NotFoundException } from '@nestjs/common';
 import type { BrandActor } from '../context/brand-actor.js';
@@ -48,6 +50,15 @@ export type DestinationCheck = (url: string) => Promise<void>;
 const pastedSecret = (request: ConnectionCreateRequest): string | undefined => {
   if (request.kind === 'shopify') {
     return shopifySecret({ clientId: request.clientId, clientSecret: request.clientSecret });
+  }
+  if (request.kind === 'zid') {
+    return zidSecret({
+      clientId: request.clientId,
+      clientSecret: request.clientSecret,
+      authorization: request.authorizationToken,
+      managerToken: request.managerToken,
+      refreshToken: request.refreshToken,
+    });
   }
   return request.kind === 'woocommerce' &&
     request.consumerKey !== undefined &&
@@ -83,12 +94,13 @@ export class ConnectionsService {
 
   /**
    * An own system gets a signing secret, returned once. A WooCommerce shop gets
-   * the address its owner approves at, unless a key was pasted; a Shopify shop's
-   * app credentials are typed with the address.
+   * the address its owner approves at, unless a key was pasted; a Shopify or Zid
+   * app's credentials are typed in.
    */
   async create(actor: BrandActor, request: ConnectionCreateRequest): Promise<ConnectionCreated> {
     const { tx, brandId } = actor;
-    await this.#deps.checkDestination(request.baseUrl);
+    const baseUrl = request.kind === 'zid' ? ZID_BASE_URL : request.baseUrl;
+    await this.#deps.checkDestination(baseUrl);
     const departmentIds = await this.#departments(tx, request.departmentIds);
     const signingSecret = request.kind === 'custom' ? issueWebhookSecret() : undefined;
     const pasted = pastedSecret(request);
@@ -104,8 +116,8 @@ export class ConnectionsService {
     const row = await this.#deps.repository.insert(tx, {
       brandId,
       kind: request.kind,
-      name: request.name ?? new URL(request.baseUrl).host.slice(0, CONNECTION_NAME_MAX),
-      baseUrl: request.baseUrl,
+      name: request.name ?? new URL(baseUrl).host.slice(0, CONNECTION_NAME_MAX),
+      baseUrl,
       secretEncrypted: secret === undefined ? null : encryptSecret(secret, this.#deps.keyring),
       status: 'pending',
       createdBy: actor.principalType === 'staff' ? actor.principalId : null,

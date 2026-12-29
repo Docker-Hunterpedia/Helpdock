@@ -15,6 +15,7 @@ import {
   MAX_CONNECTIONS_PER_BRAND,
   shopifyHost,
   WEBHOOK_SECRET_PREFIX,
+  ZID_BASE_URL,
 } from '@helpdock/schemas';
 import { AuthError } from '../auth/api.js';
 import { MOCK_DEPARTMENTS } from '../staff/mock-api.js';
@@ -48,6 +49,9 @@ export const MOCK_APPROVAL_STORAGE = 'helpdock.mock.approval';
 export type MockApproval = ConnectionApprovalState['state'];
 export const MOCK_REFUSED_KEY = `ck_${'0'.repeat(8)}`;
 export const MOCK_SHOP_NAME = 'Helpdock Shop';
+/** A Zid authorization token the mock refuses, and one whose check cannot reach Zid. */
+export const MOCK_REFUSED_TOKEN = 'refused-authorization';
+export const MOCK_UNREACHABLE_TOKEN = 'unreachable-authorization';
 /** A Shopify client secret the mock refuses, and a store it cannot reach. */
 export const MOCK_REFUSED_SECRET = 'refused-client-secret';
 export const MOCK_UNREACHABLE_STORE = 'unreachable.myshopify.com';
@@ -226,11 +230,14 @@ export class MockConnectionsApi implements ConnectionsApi {
     _brandId: string,
     typed: ConnectionCreateRequest,
   ): Promise<ConnectionCreated> {
-    // As the api's schema does: a Shopify address may be typed without `https://`.
+    // As the api does: a Shopify address may be typed without `https://`, and
+    // nobody types a Zid one.
     const request =
       typed.kind === 'shopify'
         ? { ...typed, baseUrl: `https://${shopifyHost(typed.baseUrl)}` }
-        : typed;
+        : typed.kind === 'zid'
+          ? { ...typed, baseUrl: ZID_BASE_URL }
+          : typed;
     this.#checkDestination(request.baseUrl);
     if (this.#connections.length >= MAX_CONNECTIONS_PER_BRAND) {
       throw new ConnectionsError('connection-limit');
@@ -242,7 +249,12 @@ export class MockConnectionsApi implements ConnectionsApi {
       kind: request.kind,
       name: request.name ?? new URL(request.baseUrl).host,
       baseUrl: request.baseUrl,
-      searchesBy: shop ? ['externalId', 'email'] : ['externalId', 'email', 'phone'],
+      searchesBy:
+        request.kind === 'zid'
+          ? ['externalId', 'phone']
+          : shop
+            ? ['externalId', 'email']
+            : ['externalId', 'email', 'phone'],
       status: 'pending',
       showToAgents: request.showToAgents ?? true,
       useInAutoReply: request.useInAutoReply ?? false,
@@ -251,6 +263,10 @@ export class MockConnectionsApi implements ConnectionsApi {
     this.#connections.push(connection);
     if (request.kind === 'shopify') {
       this.#shops.set(connection.id, { key: request.clientSecret, revision: 1 });
+      return connection;
+    }
+    if (request.kind === 'zid') {
+      this.#shops.set(connection.id, { key: request.authorizationToken, revision: 1 });
       return connection;
     }
     if (request.kind === 'woocommerce') {
@@ -301,6 +317,14 @@ export class MockConnectionsApi implements ConnectionsApi {
         ? { outcome: 'error', code: 'auth_failed' }
         : { outcome: 'ok', name: MOCK_SHOP_NAME, revision, recentOnlyDays: 60 };
     }
+    if (kind === 'zid') {
+      if (key === MOCK_UNREACHABLE_TOKEN) {
+        return { outcome: 'error', code: 'unreachable' };
+      }
+      return key === MOCK_REFUSED_TOKEN
+        ? { outcome: 'error', code: 'auth_failed' }
+        : { outcome: 'ok', name: MOCK_SHOP_NAME, revision };
+    }
     return key === null || key.startsWith(MOCK_REFUSED_KEY)
       ? { outcome: 'error', code: 'auth_failed' }
       : { outcome: 'ok', name: MOCK_SHOP_NAME, revision };
@@ -330,7 +354,7 @@ export class MockConnectionsApi implements ConnectionsApi {
   ): Promise<Connection> {
     const current = this.#require(connectionId);
     if (
-      (current.kind === 'woocommerce' || current.kind === 'shopify') &&
+      current.kind !== 'custom' &&
       confirm === true &&
       revision !== this.#shop(connectionId).revision
     ) {

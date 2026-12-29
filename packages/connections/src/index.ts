@@ -64,3 +64,14 @@ export {
   wooCommerceSecret,
   wooCommerceUrl,
 } from './woocommerce.js';
+export {
+  createZidConnector,
+  readZidShop,
+  ZID_API,
+  ZID_MAX_BYTES,
+  ZID_TOKEN_URL,
+  ZID_TRACKED_ORDERS,
+  type ZidOptions,
+  type ZidTokens,
+  zidSecret,
+} from './zid.js';

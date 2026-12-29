@@ -1,4 +1,10 @@
-import { CONNECTION_NAME_MAX, type Connection, type ConnectionShop } from '@helpdock/schemas';
+import {
+  CONNECTION_NAME_MAX,
+  type Connection,
+  type ConnectionCreateRequest,
+  type ConnectionErrorCode,
+  type ConnectionShop,
+} from '@helpdock/schemas';
 import { Box, Button, DialogActions, DialogContent } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -41,6 +47,55 @@ function FocusedContent({ children }: { readonly children: ReactNode }): ReactNo
       {children}
     </DialogContent>
   );
+}
+
+/**
+ * Adds a shop whose keys were typed, and tries them at once: a key the shop
+ * refuses is not kept.
+ */
+export function useAddShop({
+  onAdded,
+  onProblem,
+  onError,
+}: {
+  onAdded(connection: Connection): void;
+  onProblem(code: ConnectionErrorCode): void;
+  onError(error: unknown): void;
+}) {
+  const api = useConnectionsApi();
+  const brand = currentBrand(useSession());
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    // The request holds the app's secrets.
+    gcTime: 0,
+    mutationFn: async (request: ConnectionCreateRequest) => {
+      const created = await api.createConnection(brand.id, request);
+      try {
+        const shop = await api.connectionShop(brand.id, created.id);
+        if (shop.outcome === 'ok') {
+          queryClient.setQueryData(shopKey(brand.id, created.id), shop);
+          return { created, problem: null };
+        }
+        await api.removeConnection(brand.id, created.id);
+        return { created, problem: shop.code };
+      } catch (error) {
+        try {
+          await api.removeConnection(brand.id, created.id);
+        } catch {
+          // It could not be removed: show it, with Try again and Not my shop,
+          // rather than leave a secret behind unseen and add another on a retry.
+          return { created, problem: null };
+        }
+        throw error;
+      }
+    },
+    onSuccess: ({ created, problem }) => (problem === null ? onAdded(created) : onProblem(problem)),
+    // After a failure too: a connection may have been added before it.
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: connectionsKey(brand.id), exact: true }),
+    onError,
+  });
 }
 
 /** The shop's own name, the connection's name and who reads it. */
@@ -225,7 +280,14 @@ function ConfirmForm({
         ) : null}
         <AlertBanner tone="success">
           <Box component="span" sx={{ display: 'block', fontWeight: 600 }}>
-            <bdi>{shopName}</bdi> · <bdi>{host}</bdi>
+            <bdi>{shopName}</bdi>
+            {/* Zid stores have no address of their own here: all are read from Zid's. */}
+            {connection.kind === 'zid' ? null : (
+              <>
+                {' '}
+                · <bdi>{host}</bdi>
+              </>
+            )}
           </Box>
           {t('connections:settings.shop.isYours')}
         </AlertBanner>

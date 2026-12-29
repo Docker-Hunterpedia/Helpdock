@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { OwnSystemSetup } from './own-system-setup.tsx';
 import { ShopifySetup } from './shopify-setup.tsx';
 import { WooCommerceSetup } from './woocommerce-setup.tsx';
+import { ZidSetup } from './zid-setup.tsx';
 
 export interface SetupProps {
   /** A connection that is waiting to be connected, or `null` to add one. */
@@ -30,6 +31,7 @@ export interface ConnectableKind {
 export const CONNECTABLE_KINDS = {
   woocommerce: { Setup: WooCommerceSetup, editableAddress: false },
   shopify: { Setup: ShopifySetup, editableAddress: false, notYetTested: true },
+  zid: { Setup: ZidSetup, editableAddress: false, notYetTested: true },
   custom: { Setup: OwnSystemSetup, editableAddress: true },
 } satisfies Partial<Record<ConnectionKind, ConnectableKind>>;
 

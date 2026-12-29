@@ -286,7 +286,8 @@ requires a GPL-compatible licence
 - [x] M24-10 WordPress plugin
 - [x] M24-13 Email code in the chat
 - [x] M24-04 Shopify (built from the documentation, not yet tested with a real store)
-- [ ] M24-05, M24-06, M24-11, M24-12
+- [x] M24-05 Zid (built from the documentation, not yet tested with a real store)
+- [ ] M24-06, M24-11, M24-12
 
 Settled while building 01 and 02, beyond the text above:
 
@@ -480,6 +481,40 @@ Settled while building 04:
 - A key granted any `write_` scope is `key_can_write`; a missing read scope or unapproved protected data is `missing_access`. Both are new error codes and mark the connection `needs_auth`.
 - Without `read_all_orders`, answers carry `recentOnlyDays`, and the card, the assistant and the "no orders" line all say the limit.
 - The check of a shop (`POST …/connections/{id}/shop`) now serves every shop kind (`shop.service.ts`).
+
+## Zid facts (M24-05)
+
+Read on 2026-12-29. No store was used.
+
+| Fact | Page |
+|---|---|
+| The API is in the Professional, Elite and Enterprise plans, else the "Direct Integration (APIs)" add-on; a private app serves one store (and one development store) without review | [private-apps-2556976m0](https://docs.zid.sa/private-apps-2556976m0) |
+| A private app gets its tokens from the Zid Bridge tool, shown once, with the store id | [zid-bridge-tool-2536546m0](https://docs.zid.sa/zid-bridge-tool-2536546m0) |
+| Token URL `https://oauth.zid.sa/oauth/token`, form-encoded; API `https://api.zid.sa/v1`; `authorization` is a JWT sent as `Authorization: Bearer`, `access_token` as `X-Manager-Token`; `refresh_token` lasts 1 year and `authorization` about 3; refresh sends `client_id` and `client_secret` and revokes the previous tokens | [authorization-2536541m0](https://docs.zid.sa/authorization-2536541m0) |
+| Headers also include `Accept: application/json` (without it, a redirect to a login page) and `Accept-Language` | [credentials-and-headers-2537308m0](https://docs.zid.sa/credentials-and-headers-2537308m0) |
+| A spent or wrong refresh token is HTTP 400 | [oauth-errors-troubleshooting](https://docs.zid.sa/oauth-errors-troubleshooting) |
+| A missing scope is `401`; an added scope not yet approved is `403`; scope codes on the token include `third_order_read`, `third_store_details_read`, and `_write` forms | [scopes-and-permissions-2537307m0](https://docs.zid.sa/scopes-and-permissions-2537307m0) |
+| 60 requests a minute per app per store; `429` | [rate-limits](https://docs.zid.sa/rate-limits) |
+| `GET /v1/managers/account/store` gives `store.title` | [get-store-core-details-47477968e0](https://docs.zid.sa/get-store-core-details-47477968e0) |
+| `GET /v1/managers/store/orders`: `customer_id`; `customer_phone` "matched exactly after normalisation"; `order_id`; `per_page` up to 500; `payload_type=default` includes products; **no email filter**; `search_term` is loose and not used | [list-orders-47478075e0](https://docs.zid.sa/list-orders-47478075e0) |
+| `GET /v1/managers/store/orders/{id}/view`: `shipping.method.tracking` (`number`, `url`) | [view-order-47478076e0](https://docs.zid.sa/view-order-47478076e0) |
+
+Not confirmed, and to check against a first real store:
+
+- The name of the claim that carries scopes in the `authorization` JWT (read as `scopes`, an array). A token without it is used, so a write scope would go unnoticed.
+- That a private app's read-only choice leaves no `_write` code on the token.
+- The time zone of `created_at` (read as Asia/Riyadh, as Zid reads date filters).
+- The shape of `customer.mobile` (read with or without `+`, country code required).
+- That `customer.id` in an order is the id a shop's site can sign for a signed-in customer.
+- That `display_status.name` is in English under `Accept-Language: en`.
+
+Settled while building 05:
+
+- No search by email exists, so a Zid-only brand offers no emailed code.
+- Tokens are renewed a month after they were stored, at a look-up, since the refresh token ends long before the token it renews. There is no background job: a year without a look-up means connecting again.
+- A `401` may be a missing scope: Helpdock refreshes once and, refused again, shows `auth_failed`.
+- Tracking costs one request an order, so only the newest 3 orders of a look-up carry it.
+- The dialog has no address field; "wrong address" does not apply to Zid.
 
 ## Design artboards
 

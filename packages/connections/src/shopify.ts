@@ -138,7 +138,7 @@ const newToken =
           signal,
           timeoutMs: REFRESH_TIMEOUT_MS,
           // A wrong secret or an app that is not installed.
-          refusalStatuses: [400],
+          statusCodes: { 400: 'auth_failed' },
         },
       ),
     );

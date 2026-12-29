@@ -14,18 +14,14 @@ import {
   Link,
   Typography,
 } from '@mui/material';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
-import { currentBrand, useSession } from '../../../auth/session.tsx';
-import { useConnectionsApi } from '../../../connections/context.tsx';
 import { AlertBanner } from '../../../ui/alert-banner.tsx';
 import { TextInput } from './fields.tsx';
 import { useFieldMessages } from './forms.js';
 import type { SetupProps } from './kinds.tsx';
 import { problemKey } from './problem-key.js';
-import { connectionsKey } from './queries.js';
-import { actionsSx, contentSx, dialogPaper, ShopConfirm, shopKey } from './shop-confirm.tsx';
+import { actionsSx, contentSx, dialogPaper, ShopConfirm, useAddShop } from './shop-confirm.tsx';
 
 /**
  * "Connect Shopify" (M24-04, `Admin/Connection-Setup`): the store's
@@ -88,9 +84,6 @@ function AppForm({
   onAdded(connection: Connection): void;
 }): ReactNode {
   const t = useT();
-  const api = useConnectionsApi();
-  const brand = currentBrand(useSession());
-  const queryClient = useQueryClient();
   const messages = useFieldMessages();
   const [address, setAddress] = useState(initialAddress);
   const [clientId, setClientId] = useState('');
@@ -98,49 +91,16 @@ function AppForm({
   const [errors, setErrors] = useState<Errors>({});
   const [refused, setRefused] = useState<string | null>(null);
 
-  const add = useMutation({
-    // The request holds the app's secret.
-    gcTime: 0,
-    mutationFn: async () => {
-      const created = await api.createConnection(brand.id, {
-        kind: 'shopify',
-        baseUrl: address.trim(),
-        clientId: clientId.trim(),
-        clientSecret: clientSecret.trim(),
-      });
-      // Tried at once, and not kept when the shop refuses it.
-      try {
-        const shop = await api.connectionShop(brand.id, created.id);
-        if (shop.outcome === 'ok') {
-          queryClient.setQueryData(shopKey(brand.id, created.id), shop);
-          return { created, problem: null };
-        }
-        await api.removeConnection(brand.id, created.id);
-        return { created, problem: shop.code };
-      } catch (error) {
-        try {
-          await api.removeConnection(brand.id, created.id);
-        } catch {
-          // It could not be removed: show it, with Try again and Not my shop,
-          // rather than leave a secret behind unseen and add another on a retry.
-          return { created, problem: null };
-        }
-        throw error;
-      }
-    },
-    onSuccess: ({ created, problem }) => {
-      if (problem === null) {
-        onAdded(created);
-      } else if (problem === 'rate_limited') {
-        setRefused(t(problemKey('shopify', problem)));
+  const add = useAddShop({
+    onAdded,
+    onProblem: (problem) => {
+      const message = t(problemKey('shopify', problem));
+      if (problem === 'rate_limited') {
+        setRefused(message);
       } else {
-        const message = t(problemKey('shopify', problem));
         setErrors(ABOUT_THE_APP.has(problem) ? { secret: message } : { address: message });
       }
     },
-    // After a failure too: a connection may have been added before it.
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: connectionsKey(brand.id), exact: true }),
     onError: (error) => {
       const { onAddress, message } = messages.refusal(error);
       if (onAddress) {
@@ -167,7 +127,12 @@ function AppForm({
     setErrors(next);
     setRefused(null);
     if (Object.keys(next).length === 0) {
-      add.mutate();
+      add.mutate({
+        kind: 'shopify',
+        baseUrl: address.trim(),
+        clientId: clientId.trim(),
+        clientSecret: clientSecret.trim(),
+      });
     }
   };
 

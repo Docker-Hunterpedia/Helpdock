@@ -841,6 +841,14 @@ Chat answers are never emailed, so a record answer reaches no typed address.
 5. **Looking up** by email and by customer id (digits only). An order with a customer belongs to that customer, by id or default email; one without belongs to its own email. Shopify's search results are compared again in Helpdock. The assistant never searches beyond the customer's own orders.
 6. **The 60-day limit.** Without `read_all_orders`, every answer carries `recentOnlyDays: 60`. The card never says there are no orders without saying the limit, and the assistant is told never to say an order does not exist; the line sent after an emailed code says it found none "from the last 60 days".
 
+**Connecting a Zid store (M24-05).** Built from Zid's documentation; not yet tested with a real store. The connection is `pending` until an Admin confirms the store's name, under the same `revision` rule, and its values are not edited.
+
+1. The Admin pastes a private app's client id, client secret, `authorization`, manager token and refresh token. All are sealed. Only `api.zid.sa` and `oauth.zid.sa` are called.
+2. **A refresh token works once.** Every refresh runs under the lease above. Tokens are renewed 30 days after they were stored, at the next look-up, and once when a call answers `401`; requests of one look-up share that refresh. A renewal that fails for a passing reason leaves the held tokens in use. A token endpoint's `400` or `401` is `auth_failed`. A `403` is `missing_access` and never spends the refresh token.
+3. **Scopes.** When the `authorization` token names its scopes, a `_write` scope, `third_create_order` or `*` is `key_can_write`, and a missing order or store-details read is `missing_access`. A token that names none is used: Helpdock cannot then tell, and it sends only `GET` requests either way.
+4. **Looking up** by phone and by customer id only; Zid documents no search by email, so none is made and a brand whose only shop is Zid offers no emailed code. An order belongs to its `customer.id` and its `customer.mobile`, read as E.164 only when it carries a country code. Every answer is compared again. The assistant never looks an order up by id outside the customer's own orders.
+5. Tracking is read from the order's own page for the newest 3 orders of a look-up. Order times carry no zone and are read as Asia/Riyadh.
+
 **Outbound and limits.** Look-ups go through §13's client, `https` only (`OUTBOUND_ALLOW_CIDRS` does not allow `http` here), following no redirect. All connections are asked in parallel within 5 seconds, with no database transaction open ([ADR 0024](../decisions/0024-step-transactions-for-model-calls.md)). An own system's answer is capped at 64 KB and 20 records. Uncached look-ups are limited to 60 a minute per connection and 200 per brand.
 
 **Secrets and data.** A connection's secret is sealed under `APP_MASTER_KEY`, re-encrypted by key rotation and never returned after it is created; a new address needs the secret again. An address may not carry a query string or fragment, since it is shown and audited. Successful answers are cached in Redis for 2 minutes, sealed, under an HMAC of the query. Logs carry the connection, outcome and duration. At most 5 connections per brand. Creating, changing, deleting and testing one is audited.
@@ -892,5 +900,6 @@ Chat answers are never emailed, so a record answer reaches no typed address.
 | 2026-12-29 | §22: the assistant's proof and use of records; §5 and §9 (M24-09). |
 | 2026-12-29 | §4.1, §4.9 and §22: who reads a record answer; an earlier failed sender check and a changed connection refuse (M24-09 review). |
 | 2026-12-29 | §4.1, §4.4, §9, §11 and §22: proving an email in the chat with a one-time code (M24-13). |
+| 2026-12-29 | §22: connecting a Zid store, with single-use refresh tokens and no search by email (M24-05). |
 | 2026-12-29 | §22: connecting a Shopify shop, refusing keys that can write, and saying a 60-day limit (M24-04). |
 | 2026-12-29 | §4.4 and §22 (M24-13 review): a code changes no contact; limits per source and address, per IP and per brand; an ignored request is not repeated; which message is answered. |

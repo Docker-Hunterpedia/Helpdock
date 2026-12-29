@@ -2018,6 +2018,19 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       }
     });
 
+    it('offers no code when the only shop is Zid, which no email can search', async () => {
+      const before = (await owner.db.select().from(externalConnections))[0];
+      await setConnection({ kind: 'zid' });
+      try {
+        const { visitor, conversationId } = await offered();
+
+        expect((await lastShown(visitor, conversationId)).ai).toMatchObject({ kind: 'handoff' });
+        expect(outcomeOf(await ask(visitor, conversationId))).toBe(409);
+      } finally {
+        await setConnection({ kind: before?.kind ?? 'custom' });
+      }
+    });
+
     it('hands off, and offers nothing, when no email can be sent', async () => {
       const visitor = await load(undefined);
       const conversationId = await start(visitor);

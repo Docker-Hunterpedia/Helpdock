@@ -4,18 +4,18 @@ Helpdock can look up a customer's orders, bookings or subscriptions in a
 brand's own system and show them to agents beside the ticket. It only reads; it
 changes nothing in the connected system, and it stores no record.
 
-This release has **your own system**, **[WooCommerce](#woocommerce)** and
-**[Shopify](#shopify)** (not yet tested with a real store), the settings screen,
-the customer records card and
-[assistant answers](#what-the-assistant-answers). The Zid and Salla connectors
-come later in [M24](../in-development/M24-connected-systems.md).
+This release has **your own system**, **[WooCommerce](#woocommerce)**,
+**[Shopify](#shopify)** and **[Zid](#zid)** (the last two not yet tested with a
+real store), the settings screen, the customer records card and
+[assistant answers](#what-the-assistant-answers). The Salla connector comes
+later in [M24](../in-development/M24-connected-systems.md).
 The rules are in [DOMAIN-RULES §22](../planning/DOMAIN-RULES.md#22-connected-systems).
 
 ## Setting up your own system
 
 A brand's Admin (`brand:manage`) opens **Settings › Brand › Connected systems**.
 A brand can connect up to 5 systems. For a shop, see
-[WooCommerce](#woocommerce) or [Shopify](#shopify).
+[WooCommerce](#woocommerce), [Shopify](#shopify) or [Zid](#zid).
 
 1. **Connect a system**, then **Your own system**. Give it a name and the
    `https` address Helpdock calls.
@@ -262,6 +262,93 @@ notes are not asked for.
 **Disconnect** deletes Helpdock's copy of the client ID, secret and token. The
 app stays installed on your store: uninstall it in the Shopify admin if you no
 longer want it.
+
+## Zid
+
+> **Not yet tested with a real store.** The connector was built from Zid's
+> documentation ([facts and pages](../in-development/M24-connected-systems.md#zid-facts-m24-05))
+> and tested against a stand-in.
+
+Helpdock reads orders through the Zid Merchant API with a **private app** that
+you make for your own store, whose tokens you paste. It sends only `GET`
+requests.
+
+### Before you start
+
+| You need | Why |
+|---|---|
+| A Zid plan that includes the API (Professional, Elite or Enterprise), or the "Direct Integration (APIs)" add-on | Zid's API is not in the other plans |
+| A Zid partner dashboard account | Where private apps are made |
+| Your shop's site to sign the Zid customer id, if the assistant should answer about orders | Zid has no search by email, so Helpdock cannot prove a chat visitor by an emailed code |
+
+### Create the app and connect
+
+1. In the Zid partner dashboard, create a **private app** for your store.
+2. Give it **read** access to **Orders** and **Store information**, and no
+   read-and-write access to anything.
+3. Get the app's tokens for your store with the
+   [Zid Bridge tool](https://docs.zid.sa/zid-bridge-tool-2536546m0). Zid shows
+   the token answer once.
+4. In Helpdock: **Settings › Brand › Connected systems**, **Connect a system**,
+   **Zid**. Paste:
+
+   | Field | From |
+   |---|---|
+   | Client ID, Client secret | The app |
+   | Authorization token | `authorization` in the token answer |
+   | Manager token | `access_token` |
+   | Refresh token | `refresh_token` |
+
+5. **Check and connect**, check the store's name, choose who reads orders, and
+   **Connect**. **Not my shop** removes what you pasted.
+
+Tokens the store refuses are not kept.
+
+> A refresh token works **once**. After you connect, use these tokens nowhere
+> else: whoever refreshes them next ends the other side's access.
+
+Helpdock renews the tokens by itself when a look-up happens a month or more after
+the last renewal. A refresh token lasts a year, so a brand with no look-up for a
+year has to be connected again. A renewal whose answer is lost on the way also
+ends in **Needs attention**: get new tokens, disconnect and connect again.
+
+### What Helpdock reads
+
+| For each order | Who receives it |
+|---|---|
+| Order number, status label, date | Agents and the assistant |
+| Item names and quantities (first 10), total | Agents and the assistant |
+| Shipping method, tracking number and link, for the newest 3 orders of a look-up | Agents and the assistant |
+
+Zid's order answers also carry the customer's name, email and mobile, addresses
+and payment details. Helpdock compares the customer id and mobile and discards
+the rest; nothing else of them is stored or shown.
+
+- **By phone:** the orders whose customer's mobile is exactly that number,
+  compared with the country code. A mobile without a country code matches
+  nobody.
+- **By customer id:** that customer's orders, when your site signs the Zid
+  customer id and the connection says so.
+- **By order number:** the order's id. The customer's own orders first; a member
+  of staff also any order by id.
+- **Never by email.** A contact with only an email address shows "nothing to
+  search by" for this store.
+
+Zid gives order times without a time zone; Helpdock reads them as Riyadh time.
+
+### When it does not work
+
+| What you see | Likely cause |
+|---|---|
+| Zid refused these tokens | Values from different token answers, tokens already refreshed elsewhere, the app uninstalled, or a missing scope (Zid answers that the same way) |
+| This app can change your store | A read-and-write permission on the app |
+| This app may not read this store | A scope not granted or not yet approved, or a plan without the API |
+| Too many look-ups | Zid allows 60 requests a minute to an app for one store |
+
+### Disconnecting
+
+**Disconnect** deletes Helpdock's copy of the client values and tokens. The app
+stays on your store: remove it in Zid if you no longer want it.
 
 ## The look-up contract
 

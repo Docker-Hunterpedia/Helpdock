@@ -5,6 +5,7 @@ import {
   connectionUpdateRequestSchema,
   recordFieldSchema,
   wooCommerceCallbackSchema,
+  zidTokenSchema,
 } from './connections.js';
 
 const create = { kind: 'custom', name: 'Booking system', baseUrl: 'https://api.example.com/x' };
@@ -84,6 +85,19 @@ describe('connecting a WooCommerce shop', () => {
 
   it.each(['write', 'read_write', ''])('refuses the permission "%s"', (key_permissions) => {
     expect(wooCommerceCallbackSchema.safeParse({ ...posted, key_permissions }).success).toBe(false);
+  });
+});
+
+describe('pasting a Zid app’s tokens', () => {
+  it.each([
+    ['Bearer eyJ0.eyJ1.c2ln', 'eyJ0.eyJ1.c2ln'],
+    ['  plain-token\n', 'plain-token'],
+  ])('takes %j as %s', (pasted, token) => {
+    expect(zidTokenSchema.parse(pasted)).toBe(token);
+  });
+
+  it.each(['', 'Bearer ', 'two words', 'line\r\nX-Injected: 1'])('refuses %j', (pasted) => {
+    expect(zidTokenSchema.safeParse(pasted).success).toBe(false);
   });
 });
 

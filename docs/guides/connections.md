@@ -264,7 +264,8 @@ who is asking.
 | Widget, the visitor signed in by your site's [signed identity](../planning/DOMAIN-RULES.md#4-identity-and-conversation-ownership) | Yes, when the system says **the signed customer id is its customer id** | That `user_id`. Never the signed email |
 | Email, from an `aligned` sender who is the requester, with nobody else on the conversation | Yes | The sender's address |
 | Email with anyone in Cc or To, a participant, another sender earlier on the ticket, a reply that would go to another address, or a sender check of `unknown` or `misaligned` | No | — |
-| Widget without a signed identity, Telegram and every other channel | No | — |
+| Widget, after the customer enters the [code sent to their email](#proving-an-email-in-the-chat) | Yes, in a system that searches by email | That address |
+| Widget with neither, Telegram and every other channel | No | — |
 
 A contact who has two signed ids, after a merge, is not looked up. An email
 that reached you through a forwarding address which is not one of the brand's
@@ -301,6 +302,31 @@ message stored before this release has none and is not looked up.
   that delivers the answer to the customer's proven address carries it in full.
   What is already on screen stays until the page is loaded again or the
   identity changes.
+
+### Proving an email in the chat
+
+A chat visitor who is not signed in, and asks about their own order, payment or
+account, is offered "confirm your email" instead of a handoff. This needs a
+connection that can search by email and serves the conversation's department,
+and somewhere to send email from (the brand's SMTP or the install's). There is
+no separate switch.
+
+- Helpdock emails a 6-digit code. It lasts 10 minutes and allows 5 tries. The
+  widget says the same thing for every address, so nobody learns who is a
+  customer.
+- A right code proves the address in that conversation for 30 minutes, and the
+  waiting question is answered. Signing in or out ends it.
+- Limits: 5 codes per visitor and 20 per IP an hour, 5 per address an hour and
+  10 a day, 5 codes and 10 wrong entries per conversation.
+- The address is added to the contact as verified only when it is a new chat
+  contact with nothing else proven and nobody else holds the address
+  ([DOMAIN-RULES §4.4](../planning/DOMAIN-RULES.md#44-contact-merge)).
+- Afterwards the answer reads "Confirm your email again to see this answer."
+  until a new code for the same address is entered.
+- If the code never arrives, check the worker's log for the `widget.code_email`
+  job, and that the address is not on the brand's block list.
+
+The rules are [DOMAIN-RULES §22](../planning/DOMAIN-RULES.md#22-connected-systems).
 
 ## For agents: the card
 

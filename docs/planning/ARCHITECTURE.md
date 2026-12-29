@@ -161,6 +161,7 @@ api_keys(brand_id, hash, scopes[], rate_limit, last_used_at, expires_at)
 webhooks, webhook_deliveries
 external_connections(brand_id, kind: woocommerce|shopify|zid|salla|custom, name, base_url, secret_encrypted, token_expires_at, status: pending|connected|needs_auth|error,
                      last_error_code, external_id_is_customer_id, show_to_agents, use_in_auto_reply, department_ids[])   -- M24-01, DOMAIN-RULES §22; no record is stored
+widget_email_codes(brand_id, ticket_id, visitor_id, visitor_contact_id, ticket_contact_id, code_digest, address_encrypted, address_digest, wrong_attempts, expires_at, confirmed_at, proof_expires_at, ended_at, created_at)   -- M24-13: a chat's one-time code and the proof it becomes (DOMAIN-RULES §22)
 hc_categories, hc_sections, hc_articles, hc_article_versions(locale, title, body, status, visibility, import_embedding_deferred), hc_settings, hc_media
 hc_search_documents(version_id, locale, title, body_text, search tsvector, title_normalized), hc_search_log, hc_article_views, hc_article_feedback
 knowledge_sources(kind: article|file|crawl|notion|gdrive, config_encrypted, sync_status)

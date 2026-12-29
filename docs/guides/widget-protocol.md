@@ -612,6 +612,32 @@ offered on another. Read the card over REST when you load an ended
 conversation: the survey is created by the worker just after the close, so the
 `csat` event may arrive after the `conversation` event that ended it.
 
+#### Proving an email with a code
+
+For a visitor who is not signed in, the assistant may post a message with
+`ai.kind` `email_offer` (the widget draws the email field under its words) or,
+after a confirmed address with nothing to find, `email_no_records` (another
+email, or a person). Both are ordinary AI messages in the thread.
+
+| Route | Body | Answers |
+|---|---|---|
+| `POST …/conversations/:id/email-code` | `{ "email": "…", "locale": "en" \| "ar" }` | `sent` for every well-formed address, or `handed_off` when the conversation has no codes left |
+| `POST …/conversations/:id/email-code/confirm` | `{ "code": "123456" }` (spaces and Arabic-Indic digits accepted) | `confirmed`, `wrong`, `exhausted`, `expired` or `handed_off` |
+
+Both take the visitor's credential and answer `{ outcome, conversation }`. They
+answer `409` when no step is open, `429` over the visitor or IP limit and `404`
+for a conversation the visitor may not write to.
+
+- While a code waits, the conversation carries
+  `emailCode: { email, expiresAt, triesLeft }`, so a reload or a second tab
+  shows the code field. A realtime `conversation` frame never carries it: keep
+  what you hold.
+- A confirmation is a system message with `event: "email_confirmed"`. It never
+  names the address. Read the thread again from before the first hidden answer.
+- An answer proven by a code, read without a live proof for that address, has
+  `ai.hidden: true` and `ai.confirmEmail: true`. Show "Confirm your email again
+  to see this answer." with the same two routes.
+
 ## Help center
 
 The widget's help center modes read the brand's help center (M5-10). Every

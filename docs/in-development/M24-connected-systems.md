@@ -284,7 +284,8 @@ requires a GPL-compatible licence
 - [x] M24-08 Customer records card
 - [x] M24-09 Assistant answers
 - [x] M24-10 WordPress plugin
-- [ ] M24-04 to M24-06, M24-11 to M24-13
+- [x] M24-13 Email code in the chat
+- [ ] M24-04 to M24-06, M24-11, M24-12
 
 Settled while building 01 and 02, beyond the text above:
 
@@ -400,6 +401,21 @@ Settled while building 03:
   waiting until its key is stored or refused.
 - The order link assumes `wp-admin` is under the shop's address.
 - The step indicator is a new DESIGN §6 component, StepTrail.
+
+Settled while building 13:
+
+- The address is added to the contact only when the contact has no other
+  conversation and no other proof, and nobody else holds the address
+  (DOMAIN-RULES §4.4).
+- Over an address's limit the row holds a code that cannot be entered.
+- A proof belongs to one conversation and one visitor; it opens no earlier
+  conversation.
+- Chat answers are never emailed. A transcript, which goes to a typed address,
+  leaves record answers out.
+- "No records" is worded "I found no records for this email." where the system's
+  records are not orders.
+- The widget's SSE fallback is now its own chunk, to keep the transport chunk
+  under its budget.
 
 ## WooCommerce facts (M24-03)
 

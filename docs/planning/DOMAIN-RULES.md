@@ -396,6 +396,7 @@ The principle: **an identifier someone types is a hint, not proof.** Access to h
 - An email address entered in the pre-chat form creates or links a contact with `email_verified = false`. It does **not** grant the visitor access to that contact's other conversations. Agents see an "unverified" badge next to it.
 - Transcript-by-email sends only that conversation, to the address the visitor entered, and the email contains no links that grant access.
 - Reading a conversation does not mean reading every message in it: an answer written from a customer's records is shown only to that customer (§22, "Who reads a record answer"), so a visitor who has signed out, or a second person on the same browser, sees that there was an answer and nothing of it. It is never in a transcript.
+- A visitor may prove an email address with a one-time code, in one conversation, for 30 minutes (§22, "Proving an email in the chat"). It is not a sign-in: it opens no other conversation.
 
 ### 4.2 Signed identity
 
@@ -441,7 +442,7 @@ Auto-generated addresses (`Auto-Submitted`, `Precedence: bulk/list`, `noreply@`,
 
 | Identifier | Verified when | Auto-merge |
 |---|---|---|
-| Email | An inbound email arrived from it that the receiving server did not report as not matching its From address (§4.3), a magic link sent to it was clicked, or a customer portal sign-in link sent to it was spent (M21-02, source `portal.sign_in`) | Yes |
+| Email | An inbound email arrived from it that the receiving server did not report as not matching its From address (§4.3), a magic link sent to it was clicked, a customer portal sign-in link sent to it was spent (M21-02, source `portal.sign_in`), or a chat's one-time code sent to it was entered (M24-13, source `widget.email_code`, only under the conditions below) | Yes |
 | Telegram `chat_id` | Always (comes from the Bot API) | Yes |
 | WhatsApp business-scoped user id | Always (comes in a webhook Meta signed) | Yes |
 | Messenger page-scoped id | Always (signed webhook) | Yes |
@@ -451,6 +452,8 @@ Auto-generated addresses (`Auto-Submitted`, `Precedence: bulk/list`, `noreply@`,
 | Email typed in a form | Never | No; suggests a merge to agents |
 
 Auto-merge happens only when both sides of the match are verified. Unverified matches produce a "possible duplicate" suggestion on the contact page. Agents can merge manually; a merge is recorded in the audit log and can be undone for 24 hours. Merging contacts never merges tickets.
+
+**An address proven by a chat's code (M24-13).** It is recorded on the conversation's contact only when no other contact holds that address at all, the contact has proven nothing else (its visitor id does not count), it has no other conversation, and it is neither merged away nor anonymised. Otherwise no contact changes: nothing is merged, moved or re-pointed. A verified address opens its contact's tickets in the portal, and on a shared browser two people can use one anonymous contact, so a second proven address on it would show each the other's conversations. The chat proof (§22) does not depend on it.
 
 **The company manager mark (M21-08).** `contacts.account_role` is a grant inside one company. Whenever a contact's `account_id` changes, to another account or to none, the role becomes `member`, whoever the writer is (profile edit, account screens, an import, the public API, account deletion, erasure): a database trigger does it, so no writer can miss it. A write that keeps the account keeps the role. A merge and its undo change neither contact's account, so neither grants a role; a mark staff took away while a contact was merged stays taken.
 
@@ -588,6 +591,7 @@ A mocked provider proves orchestration; it cannot prove grounding. Release also 
 | Citations that resolve to a retrieved chunk | 100 % |
 | Arabic answers written in Arabic when asked in Arabic | ≥ 98 % |
 
+- An assistant message that asks for an email or says none of its records were found (§22) is not an answer or a first response and does not pause the assistant.
 - Order questions against a connected system are evaluated in M24-11, with zero tolerance for a record used without proof, another customer's record, an invented status or date, and an instruction inside a record followed.
 - Handoff persistence: `conversations.ai_paused_until` is set (null = forever) when the model hands off, the visitor asks for a human, or a staff member replies. Auto-reply jobs check the flag immediately before sending and abort if set. It clears only when a staff member clicks "return to assistant" or the ticket closes and a new conversation starts.
 
@@ -623,12 +627,13 @@ Per brand, set by Admin (defaults in bold):
 | Outbox, job receipts | 7 days after publish/complete | Hard delete |
 | Staff notifications and their email batches | 30 days (fixed) | Hard delete; a batch still pending is kept |
 | Bulk operations and their items | 7 days (fixed) | Hard delete (M14-03); the Undo they serve lasts 60 seconds |
+| Chat email codes (`widget_email_codes`; M24-13) | A code 10 minutes, a proof 30 minutes; rows 30 days (fixed) | The sealed address is emptied when the code or proof ends, and by the nightly run once it has expired; rows are deleted after 30 days, on contact erasure, and with their conversation |
 | Knowledge chunks of a removed source | immediate | Hard delete |
 | Customer portal sessions and sign-in links (`customer_sessions`, `customer_sign_in_tokens`; M21) | Sessions 30 days from last use; links 15 minutes. Both also end earlier (§4.9(6)) | The nightly run deletes the brand's expired sessions, and links 24 hours after their expiry, spent or not. A link row holds the address in clear; erasure deletes it at once. The sign-in email's outbox row and job carry the address and the link only sealed under `APP_MASTER_KEY`; erasure does not touch them, and the outbox row is purged with the outbox (7 days after publish) |
 
 - `maintenance.retention` runs nightly per brand and logs counts to the audit log.
 - **Brand deletion**: Admin soft-deletes → 30-day grace with the brand disabled (widget, help center and the brand's own channel endpoints answer 410; an endpoint the install shares across brands, the Meta webhook, answers 200 and drops the brand's entries, because a non-200 there is Meta's cue to redeliver or unsubscribe for every brand, ADR 0025 (4)) → hard purge of every row, S3 prefix, Redis key, and Caddy domain. Ticket numbers of a deleted brand are never reused because the prefix is reserved.
-- **Contact erasure** (privacy request): agent action "Anonymise contact" replaces name, emails, phone, Telegram id and visitor ids with hashes, deletes attachments they sent, rewrites message author fields (clearing the channel message ids and, on emails, the sender's name and address and the stored `References` from the stored header strip), deletes their Telegram chat rows and Meta conversation rows and replaces the customer ids on their Meta deliveries, clears the AI redaction maps of calls on their tickets and deletes the webhook deliveries that carry their data, and keeps ticket bodies unless the brand's ticket retention says otherwise. Recorded in the audit log without the erased values.
+- **Contact erasure** (privacy request): agent action "Anonymise contact" replaces name, emails, phone, Telegram id and visitor ids with hashes, deletes attachments they sent, rewrites message author fields (clearing the channel message ids and, on emails, the sender's name and address and the stored `References` from the stored header strip), deletes their Telegram chat rows and Meta conversation rows and replaces the customer ids on their Meta deliveries, clears the AI redaction maps of calls on their tickets, deletes the chat email codes of their conversations and deletes the webhook deliveries that carry their data, and keeps ticket bodies unless the brand's ticket retention says otherwise. Recorded in the audit log without the erased values.
 - **Staff deletion**: see §12; authored content is kept with the author shown as "Former staff".
 
 ---
@@ -767,6 +772,7 @@ M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md); the c
 |---|---|---|
 | Widget | The visitor who wrote the message holds, now, a signed identity for the ticket's contact; signed identity is on; the contact has exactly one signed external id | That id, only where the connection says it is the system's customer id |
 | Email | Sender check `aligned` and no authentication failure; the sender is a verified address of the requester; no participant; every customer message came from that sender alone, to the brand's mailboxes only, with no Cc; the reply is delivered to that same address | That address |
+| Widget, by an emailed code (M24-13) | A live code proof for this conversation and the visitor who wrote the message; the ticket's contact and the visitor's signed contact are the ones the code was asked under | The proven address |
 | Anything else | — | Nothing |
 
 "Every customer message came from that sender" includes the sender check: one earlier message marked `misaligned` or with an authentication failure means nothing is looked up. A connection that supplied a record is asked about again under the lock: switched off, edited, deleted or no longer serving the ticket's department, the answer is dropped.
@@ -777,10 +783,24 @@ M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md); the c
 |---|---|---|
 | Widget history, catch-up and feedback | The contact of the visitor's current signed identity, never `widget_visitors.contact_id` | "Sign in to see this answer."; feedback is a 404 |
 | Widget realtime push | Nobody: one frame reaches the whole conversation, so it never carries the text. The widget then reads the message with its own credential | Same line |
-| Customer portal thread, merged tickets included | The session's contact | "Only the customer who asked can see this answer." |
+| Customer portal thread, merged tickets included | The session's contact (for an answer proven by code: only if it holds that address verified) | "Only the customer who asked can see this answer." |
 | Transcript by email | Nobody: the address is typed | A line saying the answer is private |
 
 Delivery of the answer itself, to the proven address, carries it in full. A split copies `ai_meta` with the message. Staff reads, webhooks and exports are unchanged.
+
+**An answer proven by a code** records its ticket, visitor and a keyed digest of the address instead of a contact. In the widget it is readable only by that visitor, in that conversation, while a live proof for the same address exists; otherwise it reads "Confirm your email again to see this answer.", and a new code for the same address shows it again. A split copy does not carry the proof. After the previous master key is removed from a rotation, such an answer stays hidden in the widget.
+
+**Proving an email in the chat (M24-13).**
+
+1. **The offer.** When the model says `NEEDS_RECORDS` in a chat, a connection that serves the ticket's department can search by email, the install or brand can send email, the visitor is not signed in, no live proof exists and the conversation has codes left, the assistant asks for the email instead of handing off. In every other case it hands off, so after a proof there is no loop. It does not pause the assistant, and "Talk to a human" works at every step.
+2. **The routes.** `POST /api/widget/:brandId/conversations/:id/email-code` and `…/email-code/confirm`, with the visitor's credential and write access to the conversation, only while the step is open (409 otherwise).
+3. **The same answer for every address.** Asking reads nothing about the address and answers `sent` for a known, unknown, blocked or over-limit one. The email is sent by the worker, which silently sends nothing to a blocked address, so the request's timing says nothing.
+4. **The code** is 6 digits from a CSPRNG, lasts 10 minutes, works once and allows 5 attempts, taken atomically. Only an HMAC of it, under a key derived from `APP_MASTER_KEY` and bound to the row, brand, ticket and visitor, is stored. A new code cancels the previous one. The address is stored sealed, and code and address travel sealed in the outbox and job.
+5. **Limits.** 5 codes per visitor and 20 per IP an hour (429); 5 per address an hour and 10 a day, over which the answer is unchanged, nothing is sent and the row holds a code nobody can enter, so these also bound guessing; 5 codes and 10 wrong entries per conversation, after which it is handed off.
+6. **The proof** is for that conversation only, 30 minutes. It ends early, for good, when the visitor's signed contact or the ticket's contact changes (database triggers), and opens no earlier conversation.
+7. After a right code the latest customer message is answered through the outbox and the auto-reply job. A complete look-up that finds nothing says so and offers another email.
+
+Chat answers are never emailed, so a record answer reaches no typed address.
 
 9. An earlier answer written with records is shown to the model again only when the current message proves the same contact and identity. It is left out of article drafting.
 10. Records are data in the prompt: one line of JSON each, screened by the ingest injection filter whatever the brand's filter setting. A cited record counts as full retrieval support. A failed look-up is told to the model as "could not be checked", never as empty.
@@ -801,7 +821,7 @@ Delivery of the answer itself, to the proven address, carries it in full. A spli
 
 **Secrets and data.** A connection's secret is sealed under `APP_MASTER_KEY`, re-encrypted by key rotation and never returned after it is created; a new address needs the secret again. An address may not carry a query string or fragment, since it is shown and audited. Successful answers are cached in Redis for 2 minutes, sealed, under an HMAC of the query. Logs carry the connection, outcome and duration. At most 5 connections per brand. Creating, changing, deleting and testing one is audited.
 
-**Lifecycle.** A brand purge deletes `external_connections` with its other tables. Retention and contact erasure have nothing to delete: no record is stored, and a cached answer expires within 2 minutes. A contact export does not include connections.
+**Lifecycle.** A brand purge deletes `external_connections` and `widget_email_codes` with its other tables. No record is stored, so retention and contact erasure delete only the chat email codes (§11): and a cached answer expires within 2 minutes. A contact export does not include connections.
 
 ---
 
@@ -847,3 +867,4 @@ Delivery of the answer itself, to the proven address, carries it in full. A spli
 | 2026-12-29 | §22: connecting a WooCommerce shop and how it is looked up (M24-03). |
 | 2026-12-29 | §22: the assistant's proof and use of records; §5 and §9 (M24-09). |
 | 2026-12-29 | §4.1, §4.9 and §22: who reads a record answer; an earlier failed sender check and a changed connection refuse (M24-09 review). |
+| 2026-12-29 | §4.1, §4.4, §9, §11 and §22: proving an email in the chat with a one-time code (M24-13). |

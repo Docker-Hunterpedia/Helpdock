@@ -196,6 +196,15 @@ function startDeadline(totalTimeoutMs: number, callerSignal: AbortSignal | undef
     controller.abort();
   }
 
+  const abortedByCaller = (details: Partial<SafeFetchErrorDetails>): unknown => {
+    const reason: unknown = callerSignal?.reason;
+    // The caller's reason alone would lose that nothing had left, which decides
+    // whether a single-use credential can be offered again.
+    return details.unsent === true || reason === undefined
+      ? new SafeFetchError('timeout', 'request aborted', details, { cause: reason })
+      : reason;
+  };
+
   return {
     signal: controller.signal,
     errorFor: (details) =>
@@ -205,7 +214,7 @@ function startDeadline(totalTimeoutMs: number, callerSignal: AbortSignal | undef
             `request exceeded the ${totalTimeoutMs} ms total budget`,
             details,
           )
-        : (callerSignal?.reason ?? new SafeFetchError('timeout', 'request aborted', details)),
+        : abortedByCaller(details),
     release: () => {
       clearTimeout(timer);
       callerSignal?.removeEventListener('abort', onCallerAbort);
@@ -218,8 +227,10 @@ function startDeadline(totalTimeoutMs: number, callerSignal: AbortSignal | undef
  * this a slow resolver would let a call outlive `totalTimeoutMs`.
  */
 async function withDeadline<T>(work: Promise<T>, deadline: Deadline, hop: number): Promise<T> {
+  // What it holds is resolving a destination, so on the first hop nothing has left.
+  const gaveUp = (): unknown => deadline.errorFor({ hop, unsent: hop === 0 });
   if (deadline.signal.aborted) {
-    throw deadline.errorFor({ hop });
+    throw gaveUp();
   }
 
   let onAbort: (() => void) | undefined;
@@ -227,7 +238,7 @@ async function withDeadline<T>(work: Promise<T>, deadline: Deadline, hop: number
     return await Promise.race([
       work,
       new Promise<never>((_resolve, reject) => {
-        onAbort = () => reject(deadline.errorFor({ hop }));
+        onAbort = () => reject(gaveUp());
         deadline.signal.addEventListener('abort', onAbort, { once: true });
       }),
     ]);

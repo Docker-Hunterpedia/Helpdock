@@ -369,6 +369,20 @@ describe('safeFetch, budgets', () => {
     await expect(pending).rejects.toBe(reason);
   });
 
+  it('says nothing was sent when the caller gives up during name resolution', async () => {
+    const controller = new AbortController();
+    const reason = new Error('caller changed its mind');
+    const hanging = vi.fn(() => new Promise<never>(() => {}));
+    setTimeout(() => controller.abort(reason), 20);
+
+    const error = await caught(
+      safeFetch(url('/hello'), { signal: controller.signal }, localPolicy({ lookup: hanging })),
+    );
+
+    expect([error.code, error.unsent, error.cause]).toEqual(['timeout', true, reason]);
+    expect(requests).toHaveLength(0);
+  });
+
   it('refuses to start when the caller signal is already aborted', async () => {
     const controller = new AbortController();
     controller.abort();

@@ -487,6 +487,19 @@ describe('the tokens', () => {
     ).rejects.toMatchObject({ code: 'auth_failed' });
   });
 
+  it('keep their refresh token when the renewal is given up while the name is still resolving', async () => {
+    const stored = credentialStore({}, { expiresAt: null });
+    const credentials: CredentialStore = {
+      ...stored,
+      refresh: (stale, rotate) => rotate(stale, AbortSignal.timeout(30)),
+    };
+    const unresolved = () => new Promise<never>(() => {});
+
+    await expect(
+      renewSalla({ credentials, transport: { policy: { lookup: unresolved } } }),
+    ).rejects.toMatchObject({ code: 'timeout', unsent: true });
+  });
+
   it('keep their refresh token when Salla says to wait', async () => {
     const stub = stubStore({ api: expired, token: { status: 429 } });
 

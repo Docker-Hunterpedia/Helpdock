@@ -52,8 +52,8 @@ Admin adds a connection under **Settings › Brand › Connected systems**.
 - **Private answers.** An answer written from a customer's records is shown to
   that customer only, not to a coworker or company manager who can read the
   ticket. In the customer portal it is also hidden from somebody signed in with
-  an address that only portal sign-ins have verified, because such an address may
-  have been typed onto the wrong contact.
+  an address that was first verified by a portal sign-in, because such an address
+  may have been typed onto the wrong contact.
 - **Erasure.** Anonymising a contact now also clears the prompt and answer of the
   AI calls on their tickets. Before, only the redaction map was cleared.
 - **Limits.** **Shopify, Zid and Salla are built from their documentation and

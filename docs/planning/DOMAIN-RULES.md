@@ -867,7 +867,7 @@ Chat answers are never emailed, so a record answer reaches no typed address.
 
 **Secrets and data.** A connection's secret is sealed under `APP_MASTER_KEY`, re-encrypted by key rotation and never returned after it is created; a new address needs the secret again. An address may not carry a query string or fragment, since it is shown and audited. Successful answers are cached in Redis for 2 minutes, sealed, under an HMAC of the query. Logs carry the connection, outcome and duration. At most 5 connections per brand. Creating, changing, deleting and testing one is audited.
 
-**Lifecycle.** A brand purge deletes `external_connections` and `widget_email_codes` with its other tables. Records are not stored except in the AI call log: the redacted prompt, records included, and the model's answer are kept for the log's retention period (§11) or until the contact is erased, whichever comes first. A cached answer expires within 2 minutes. Contact erasure also deletes the chat email codes. A contact export does not include connections.
+**Lifecycle.** A brand purge deletes `external_connections` and `widget_email_codes` with its other tables. Records are not stored except in the AI call log: the redacted prompt, records included, and the model's answer are kept for the log's retention period (§11) or until the contact is erased, whichever comes first. What an answer quotes from a record is part of that message, and goes where a message goes, a `ticket.replied` webhook and its delivery log included. A cached answer expires within 2 minutes. Contact erasure also deletes the chat email codes. A contact export does not include connections.
 
 ---
 

@@ -49,12 +49,11 @@ class IdentityTest extends Helpdock_Test_Case {
 		if ( is_multisite() ) {
 			$this->markTestSkipped( 'A network is named by its own address.' );
 		}
-		$user = self::factory()->user->create_and_get();
 		foreach ( array( 'home_url', 'option_home', 'pre_option_home' ) as $filter ) {
 			add_filter( $filter, static fn () => 'https://ar.example.org/ar' );
 		}
 
-		$this->assertSame( 'example.org', Helpdock_Identity::for_user( $user, 1 )['site'] );
+		$this->assertSame( 'example.org', Helpdock_Identity::site() );
 	}
 
 	public function test_cuts_a_long_name_at_200_utf16_units_without_splitting_a_character(): void {
@@ -75,6 +74,6 @@ class IdentityTest extends Helpdock_Test_Case {
 		// WordPress stores it escaped, which must not reach the agent.
 		$this->assertSame( 'Omar &amp; Sons', $user->display_name );
 
-		$this->assertSame( 'Omar & Sons', Helpdock_Identity::for_user( $user, 1 )['name'] );
+		$this->assertSame( 'Omar & Sons', Helpdock_Identity::for_user( $user, 1, 'example.org' )['name'] );
 	}
 }

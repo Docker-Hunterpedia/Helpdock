@@ -102,6 +102,10 @@ check(
 );
 check( (bool) preg_match( '/^Cache-Control:.*no-store/mi', $answer['headers'] ), 'and may not be cached' );
 
+// `bin/e2e.sh` builds WP_HOME from the request, as some sites do.
+$spoofed = $sara->request( '/?rest_route=/helpdock/v1/identity', '', array( 'X-WP-Nonce: ' . $sara_nonce, 'Host: another-shop.example' ) );
+check( 409 === $spoofed['status'] && ! str_contains( $spoofed['body'], 'signature' ), 'a Host header that renames the site gets no identity' );
+
 $omar = new Browser();
 $omar->sign_in( 'omar' );
 $crossed = $omar->identity( $sara_nonce );

@@ -57,7 +57,7 @@ import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redi
 import { and, eq, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { io, type Socket } from 'socket.io-client';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PasswordHasher } from '../auth/password.js';
 import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../bootstrap.js';
 import { registerContactEventHandlers } from '../contacts/contact-events.js';
@@ -82,6 +82,7 @@ import {
   WIDGET_VISITOR_WRITE_RULE,
 } from './widget-gate.js';
 import { RedisWidgetBroadcast } from './widget-relay.js';
+import { WidgetSettingsRepository } from './widget-settings.repository.js';
 
 /**
  * M4-02, M4-03 and M4-04 against real Postgres and Redis, over real HTTP, a
@@ -1307,6 +1308,48 @@ describe.skipIf(!hasDocker)('the chat widget', () => {
           expect(there.body.verified).toBe(true);
           expect(await pinned()).toBe(SHOP_A);
           expect(await pinned(otherBrandId)).toBe(SHOP_B);
+        });
+
+        it('pins nothing with a secret replaced while the request was in flight', async () => {
+          secret = await replaceSecret();
+          const claim = WidgetSettingsRepository.prototype.claimSigningSite;
+          const spy = vi
+            .spyOn(WidgetSettingsRepository.prototype, 'claimSigningSite')
+            .mockImplementationOnce(async function (this: WidgetSettingsRepository, ...args) {
+              // Committed between the signature check and the claim.
+              await replaceSecret();
+              return claim.apply(this, args);
+            });
+
+          const late = await signedIn('in-flight', SHOP_A, '198.51.100.62');
+          spy.mockRestore();
+
+          expect(late.verified).toBe(false);
+          expect(await pinned()).toBeNull();
+          expect(await contactsOf('in-flight')).toBe(0);
+          const audits = await withSystem(runtime.db, seeded.brandId, (tx) =>
+            tx.select().from(auditLog).where(eq(auditLog.targetId, late.visitor.id)),
+          );
+          expect(audits.map((row) => (row.meta as { reason: string }).reason)).toEqual([
+            'bad_signature',
+          ]);
+        });
+
+        it('shows an Admin the signing site', async () => {
+          secret = await replaceSecret();
+          const site = async () =>
+            (
+              await staff<WidgetSettings>(
+                'GET',
+                `/api/brands/${seeded.brandId}/widget/settings`,
+                ada,
+              )
+            ).body.signedIdentity?.signingSite;
+          expect(await site()).toBeNull();
+
+          await signedIn('shown', SHOP_A, '198.51.100.63');
+
+          expect(await site()).toBe(SHOP_A);
         });
 
         describe('identity/verify', () => {

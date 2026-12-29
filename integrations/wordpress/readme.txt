@@ -19,6 +19,8 @@ Adds your Helpdock chat to your site and tells it, securely, which user is signe
 
 It reads no orders and changes nothing in your shop. Orders are connected inside Helpdock.
 
+It needs Helpdock 1.10.0 or later.
+
 == What is sent, where and when ==
 
 Everything goes to the Helpdock address you enter, and to no other service. **Nothing is loaded or sent before an address and a widget key are saved.**
@@ -36,7 +38,7 @@ Your Helpdock's operator is responsible for what it stores. Mention the chat in 
 == Installation ==
 
 1. Upload the zip under Plugins → Add New → Upload Plugin, and activate it.
-2. In Helpdock, under Settings › Channels › Chat widget, add your site's address to the allowed origins and turn on Signed identity. That creates no secret: press Replace and copy the new one. Replacing stops the old secret everywhere it is used.
+2. In Helpdock, under Settings › Channels › Chat widget, add your site's address to the allowed origins and turn on Signed identity. That creates no secret: press Replace and copy the new one. Replacing stops the old secret everywhere it is used. Use a brand that no other website signs for.
 3. In WordPress, open Helpdock in the menu. Enter the Helpdock address, the widget key (the `data-brand` value of the embed code) and the signing secret.
 
 == Frequently Asked Questions ==
@@ -49,9 +51,11 @@ Yes. A page carries no identity and no security token. The browser asks for both
 
 Not with signed identity. Helpdock knows a user by their WordPress user ID, so user 5 of one site would be taken for user 5 of another. Helpdock therefore keeps a brand to the first website that signs for it, and treats signed-in users of any other as anonymous. Use a brand per WordPress installation. The sites of one multisite network share their users and may share a brand.
 
-= I moved my site, and it says another website signs for this brand =
+= I moved my site =
 
-Press Replace in Helpdock and paste the new secret into WordPress.
+Save the plugin's settings once: until then nobody is signed in to the chat, because the plugin signs only under the name saved with the settings. It then says another website signs for this brand. Press Replace in Helpdock and paste the new secret.
+
+Do that only for the same installation, with the same users, at a new address. A different website needs its own brand. Pressing Replace for a different installation gives its users the earlier site's conversations.
 
 = Where is the signing secret kept? =
 

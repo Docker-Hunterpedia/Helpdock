@@ -11,6 +11,7 @@ start_database
 docker run -d --name "$RUN_ID-web" --network "$RUN_ID" \
   -e WORDPRESS_DB_HOST=db -e WORDPRESS_DB_USER=root -e WORDPRESS_DB_PASSWORD=test \
   -e WORDPRESS_DB_NAME=wordpress \
+  -e WORDPRESS_CONFIG_EXTRA="if ( isset( \$_SERVER['HTTP_HOST'] ) ) { define( 'WP_HOME', 'http://' . \$_SERVER['HTTP_HOST'] ); }" \
   -v "$PWD:/var/www/html/wp-content/plugins/helpdock:ro" \
   -v "$WOOCOMMERCE:/var/www/html/wp-content/plugins/woocommerce:ro" \
   "$IMAGE" >/dev/null

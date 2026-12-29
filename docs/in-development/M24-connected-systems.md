@@ -320,7 +320,9 @@ Settled while building 10:
 - A contact is keyed on the signed `user_id`, and every WordPress site numbers
   users from 1. The payload therefore carries an optional signed `site`; a brand
   remembers the first one in `widget_settings.signing_site` (migration 0085) and
-  treats another as anonymous until the signing secret is replaced
+  treats another as anonymous until the signing secret is replaced (only for the
+  same installation at a new address). The plugin stores the name at save time
+  and signs nothing when the home address no longer gives it
   (DOMAIN-RULES §4.2). Owner code that signs without `site` is unchanged, and
   must not reuse another website's user ids for one brand. There is no screen
   for the signing site.

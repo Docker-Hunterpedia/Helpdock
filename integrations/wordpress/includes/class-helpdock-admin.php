@@ -82,6 +82,10 @@ final class Helpdock_Admin {
 		$status = is_array( $failed ) ? $failed['code'] : (string) get_option( Helpdock_Settings::STATUS_OPTION, '' );
 		$notice = self::notice( $status, $settings['everywhere'] );
 		$saved  = '' !== Helpdock_Settings::secret();
+		// Instead of what the last save found, which no longer holds.
+		if ( ! is_array( $failed ) && $saved && Helpdock_Settings::is_configured() && null === Helpdock_Settings::signing_site() ) {
+			$notice = self::address_notice( $settings['site'] );
+		}
 		$locked = ! Helpdock_Settings::may_change_connection();
 		?>
 		<div class="wrap">
@@ -165,11 +169,11 @@ final class Helpdock_Admin {
 			case 'disabled':
 				return array( 'warning', __( 'Helpdock accepts no signed identity for this brand. In Helpdock › Settings › Channels › Chat widget, turn on Signed identity, press Replace and paste the new secret here.', 'helpdock' ) );
 			case 'wrong_secret':
-				return array( 'error', __( 'The signing secret is not right. In Helpdock › Settings › Channels › Chat widget, press Replace and paste the new secret here. The old one then stops working everywhere it is used.', 'helpdock' ) );
+				return array( 'error', __( 'The signing secret is not right. If no other website uses this brand, press Replace in Helpdock › Settings › Channels › Chat widget and paste the new secret here. The old one then stops working everywhere it is used.', 'helpdock' ) );
 			case 'expired':
 				return array( 'error', __( 'The clock of this server is more than five minutes away from Helpdock’s, so signed-in users cannot be recognised.', 'helpdock' ) );
 			case 'other_site':
-				return array( 'error', __( 'Another website already signs for this brand, so signed-in users are not recognised here. To move it to this website, press Replace in Helpdock › Settings › Channels › Chat widget and paste the new secret here.', 'helpdock' ) );
+				return array( 'error', __( 'Another website already signs for this brand, so signed-in users are not recognised here. Use a separate brand for this website. Press Replace in Helpdock only if this is the same installation, with the same users, at a new address, and paste the new secret here. Replacing for a different installation gives its users the other site’s conversations.', 'helpdock' ) );
 			case 'origin':
 				return array(
 					'error',
@@ -196,6 +200,23 @@ final class Helpdock_Admin {
 			default:
 				return null;
 		}
+	}
+
+	/**
+	 * @param string $saved The site name stored with the settings, empty for none.
+	 * @return array{0:string,1:string}
+	 */
+	private static function address_notice( string $saved ): array {
+		$current = "\u{2066}" . Helpdock_Identity::site() . "\u{2069}";
+
+		return array(
+			'warning',
+			'' === $saved
+				/* translators: %s: the name of this site, such as shop.example.com */
+				? sprintf( __( 'Signed-in users are not recognised yet. Save the settings to confirm that this site is %s.', 'helpdock' ), $current )
+				/* translators: %s: the name of this site, such as shop.example.com */
+				: sprintf( __( 'The address of this site changed since these settings were saved, so signed-in users are not recognised. Save the settings again to accept %s.', 'helpdock' ), $current ),
+		);
 	}
 
 	private static function error_key(): string {

@@ -136,19 +136,23 @@ export class WidgetSessionService {
     });
   }
 
-  /** Whether a correctly signed `site` is the brand's, claiming it for a brand that has none. */
-  async #signsForBrand(
+  /**
+   * What a rightly signed `site` comes to: the brand's (claimed by a brand that
+   * had none), another's, or signed with a secret replaced during this request.
+   */
+  async #judgeSite(
     { tx, brand, settings }: WidgetScope,
     signingSecret: string,
     site: string | undefined,
-  ): Promise<boolean> {
-    if (site === undefined) {
-      return true;
+  ): Promise<'valid' | 'other_site' | 'bad_signature'> {
+    if (site === undefined || site === settings.signingSite) {
+      return 'valid';
     }
-    if (settings.signingSite !== null) {
-      return site === settings.signingSite;
+    const claim = await this.#settings.claimSigningSite(tx, brand.id, signingSecret, site);
+    if (claim === 'claimed') {
+      return 'valid';
     }
-    return this.#settings.claimSigningSite(tx, brand.id, signingSecret, site);
+    return claim === 'replaced' ? 'bad_signature' : claim;
   }
 
   async #verifiedContact(
@@ -173,9 +177,7 @@ export class WidgetSessionService {
     );
     const { site } = identity.payload;
     const check =
-      signed === 'valid' && !(await this.#signsForBrand(scope, settings.signingSecret, site))
-        ? 'other_site'
-        : signed;
+      signed === 'valid' ? await this.#judgeSite(scope, settings.signingSecret, site) : signed;
     if (check !== 'valid') {
       // §4.2: "the widget behaves as anonymous and logs a security event". The
       // user id is the site's claim and is recorded; the signature is not.

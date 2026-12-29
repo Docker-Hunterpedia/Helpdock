@@ -23,6 +23,7 @@ abstract class Helpdock_Test_Case extends WP_UnitTestCase {
 				'widget_key'       => self::BRAND,
 				'everywhere'       => true,
 				'hide_at_checkout' => false,
+				'site'             => 'example.org',
 			)
 		);
 		update_option( Helpdock_Settings::SECRET_OPTION, $secret, false );

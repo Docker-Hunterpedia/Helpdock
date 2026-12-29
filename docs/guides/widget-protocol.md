@@ -255,8 +255,16 @@ to that:
 | signing site A | no `site` | verified |
 
 Two different sites arriving at the same moment leave exactly one pinned.
-**Replacing the signing secret forgets the signing site**: that is how an owner
-moves to a new address, and it stops the old secret everywhere it was used.
+
+**Replacing the signing secret forgets the signing site** and stops the old
+secret everywhere it was used. Replace only for the **same installation, with the
+same users, at a new address**. A different website needs its own brand: if you
+replace for another installation, its users get the earlier site's
+conversations, because its user 5 becomes the contact the earlier user 5 made.
+
+The **Signed identity** card in Settings shows the signing site once there is one
+("Signs for shop.example.com"), and **Replace** over an existing secret asks
+first, naming the site it will forget.
 
 `site` is optional so that existing signers keep working. The limit that leaves:
 code of your own that signs without `site` must not sign for a brand whose user

@@ -108,15 +108,18 @@ final class Helpdock_Identity {
 		return rtrim( self::truncate( $site, self::MAX_SITE_UNITS ), '/' );
 	}
 
-	/** @return array{user_id:string,email?:string,name:string,ts:int,site?:string} */
-	public static function for_user( WP_User $user, int $ts ): array {
+	/**
+	 * @param string $site From `Helpdock_Settings::signing_site()`.
+	 * @return array{user_id:string,email?:string,name:string,ts:int,site?:string}
+	 */
+	public static function for_user( WP_User $user, int $ts, string $site ): array {
 		// WordPress stores `&` in a display name as `&amp;`.
 		return self::payload(
 			(string) $user->ID,
 			(string) $user->user_email,
 			wp_specialchars_decode( (string) $user->display_name, ENT_QUOTES ),
 			$ts,
-			self::site()
+			$site
 		);
 	}
 

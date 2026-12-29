@@ -86,9 +86,14 @@ final class Helpdock_Frontend {
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 			define( 'DONOTCACHEPAGE', true );
 		}
+		// No identity at all, rather than one that does not say where it is from.
+		$site = Helpdock_Settings::signing_site();
+		if ( null === $site ) {
+			return new WP_Error( 'helpdock_address_changed', 'Save the settings again.', array( 'status' => 409 ) );
+		}
 
 		$user     = wp_get_current_user();
-		$payload  = Helpdock_Identity::for_user( $user, time() );
+		$payload  = Helpdock_Identity::for_user( $user, time(), $site );
 		$response = new WP_REST_Response(
 			array(
 				'marker'    => self::marker( $user->ID ),

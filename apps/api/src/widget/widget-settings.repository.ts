@@ -80,17 +80,18 @@ export class WidgetSettingsRepository {
   }
 
   /**
-   * Makes `site` the brand's signing site if it has none, and says whether it
-   * is the signing site now. One statement, so two sites arriving at once get
-   * one winner; bound to the secret that verified `site`, so a request in
-   * flight while the secret is replaced pins nothing.
+   * Makes `site` the brand's signing site if it has none. One statement, so two
+   * sites arriving at once get one winner; bound to the secret that verified
+   * `site`, so a request in flight while the secret is replaced pins nothing.
+   *
+   * `replaced` when that secret is no longer the brand's.
    */
   async claimSigningSite(
     tx: DbTransaction,
     brandId: string,
     signingSecret: string,
     site: string,
-  ): Promise<boolean> {
+  ): Promise<'claimed' | 'other_site' | 'replaced'> {
     const claimed = await tx
       .update(widgetSettings)
       .set({ signingSite: site })
@@ -102,7 +103,11 @@ export class WidgetSettingsRepository {
         ),
       )
       .returning({ brandId: widgetSettings.brandId });
-    return claimed.length > 0;
+    if (claimed.length > 0) {
+      return 'claimed';
+    }
+    const current = await this.row(tx, brandId);
+    return current?.signingSecret === signingSecret ? 'other_site' : 'replaced';
   }
 
   /** Writes the named columns, creating the row with defaults for the rest. */

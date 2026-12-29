@@ -30,6 +30,7 @@ update_option(
 		'widget_key'       => '0192c3f0-7a2b-7c11-9d0e-0123456789ab',
 		'everywhere'       => true,
 		'hide_at_checkout' => false,
+		'site'             => 'localhost',
 	)
 );
 update_option( 'helpdock_signing_secret', 'hdws_end-to-end-secret', false );

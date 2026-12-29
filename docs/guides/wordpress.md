@@ -8,7 +8,7 @@ orders; a shop's orders are connected inside Helpdock.
 
 It needs WordPress 7.1 or later, PHP 8.2 or later and an **https** Helpdock
 address, and a Helpdock that has the `identity/verify` widget route (the release
-with connected systems, or later). It is licensed GPL-2.0-or-later and has its own version and changelog
+with connected systems, 1.10.0 or later). It is licensed GPL-2.0-or-later and has its own version and changelog
 (in [`readme.txt`](../../integrations/wordpress/readme.txt), which also states
 what is sent, where and when).
 
@@ -21,13 +21,15 @@ what is sent, where and when).
    run's summary page; kept for 14 days, and the download is a zip holding the
    plugin's zip).
 2. In WordPress, **Plugins › Add New › Upload Plugin**, then activate it.
-3. In Helpdock, open **Settings › Channels › Chat widget**:
+3. In Helpdock, open **Settings › Channels › Chat widget** of a brand that no
+   other website signs for:
    - add the site's address, for example `https://shop.example.com`, to
      **Where the widget may run**;
    - turn on **Signed identity** and save. Turning it on creates no secret:
      press **Replace**, then copy the new secret, which is shown once. Replacing
      stops the old secret everywhere it is used, so if your own code signs for
-     this brand, give it the new one too.
+     this brand, give it the new one too. Do not replace to share a brand with a
+     second website: see [One website per brand](#one-website-per-brand).
 4. In WordPress, open **Helpdock** in the menu and enter:
 
 | Field | Value |
@@ -59,9 +61,29 @@ using the same brand gets anonymous chats and is told so on its settings page.
 The sites of one multisite network share their users and sign as one, the
 network's address.
 
-**Moving the site**, or changing its home address (adding `www`, say): press
-**Replace** in Helpdock and paste the new secret into WordPress. The next
-signature pins the new address.
+> [!CAUTION]
+> A different website needs its own brand. Pressing **Replace** for a different
+> installation gives its users the earlier site's conversations: its user 5
+> becomes the contact the earlier site's user 5 made.
+
+### Moving the site, and copies of it
+
+The plugin stores the site's name when the settings are saved, and signs only
+while the home address still gives that name. Otherwise it sends **no identity**,
+and signed-in users chat anonymously. So a `WP_HOME` built from the request
+cannot be steered by a `Host` header, and a copy of the database at another
+address (staging, say) signs nothing. The same applies once after an upgrade from
+a version that stored no name.
+
+When the **same installation** moves to a new address, or changes it (adding
+`www`, say):
+
+1. Open the plugin's settings and save, which accepts the new name.
+2. The page then says another website signs for this brand. Press **Replace** in
+   Helpdock and paste the new secret. The next signature pins the new address.
+
+Do not save on a copy to make it sign: it has the same secret, and if it signs
+first after a **Replace** it takes the brand from the real site.
 
 > [!WARNING]
 > The limit that remains: code of your own that signs for the same brand without
@@ -79,9 +101,10 @@ creates no contact and no visitor, and pins no site.
 |---|---|
 | Connected | Nothing. |
 | Add the signing secret | Paste it. Until then signed-in users chat anonymously. |
-| The signing secret is not right | Press **Replace** in Helpdock and paste the new one. |
+| The signing secret is not right | If no other website uses the brand, press **Replace** in Helpdock and paste the new one. |
 | Helpdock accepts no signed identity | Turn **Signed identity** on, press **Replace** and paste the secret. |
-| Another website already signs for this brand | Use a brand of its own, or press **Replace** and paste the new secret to move the brand here. |
+| Another website already signs for this brand | Use a brand of its own. Only for the same installation at a new address, press **Replace** and paste the new secret. |
+| The address of this site changed | See [Moving the site](#moving-the-site-and-copies-of-it). |
 | Helpdock refused this site | Add the address the notice names to the allowed origins. |
 | Helpdock does not know this widget key | Copy `data-brand` again. |
 | Helpdock is limiting requests | Save again later; the check is limited to 10 per 10 minutes for one server address. |
@@ -139,6 +162,7 @@ integrations/wordpress/bin/e2e.sh      # the identity route over real HTTP
 integrations/wordpress/bin/build-zip.sh
 ```
 
-`WP_VERSION`, `PHP_VERSION` and `WOOCOMMERCE_VERSION` select versions. A new
+`WP_VERSION`, `PHP_VERSION` and `WOOCOMMERCE_VERSION` select versions; another
+WooCommerce version also needs its zip's checksum in `WOOCOMMERCE_SHA256`. A new
 string needs its Arabic translation in `languages/helpdock-ar.po`, compiled with
 `wp i18n make-mo`; a test fails without it.

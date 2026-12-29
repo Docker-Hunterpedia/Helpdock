@@ -66,6 +66,25 @@ class MultisiteTest extends Helpdock_Test_Case {
 		revoke_super_admin( get_current_user_id() );
 	}
 
+	public function test_stores_and_signs_the_network_name_when_a_site_administrator_saves(): void {
+		$other = self::factory()->blog->create( array( 'domain' => 'example.org', 'path' => '/third/' ) );
+		switch_to_blog( $other );
+		$this->configure();
+
+		Helpdock_Admin::save( self::SAVED );
+
+		$this->assertSame( 'example.org', Helpdock_Settings::get()['site'] );
+		$this->assertSame( 'example.org', Helpdock_Settings::signing_site() );
+		restore_current_blog();
+	}
+
+	public function test_signs_nothing_once_the_network_has_another_name(): void {
+		$this->configure( self::SECRET, array( 'site' => 'old.example.org' ) );
+
+		$this->assertNull( Helpdock_Settings::signing_site() );
+		$this->assertSame( 'helpdock_address_changed', Helpdock_Frontend::identity()->get_error_code() );
+	}
+
 	public function test_signs_the_network_address_on_every_site_of_it(): void {
 		$other = self::factory()->blog->create( array( 'domain' => 'example.org', 'path' => '/second/' ) );
 		$main  = Helpdock_Identity::site();

@@ -18,9 +18,11 @@ final class Helpdock_Settings {
 		'widget_key'       => '',
 		'everywhere'       => true,
 		'hide_at_checkout' => false,
+		// What the site was called when somebody last saved; see `signing_site()`.
+		'site'             => '',
 	);
 
-	/** @return array{address:string,widget_key:string,everywhere:bool,hide_at_checkout:bool} */
+	/** @return array{address:string,widget_key:string,everywhere:bool,hide_at_checkout:bool,site:string} */
 	public static function get(): array {
 		$stored = get_option( self::OPTION, array() );
 
@@ -38,6 +40,18 @@ final class Helpdock_Settings {
 
 	public static function secret(): string {
 		return (string) get_option( self::SECRET_OPTION, '' );
+	}
+
+	/**
+	 * The site name to sign, or null when nothing may be signed. A `WP_HOME`
+	 * built from the request follows whatever `Host` a visitor sends, and a
+	 * copied database runs at another address with the same secret. So the name
+	 * is taken when somebody saves, and signed only while it still holds.
+	 */
+	public static function signing_site(): ?string {
+		$saved = self::get()['site'];
+
+		return '' !== $saved && Helpdock_Identity::site() === $saved ? $saved : null;
 	}
 
 	/** Nothing is loaded or sent until both the address and the key are saved. */
@@ -134,6 +148,7 @@ final class Helpdock_Settings {
 				'widget_key'       => $key,
 				'everywhere'       => ! empty( $input['everywhere'] ),
 				'hide_at_checkout' => ! empty( $input['hide_at_checkout'] ),
+				'site'             => Helpdock_Identity::site(),
 			)
 		);
 		if ( '' !== $secret ) {

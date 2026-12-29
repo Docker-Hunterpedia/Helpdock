@@ -71,6 +71,25 @@ describe('CustomerRecordsCard', () => {
     localStorage.removeItem(LOCALE_STORAGE_KEY);
   });
 
+  it.each([
+    ['woocommerce', 'طلب #2041'],
+    ['custom', 'Order #2041'],
+  ] as const)('names a record’s type from %s as “%s” in Arabic', async (kind, named) => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'ar');
+    const api = answering('ok');
+    const answer = await api.ticketRecords('brand', 'ticket');
+    vi.spyOn(api, 'ticketRecords').mockResolvedValue({
+      ...answer,
+      results: answer.results.map((result) => ({ ...result, kind })),
+    });
+
+    renderCard(api);
+
+    const link = await screen.findByRole('link', { name: /#2041/ });
+    expect(link.querySelector(':scope > bdi')).toHaveTextContent(named);
+    localStorage.removeItem(LOCALE_STORAGE_KEY);
+  });
+
   it('says a failed look-up is not the same as no orders', async () => {
     renderCard(answering('down'));
 

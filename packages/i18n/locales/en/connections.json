@@ -7,6 +7,7 @@
     "failed": "The records could not be loaded. This does not mean there are none.",
     "tryAgain": "Try again",
     "unverified": "This person has not proved that {{value}} is theirs. Check before you share details.",
+    "typeOrder": "Order",
     "noOrders": "No orders found.",
     "noRecords": "No records found.",
     "noOrdersFor": "No orders found for {{value}}.",

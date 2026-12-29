@@ -120,6 +120,39 @@ class AssistedTickets extends MockTicketsApi {
   }
 }
 
+/** The same ticket, its answer based on the customer's own order (M24-09). */
+class RecordAnswered extends AssistedTickets {
+  override async ticket(brandId: string, ticketId: string): Promise<TicketDetail> {
+    const detail = await super.ticket(brandId, ticketId);
+    const { messages } = detail.messages;
+    return {
+      ...detail,
+      messages: {
+        ...detail.messages,
+        messages: messages.map((message) =>
+          message.id === answer.id && message.ai !== undefined
+            ? {
+                ...message,
+                ai: {
+                  ...message.ai,
+                  citations: [
+                    {
+                      marker: 1,
+                      title: '#2041',
+                      url: null,
+                      visibility: 'public' as const,
+                      record: { connection: 'Our shop', type: 'Order', ownConnector: true },
+                    },
+                  ],
+                },
+              }
+            : message,
+        ),
+      },
+    };
+  }
+}
+
 const open = async (tickets: AssistedTickets) => {
   tickets.seedAiCalls(MOCK_TICKET_REFUND, [call]);
   const apis = await signedInMockApis();
@@ -162,6 +195,17 @@ describe('auto-reply in the ticket view (M7-06, Admin/Ticket-AI)', () => {
     );
     expect(within(thread).getByText('1842 in · 236 out')).toBeInTheDocument();
     expect(within(thread).getByText('0.86 · threshold 0.70')).toBeInTheDocument();
+  });
+
+  it('names the system and the number of a record the answer is from, with no link', async () => {
+    await open(new RecordAnswered());
+    const sources = within(screen.getByRole('list', { name: 'Conversation' })).getByRole('list', {
+      name: 'Sources',
+    });
+
+    expect(sources).toHaveTextContent('Our shop');
+    expect(sources).toHaveTextContent('Order #2041');
+    expect(within(sources).queryByRole('link')).toBeNull();
   });
 
   it('says why the assistant handed off as a System event', async () => {

@@ -518,6 +518,7 @@ function ResultBody({
             // biome-ignore lint/suspicious/noArrayIndexKey: nothing else tells two apart.
             key={`${entry.id}:${index}`}
             record={entry}
+            ownConnector={result.kind !== 'custom'}
             open={index === 0 || !entry.matched}
           />
         ))}
@@ -563,9 +564,12 @@ function Failure({
 
 function RecordRow({
   record,
+  ownConnector,
   open,
 }: {
   readonly record: LookedUpRecord;
+  /** Helpdock's own connector named the type, so it is said in the reader's language. */
+  readonly ownConnector: boolean;
   /** The newest record shows its fields; the older ones keep to their heading and date. */
   readonly open: boolean;
 }): ReactNode {
@@ -576,7 +580,7 @@ function RecordRow({
   // One isolated run, directed by its first word, so "Order #2041" reads in order in an RTL card.
   const heading = (
     <bdi>
-      {record.type}{' '}
+      {ownConnector && record.type === 'Order' ? t('connections:card.typeOrder') : record.type}{' '}
       <Box component="bdi" sx={monoFontStyle}>
         {record.title}
       </Box>

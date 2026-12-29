@@ -27,7 +27,11 @@ export function AiEventText({
   // reason of `aiPauseReasonSchema` has its sentence in both catalogs.
   const translate = t as unknown as (key: string, values?: Record<string, unknown>) => string;
   const name = staffName ?? t('tickets:autoReply.event.someone');
-  const handedOff = ai.reason === 'low_confidence' || ai.reason === 'invalid_citation';
+  const handedOff =
+    ai.reason === 'low_confidence' ||
+    ai.reason === 'invalid_citation' ||
+    ai.reason === 'needs_records' ||
+    ai.reason === 'records_unavailable';
   const sentence =
     ai.kind === 'resumed'
       ? t('tickets:autoReply.event.resumed', { name })

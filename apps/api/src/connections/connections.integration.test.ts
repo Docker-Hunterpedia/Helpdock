@@ -1922,7 +1922,7 @@ describe.skipIf(!hasDocker)('connected systems', () => {
 
   /** The daily job as a worker runs it, against the same stand-ins. */
   const renewalWorker = () => {
-    const queued: { brandId: string; runDate: string }[] = [];
+    const queued: { brandId: string; runDate: string; delayMs: number }[] = [];
     const process = createConnectionRenewalProcessor({
       db: runtime.db,
       keyring: createKeyring(envFor()),
@@ -1932,7 +1932,9 @@ describe.skipIf(!hasDocker)('connected systems', () => {
         level: 'trace',
         destination: { write: (line: string) => void logLines.push(line) },
       }),
-      queue: { add: async (payload) => void queued.push(payload) },
+      queue: {
+        add: async (payload, _jobId, delayMs) => void queued.push({ ...payload, delayMs }),
+      },
     });
     const run = (name: string, data: unknown) => process({ name, data } as Job);
     return {
@@ -2074,20 +2076,101 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       );
     });
 
-    it('answers a forged delivery, an unknown id and another event alike', async () => {
+    it('answers a forged delivery, an unknown id and an unreadable one alike', async () => {
       const { id, url } = await addSalla();
 
       const answers = [
         await deliver(url, event(), { secret: 'guessed-webhook-secret' }),
         await deliver(`/api/connections/salla/${uuidv7()}/webhook`, event()),
         await deliver('/api/connections/salla/not-an-id/webhook', event()),
-        await deliver(url, event({ name: 'app.installed' })),
         await deliver(url, '{not json'),
       ];
 
-      expect(answers.map(({ status }) => status)).toEqual([401, 401, 401, 401, 401]);
+      expect(answers.map(({ status }) => status)).toEqual([401, 401, 401, 401]);
       expect(new Set(answers.map(({ body }) => body.error.message)).size).toBe(1);
       expect(await stateOf(id)).toBe('waiting');
+    });
+
+    it('accepts and ignores another event, so that Salla does not send it again', async () => {
+      const waiting = await addSalla();
+      const pending = await deliver(waiting.url, event({ name: 'app.installed', merchant: 7 }));
+      const bound = await connectedSalla();
+      const { configVersion } = (await row(bound.id)) ?? {};
+
+      const updated = await deliver(bound.url, event({ name: 'app.updated' }));
+      const stranger = await deliver(bound.url, event({ name: 'app.updated', merchant: 9999 }));
+      const forged = await deliver(bound.url, event({ name: 'app.updated' }), { secret: 'guess' });
+
+      expect([pending, updated, stranger, forged].map(({ status }) => status)).toEqual([
+        200, 200, 401, 401,
+      ]);
+      expect(await stateOf(waiting.id)).toBe('waiting');
+      expect((await row(bound.id))?.configVersion).toBe(configVersion);
+    });
+
+    it('needs attention once the store removes the app, and recovers on a reinstall', async () => {
+      const { id, url } = await connectedSalla();
+
+      const removed = await deliver(url, event({ name: 'app.uninstalled', createdAt: later(5) }));
+      // The old token may answer a little longer.
+      await recordsOf(supportTicket);
+      const after = await row(id);
+      await deliver(url, event({ createdAt: later(1) }));
+      const lateTokens = (await row(id))?.status;
+      await deliver(url, event({ createdAt: later(10) }));
+
+      expect(removed.status).toBe(200);
+      expect(after).toMatchObject({ status: 'needs_auth', lastErrorCode: 'auth_failed' });
+      expect(after?.refreshRefusedAt).not.toBeNull();
+      expect(lateTokens).toBe('needs_auth');
+      expect((await row(id))?.status).toBe('connected');
+    });
+
+    it('takes no notice of a removal older than its tokens, or by another store', async () => {
+      const { id, url } = await connectedSalla();
+
+      const old = await deliver(url, event({ name: 'app.uninstalled', createdAt: later(-60) }));
+      const other = await deliver(
+        url,
+        event({ name: 'app.uninstalled', merchant: 9999, createdAt: later(5) }),
+      );
+
+      expect([old.status, other.status]).toEqual([200, 401]);
+      expect((await row(id))?.status).toBe('connected');
+    });
+
+    it.each(['deleting', 'deleted'] as const)(
+      'refuses a delivery for a brand that is %s, like any other refusal',
+      async (status) => {
+        const { id, url } = await addSalla();
+        await runtime.db.update(brands).set({ status }).where(eq(brands.id, seeded.brandId));
+        try {
+          const refused = await deliver(url, event());
+
+          expect(refused.status).toBe(401);
+        } finally {
+          await runtime.db
+            .update(brands)
+            .set({ status: 'active' })
+            .where(eq(brands.id, seeded.brandId));
+        }
+        expect(await stateOf(id)).toBe('waiting');
+      },
+    );
+
+    it('refuses a forged delivery without waiting for the connection’s row', async () => {
+      const { id, url } = await addSalla();
+      let forged: number | 'blocked' = 'blocked';
+
+      await withSystem(runtime.db, seeded.brandId, async (tx) => {
+        await new ConnectionsRepository().find(tx, id, { lock: true });
+        forged = await Promise.race([
+          deliver(url, event(), { secret: 'guess' }).then(({ status }) => status),
+          new Promise<'blocked'>((resolve) => setTimeout(() => resolve('blocked'), 3_000)),
+        ]);
+      });
+
+      expect(forged).toBe(401);
     });
 
     it('refuses a body that was changed after it was signed', async () => {
@@ -2266,6 +2349,38 @@ describe.skipIf(!hasDocker)('connected systems', () => {
 
         expect(refreshes()).toBe(1);
         expect((await row(id))?.status).toBe('needs_auth');
+      });
+
+      it('renews nothing for a brand whose deletion was asked since its job was queued', async () => {
+        const { id } = await connectedSalla();
+        await endingSoon(id);
+        await runtime.db
+          .update(brands)
+          .set({ status: 'deleting' })
+          .where(eq(brands.id, seeded.brandId));
+        try {
+          await renewalWorker().renew();
+        } finally {
+          await runtime.db
+            .update(brands)
+            .set({ status: 'active' })
+            .where(eq(brands.id, seeded.brandId));
+        }
+
+        expect(refreshes()).toBe(0);
+      });
+
+      it('spreads the brands’ jobs over an hour, the same way each day', async () => {
+        const first = renewalWorker();
+        const second = renewalWorker();
+
+        await first.schedule();
+        await second.schedule();
+
+        const delays = first.queued.map(({ delayMs }) => delayMs);
+        expect(delays.every((delay) => delay >= 0 && delay < 3_600_000)).toBe(true);
+        expect(new Set(delays).size).toBe(delays.length);
+        expect(second.queued).toEqual(first.queued);
       });
 
       it('adds one job for each active brand each day', async () => {

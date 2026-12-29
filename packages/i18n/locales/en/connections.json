@@ -372,7 +372,7 @@
         "timeout": "Salla did not answer in 5 seconds.",
         "unreachable": "Salla could not be reached. Try again.",
         "blocked_destination": "Helpdock may not connect to this address.",
-        "auth_failed": "Salla refused the keys. If the app was removed, disconnect and connect again.",
+        "auth_failed": "Salla refused the keys. Reinstall the app in Salla. Disconnect only if the app’s keys are wrong, then paste the new address into the app.",
         "key_can_write": "This app can change your store. Set every permission to read or none, then install it again.",
         "missing_access": "This app may not read this store. Give it read access to orders and customers, then install it again.",
         "rate_limited": "Too many look-ups just now. Try again in a minute.",

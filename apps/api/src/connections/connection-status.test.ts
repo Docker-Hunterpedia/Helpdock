@@ -9,7 +9,8 @@ const failed = (
     | 'missing_access'
     | 'timeout'
     | 'rate_limited'
-    | 'no_identifier',
+    | 'no_identifier'
+    | 'too_many_to_search',
 ) => ({ status: 'error', code }) as const;
 const answered = { status: 'empty' } as const;
 
@@ -53,6 +54,13 @@ describe('statusAfter', () => {
     ],
     ['our own rate limit', connected, failed('rate_limited'), true, undefined],
     ['a customer with no identifier', connected, failed('no_identifier'), true, undefined],
+    [
+      'a customer with more orders than can be searched',
+      connected,
+      failed('too_many_to_search'),
+      true,
+      undefined,
+    ],
     ['an answer from a healthy one', connected, answered, false, undefined],
     [
       'a failing test of a pending one, which stays pending',

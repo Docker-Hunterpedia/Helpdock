@@ -44,8 +44,17 @@ export const SALLA_USER_INFO_URL = 'https://accounts.salla.sa/oauth2/user/info';
 export const SALLA_MAX_BYTES = 2 * 1024 * 1024;
 /** An access token lasts 14 days. The daily job replaces it this long before it ends. */
 export const SALLA_RENEW_BEFORE_MS = 4 * 24 * 60 * 60 * 1000;
-/** Salla's largest page. */
-const PAGE = 60;
+/**
+ * Salla's pages disagree on the largest page, 60 or 30 (the facts table): 30 is
+ * taken under both.
+ */
+const PAGE = 30;
+/** How many pages of the customer search are read for the exact match. */
+const CUSTOMER_PAGES = 3;
+/** Taken when a refresh answer names no lifetime Helpdock can read: renew soon. */
+export const SALLA_ASSUMED_LIFETIME_MS = 5 * 24 * 60 * 60 * 1000;
+/** A token said to end later than this is not believed. */
+const LONGEST_LIFETIME_MS = 400 * 24 * 60 * 60 * 1000;
 const MAX_ITEMS = 10;
 /** Above this, `expires` is a time in seconds since 1970; below, a duration. */
 const EPOCH_FLOOR = 1_000_000_000;
@@ -80,6 +89,18 @@ export const openSallaSecret = (secret: string): SallaSecret => {
 /** When a token ends, from either form Salla documents for `expires`. */
 export const sallaExpiry = (expires: number, now = Date.now()): Date =>
   new Date(expires > EPOCH_FLOOR ? expires * 1000 : now + expires * 1000);
+
+/**
+ * The end of tokens just issued. A lifetime that is absent, unreadable or
+ * unbelievable is assumed short: the tokens are new and the old ones spent, so
+ * they are kept whatever Salla says about them.
+ */
+const issuedExpiry = (said: unknown, now = Date.now()): Date => {
+  const seconds = Number(said);
+  const until = Number.isFinite(seconds) && seconds > 0 ? sallaExpiry(seconds, now).getTime() : 0;
+  const believable = until > now && until - now <= LONGEST_LIFETIME_MS;
+  return new Date(believable ? until : now + SALLA_ASSUMED_LIFETIME_MS);
+};
 
 export interface SallaOptions {
   readonly credentials: CredentialStore;
@@ -117,12 +138,13 @@ const checkScopes = (secret: SallaSecret): void => {
 const tokenSchema = z.object({
   access_token: z.string().min(1).max(4000),
   refresh_token: z.string().min(1).max(4000),
-  expires: z.number().int().positive().optional(),
-  expires_in: z.number().int().positive().optional(),
-  scope: z.string().optional(),
+  // Read leniently: a token pair is never thrown away over its description.
+  expires: z.unknown().optional(),
+  expires_in: z.unknown().optional(),
+  scope: z.string().optional().catch(undefined),
 });
 
-/** Failures that are certain to have left the refresh token unused. */
+/** Answers that are certain to have left the refresh token unused. */
 const UNSPENT: ReadonlySet<string> = new Set(['rate_limited', 'blocked_destination']);
 
 const newTokens =
@@ -155,10 +177,6 @@ const newTokens =
           { transport, maxBodyBytes: SALLA_MAX_BYTES, signal, timeoutMs: REFRESH_TIMEOUT_MS },
         ),
       );
-      const expires = answer.expires ?? answer.expires_in;
-      if (expires === undefined) {
-        throw new ConnectionError('invalid_response');
-      }
       return {
         secret: sallaSecret({
           ...secret,
@@ -166,10 +184,10 @@ const newTokens =
           refreshToken: answer.refresh_token,
           scope: answer.scope ?? secret.scope,
         }),
-        expiresAt: sallaExpiry(expires),
+        expiresAt: issuedExpiry(answer.expires ?? answer.expires_in),
       };
     } catch (error) {
-      if (!(error instanceof ConnectionError) || UNSPENT.has(error.code)) {
+      if (!(error instanceof ConnectionError) || error.unsent || UNSPENT.has(error.code)) {
         throw error;
       }
       // Salla may have spent the token and the answer was lost: asking again
@@ -290,13 +308,34 @@ const orderSchema = z.object({
     .nullish(),
   total: amountSchema.nullish(),
   amounts: z.object({ total: amountSchema.nullish() }).nullish(),
-  items: z.array(z.object({ name: z.string().max(2000), quantity: z.number() })).nullish(),
+  // Items are a detail: a list that writes them another way keeps its orders.
+  items: z
+    .array(z.object({ name: z.string().max(2000), quantity: z.number() }))
+    .nullish()
+    .catch(undefined),
   customer: contactSchema.nullish(),
 });
 type Order = z.infer<typeof orderSchema>;
 
-const customersSchema = z.object({ data: z.array(contactSchema) });
-const ordersSchema = z.object({ data: z.array(orderSchema) });
+/** Both documented ways of saying a list goes on. */
+const pagingShape = {
+  pagination: z.object({ currentPage: z.number(), totalPages: z.number() }).nullish(),
+  cursor: z.object({ next: z.union([z.number(), z.string()]).nullish() }).nullish(),
+};
+const customersSchema = z.object({ data: z.array(contactSchema), ...pagingShape });
+const ordersSchema = z.object({ data: z.array(orderSchema), ...pagingShape });
+
+/** When a list says neither, a full page is taken to have more behind it. */
+const goesOn = ({
+  data,
+  pagination,
+  cursor,
+}: z.infer<typeof customersSchema> | z.infer<typeof ordersSchema>): boolean => {
+  if (pagination) {
+    return pagination.currentPage < pagination.totalPages;
+  }
+  return cursor ? cursor.next != null : data.length >= PAGE;
+};
 
 const emailOf = (email: string | null | undefined): string | undefined => {
   const result = normaliseEmail(email ?? '');
@@ -328,15 +367,28 @@ const customersMatching = async (
   value: string,
 ): Promise<ResolvedIdentifier[]> => {
   const keyword = kind === 'phone' ? value.replace(/^\+/, '') : value;
-  const { data } = parse(customersSchema, await session.get(`${SALLA_API}/customers`, { keyword }));
-  // The search also matches names and parts of values, so each is compared.
-  return data
-    .map(ownerOfContact)
-    .flatMap((customer) =>
-      customer.externalId !== undefined && customer[kind] === value
-        ? [{ kind: 'externalId', value: customer.externalId, from: kind, customer } as const]
-        : [],
+  for (let page = 1; page <= CUSTOMER_PAGES; page += 1) {
+    const answer = parse(
+      customersSchema,
+      await session.get(`${SALLA_API}/customers`, {
+        keyword,
+        per_page: String(PAGE),
+        ...(page === 1 ? {} : { page: String(page) }),
+      }),
     );
+    // The search also matches names and parts of values, so each is compared.
+    const matched = answer.data
+      .map(ownerOfContact)
+      .flatMap((customer) =>
+        customer.externalId !== undefined && customer[kind] === value
+          ? [{ kind: 'externalId', value: customer.externalId, from: kind, customer } as const]
+          : [],
+      );
+    if (matched.length > 0 || !goesOn(answer)) {
+      return matched;
+    }
+  }
+  throw new ConnectionError('too_many_to_search');
 };
 
 const accountsOf = async (
@@ -352,33 +404,67 @@ const accountsOf = async (
   return found.flat();
 };
 
-const ordersOf = async (session: Session, params: Record<string, string>): Promise<Order[]> =>
-  parse(ordersSchema, await session.get(`${SALLA_API}/orders`, params)).data;
+interface Orders {
+  readonly orders: readonly Order[];
+  /** Older ones were not read. */
+  readonly more: boolean;
+}
 
-const ownOrders = async (session: Session, customerIds: readonly string[]): Promise<Order[]> => {
-  const found = await Promise.all(
-    [...new Set(customerIds)].map(async (id) => {
-      const orders = await ordersOf(session, { customer_id: id, per_page: String(PAGE) });
-      // A filter Salla did not apply must not hand over another customer's orders.
-      return orders.filter((order) => order.customer?.id === id);
-    }),
-  );
-  return found.flat();
+const ordersWhere = async (session: Session, params: Record<string, string>): Promise<Orders> => {
+  const answer = parse(ordersSchema, await session.get(`${SALLA_API}/orders`, params));
+  return { orders: answer.data, more: goesOn(answer) };
 };
 
+/** The newest page of each customer's orders. */
+const ownOrders = async (session: Session, customerIds: readonly string[]): Promise<Orders> => {
+  const found = await Promise.all(
+    [...new Set(customerIds)].map(async (id) => {
+      const { orders, more } = await ordersWhere(session, {
+        customer_id: id,
+        per_page: String(PAGE),
+        sort_by: 'created_at-desc',
+      });
+      // Whose an order is cannot be told, which is not the same as "no orders".
+      if (orders.length > 0 && orders.every((order) => !order.customer)) {
+        throw new ConnectionError('invalid_response');
+      }
+      // A filter Salla did not apply must not hand over another customer's orders.
+      return { orders: orders.filter((order) => order.customer?.id === id), more };
+    }),
+  );
+  return {
+    orders: found.flatMap((list) => list.orders),
+    more: found.some((list) => list.more),
+  };
+};
+
+/**
+ * An order named by its number. One of the customer's older than the page read
+ * is asked for by number; the assistant gets it only if it is the customer's.
+ */
 const byNumber = async (
   session: Session,
   query: LookupQuery,
-  own: readonly Order[],
+  { orders, more }: Orders,
+  customerIds: readonly string[],
   number: string,
-): Promise<Order[]> => {
+): Promise<readonly Order[]> => {
   const wanted = number.trim().replace(/^#/, '');
-  const mine = own.filter((order) => order.reference_id === wanted);
-  if (mine.length > 0 || query.purpose === 'assistant' || !idSchema.safeParse(wanted).success) {
+  const mine = orders.filter((order) => order.reference_id === wanted);
+  const assistant = query.purpose === 'assistant';
+  if (mine.length > 0 || (assistant && !more) || !idSchema.safeParse(wanted).success) {
     return mine;
   }
-  const found = await ordersOf(session, { reference_id: wanted });
-  return found.filter((order) => order.reference_id === wanted);
+  const answered = await ordersWhere(session, { reference_id: wanted });
+  const found = answered.orders.filter(
+    (order) =>
+      order.reference_id === wanted &&
+      (!assistant || customerIds.includes(order.customer?.id ?? '')),
+  );
+  if (found.length === 0 && more) {
+    throw new ConnectionError('too_many_to_search');
+  }
+  return found;
 };
 
 /** The offset of a named time zone at an instant, in milliseconds. */
@@ -469,12 +555,12 @@ export const createSallaConnector = (options: SallaOptions): Connector => ({
     }
     const session = await open(options, signal, { mayRefresh: true });
     const resolved = await accountsOf(session, query);
-    const own = await ownOrders(session, [
-      ...(id === undefined ? [] : [id]),
-      ...resolved.map((entry) => entry.value),
-    ]);
+    const customerIds = [...(id === undefined ? [] : [id]), ...resolved.map(({ value }) => value)];
+    const own = await ownOrders(session, customerIds);
     const matches =
-      query.recordNumber === null ? own : await byNumber(session, query, own, query.recordNumber);
+      query.recordNumber === null
+        ? own.orders
+        : await byNumber(session, query, own, customerIds, query.recordNumber);
     const records = [...new Map(matches.map((order) => [order.id, toFound(order)])).values()]
       .sort((a, b) => b.record.date.localeCompare(a.record.date))
       .slice(0, query.limit);

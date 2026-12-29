@@ -1275,9 +1275,10 @@ export const workerDependencies: WorkerDependencies = {
       keyring: createKeyring(env),
       transport: createConnectionLookups({ env, db, redis, log }).outbound,
       queue: {
-        add: async (payload, jobId) => {
+        add: async (payload, jobId, delay) => {
           await maintenance.add(connectionsRenewJob.name, payload, {
             ...connectionsRenewJob.options,
+            delay,
             jobId,
           });
         },

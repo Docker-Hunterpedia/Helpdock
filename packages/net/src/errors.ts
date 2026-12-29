@@ -29,6 +29,11 @@ export interface SafeFetchErrorDetails {
   readonly hop: number;
   /** For `redirect-blocked`, the code of the check the hop failed. */
   readonly reason: SafeFetchErrorCode | undefined;
+  /**
+   * The failure came before any connection was made, so the other side received
+   * nothing. `false` means it may have, not that it did.
+   */
+  readonly unsent: boolean;
 }
 
 /**
@@ -43,6 +48,7 @@ export class SafeFetchError extends Error implements SafeFetchErrorDetails {
   readonly address: string | undefined;
   readonly hop: number;
   readonly reason: SafeFetchErrorCode | undefined;
+  readonly unsent: boolean;
 
   constructor(
     code: SafeFetchErrorCode,
@@ -58,6 +64,7 @@ export class SafeFetchError extends Error implements SafeFetchErrorDetails {
     this.address = details.address;
     this.hop = details.hop ?? 0;
     this.reason = details.reason;
+    this.unsent = details.unsent ?? false;
   }
 }
 

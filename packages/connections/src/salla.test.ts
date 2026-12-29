@@ -1,3 +1,4 @@
+import { SafeFetchError } from '@helpdock/net';
 import type { CustomerIdentifiers } from '@helpdock/schemas';
 import { describe, expect, it } from 'vitest';
 import type { LookupQuery } from './connector.js';
@@ -8,7 +9,9 @@ import {
   createSallaConnector,
   readSallaShop,
   renewSalla,
+  SALLA_ASSUMED_LIFETIME_MS,
   SALLA_RENEW_BEFORE_MS,
+  SALLA_TOKEN_URL,
   type SallaSecret,
   sallaExpiry,
   sallaSecret,
@@ -231,6 +234,122 @@ describe('whose order it is', () => {
   });
 });
 
+describe('a customer with more orders than one page', () => {
+  const sara = CUSTOMERS[0] as (typeof CUSTOMERS)[number];
+  const other = { id: 8, email: 'other@example.com', mobile: '1', mobile_code: '+966' };
+  const page = (data: unknown[], pagination: unknown) => ({ status: 200, data, pagination });
+  /** The newest page lacks order 5999; Salla's number filter answers `byNumber`. */
+  const paged = (byNumber: unknown[]) =>
+    stubStore({
+      api: (url) => {
+        if (!url.pathname.endsWith('/orders')) {
+          return undefined;
+        }
+        return {
+          status: 200,
+          body: url.searchParams.has('reference_id')
+            ? page(byNumber, { currentPage: 1, totalPages: 1 })
+            : page([order(100, sara)], { currentPage: 1, totalPages: 3 }),
+        };
+      },
+    });
+  const named = (purpose: LookupQuery['purpose']) =>
+    query(byEmail, { purpose, recordNumber: '5999' });
+
+  it('asks for the newest first, in a page size either documented limit takes', async () => {
+    const stub = stubStore();
+
+    await found(stub, query(byEmail));
+
+    const asked = stub.sent.find(({ url }) => url.pathname.endsWith('/orders'));
+    expect(asked?.url.searchParams.get('sort_by')).toBe('created_at-desc');
+    expect(asked?.url.searchParams.get('per_page')).toBe('30');
+  });
+
+  it.each(['agent', 'assistant'] as const)(
+    'finds an older order by its number for the %s',
+    async (purpose) => {
+      expect(await found(paged([order(999, sara)]), named(purpose))).toEqual(['999']);
+    },
+  );
+
+  it.each([
+    ['Salla finds none by the number', 'agent', []],
+    ['the number is another customer’s', 'assistant', [order(999, other)]],
+  ] as const)('never says there is no such order when %s', async (_name, purpose, byNumber) => {
+    await expect(found(paged([...byNumber]), named(purpose))).rejects.toMatchObject({
+      code: 'too_many_to_search',
+    });
+  });
+
+  it.each([
+    ['`pagination`', { pagination: { currentPage: 1, totalPages: 2 } }],
+    ['`cursor`', { cursor: { next: 2 } }],
+    ['a full page and neither', {}],
+  ])('sees there are more from %s', async (_name, paging) => {
+    const full = Array.from({ length: 30 }, (_, index) => order(200 + index, sara));
+    const stub = stubStore({
+      api: (url) =>
+        url.pathname.endsWith('/orders') && !url.searchParams.has('reference_id')
+          ? { status: 200, body: { data: full, ...paging } }
+          : url.pathname.endsWith('/orders')
+            ? { status: 200, body: { data: [] } }
+            : undefined,
+    });
+
+    await expect(found(stub, named('assistant'))).rejects.toMatchObject({
+      code: 'too_many_to_search',
+    });
+  });
+
+  it('follows the customer search past similar addresses on the first page', async () => {
+    const stub = stubStore({
+      api: (url) => {
+        if (!url.pathname.endsWith('/customers')) {
+          return undefined;
+        }
+        const first = url.searchParams.get('page') === null;
+        return {
+          status: 200,
+          body: page(first ? CUSTOMERS.slice(1) : [sara], {
+            currentPage: first ? 1 : 2,
+            totalPages: 2,
+          }),
+        };
+      },
+    });
+
+    expect(await found(stub, query(byEmail))).toEqual(['100']);
+  });
+
+  it('never says there are no orders when the customer search was cut short', async () => {
+    const stub = stubStore({
+      api: (url) =>
+        url.pathname.endsWith('/customers')
+          ? { status: 200, body: page(CUSTOMERS.slice(1), { currentPage: 1, totalPages: 9 }) }
+          : undefined,
+    });
+
+    await expect(found(stub, query(byEmail))).rejects.toMatchObject({
+      code: 'too_many_to_search',
+    });
+  });
+
+  it('is an unreadable answer when no order says whose it is', async () => {
+    const stub = stubStore({ orders: [order(100, sara, { customer: undefined })] });
+
+    await expect(found(stub, query(byEmail))).rejects.toMatchObject({ code: 'invalid_response' });
+  });
+
+  it('leaves out items written another way, and keeps the order', async () => {
+    const stub = stubStore({ orders: [order(100, sara, { items: [{ title: 'Dates' }] })] });
+
+    const [record] = await lookUpRecords(connect(stub), query(byEmail), signal());
+
+    expect(record?.fields.map(({ key }) => key)).toEqual(['total']);
+  });
+});
+
 describe('the record', () => {
   it('has the customer’s number, the store’s status label and the time in UTC', async () => {
     const [record] = await lookUpRecords(connect(stubStore()), query(byEmail), signal());
@@ -324,6 +443,36 @@ describe('the tokens', () => {
     },
   );
 
+  it('keep their refresh token when the request never left', async () => {
+    const stub = stubStore({ api: expired });
+    const transport: typeof stub.transport = {
+      fetch: async (href, init, policy) => {
+        if (href === SALLA_TOKEN_URL) {
+          throw new SafeFetchError('network-error', 'refused', { unsent: true });
+        }
+        return stub.transport.fetch(href, init, policy);
+      },
+    };
+    const credentials = credentialStore();
+
+    await expect(
+      lookUpRecords(createSallaConnector({ credentials, transport }), query(byEmail), signal()),
+    ).rejects.toMatchObject({ code: 'unreachable' });
+  });
+
+  it('ask the admin to connect again when the request may have left', async () => {
+    const stub = stubStore();
+    const transport: typeof stub.transport = {
+      fetch: async () => {
+        throw new SafeFetchError('timeout', 'no answer');
+      },
+    };
+
+    await expect(
+      renewSalla({ credentials: credentialStore({}, { expiresAt: null }), transport }),
+    ).rejects.toMatchObject({ code: 'auth_failed' });
+  });
+
   it('keep their refresh token when Salla says to wait', async () => {
     const stub = stubStore({ api: expired, token: { status: 429 } });
 
@@ -369,6 +518,30 @@ describe('the daily renewal', () => {
       merchantId: 42,
       scope: SECRET.scope,
     });
+  });
+
+  it.each([
+    ['as digits', { expires_in: '1209600' }, 14 * DAY],
+    ['missing', {}, SALLA_ASSUMED_LIFETIME_MS],
+    ['unreadable', { expires: 'in a fortnight', scope: 7 }, SALLA_ASSUMED_LIFETIME_MS],
+    ['in milliseconds', { expires: Date.now() }, SALLA_ASSUMED_LIFETIME_MS],
+  ])('keeps the new tokens when their lifetime is %s', async (_name, lifetime, expected) => {
+    const stub = stubStore({
+      token: {
+        status: 200,
+        body: { access_token: 'access-2', refresh_token: 'refresh-2', ...lifetime },
+      },
+    });
+    const credentials = credentialStore({}, soon);
+
+    await renew(stub, credentials);
+
+    expect(JSON.parse(credentials.held().secret)).toMatchObject({
+      accessToken: 'access-2',
+      scope: SECRET.scope,
+    });
+    const left = (credentials.held().expiresAt?.getTime() ?? 0) - Date.now();
+    expect(Math.abs(left - expected)).toBeLessThan(60_000);
   });
 
   it.each([

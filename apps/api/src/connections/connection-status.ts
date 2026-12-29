@@ -7,6 +7,7 @@ import type { LookupOutcome } from './lookup.service.js';
 const NOT_THE_SYSTEMS_FAULT: ReadonlySet<ConnectionErrorCode> = new Set([
   'no_identifier',
   'rate_limited',
+  'too_many_to_search',
   'unsupported',
 ]);
 

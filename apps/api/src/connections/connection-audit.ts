@@ -13,7 +13,8 @@ export type ConnectionAuditAction =
   | 'connection.updated'
   | 'connection.deleted'
   | 'connection.tested'
-  | 'connection.keys_received';
+  | 'connection.keys_received'
+  | 'connection.app_removed';
 
 export const auditConnection = async (
   tx: DbTransaction,

@@ -328,6 +328,17 @@ export const sallaAuthorizeEventSchema = z.object({
 export type SallaAuthorizeEvent = z.infer<typeof sallaAuthorizeEventSchema>;
 
 /**
+ * What every delivery is read as first: Salla posts all of an app's events to
+ * the one address. Only the three fields that decide what to do with it.
+ */
+export const sallaEventSchema = z.object({
+  event: z.string().max(100),
+  merchant: z.number().int().positive().optional().catch(undefined),
+  created_at: z.string().max(100).optional().catch(undefined),
+});
+export type SallaEvent = z.infer<typeof sallaEventSchema>;
+
+/**
  * What the shop calls itself, read with the stored key from the address the
  * admin typed. `revision` names the credentials it was read with; confirming
  * sends it back.

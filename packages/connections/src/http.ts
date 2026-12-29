@@ -52,7 +52,7 @@ const errorForStatus = (status: number): ConnectionErrorCode => {
 
 const failureFor = (error: unknown, signal: AbortSignal): unknown => {
   if (error instanceof SafeFetchError) {
-    return new ConnectionError(ERROR_BY_FETCH_CODE[error.code]);
+    return new ConnectionError(ERROR_BY_FETCH_CODE[error.code], { unsent: error.unsent });
   }
   // `safeFetch` throws the caller's own abort reason when the shared budget ends.
   return signal.aborted ? new ConnectionError('timeout') : error;

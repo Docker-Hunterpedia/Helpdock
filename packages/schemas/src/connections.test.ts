@@ -5,6 +5,7 @@ import {
   connectionUpdateRequestSchema,
   recordFieldSchema,
   sallaAuthorizeEventSchema,
+  sallaEventSchema,
   wooCommerceCallbackSchema,
   zidTokenSchema,
 } from './connections.js';
@@ -137,6 +138,12 @@ describe('Salla’s authorize event', () => {
     });
 
     expect(parsed.data.expires).toBe(1_900_000_000);
+  });
+
+  it('reads any event far enough to know whether to ignore it', () => {
+    expect(sallaEventSchema.parse({ event: 'app.updated', merchant: 'x', data: [] })).toEqual({
+      event: 'app.updated',
+    });
   });
 
   it.each([

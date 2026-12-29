@@ -238,6 +238,17 @@ async function withDeadline<T>(work: Promise<T>, deadline: Deadline, hop: number
   }
 }
 
+/** Resolving and checking the destination happen before anything is sent. */
+const asUnsent = (error: unknown): unknown =>
+  error instanceof SafeFetchError
+    ? new SafeFetchError(
+        error.code,
+        error.message,
+        { ...error, unsent: true },
+        { cause: error.cause },
+      )
+    : error;
+
 async function fetchFollowingRedirects(
   url: string | URL,
   init: SafeFetchInit,
@@ -255,7 +266,11 @@ async function fetchFollowingRedirects(
   let current: string | URL = url;
 
   for (let hop = 0; ; hop += 1) {
-    const destination = await withDeadline(prepareHop(current, policy, hop), deadline, hop);
+    const destination = await withDeadline(prepareHop(current, policy, hop), deadline, hop).catch(
+      (error: unknown) => {
+        throw hop === 0 ? asUnsent(error) : error;
+      },
+    );
     const target = destination.target;
 
     const result = await performHop({

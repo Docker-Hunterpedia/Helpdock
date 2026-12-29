@@ -397,6 +397,32 @@ describe('safeFetch, network failures', () => {
     expect(error.address).toBe('127.0.0.1');
   });
 
+  it('says nothing was sent when no connection was made', async () => {
+    const failingLookup = vi.fn(async () => {
+      throw new Error('ENOTFOUND');
+    });
+    const tls = `https://primary.test:${port}/hello`;
+
+    const unresolved = await caught(
+      safeFetch(url('/hello'), {}, localPolicy({ lookup: failingLookup })),
+    );
+    // A plain HTTP server cannot finish the TLS handshake.
+    const unshaken = await caught(safeFetch(tls, { method: 'POST', body: 'x' }, localPolicy()));
+
+    expect([unresolved.code, unresolved.unsent]).toEqual(['dns-failure', true]);
+    expect([unshaken.code, unshaken.unsent]).toEqual(['network-error', true]);
+    expect(requests).toHaveLength(0);
+  });
+
+  it.each([
+    ['cut mid-body', '/truncated', {}],
+    ['never answered', '/stall', { totalTimeoutMs: 150 }],
+  ])('does not say so once the request was %s', async (_name, path, extra) => {
+    const error = await caught(safeFetch(url(path), {}, localPolicy(extra)));
+
+    expect(error.unsent).toBe(false);
+  });
+
   it('reports a connection cut mid-body as a network error', async () => {
     const error = await caught(safeFetch(url('/truncated'), {}, localPolicy()));
 

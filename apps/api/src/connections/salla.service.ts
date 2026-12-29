@@ -11,15 +11,18 @@ import {
 import {
   type SallaAddress,
   type SallaAuthorizeEvent,
+  type SallaEvent,
   type SallaState,
   sallaAuthorizeEventSchema,
+  sallaEventSchema,
 } from '@helpdock/schemas';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { isBrandGone } from '../brands/brand-availability.js';
 import type { BrandActor } from '../context/brand-actor.js';
 import { withAllBrands } from '../tenant/all-brands.js';
-import { auditConnection } from './connection-audit.js';
+import { auditConnection, type ConnectionAuditAction } from './connection-audit.js';
 import type { ConnectionsRepository } from './connections.repository.js';
 import { ConnectionsFailure } from './connections-failure.js';
 import { sallaWebhookPath } from './salla-webhook-route.js';
@@ -52,9 +55,9 @@ const signedBy = (raw: Buffer, signature: string, secret: string): boolean => {
   return given.length === expected.length && timingSafeEqual(given, expected);
 };
 
-const eventOf = (raw: Buffer): SallaAuthorizeEvent | undefined => {
+const jsonOf = (raw: Buffer): unknown => {
   try {
-    return sallaAuthorizeEventSchema.safeParse(JSON.parse(raw.toString('utf8'))).data;
+    return JSON.parse(raw.toString('utf8')) as unknown;
   } catch {
     return undefined;
   }
@@ -63,6 +66,17 @@ const eventOf = (raw: Buffer): SallaAuthorizeEvent | undefined => {
 /** Salla's timestamps, compared only with each other. `NaN` when unreadable. */
 const instantOf = (createdAt: string): number =>
   Date.parse(/^\d{4}-\d\d-\d\d \d/.test(createdAt) ? `${createdAt.replace(' ', 'T')}Z` : createdAt);
+
+interface Delivery {
+  readonly connectionId: string;
+  readonly raw: Buffer;
+  readonly signature: string;
+}
+
+interface Signed {
+  readonly row: ExternalConnectionRow;
+  readonly held: SallaSecret;
+}
 
 export class SallaService {
   readonly #deps: SallaServiceDeps;
@@ -92,13 +106,14 @@ export class SallaService {
    * A delivery from the public address. The signature is checked before
    * anything in the body is read. Tokens are taken only for a connection still
    * waiting for them, or already bound to the same store; a repeat, and one
-   * older than what is held, is answered and ignored. Nothing of the body is
-   * logged, and nothing of another event is kept.
+   * older than what is held, is answered and ignored. Every other signed event
+   * is answered too, or Salla would send it again; only the store's removal of
+   * the app changes anything. Nothing of the body is logged.
    *
    * @throws {UnauthorizedException} The same one for every refusal.
    */
   async receive(connectionId: string, raw: unknown, signature: unknown): Promise<void> {
-    const { db, repository, keyring } = this.#deps;
+    const { db } = this.#deps;
     const refuse = (): never => {
       throw new UnauthorizedException(SALLA_REFUSED);
     };
@@ -111,30 +126,64 @@ export class SallaService {
       return refuse();
     }
     const brandId = await this.#brandOf(connectionId);
-    if (brandId === undefined) {
+    if (brandId === undefined || (await isBrandGone(db, brandId))) {
       return refuse();
     }
-
+    const delivery = { connectionId, raw, signature };
+    // Checked before the row is locked, so a stranger's posts hold nothing up,
+    // and again under the lock, since the secret may have been replaced.
+    const unlocked = await withSystem(db, brandId, (tx) => this.#signed(tx, delivery));
+    if (unlocked === undefined) {
+      return refuse();
+    }
     const taken = await withSystem(db, brandId, async (tx) => {
       // Locked, so of two stores delivering at once only one can bind it.
-      const row = await repository.find(tx, connectionId, { lock: true });
-      if (row === undefined || row.kind !== 'salla' || row.secretEncrypted === null) {
-        return false;
-      }
-      const held = openSallaSecret(decryptSecret(row.secretEncrypted, keyring));
-      if (!signedBy(raw, signature, held.webhookSecret)) {
-        return false;
-      }
-      const event = eventOf(raw);
+      const signed = await this.#signed(tx, delivery, { lock: true });
+      return signed !== undefined && (await this.#apply(tx, brandId, signed, jsonOf(raw)));
+    });
+    if (!taken) {
+      refuse();
+    }
+  }
+
+  /** The connection, when this delivery is signed with its webhook secret. */
+  async #signed(
+    tx: DbTransaction,
+    { connectionId, raw, signature }: Delivery,
+    options: { readonly lock?: boolean } = {},
+  ): Promise<Signed | undefined> {
+    const row = await this.#deps.repository.find(tx, connectionId, options);
+    if (row === undefined || row.kind !== 'salla' || row.secretEncrypted === null) {
+      return undefined;
+    }
+    const held = openSallaSecret(decryptSecret(row.secretEncrypted, this.#deps.keyring));
+    return signedBy(raw, signature, held.webhookSecret) ? { row, held } : undefined;
+  }
+
+  /** `false` refuses the delivery. */
+  async #apply(
+    tx: DbTransaction,
+    brandId: string,
+    { row, held }: Signed,
+    body: unknown,
+  ): Promise<boolean> {
+    const envelope = sallaEventSchema.safeParse(body).data;
+    if (envelope === undefined) {
+      return false;
+    }
+    if (envelope.event === 'app.store.authorize') {
+      const event = sallaAuthorizeEventSchema.safeParse(body).data;
       if (event === undefined || !this.#mayBind(row, held, event)) {
         return false;
       }
       await this.#take(tx, brandId, row, held, event);
       return true;
-    });
-    if (!taken) {
-      refuse();
     }
+    const sameStore = held.merchantId !== undefined && envelope.merchant === held.merchantId;
+    if (sameStore && envelope.event === 'app.uninstalled') {
+      await this.#remove(tx, brandId, row, held, envelope);
+    }
+    return sameStore || row.status === 'pending';
   }
 
   /** Still waiting for its store, or already this store's. */
@@ -147,6 +196,36 @@ export class SallaService {
       return false;
     }
     return merchantId === undefined ? row.status === 'pending' : merchantId === event.merchant;
+  }
+
+  /**
+   * The store removed the app. Kept like a refused refresh, so that an access
+   * token answering a little longer does not clear it; a reinstall does.
+   */
+  async #remove(
+    tx: DbTransaction,
+    brandId: string,
+    row: ExternalConnectionRow,
+    held: SallaSecret,
+    { created_at: createdAt = '' }: SallaEvent,
+  ): Promise<void> {
+    // Older than the tokens held, or a repeat: a later install stands.
+    if (!(instantOf(createdAt) > instantOf(held.eventAt ?? ''))) {
+      return;
+    }
+    await this.#deps.repository.update(tx, row.id, {
+      secretEncrypted: encryptSecret(
+        sallaSecret({ ...held, eventAt: createdAt }),
+        this.#deps.keyring,
+      ),
+      refreshClaim: null,
+      refreshClaimedUntil: null,
+      refreshRefusedAt: new Date(),
+      lastErrorCode: 'auth_failed',
+      status: row.status === 'pending' ? 'pending' : 'needs_auth',
+      configVersion: row.configVersion + 1,
+    });
+    await this.#audit(tx, brandId, row.id, 'connection.app_removed');
   }
 
   async #take(
@@ -184,11 +263,20 @@ export class SallaService {
       status: row.status === 'pending' ? 'pending' : 'connected',
       configVersion: row.configVersion + 1,
     });
-    await auditConnection(
+    await this.#audit(tx, brandId, row.id, 'connection.keys_received');
+  }
+
+  #audit(
+    tx: DbTransaction,
+    brandId: string,
+    connectionId: string,
+    action: ConnectionAuditAction,
+  ): Promise<void> {
+    return auditConnection(
       tx,
       { brandId, principalType: 'system', principalId: 'salla-webhook' },
-      'connection.keys_received',
-      row.id,
+      action,
+      connectionId,
     );
   }
 

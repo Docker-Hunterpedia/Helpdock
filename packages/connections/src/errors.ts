@@ -14,9 +14,13 @@ export const REFUSED_CREDENTIAL_CODES: ReadonlySet<ConnectionErrorCode> = new Se
 export class ConnectionError extends Error {
   readonly code: ConnectionErrorCode;
 
-  constructor(code: ConnectionErrorCode) {
+  /** Nothing of the request reached the system, so it cannot have used a single-use token. */
+  readonly unsent: boolean;
+
+  constructor(code: ConnectionErrorCode, { unsent = false } = {}) {
     super(`Connected system look-up failed: ${code}`);
     this.name = 'ConnectionError';
     this.code = code;
+    this.unsent = unsent;
   }
 }

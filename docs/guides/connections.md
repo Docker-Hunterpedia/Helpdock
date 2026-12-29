@@ -316,11 +316,17 @@ no separate switch.
   customer.
 - A right code proves the address in that conversation for 30 minutes, and the
   waiting question is answered. Signing in or out ends it.
-- Limits: 5 codes per visitor and 20 per IP an hour, 5 per address an hour and
-  10 a day, 5 codes and 10 wrong entries per conversation.
-- The address is added to the contact as verified only when it is a new chat
-  contact with nothing else proven and nobody else holds the address
-  ([DOMAIN-RULES §4.4](../planning/DOMAIN-RULES.md#44-contact-merge)).
+- Limits: 5 codes per visitor and 20 per IP an hour; 3 an hour to one address
+  from one visitor or IP, 5 an hour and 10 a day in all; 300 emails an hour and
+  2,000 a day per brand; 5 codes and 10 wrong entries per conversation; 30 wrong
+  entries an hour per IP and 300 a day per brand. The full table, with what
+  happens over each, is in [operations](operations.md#chat-email-code-limits).
+- A code changes nothing on the contact. It proves the address for that
+  conversation only, so in the [portal](customer-portal.md) the answer shows
+  only to a contact that holds the address verified another way.
+- If the assistant still needs records and the visitor ignored the request, or
+  it found none, a person takes the conversation.
+- No code is sent to one of the install's own mailboxes.
 - Afterwards the answer reads "Confirm your email again to see this answer."
   until a new code for the same address is entered.
 - If the code never arrives, check the worker's log for the `widget.code_email`

@@ -442,7 +442,7 @@ Auto-generated addresses (`Auto-Submitted`, `Precedence: bulk/list`, `noreply@`,
 
 | Identifier | Verified when | Auto-merge |
 |---|---|---|
-| Email | An inbound email arrived from it that the receiving server did not report as not matching its From address (§4.3), a magic link sent to it was clicked, a customer portal sign-in link sent to it was spent (M21-02, source `portal.sign_in`), or a chat's one-time code sent to it was entered (M24-13, source `widget.email_code`, only under the conditions below) | Yes |
+| Email | An inbound email arrived from it that the receiving server did not report as not matching its From address (§4.3), a magic link sent to it was clicked, a customer portal sign-in link sent to it was spent (M21-02, source `portal.sign_in`) | Yes |
 | Telegram `chat_id` | Always (comes from the Bot API) | Yes |
 | WhatsApp business-scoped user id | Always (comes in a webhook Meta signed) | Yes |
 | Messenger page-scoped id | Always (signed webhook) | Yes |
@@ -453,7 +453,7 @@ Auto-generated addresses (`Auto-Submitted`, `Precedence: bulk/list`, `noreply@`,
 
 Auto-merge happens only when both sides of the match are verified. Unverified matches produce a "possible duplicate" suggestion on the contact page. Agents can merge manually; a merge is recorded in the audit log and can be undone for 24 hours. Merging contacts never merges tickets.
 
-**An address proven by a chat's code (M24-13).** It is recorded on the conversation's contact only when no other contact holds that address at all, the contact has proven nothing else (its visitor id does not count), it has no other conversation, and it is neither merged away nor anonymised. Otherwise no contact changes: nothing is merged, moved or re-pointed. A verified address opens its contact's tickets in the portal, and on a shared browser two people can use one anonymous contact, so a second proven address on it would show each the other's conversations. The chat proof (§22) does not depend on it.
+**A chat's one-time code changes no contact (M24-13).** It proves the address for that conversation only (§22): no identity is added, not even unverified, and nothing is verified, merged or moved. A chat's anonymous contact belongs to a browser, not a person. On a shared one, an address verified by the first person would open in their portal the chats the next person has later, which file under the same contact. So in the portal an answer proven by a code is readable only when the viewer's contact holds that address verified through one of the routes in the table above.
 
 **The company manager mark (M21-08).** `contacts.account_role` is a grant inside one company. Whenever a contact's `account_id` changes, to another account or to none, the role becomes `member`, whoever the writer is (profile edit, account screens, an import, the public API, account deletion, erasure): a database trigger does it, so no writer can miss it. A write that keeps the account keeps the role. A merge and its undo change neither contact's account, so neither grants a role; a mark staff took away while a contact was merged stays taken.
 
@@ -792,13 +792,28 @@ Delivery of the answer itself, to the proven address, carries it in full. A spli
 
 **Proving an email in the chat (M24-13).**
 
-1. **The offer.** When the model says `NEEDS_RECORDS` in a chat, a connection that serves the ticket's department can search by email, the install or brand can send email, the visitor is not signed in, no live proof exists and the conversation has codes left, the assistant asks for the email instead of handing off. In every other case it hands off, so after a proof there is no loop. It does not pause the assistant, and "Talk to a human" works at every step.
+1. **The offer.** When the model says `NEEDS_RECORDS` in a chat, a connection that serves the ticket's department can search by email, the install or brand can send email, the visitor is not signed in, no live proof exists, the conversation has codes left, the brand is under its daily cap of wrong entries, and the conversation's latest email step is neither a request that was ignored nor a "no records", the assistant asks for the email instead of handing off. In every other case it hands off, so a request is not repeated and after a proof there is no loop. It does not pause the assistant, and "Talk to a human" works at every step.
 2. **The routes.** `POST /api/widget/:brandId/conversations/:id/email-code` and `…/email-code/confirm`, with the visitor's credential and write access to the conversation, only while the step is open (409 otherwise).
-3. **The same answer for every address.** Asking reads nothing about the address and answers `sent` for a known, unknown, blocked or over-limit one. The email is sent by the worker, which silently sends nothing to a blocked address, so the request's timing says nothing.
+3. **The same answer for every address.** Asking reads nothing about the address and answers `sent` for a known, unknown, blocked or over-limit one. The email is sent by the worker, marked `Auto-Submitted: auto-generated`, which silently sends nothing to a blocked address or to one of the install's own mailboxes (of any brand), so the request's timing says nothing. A failed send is logged and kept by the queue as its classified reason alone: the mail library's error names the recipient. The portal's sign-in email does the same.
 4. **The code** is 6 digits from a CSPRNG, lasts 10 minutes, works once and allows 5 attempts, taken atomically. Only an HMAC of it, under a key derived from `APP_MASTER_KEY` and bound to the row, brand, ticket and visitor, is stored. A new code cancels the previous one. The address is stored sealed, and code and address travel sealed in the outbox and job.
-5. **Limits.** 5 codes per visitor and 20 per IP an hour (429); 5 per address an hour and 10 a day, over which the answer is unchanged, nothing is sent and the row holds a code nobody can enter, so these also bound guessing; 5 codes and 10 wrong entries per conversation, after which it is handed off.
+5. **Limits.** Over an email limit the answer is unchanged, nothing is sent and the row holds a code nobody can enter, so these also bound guessing. The address limits are charged in the order listed, each only when those before allow, so one source takes no more of an address's budget than its own share. For the address limits only, `name+tag@` counts as `name@`.
+
+   | Limit | Number | Over it |
+   |---|---|---|
+   | Codes asked for by one visitor | 5 an hour | 429 |
+   | Codes asked for from one IP | 20 an hour | 429 |
+   | One address, asked for by one visitor | 3 an hour | nothing sent |
+   | One address, asked for from one IP | 3 an hour | nothing sent |
+   | One address | 5 an hour, then 10 a day | nothing sent |
+   | Code emails per brand | 300 an hour, then 2,000 a day | nothing sent, one warning per window |
+   | Wrong entries from one IP | 30 an hour | a person takes the conversation |
+   | Wrong entries per brand | 300 a day | a person takes the conversation, no new request is offered, one warning per window |
+   | Codes per conversation | 5 | a person takes the conversation |
+   | Wrong entries per conversation | 10 | a person takes the conversation |
+
+   A warning carries the brand's id and nothing else.
 6. **The proof** is for that conversation only, 30 minutes. It ends early, for good, when the visitor's signed contact or the ticket's contact changes (database triggers), and opens no earlier conversation.
-7. After a right code the latest customer message is answered through the outbox and the auto-reply job. A complete look-up that finds nothing says so and offers another email.
+7. After a right code, through the outbox and the auto-reply job: the latest customer message is answered if nothing has replied to it, else the message that drew the request (kept on the request). No message is answered twice, whether its own job or the confirmed one runs first. A complete look-up that finds nothing says so and offers another email.
 
 Chat answers are never emailed, so a record answer reaches no typed address.
 
@@ -868,3 +883,4 @@ Chat answers are never emailed, so a record answer reaches no typed address.
 | 2026-12-29 | §22: the assistant's proof and use of records; §5 and §9 (M24-09). |
 | 2026-12-29 | §4.1, §4.9 and §22: who reads a record answer; an earlier failed sender check and a changed connection refuse (M24-09 review). |
 | 2026-12-29 | §4.1, §4.4, §9, §11 and §22: proving an email in the chat with a one-time code (M24-13). |
+| 2026-12-29 | §4.4 and §22 (M24-13 review): a code changes no contact; limits per source and address, per IP and per brand; an ignored request is not repeated; which message is answered. |

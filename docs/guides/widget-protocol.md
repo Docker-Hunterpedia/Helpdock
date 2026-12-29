@@ -629,8 +629,9 @@ answer `409` when no step is open, `429` over the visitor or IP limit and `404`
 for a conversation the visitor may not write to.
 
 - While a code waits, the conversation carries
-  `emailCode: { email, expiresAt, triesLeft }`, so a reload or a second tab
-  shows the code field. A realtime `conversation` frame never carries it: keep
+  `emailCode: { email, expiresIn, triesLeft }`, so a reload or a second tab
+  shows the code field. `expiresIn` is the seconds left when the answer was
+  written; count them on your own clock. A realtime `conversation` frame never carries it: keep
   what you hold.
 - A confirmation is a system message with `event: "email_confirmed"`. It never
   names the address. Read the thread again from before the first hidden answer.

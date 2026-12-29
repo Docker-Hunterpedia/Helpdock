@@ -110,9 +110,9 @@ Accepted by the owner on 2026-12-29 (D-73), as M24-13.
    attempts. The answer on screen is the same for every address, and requests are
    limited per visitor, address and IP as portal sign-in is (§4.9).
 4. A right code proves that address for this conversation only, for 30 minutes.
-   It verifies the contact's email the way a portal link does (§4.4, new source
-   `widget.email_code`). It opens no earlier conversation: §4.1 still decides
-   that.
+   It changes no contact: a chat's anonymous contact belongs to a browser, so an
+   address verified on it would open the next person's chats to the first in the
+   portal. It opens no earlier conversation either: §4.1 still decides that.
 5. Helpdock then looks the records up and answers the waiting question.
 
 The code and the address travel sealed in the outbox, as the portal's link does,
@@ -404,12 +404,16 @@ Settled while building 03:
 
 Settled while building 13:
 
-- The address is added to the contact only when the contact has no other
-  conversation and no other proof, and nobody else holds the address
-  (DOMAIN-RULES §4.4).
-- Over an address's limit the row holds a code that cannot be entered.
+- A code changes no contact, and the address is not stored as an unverified hint
+  either. Changed on review from the plan, which verified it: on a shared
+  browser, later chats file under the same contact, so the first person would
+  read the next person's chats in the portal. In the portal a code-proven answer
+  is readable only by a contact that holds the address verified another way.
+- Over an email limit the row holds a code that cannot be entered.
 - A proof belongs to one conversation and one visitor; it opens no earlier
   conversation.
+- A request that was ignored, or ended in "no records", is not made again: the
+  team takes the conversation.
 - Chat answers are never emailed. A transcript, which goes to a typed address,
   leaves record answers out.
 - "No records" is worded "I found no records for this email." where the system's

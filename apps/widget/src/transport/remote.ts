@@ -112,6 +112,9 @@ export interface RemoteTransportOptions {
 /** A handshake refusal a retry or a fallback cannot fix. */
 const FINAL_HANDSHAKE_CODES = new Set(['origin_not_allowed', 'unauthenticated', 'unavailable']);
 
+/** How long before a failed download of the SSE fallback is tried again. */
+const SSE_IMPORT_RETRY_MS = 3_000;
+
 const memoryStore = (): KeyValueStore => {
   const values = new Map<string, string>();
   return {
@@ -386,30 +389,38 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
       stop?.();
     };
     // The fallback is its own chunk: a visitor whose socket connects never reads it.
-    import('./sse.js').then(
-      ({ openSseStream }) => {
-        if (!cancelled) {
-          stop = openSseStream({
-            http,
-            conversationId,
-            after: () => last,
-            onFrame: (frame: SseFrame) => {
-              last = Math.max(last, frame.envelope.seq ?? 0);
-              dispatch(frame.event, frame.envelope);
-            },
-            onOpen: () => report('online'),
-            onError: () => report('reconnecting'),
-            ...(options.setTimeout === undefined ? {} : { setTimeout: options.setTimeout }),
-          });
-        }
-      },
-      () => {
-        if (!cancelled) {
-          closeSse = null;
-          report('reconnecting');
-        }
-      },
-    );
+    // A failed download is tried again; nothing else would.
+    const load = (): void => {
+      import('./sse.js').then(
+        ({ openSseStream }) => {
+          if (!cancelled) {
+            stop = openSseStream({
+              http,
+              conversationId,
+              after: () => last,
+              onFrame: (frame: SseFrame) => {
+                last = Math.max(last, frame.envelope.seq ?? 0);
+                dispatch(frame.event, frame.envelope);
+              },
+              onOpen: () => report('online'),
+              onError: () => report('reconnecting'),
+              ...(options.setTimeout === undefined ? {} : { setTimeout: options.setTimeout }),
+            });
+          }
+        },
+        () => {
+          if (!cancelled) {
+            report('reconnecting');
+            (options.setTimeout ?? setTimeout)(() => {
+              if (!cancelled) {
+                load();
+              }
+            }, SSE_IMPORT_RETRY_MS);
+          }
+        },
+      );
+    };
+    load();
   };
 
   const fallBackToSse = (): void => {

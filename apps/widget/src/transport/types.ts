@@ -209,6 +209,8 @@ export interface ConversationSummary {
   readonly hours?: ConversationHours;
   /** M24-13: absent or null while no code is waiting to be entered. */
   readonly email_code?: PendingEmailCode | null;
+  /** M24-13: set here once a code was refused because the conversation has none left. */
+  readonly email_codes_spent?: boolean;
 }
 
 export interface VisitorSession {

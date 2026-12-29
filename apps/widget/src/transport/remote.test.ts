@@ -905,10 +905,63 @@ describe('the help center over the remote transport (M5-10)', () => {
   });
 });
 
+describe('the SSE fallback’s own chunk', () => {
+  it('is downloaded again after a download that failed', async () => {
+    let downloads = 0;
+    vi.resetModules();
+    vi.doMock('./sse.js', () => {
+      downloads += 1;
+      if (downloads === 1) {
+        throw new Error('Failed to fetch dynamically imported module');
+      }
+      return {
+        openSseStream: ({ onOpen }: { onOpen: () => void }) => {
+          onOpen();
+          return () => {};
+        },
+      };
+    });
+    const { createRemoteTransport: freshTransport } = await import('./remote.js');
+    const live = fakeSocket();
+    const api = fakeApi({
+      'POST /conversations': () => ({
+        conversation: conversation(),
+        message: message(1),
+        position: null,
+      }),
+    });
+    const retries: (() => void)[] = [];
+    const transport = freshTransport({
+      apiOrigin: API,
+      brand: BRAND,
+      storage: memoryStore({ [secretKeyFor(BRAND)]: SECRET }),
+      fetch: api.fetch,
+      openSocket: () => live.socket as unknown as LiveSocket,
+      network: null,
+      socketAttemptsBeforeSse: 1,
+      setTimeout: (retry) => void retries.push(retry),
+    });
+    await transport.startConversation({});
+    const states: ConnectionState[] = [];
+    transport.subscribe(CONVERSATION, {
+      onEvent: () => {},
+      onConnection: (state) => states.push(state),
+    });
+
+    live.fire('connect_error', new Error('websocket error'));
+    await vi.waitFor(() => expect(retries).toHaveLength(1));
+    expect(states.at(-1)).toBe('reconnecting');
+    retries[0]?.();
+
+    await vi.waitFor(() => expect(states.at(-1)).toBe('online'));
+    vi.doUnmock('./sse.js');
+  });
+});
+
 describe('the email step over the remote transport (M24-13)', () => {
   const emailCode = {
     email: 'mona@example.com',
-    expiresAt: '2026-12-29T10:10:00.000Z',
+    expiresIn: 600,
     triesLeft: 5,
   };
 
@@ -931,12 +984,16 @@ describe('the email step over the remote transport (M24-13)', () => {
       network: null,
     });
 
+    // A browser whose clock is years ahead of the server's.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2031-05-01T10:00:00.000Z'));
     const sent = await transport.requestEmailCode(CONVERSATION, 'mona@example.com', 'ar');
+    vi.useRealTimers();
     const confirmed = await transport.confirmEmailCode(CONVERSATION, '123456');
 
     expect(sent.conversation.email_code).toEqual({
       email: 'mona@example.com',
-      expires_at: emailCode.expiresAt,
+      expires_at: '2031-05-01T10:10:00.000Z',
       tries_left: 5,
     });
     expect(confirmed).toMatchObject({ outcome: 'confirmed', conversation: { email_code: null } });

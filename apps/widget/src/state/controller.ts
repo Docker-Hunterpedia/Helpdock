@@ -8,6 +8,7 @@ import type {
   ConversationSummary,
   CsatCard,
   EmailCodeOutcome,
+  EmailCodeResult,
   SignedIdentity,
   StartConversationInput,
   WidgetConfig,
@@ -567,7 +568,7 @@ export class WidgetController {
       return 'expired';
     }
     const result = await this.#transport.requestEmailCode(conversation.id, email, locale);
-    this.#keepEmailCode(result.conversation);
+    this.#keepEmailCode(result);
     return result.outcome;
   }
 
@@ -578,7 +579,7 @@ export class WidgetController {
       return 'expired';
     }
     const result = await this.#transport.confirmEmailCode(conversation.id, code);
-    this.#keepEmailCode(result.conversation);
+    this.#keepEmailCode(result);
     if (result.outcome === 'confirmed') {
       try {
         const messages = await this.#transport.listMessages(
@@ -602,7 +603,7 @@ export class WidgetController {
   }
 
   /** Only what these routes change: the rest of the summary is not theirs to overwrite. */
-  #keepEmailCode(updated: ConversationSummary): void {
+  #keepEmailCode({ outcome, conversation: updated }: EmailCodeResult): void {
     const { conversation } = this.#state;
     if (conversation?.id !== updated.id) {
       return;
@@ -612,6 +613,7 @@ export class WidgetController {
         ...conversation,
         email_code: updated.email_code ?? null,
         ai_handed_off: conversation.ai_handed_off === true || updated.ai_handed_off === true,
+        ...(outcome === 'handed_off' ? { email_codes_spent: true } : {}),
       },
     });
   }

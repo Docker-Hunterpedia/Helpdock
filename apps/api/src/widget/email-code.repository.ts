@@ -107,7 +107,7 @@ export const pendingCodeViews = async (
     if (email !== null) {
       views.set(row.ticketId, {
         email,
-        expiresAt: row.expiresAt.toISOString(),
+        expiresIn: Math.max(0, Math.ceil((row.expiresAt.getTime() - now.getTime()) / 1000)),
         triesLeft: CODE_ATTEMPTS - row.wrongAttempts,
       });
     }

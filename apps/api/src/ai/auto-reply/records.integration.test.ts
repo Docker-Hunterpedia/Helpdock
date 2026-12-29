@@ -1456,7 +1456,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
         answers.push({
           status: response.statusCode,
           outcome: body.outcome,
-          emailCode: { ...body.conversation.emailCode, email: '', expiresAt: '' },
+          emailCode: { ...body.conversation.emailCode, email: '', expiresIn: 0 },
         });
       }
       expect(answers).toEqual(Array(addresses.length).fill(answers[0]));

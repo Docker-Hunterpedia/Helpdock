@@ -56,9 +56,10 @@ export default function EmailStep({ mode, intro }: EmailStepProps) {
         ? 'choice'
         : 'email';
 
-  // The step grows and shrinks inside the log, which only follows new messages.
+  // The step grows and shrinks inside the log, which only follows new messages:
+  // the whole bubble is brought into view, with the log's own space below it.
   useEffect(() => {
-    box.current?.scrollIntoView?.({ block: 'nearest' });
+    box.current?.closest('li')?.scrollIntoView?.({ block: 'nearest' });
   }, [view, problem]);
 
   useEffect(() => {
@@ -141,6 +142,18 @@ export default function EmailStep({ mode, intro }: EmailStepProps) {
     });
   };
 
+  // An error goes as soon as the field is being corrected. The address form stays
+  // where it is: without `another`, "no records" would fall back to its first view.
+  const typeEmail = (value: string) => {
+    setEmail(value);
+    setProblem(null);
+    setAnother(true);
+  };
+  const typeCode = (value: string) => {
+    setCode(value);
+    setProblem(null);
+  };
+
   const useAnother = () => {
     focusNext.current = true;
     setProblem(null);
@@ -165,7 +178,7 @@ export default function EmailStep({ mode, intro }: EmailStepProps) {
             id="hd-email-code"
             label={t('emailStep.codeLabel')}
             value={code}
-            onInput={setCode}
+            onInput={typeCode}
             autocomplete="one-time-code"
             inputMode="numeric"
             code
@@ -206,7 +219,7 @@ export default function EmailStep({ mode, intro }: EmailStepProps) {
             label={t('emailStep.emailLabel')}
             type="email"
             value={email}
-            onInput={setEmail}
+            onInput={typeEmail}
             autocomplete="email"
             error={error}
             quiet

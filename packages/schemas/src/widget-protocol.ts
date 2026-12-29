@@ -503,7 +503,8 @@ export const widgetConversationSchema = z.object({
   emailCode: z
     .object({
       email: z.string(),
-      expiresAt: z.iso.datetime(),
+      /** Seconds the code has left: a duration, so a wrong browser clock changes nothing. */
+      expiresIn: z.int().nonnegative(),
       triesLeft: z.int().nonnegative(),
     })
     .optional(),

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   expect,
   LOCALES,
@@ -29,6 +29,20 @@ const shot = async (page: Page, locale: Locale, name: string) => {
     await settled(page);
     await page.screenshot({ path: `${dir}/code-${name}-${locale}.png` });
   }
+};
+
+/** The whole bubble that holds the step, with the log's space left under it. */
+const expectInView = async (widget: { window: Locator; log: Locator }) => {
+  const bubble = widget.log.locator('li:has(.hd-email-step)');
+  await expect
+    .poll(async () => {
+      const [item, thread] = await Promise.all([
+        bubble.boundingBox(),
+        widget.window.locator('.hd-thread').boundingBox(),
+      ]);
+      return item && thread ? thread.y + thread.height - (item.y + item.height) : -1;
+    })
+    .toBeGreaterThanOrEqual(15);
 };
 
 for (const locale of LOCALES) {
@@ -64,7 +78,10 @@ for (const locale of LOCALES) {
       await widget.send.click();
       await expect(widget.log.getByText(t('emailStep.invalidEmail'))).toBeVisible();
       await expect(widget.email).toBeFocused();
+      await expectInView(widget);
       await widget.email.fill('mona@example.com');
+      await expect(widget.log.getByText(t('emailStep.invalidEmail'))).toHaveCount(0);
+      await expect(widget.email).not.toHaveAttribute('aria-invalid', 'true');
       await shot(page, locale, '2-email');
       await widget.email.press('Enter');
 
@@ -75,6 +92,7 @@ for (const locale of LOCALES) {
       await expect(widget.log.getByText('mona@example.com')).toBeVisible();
       await expect(widget.talk).toBeVisible();
       expect(await violations(page)).toEqual([]);
+      await expectInView(widget);
       await widget.code.fill('482');
       await shot(page, locale, '3-code');
 
@@ -87,8 +105,10 @@ for (const locale of LOCALES) {
       await expect(widget.code).toHaveAttribute('aria-invalid', 'true');
       await expect(widget.code).toHaveValue('');
       expect(await violations(page)).toEqual([]);
-      await widget.code.fill('482913');
+      await expectInView(widget);
       await shot(page, locale, '4-wrong');
+      await widget.code.fill('482913');
+      await expect(widget.log.getByText(t('emailStep.wrong', { count: 4 }))).toHaveCount(0);
 
       // Pasted with spaces, in Arabic-Indic digits for the Arabic visitor.
       await widget.code.fill(locale === 'ar' ? ' ١٢٣ ٤٥٦ ' : ' 123 456 ');
@@ -145,6 +165,7 @@ for (const locale of LOCALES) {
       await expect(widget.email).toBeFocused();
       await expect(widget.talk).toBeVisible();
       expect(await violations(page)).toEqual([]);
+      await expectInView(widget);
       await shot(page, locale, 'exhausted');
     });
 
@@ -187,6 +208,14 @@ for (const locale of LOCALES) {
       await shot(page, locale, 'no-records');
       await another.click();
       await expect(widget.email).toBeFocused();
+
+      await widget.send.click();
+      await expect(widget.log.getByText(t('emailStep.invalidEmail'))).toBeVisible();
+      await widget.email.fill('m');
+
+      await expect(widget.log.getByText(t('emailStep.invalidEmail'))).toHaveCount(0);
+      await expect(widget.email).toHaveValue('m');
+      await expect(another).toHaveCount(0);
     });
 
     test('a hidden answer asks to confirm again, and the code shows it', async ({ page }) => {
@@ -196,6 +225,7 @@ for (const locale of LOCALES) {
       await expect(widget.log.getByText(t('ai.confirmToSee'))).toBeVisible();
       await expect(widget.log.getByRole('group', { name: t('ai.helpful') })).toHaveCount(0);
       expect(await violations(page)).toEqual([]);
+      await expectInView(widget);
       await shot(page, locale, 'hidden');
       await widget.email.fill('mona@example.com');
       await widget.send.click();
@@ -205,6 +235,20 @@ for (const locale of LOCALES) {
       await expect(widget.log.getByRole('group', { name: t('ai.helpful') })).toBeVisible();
       await expect(widget.log.getByText(t('ai.confirmToSee'))).toHaveCount(0);
       await expect(widget.email).toHaveCount(0);
+    });
+
+    test('with no codes left, the handoff line says so', async ({ page }) => {
+      const widget = await ask(page);
+      await server(page, offer);
+      await server(page, 'mock.spendEmailCodes();');
+      await widget.email.fill('mona@example.com');
+      await widget.send.click();
+
+      await expect(widget.log.getByText(t('emailStep.noMore'))).toBeVisible();
+      await expect(widget.log.getByText(t('ai.connecting'))).toBeVisible();
+      await expect(widget.email).toHaveCount(0);
+      expect(await violations(page)).toEqual([]);
+      await shot(page, locale, 'no-more-codes');
     });
 
     test('"Talk to a human" takes the step away', async ({ page }) => {

@@ -238,6 +238,7 @@ export class MockTransport implements WidgetTransport {
   #codeTries = 5;
   #revealed = new Map<string, WidgetMessage>();
   #codeFailure: TransportError | null = null;
+  #noCodesLeft = false;
 
   async requestEmailCode(conversationId: string, email: string, locale: WidgetLocale) {
     this.#record('requestEmailCode', conversationId, email, locale);
@@ -246,6 +247,10 @@ export class MockTransport implements WidgetTransport {
       const failure = this.#codeFailure;
       this.#codeFailure = null;
       throw failure;
+    }
+    if (this.#noCodesLeft && this.#conversation) {
+      this.#conversation = { ...this.#conversation, ai_handed_off: true };
+      return this.#emailCode('handed_off', null);
     }
     this.#codeTries = 5;
     return this.#emailCode('sent', {
@@ -288,6 +293,11 @@ export class MockTransport implements WidgetTransport {
     }
     this.#conversation = { ...this.#conversation, email_code: pending };
     return { outcome, conversation: this.#conversation };
+  }
+
+  /** From now on the conversation has no codes left, so asking hands it off. */
+  spendEmailCodes(): void {
+    this.#noCodesLeft = true;
   }
 
   /** The next code request is refused, as a throttle or a dead network would. */

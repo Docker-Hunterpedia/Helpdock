@@ -243,7 +243,9 @@ export const toConversation = (
     : {
         email_code: {
           email: wire.emailCode.email,
-          expires_at: wire.emailCode.expiresAt,
+          // The server says how long is left; counted from this browser's clock, so a
+          // clock that is wrong does not end the code.
+          expires_at: new Date(Date.now() + wire.emailCode.expiresIn * 1000).toISOString(),
           tries_left: wire.emailCode.triesLeft,
         },
       }),

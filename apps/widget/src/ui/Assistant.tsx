@@ -289,7 +289,9 @@ export function HandoffLine({
   recordsUnavailable?: boolean;
 }) {
   const { t, locale } = useWidget();
-  const { visitorEmail } = useWidgetState();
+  const { visitorEmail, conversation } = useWidgetState();
+  // M24-13: why a person is taking over, when it is that the codes ran out.
+  const noMoreCodes = conversation?.email_codes_spent ? `${t('emailStep.noMore')} ` : null;
 
   if (closure === null) {
     return (
@@ -298,6 +300,7 @@ export function HandoffLine({
         <span>
           <strong class="hd-handoff-title">{t('ai.connecting')}</strong>
           <br />
+          {noMoreCodes}
           {recordsUnavailable ? (
             t('ai.recordsUnavailable')
           ) : visitorEmail ? (
@@ -335,6 +338,7 @@ export function HandoffLine({
           )}
         </strong>
         <br />
+        {noMoreCodes}
         {recordsUnavailable ? `${t('ai.recordsNotChecked')} ` : null}
         {visitorEmail ? (
           <Sentence id="ai.awaySavedEmail" vars={{ email: visitorEmail }} isolate={['email']} />

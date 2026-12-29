@@ -286,8 +286,9 @@ function MessageItem({
     const { system } = message;
     if (system?.code === 'email_confirmed') {
       return (
-        <li class="hd-system">
-          <Icon name="circleCheck" size={14} /> {t('thread.emailConfirmed')}
+        <li class="hd-system hd-system-icon">
+          <Icon name="circleCheck" size={14} />
+          <span>{t('thread.emailConfirmed')}</span>
         </li>
       );
     }

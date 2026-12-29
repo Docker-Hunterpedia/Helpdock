@@ -664,6 +664,16 @@ button:disabled {
   color: var(--hd-text-secondary);
 }
 
+.hd-system-icon {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hd-log-list > li {
+  scroll-margin-block-end: 16px;
+}
+
 .hd-divider {
   display: flex;
   align-items: center;

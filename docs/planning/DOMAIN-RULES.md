@@ -757,6 +757,15 @@ M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md); the c
 
 **Refreshing a token.** A connection's rotating credentials are replaced by one refresh at a time: the refresher takes a lease on the row in a short transaction, asks the vendor with no transaction open and under its own 10-second timeout (the look-up's budget does not cancel it), and stores the answer only while the lease is its own. An admin who replaces the secret or the address ends the lease. A refused refresh marks the connection `needs_auth`.
 
+**Connecting a WooCommerce shop (M24-03).** The connection is `pending` from its creation until an Admin confirms it.
+
+1. The approval address is the shop's `/wc-auth/v1/authorize` with `scope=read`. Its callback address carries a state of 256 random bits, which Redis keeps only as a SHA-256, bound to one brand and connection, for 15 minutes. A connection has one approval out at a time; a newer one, a confirm or a delete ends the earlier. `user_id` and `return_url`, which reach the owner's browser, carry nothing secret.
+2. `POST /api/connections/woocommerce/callback` is public. The state is spent first, atomically; then the body is checked strictly (at most 2 KiB), with `key_permissions` exactly `read`. Every refusal answers the same `400`; an address gets 20 attempts in 15 minutes. Nothing is looked up, the connection stays `pending`, the storing of the key is audited, and neither the body nor the state is logged.
+3. A pasted key is stored the same way. The shop does not report a key's permission, so a pasted key that can also write is not detected; no connector sends anything but `GET`.
+4. **Confirm applies to what was shown.** The Admin is shown the shop's own name, read with the key from the address they typed. `confirm` carries the `revision` that came with that name and is refused (`connection-changed`) when a key has arrived or changed since.
+5. A shop's address and key are not edited: disconnect and connect again (`connection-reconnect`).
+6. **Looking up.** By email: the orders of the account with exactly that address, and guest orders (no account) billed to exactly that address, whatever the shop's loose search returns. By customer id: that account's. By number: the number the shop shows, among the customer's newest 100 orders; a member of staff also by id, by the shop's search and among its newest 100. The key travels only in the `Authorization` header over `https`, answers are capped at 1 MB, and no address, phone, payment detail or note is asked for.
+
 **Outbound and limits.** Look-ups go through §13's client, `https` only (`OUTBOUND_ALLOW_CIDRS` does not allow `http` here), following no redirect. All connections are asked in parallel within 5 seconds, with no database transaction open ([ADR 0024](../decisions/0024-step-transactions-for-model-calls.md)). An own system's answer is capped at 64 KB and 20 records. Uncached look-ups are limited to 60 a minute per connection and 200 per brand.
 
 **Secrets and data.** A connection's secret is sealed under `APP_MASTER_KEY`, re-encrypted by key rotation and never returned after it is created; a new address needs the secret again. An address may not carry a query string or fragment, since it is shown and audited. Successful answers are cached in Redis for 2 minutes, sealed, under an HMAC of the query. Logs carry the connection, outcome and duration. At most 5 connections per brand. Creating, changing, deleting and testing one is audited.
@@ -804,3 +813,4 @@ M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md); the c
 | 2026-12-22 | §4.9 item 11: the portal link in customer emails (M21-07). |
 | 2026-12-24 | The new §21 Contact fields: option renames, hidden fields in contact search and required contact fields (M23). |
 | 2026-12-29 | The new §22 Connected systems (M24-01, M24-02, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md)). |
+| 2026-12-29 | §22: connecting a WooCommerce shop and how it is looked up (M24-03). |

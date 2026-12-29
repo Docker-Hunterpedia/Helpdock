@@ -4,15 +4,16 @@ Helpdock can look up a customer's orders, bookings or subscriptions in a
 brand's own system and show them to agents beside the ticket. It only reads; it
 changes nothing in the connected system, and it stores no record.
 
-This release has **your own system**, its settings screen and the customer
-records card. Assistant answers and the WooCommerce, Shopify, Zid and Salla
-connectors come later in [M24](../in-development/M24-connected-systems.md).
+This release has **your own system** and **[WooCommerce](#woocommerce)**, the
+settings screen and the customer records card. Assistant answers and the
+Shopify, Zid and Salla connectors come later in [M24](../in-development/M24-connected-systems.md).
 The rules are in [DOMAIN-RULES §22](../planning/DOMAIN-RULES.md#22-connected-systems).
 
-## Setting one up
+## Setting up your own system
 
 A brand's Admin (`brand:manage`) opens **Settings › Brand › Connected systems**.
-A brand can connect up to 5 systems.
+A brand can connect up to 5 systems. For a shop, see
+[WooCommerce](#woocommerce).
 
 1. **Connect a system**, then **Your own system**. Give it a name and the
    `https` address Helpdock calls.
@@ -29,7 +30,7 @@ A new system is open to every department; narrow it under **Edit**.
 The list shows who sees each system, whether the assistant may use it, its
 status and its last look-up. **Needs attention** says why the last look-up
 failed. The row menu also has **Test**, **Edit** and **Disconnect**, which
-deletes the stored secret.
+deletes the stored secret. A shop's address and key cannot be edited.
 
 | Setting (**Edit**) | Default | Meaning |
 |---|---|---|
@@ -48,6 +49,8 @@ If every listed department is gone, Edit asks you to choose again.
 
 ### With the API
 
+For your own system:
+
 | Step | Request |
 |---|---|
 | 1. Add it. The answer holds the signing secret, once | `POST /api/brands/{brandId}/connections` with `{"kind":"custom","name":"Booking system","baseUrl":"https://api.example.com/helpdock"}` |
@@ -55,6 +58,100 @@ If every listed department is gone, Edit asks you to choose again.
 | 3. Switch it on | `PATCH …/connections/{id}` with `{"confirm":true}` |
 
 A new `baseUrl` needs `secret` (at least 32 characters) in the same `PATCH`.
+
+## WooCommerce
+
+No plugin is needed. Helpdock reads orders and customers through WooCommerce's
+REST API with a key that can only read.
+
+### Before you start
+
+| The shop needs | Why |
+|---|---|
+| `https` with a certificate browsers trust | The key is sent with every look-up |
+| WordPress permalinks other than **Plain** (**Settings › Permalinks**) | WooCommerce's approval page and REST addresses depend on them |
+| A public address | Helpdock does not call private ones ([Network](#network)) |
+
+To approve on the shop, Helpdock itself must be on `https` and reachable from the
+shop's server on port 443, 80 or 8080, because WordPress posts the key to it. If
+it is not, [paste a key](#paste-a-key-instead).
+
+### Approve on your site
+
+1. **Settings › Brand › Connected systems**, **Connect a system**, **WooCommerce**.
+2. Enter the shop's address, including the folder if WordPress is in one, and
+   **Continue on your site**. A new tab opens the shop.
+3. Sign in there as somebody who can manage WooCommerce and press **Approve**.
+   It asks for read access.
+4. Back in Helpdock, check the shop's name, give the connection a name, choose
+   who reads orders, and **Connect**. **Not my shop** removes the key.
+
+The request is valid for 15 minutes and works once. You can close the dialog: the
+shop stays **Not connected yet** and **Set up** in its row menu opens it where it
+was. Nothing is looked up before **Connect**. If you press **Deny** on the shop,
+Helpdock says so and you can open the page again.
+
+### Paste a key instead
+
+1. In WordPress: **WooCommerce › Settings › Advanced › REST API › Add key**, with
+   permission **Read**.
+2. In Helpdock, **Paste a key instead**, then the address, the consumer key and
+   the consumer secret, and **Check the key**.
+
+A key the shop refuses is not kept. **Helpdock cannot tell whether a pasted key
+can also write**: the shop's API does not report a key's permission. Helpdock
+only ever sends `GET`, but choose **Read**. A key that can only write is refused,
+because it cannot read.
+
+### What Helpdock reads
+
+| For each order | Who receives it |
+|---|---|
+| Number, status (the shop's own label, custom statuses included), date | Agents and, later, the assistant |
+| Item names and quantities, total with its currency, refunded amount | Agents and, later, the assistant |
+| Tracking number, carrier and link, when a tracking plugin stored them | Agents and, later, the assistant |
+| A link to the order in the shop's admin | Agents only |
+
+Addresses, phone numbers, payment details and notes are not asked for.
+
+- **By email:** the orders of the account with exactly that address, and guest
+  orders billed to exactly that address. An order another account placed, billed
+  to it, belongs to that account and is left out.
+- **By customer id:** that account's orders.
+- **By order number:** the number the shop shows, which a numbering plugin can
+  make different from WooCommerce's id.
+
+### What it cannot see
+
+- **Tracking numbers** that are not there: WooCommerce itself stores none.
+  Helpdock reads the list that Advanced Shipment Tracking writes (the same order
+  field as WooCommerce Shipment Tracking, which has not been tried).
+- **Orders in the trash** or still being checked out.
+- **Somebody else's order by a plugin's own number**, when it is older than the
+  shop's newest 100: the API has no search by number. The customer's own orders
+  are found by number whatever their age among their newest 100.
+- At most the newest 100 matches of the shop's search are checked for guest
+  orders, and an account's newest orders are shown.
+- The record's labels (Items, Total, Refunded) are in English; product names and
+  status labels are in the shop's language.
+
+### When it does not work
+
+| What you see | Likely cause |
+|---|---|
+| The shop refused the key | The key was removed, cannot read, or a security plugin or firewall answers `403` to the REST API |
+| The shop answered with an error | A wrong address, or WordPress not rewriting addresses (permalinks **Plain**) |
+| The answer was not from WooCommerce | The shop redirects (use the exact address: `https`, with or without `www`), or shows a page instead of an answer |
+| WooCommerce shows **Access denied** after Approve | WordPress could not deliver the key to Helpdock. Check the address and port above, or paste a key |
+
+The link to an order assumes `wp-admin` is under the address you entered.
+
+### Disconnecting
+
+**Disconnect** deletes Helpdock's copy of the key. The key still exists in
+WordPress: remove it under **WooCommerce › Settings › Advanced › REST API**,
+where it is named Helpdock. To change the address or the key, disconnect and
+connect again.
 
 ## The look-up contract
 

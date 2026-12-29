@@ -319,6 +319,13 @@ The first run pulls the image, which can take a few minutes; pull it in advance
 with `docker pull pgvector/pgvector:pg17` if the suite times out. No local
 Postgres is needed, and without Docker the suites skip themselves.
 
+### The WooCommerce connector against a real shop
+
+`scripts/woocommerce/run.sh` starts WordPress with WooCommerce in Docker, runs
+`scripts/woocommerce/shop.live.ts` under both order storages and removes what it
+started. It needs Docker, `openssl`, and ports 8443 and 18999. It is not part of
+`pnpm test`.
+
 ## Jobs and outbox
 
 Queues, job schemas, the outbox relay and the consumer wrapper live in

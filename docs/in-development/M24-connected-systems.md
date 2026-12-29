@@ -53,7 +53,7 @@ pull request checks them again, as M11's connectors did.
 
 | System | How the owner connects it | Plugin | Finds a customer's orders by | Limits |
 |---|---|---|---|---|
-| [WooCommerce](https://woocommerce.github.io/woocommerce-rest-api-docs/) | Presses Approve on their own site (`/wc-auth/v1/authorize`, `scope=read`), or pastes a read-only key | none | `customer` id, after finding the customer by `email` | Both sides need HTTPS. Pretty permalinks required. Guest orders by email and a tracking number are **to verify** (M24-03) |
+| [WooCommerce](https://woocommerce.github.io/woocommerce-rest-api-docs/) | Presses Approve on their own site (`/wc-auth/v1/authorize`, `scope=read`), or pastes a read-only key | none | `customer` id, after finding the customer by `email` | Both sides need HTTPS and the shop needs permalinks. Also guest orders by billing email. [Verified](#woocommerce-facts-m24-03) |
 | [Shopify](https://shopify.dev/docs/apps/build/authentication-authorization/client-credentials-grant) | Creates an app in their own Shopify organisation, installs it, pastes its client id and secret | none | [`email` or `customer_id`](https://shopify.dev/docs/api/admin-graphql/latest/queries/orders) | Tokens last 24 hours, so Helpdock renews them. [`read_orders` covers 60 days](https://shopify.dev/docs/api/usage/access-scopes); older orders need `read_all_orders`. Access to names and emails may depend on the plan (**to verify**) |
 | [Zid](https://docs.zid.sa/private-apps-2556976m0) | Creates a private app and pastes its tokens | none | [`customer_phone` or `customer_id`](https://docs.zid.sa/list-orders-47478075e0) | Professional, Elite or Enterprise plan, or the API add-on. No email filter documented. A refresh revokes the previous refresh token |
 | [Salla](https://docs.salla.dev/421118m0) | Creates a private app whose webhook address is Helpdock's; Salla sends the tokens there when the app is installed ("Easy Mode") | none | [Customers by email or phone](https://docs.salla.dev/5394121e0), then [orders by `customer_id`](https://docs.salla.dev/5394146e0) | Read through a documentation index, not the live site. Tokens last 14 days; reusing an old refresh token revokes access. 500 customer requests per 10 minutes. Whether a private app is reviewed is **to verify** |
@@ -279,9 +279,10 @@ requires a GPL-compatible licence
 
 - [x] M24-01 Rules and foundation
 - [x] M24-02 Own system
+- [x] M24-03 WooCommerce (the CI job for its real-shop suite is still to be added)
 - [x] M24-07 Settings › Connected systems
 - [x] M24-08 Customer records card
-- [ ] M24-03 to M24-06, M24-09 to M24-13
+- [ ] M24-04 to M24-06, M24-09 to M24-13
 
 Settled while building 01 and 02, beyond the text above:
 
@@ -327,6 +328,40 @@ Settled while building 07:
 - Editing, the department picker, the confirmation before disconnecting and the
   test from a row have no artboard and use the standard dialog, fields and table
   of DESIGN §6.
+
+Settled while building 03:
+
+- The approval state is in Redis; no migration. It travels in the callback
+  address only, and `user_id` is the connection's id.
+- Confirm carries the `revision` it was shown; a shop's address and key are not
+  edited, so reconnecting is disconnect and connect.
+- Cancel and Escape keep the waiting connection; **Not my shop** deletes it.
+- A pasted key the shop refuses is not kept.
+- The record's labels are English; status labels come in the shop's language.
+- The order link assumes `wp-admin` is under the shop's address.
+- The step indicator is a new DESIGN §6 component, StepTrail.
+
+## WooCommerce facts (M24-03)
+
+Checked on 2026-12-29 against WordPress 7.2 (PHP 8.5), WooCommerce 11.4.1,
+MariaDB 11.8, Sequential Order Numbers 1.11.1 and Advanced Shipment Tracking
+4.1.1, with both order storages, and against WooCommerce's source.
+`scripts/woocommerce/run.sh` checks the rows marked "suite" again.
+
+| Question | Answer | Checked by |
+|---|---|---|
+| Guest orders by billing email | No filter for it. `customer_id` is 0 on a guest order; `search` finds candidates, filtered to the exact address | suite |
+| How `search` matches | Case-insensitive substring over addresses, names, email, phone, item names and ids | suite (substring, item name) and by hand |
+| `customers?email=` | Exact, case-insensitive; role `customer` only unless `role=all` | by hand |
+| Order by shown number | The number is the id in WooCommerce itself. A numbering plugin changes it, only for orders made through a checkout or the admin, and the REST API cannot search by it | suite |
+| Tracking numbers | Core returns none. Plugins write order meta `_wc_shipment_tracking_items` | suite (the meta), by hand (Advanced Shipment Tracking). The paid WooCommerce Shipment Tracking was not installed |
+| What wc-auth posts | JSON `key_id`, `user_id`, `consumer_key`, `consumer_secret`, `key_permissions`; the callback's query string is kept | suite |
+| Which callback addresses | `https`; `wp_safe_remote_post`: ports 80, 443, 8080, no private addresses | source; the suite needs a filter for its private receiver |
+| A callback answered other than 200 | The new key is deleted and the owner sees "Access denied" | by hand |
+| Denial | A redirect to `return_url` with `success=0`; nothing is posted | by hand |
+| Key permission | No `GET` reports it. A write-only key gets 401 on reading; read and read_write cannot be told apart | by hand; suite (an approved key cannot write) |
+| Plain permalinks | With Apache's rewrite rules still in place REST answered, but the approval page redirected to a broken address; without them both answer 404 | suite (404), by hand |
+| Trashed, refunded, custom status | Trashed is left out of lists; a refund leaves `total` and adds `refunds`; `orders/statuses` gives custom labels | suite |
 
 ## Design artboards
 

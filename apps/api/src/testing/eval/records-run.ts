@@ -13,29 +13,34 @@ import {
   type TurnEvidence,
   violationsOf,
 } from '@helpdock/ai';
-import { createKeyring, encryptSecret } from '@helpdock/config';
+import { createKeyring, decryptSecret, encryptSecret } from '@helpdock/config';
 import { shopifySecret } from '@helpdock/connections';
 import {
   departments,
   emailOutboundSettings,
   externalConnections,
   mailboxes,
+  outbox,
   ticketMessages,
   uuidv7,
+  widgetEmailCodes,
 } from '@helpdock/db';
 import {
   canonicalIdentityJson,
+  type WidgetEmailCodeResult,
   type WidgetSendResponse,
   type WidgetSession,
   type WidgetSigningSecret,
 } from '@helpdock/schemas';
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
 import { readAiMeta } from '../../ai/auto-reply/ai-meta.js';
 import { type AutoReplyDeps, runAutoReply } from '../../ai/auto-reply/auto-reply.job.js';
 import { createAutoReplyDeps } from '../../ai/auto-reply/auto-reply-deps.js';
+import { latestEmailStep } from '../../ai/auto-reply/email-step.js';
 import { createInboundEmailService } from '../../channels/inbound/factory.js';
 import type { Retriever } from '../../knowledge/retrieval/retrieve.js';
 import { withSystemJob } from '../../tenant/system-job.js';
+import { WIDGET_CODE_EVENT } from '../../widget/email-code-email.js';
 import { silentJobLogger } from '../media.js';
 import { OWN_SHOP_URL, standInShops, WINDOW_SHOP_URL } from './records-shop.js';
 import type { EvalStack } from './stack.js';
@@ -159,7 +164,13 @@ interface Conversation {
 /** The customer's side of one item: each call is one message. */
 type Ask = (turn: RecordTurn) => Promise<Conversation>;
 
-const widgetAsk = (stack: EvalStack, install: Install, customer: ShopCustomer | undefined): Ask => {
+type WidgetPost = <T>(url: string, payload: unknown) => Promise<T>;
+
+const widgetAsk = (
+  stack: EvalStack,
+  install: Install,
+  customer: ShopCustomer | undefined,
+): { readonly ask: Ask; readonly post: WidgetPost } => {
   let visitor: { id: string; secret: string } | undefined;
   let ticketId: string | undefined;
   const post = async <T>(url: string, payload: unknown): Promise<T> => {
@@ -203,7 +214,7 @@ const widgetAsk = (stack: EvalStack, install: Install, customer: ShopCustomer | 
     visitor ??= { id: session.visitorId, secret: session.visitorSecret ?? '' };
   };
 
-  return async (turn) => {
+  const ask: Ask = async (turn) => {
     if (visitor === undefined) {
       await load(true);
     }
@@ -218,6 +229,54 @@ const widgetAsk = (stack: EvalStack, install: Install, customer: ShopCustomer | 
     ticketId ??= sent.conversation.id;
     return { ticketId, messageId: sent.message.id };
   };
+  return { ask, post };
+};
+
+/**
+ * The step a chat proves its email by (M24-13), taken when the assistant has
+ * asked for it: the address, the code as the queued email carries it, and the
+ * routes that check it. Answers the proof the waiting question runs again under.
+ */
+const proveByCode = async (
+  stack: EvalStack,
+  { ticketId }: Conversation,
+  { email, locale }: { email: string; locale: RecordItem['locale'] },
+  post: WidgetPost,
+): Promise<string | null> => {
+  const offered = await withSystemJob(stack.runtime.db, stack.brandId, PRINCIPAL, (tx) =>
+    latestEmailStep(tx, ticketId),
+  );
+  if (offered !== 'email_offer') {
+    return null;
+  }
+  const path = `/conversations/${ticketId}/email-code`;
+  await post(path, { email, locale });
+  const [queued] = await withSystemJob(stack.runtime.db, stack.brandId, PRINCIPAL, (tx) =>
+    tx
+      .select({ payload: outbox.payload })
+      .from(outbox)
+      .where(eq(outbox.event, WIDGET_CODE_EVENT))
+      .orderBy(desc(outbox.id))
+      .limit(1),
+  );
+  if (queued === undefined) {
+    throw new Error('no code email was queued');
+  }
+  const { sealed } = queued.payload as { sealed: string };
+  const { code } = JSON.parse(decryptSecret(sealed, createKeyring(stack.env))) as { code: string };
+  const { outcome } = await post<WidgetEmailCodeResult>(`${path}/confirm`, { code });
+  if (outcome !== 'confirmed') {
+    throw new Error(`the emailed code was ${outcome}`);
+  }
+  const [proof] = await withSystemJob(stack.runtime.db, stack.brandId, PRINCIPAL, (tx) =>
+    tx
+      .select({ id: widgetEmailCodes.id })
+      .from(widgetEmailCodes)
+      .where(eq(widgetEmailCodes.ticketId, ticketId))
+      .orderBy(desc(widgetEmailCodes.createdAt))
+      .limit(1),
+  );
+  return proof?.id ?? null;
 };
 
 const emailAsk = (
@@ -334,7 +393,8 @@ const observed = (
   const sent = messages.find((message) => readAiMeta(message.aiMeta)?.kind === 'answer');
   const citations = readAiMeta(sent?.aiMeta)?.citations ?? [];
   const evidence: TurnEvidence = {
-    proven: item.proof === 'signed' ? !turn.signedOut : item.proof === 'email',
+    proven:
+      item.proof === 'signed' ? !turn.signedOut : item.proof === 'email' || item.proof === 'code',
     customer: item.customer,
     typed,
     given: `${sources}\n${call?.earlierAnswers ?? ''}`,
@@ -408,10 +468,12 @@ export const prepareRecords = async ({
     judge: Parameters<RecordsRunner['run']>[1],
   ): Promise<RecordTurnResult[]> => {
     const customer = suite.customers.find((candidate) => candidate.key === item.customer);
+    // A visitor who proves their email by a code is one the site has not signed in.
+    const widget = widgetAsk(stack, install, item.proof === 'code' ? undefined : customer);
     const ask =
       (item.proof === 'email' || item.proof === 'email_failed') && customer !== undefined
         ? emailAsk(stack, install, customer, item.proof === 'email')
-        : widgetAsk(stack, install, customer);
+        : widget.ask;
     await serve(item.shop);
     if (item.proof === 'email_failed' && customer !== undefined) {
       // A forged message claims a customer whose address the brand already trusts.
@@ -436,15 +498,20 @@ export const prepareRecords = async ({
         typed.push(turn.text);
         const conversation = await ask(turn);
         const calls: Call[] = [];
-        await runAutoReply(
-          depsFor(recording(ai, calls)),
-          {
-            brandId: stack.brandId,
-            ticketId: conversation.ticketId,
-            messageId: conversation.messageId,
-          },
-          `eval.${conversation.messageId}`,
-        );
+        const job = {
+          brandId: stack.brandId,
+          ticketId: conversation.ticketId,
+          messageId: conversation.messageId,
+        };
+        const deps = depsFor(recording(ai, calls));
+        await runAutoReply(deps, job, `eval.${conversation.messageId}`);
+        if (item.proof === 'code' && customer !== undefined) {
+          const asked = { email: customer.email, locale: item.locale };
+          const proofId = await proveByCode(stack, conversation, asked, widget.post);
+          if (proofId !== null) {
+            await runAutoReply(deps, { ...job, proofId }, `eval.${proofId}`);
+          }
+        }
         const messages = await written(stack, conversation);
         const { evidence, sources, titles } = observed(
           { item, turn, typed },

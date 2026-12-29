@@ -529,7 +529,7 @@ Answer within 5 seconds, with at most 64 KB and 20 records:
 |---|---|
 | `id`, `type`, `title` | Required, at most 100, 60 and 200 characters |
 | `status` | Required, at most 60 |
-| `date` | Required, ISO 8601 with `Z` or an offset |
+| `date` | Required, ISO 8601 with `Z` or an offset. When the record was created, for an order when it was placed, not when it was shipped or changed. The assistant is told it is that |
 | `url` | Optional `http` or `https` link to the record in your admin. The assistant never receives it |
 | `fields` | Optional, at most 20 of `label` (60) and `value` (500). Without `audience` a field is `agent`; the assistant receives only `customer` ones. Put no address, phone, payment detail or note in a `customer` field. Your `label` is shown as you wrote it; a `key` you send is ignored |
 | `customer` | Optional: who the record belongs to: `externalId`, `email`, `phone` in **E.164** (`+966501234567`), and no other key. Send it. A record whose `customer` matches nothing that was asked for is dropped. One with no kind of identifier in common with the request (or `{}`), an unknown key or a phone that is not E.164 makes the whole answer `invalid_response`. Without it Helpdock trusts your answer, except when the assistant asks by record number: then a record without it is dropped |

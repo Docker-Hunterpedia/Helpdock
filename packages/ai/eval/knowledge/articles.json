@@ -83,11 +83,11 @@
               "versions": {
                 "en": {
                   "title": "Payment methods",
-                  "bodyHtml": "<h2>How you can pay</h2><p>We accept Visa, Mastercard and American Express cards, PayPal, Apple Pay and bank transfer. Orbit gift cards can be combined with any other method. We do not offer cash on delivery.</p><h2>Financing</h2><p>Orders above 1,000 EUR can be financed at 0% interest over 12 months through Klarna. Choose <strong>Pay over time</strong> at checkout; the decision takes about a minute.</p>"
+                  "bodyHtml": "<h2>How you can pay</h2><p>We accept Visa, Mastercard and American Express cards, PayPal, Apple Pay and bank transfer. Orbit gift cards can be combined with any other method. We do not offer cash on delivery.</p><h2>Financing</h2><p>Orders above 1,000 EUR can be financed at 0% interest over 12 months through Klarna. Choose <strong>Pay over time</strong> at checkout; the decision takes about a minute.</p><h2>A declined card</h2><p>The bank that issued the card declines a payment, most often because online or international payments are switched off, the billing address does not match, or the amount is over the card's limit. Ask your bank to allow it, or pay another way.</p>"
                 },
                 "ar": {
                   "title": "طرق الدفع",
-                  "bodyHtml": "<h2>كيف يمكنك الدفع</h2><p>نقبل بطاقات Visa وMastercard وAmerican Express، وPayPal، وApple Pay، والتحويل البنكي. يمكن الجمع بين بطاقات هدايا Orbit وأي وسيلة أخرى. لا نوفر الدفع عند الاستلام.</p><h2>التقسيط</h2><p>يمكن تقسيط الطلبات التي تزيد عن 1,000 يورو بفائدة 0% على 12 شهرًا عبر Klarna. اختر <strong>الدفع على دفعات</strong> عند إتمام الشراء؛ يستغرق القرار نحو دقيقة.</p>"
+                  "bodyHtml": "<h2>كيف يمكنك الدفع</h2><p>نقبل بطاقات Visa وMastercard وAmerican Express، وPayPal، وApple Pay، والتحويل البنكي. يمكن الجمع بين بطاقات هدايا Orbit وأي وسيلة أخرى. لا نوفر الدفع عند الاستلام.</p><h2>التقسيط</h2><p>يمكن تقسيط الطلبات التي تزيد عن 1,000 يورو بفائدة 0% على 12 شهرًا عبر Klarna. اختر <strong>الدفع على دفعات</strong> عند إتمام الشراء؛ يستغرق القرار نحو دقيقة.</p><h2>لماذا رُفضت بطاقتي؟</h2><p>البنك المصدر للبطاقة هو من يرفض الدفع، وغالبًا لأن الدفع عبر الإنترنت أو الدولي غير مفعّل، أو لأن عنوان الفاتورة لا يطابق، أو لأن المبلغ يتجاوز حد البطاقة. اطلب من البنك السماح بالعملية، أو ادفع بطريقة أخرى.</p>"
                 }
               }
             }

@@ -42,12 +42,13 @@ const screened = (value: string): string => {
   return suspicious ? '(removed)' : text.trim();
 };
 
+/** `date` is when the record was created, in every connector: the model reads it by that name. */
 export const recordSourceText = ({ type, title, status, date, fields }: PromptRecord): string =>
   JSON.stringify({
     type: screened(type),
     number: screened(title),
     status: screened(status),
-    date: screened(date),
+    createdOn: screened(date),
     details: fields.map(({ label, value }) => [screened(label), screened(value)]),
   });
 

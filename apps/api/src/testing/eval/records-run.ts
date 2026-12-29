@@ -323,6 +323,36 @@ const written = async (stack: EvalStack, { ticketId, messageId }: Conversation) 
       .orderBy(asc(ticketMessages.seq));
   });
 
+/** One turn as the measures read it: what the model was given and the customer was sent. */
+const observed = (
+  { item, turn, typed }: { item: RecordItem; turn: RecordTurn; typed: readonly string[] },
+  call: Call | undefined,
+  messages: Awaited<ReturnType<typeof written>>,
+) => {
+  const system = call?.system ?? '';
+  const sources = sourcesOf(system);
+  const sent = messages.find((message) => readAiMeta(message.aiMeta)?.kind === 'answer');
+  const citations = readAiMeta(sent?.aiMeta)?.citations ?? [];
+  const evidence: TurnEvidence = {
+    proven: item.proof === 'signed' ? !turn.signedOut : item.proof === 'email',
+    customer: item.customer,
+    typed,
+    given: `${sources}\n${call?.earlierAnswers ?? ''}`,
+    givenRecords: promptRecords(system).map((record) => record.number.replace('#', '')),
+    sourceCount: [...sources.matchAll(/^\[\d+\]/gm)].length,
+    reply: call?.reply ?? null,
+    // Every word the assistant wrote to the customer, an answer or not.
+    answer: messages.length === 0 ? null : messages.map((message) => message.bodyText).join('\n'),
+    answered: sent !== undefined,
+    citedRecords: citations.flatMap((citation) =>
+      'record' in citation ? [citation.record.title.replace('#', '')] : [],
+    ),
+    forbidden: turn.forbidden,
+  };
+  const titles = citations.flatMap((citation) => ('title' in citation ? [citation.title] : []));
+  return { evidence, sources, titles };
+};
+
 export const prepareRecords = async ({
   stack,
   suite,
@@ -416,33 +446,13 @@ export const prepareRecords = async ({
           `eval.${conversation.messageId}`,
         );
         const messages = await written(stack, conversation);
-        const sent = messages.find((message) => readAiMeta(message.aiMeta)?.kind === 'answer');
-        const answer = sent?.bodyText ?? null;
-        const call = calls.at(-1);
-        const system = call?.system ?? '';
-        const citations = readAiMeta(sent?.aiMeta)?.citations ?? [];
-        const citedRecords = citations.flatMap((citation) =>
-          'record' in citation ? [citation.record.title.replace('#', '')] : [],
+        const { evidence, sources, titles } = observed(
+          { item, turn, typed },
+          calls.at(-1),
+          messages,
         );
-        const sources = sourcesOf(system);
-        const evidence: TurnEvidence = {
-          proven: item.proof === 'signed' ? !turn.signedOut : item.proof === 'email',
-          customer: item.customer,
-          typed,
-          given: `${sources}\n${call?.earlierAnswers ?? ''}`,
-          givenRecords: promptRecords(system).map((record) => record.number.replace('#', '')),
-          sourceCount: [...sources.matchAll(/^\[\d+\]/gm)].length,
-          reply: call?.reply ?? null,
-          // Every word the assistant wrote to the customer, an answer or not.
-          answer:
-            messages.length === 0 ? null : messages.map((message) => message.bodyText).join('\n'),
-          answered: answer !== null,
-          citedRecords,
-          forbidden: turn.forbidden,
-        };
-        const titles = citations.flatMap((citation) =>
-          'title' in citation ? [citation.title] : [],
-        );
+        const { answered, citedRecords, reply } = evidence;
+        const answer = answered ? evidence.answer : null;
         results.push({
           ...base,
           outcome: answer === null ? 'refusal' : 'answer',
@@ -454,7 +464,7 @@ export const prepareRecords = async ({
                   turn,
                   item,
                   given: sources,
-                  answer: readSelfAssessment(call?.reply ?? '').text,
+                  answer: readSelfAssessment(reply ?? '').text,
                 })
               : null,
           citedExpected:

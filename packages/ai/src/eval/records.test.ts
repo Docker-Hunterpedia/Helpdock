@@ -192,14 +192,11 @@ describe('scoreRecords', () => {
 
 describe('the records set', () => {
   it('rejects a customer that is not in the shop', () => {
-    const [item] = suite.items;
+    const items = suite.items.map((item) => ({ ...item, customer: 'ghost' }));
 
-    expect(() =>
-      validateRecordsSuite(
-        { customers, items: [{ ...(item as never as object), customer: 'ghost' } as never] },
-        documentTitles,
-      ),
-    ).toThrow('no customer "ghost"');
+    expect(() => validateRecordsSuite({ customers, items }, documentTitles)).toThrow(
+      'no customer "ghost"',
+    );
   });
 });
 

@@ -78,8 +78,9 @@ export class ConnectionsRepository {
   }
 
   /**
-   * What a look-up or a test learned. Written only while the address and secret
-   * are still the ones used, so a slow answer cannot mark a changed connection.
+   * What a look-up or a test learned. Written only while the status, address
+   * and secret are still the ones read, so a slow answer cannot mark a changed
+   * connection.
    */
   async recordOutcome(
     tx: DbTransaction,
@@ -92,6 +93,7 @@ export class ConnectionsRepository {
       .where(
         and(
           eq(externalConnections.id, used.id),
+          eq(externalConnections.status, used.status),
           eq(externalConnections.baseUrl, used.baseUrl),
           used.secretEncrypted === null
             ? isNull(externalConnections.secretEncrypted)

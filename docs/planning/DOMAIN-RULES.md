@@ -752,7 +752,7 @@ M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md); the c
 4. **The second filter.** Every connector's results pass it: a record is kept only when its owner, as the system reports it, has exactly one of the identifiers asked for (email compared without case, phone as E.164, external id exactly). A shop's record with no owner is dropped. An own system may omit the owner and is then trusted, except for an assistant look-up by number.
 5. **By number.** An agent may open a record that belongs to another address; it is marked unverified. The assistant gets it only if it is the customer's.
 6. **Allow-list.** The assistant receives a record's id, type, title, status, date and the fields marked `customer`; never the link into the shop's admin or any other field.
-7. A record is `verified` only when a verified identifier matched it.
+7. A record is `verified` only when a verified identifier matched it, or, for an own system's record without an owner, when every identifier sent was verified.
 8. **Never "no records" for a failure.** An answer is records, empty, or a fixed error code; `no_identifier` is an error. The system's own words are not stored, shown or logged.
 
 **Outbound and limits.** Look-ups go through §13's client, `https` only (`OUTBOUND_ALLOW_CIDRS` does not allow `http` here), following no redirect. All connections are asked in parallel within 5 seconds, with no database transaction open ([ADR 0024](../decisions/0024-step-transactions-for-model-calls.md)). An own system's answer is capped at 64 KB and 20 records. Uncached look-ups are limited to 60 a minute per connection and 200 per brand.

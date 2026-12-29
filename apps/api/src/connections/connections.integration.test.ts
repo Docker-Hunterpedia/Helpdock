@@ -108,6 +108,8 @@ describe.skipIf(!hasDocker)('connected systems', () => {
   let billingTicket: string;
 
   const asked: Asked[] = [];
+  /** Runs while the stand-in is being asked, then is forgotten. */
+  let whileAsked: (() => Promise<unknown>) | undefined;
   /** What the stand-in answers next; `'silent'` never answers. */
   let reply: { status: number; records: unknown[] } | 'silent' = { status: 200, records: [] };
 
@@ -132,6 +134,9 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       idleTransactions: state?.total ?? -1,
     });
     const answer = reply;
+    const meanwhile = whileAsked;
+    whileAsked = undefined;
+    await meanwhile?.();
     if (answer === 'silent') {
       return new Promise((_resolve, reject) => {
         init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
@@ -413,6 +418,18 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       );
       expect(refused.body).toMatchObject({ outcome: 'error', code: 'auth_failed' });
       expect(await row(id)).toMatchObject({ status: 'pending', lastErrorCode: 'auth_failed' });
+    });
+  });
+
+  describe('a slow answer', () => {
+    it('does not put back the status the Admin changed while it was on its way', async () => {
+      const { id } = (await create()).body;
+      reply = { status: 401, records: [] };
+      whileAsked = () => patch(id, { confirm: true });
+
+      await call('POST', `${base()}/connections/${id}/test`, ada, { email: EMAIL });
+
+      expect((await row(id))?.status).toBe('connected');
     });
   });
 

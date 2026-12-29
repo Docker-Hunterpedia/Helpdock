@@ -7,7 +7,8 @@ import type {
 
 /**
  * What one connector is, whatever system it talks to. A connector only reads:
- * none of these methods changes anything in the connected system.
+ * `find` changes nothing in the connected system. It has no separate "test":
+ * testing a connection is a `find` for an address the admin types.
  */
 
 export interface LookupQuery {

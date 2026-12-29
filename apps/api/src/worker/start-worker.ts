@@ -1739,7 +1739,9 @@ export const workerDependencies: WorkerDependencies = {
         ),
       ),
     });
-    const autoReply = createAutoReplyProcessor(createAutoReplyDeps({ db, ai, installSmtp, log }));
+    const autoReply = createAutoReplyProcessor(
+      createAutoReplyDeps({ db, ai, installSmtp, log, redis, env }),
+    );
     const triage = createTriageProcessor({ db, ai, rules: createRulesEngineDeps({ log }), log });
     const transcribe = createTranscribeProcessor({
       db,

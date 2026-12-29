@@ -561,9 +561,17 @@ export const widgetMessageSchema = z.object({
           url: z.string().nullable(),
           /** A help center article, which the widget opens in place (M5-10). */
           articleId: z.uuid().nullable(),
+          /**
+           * M24-09: the visitor's own record, drawn as a line with no link;
+           * `title` is its number. `order` when one of Helpdock's connectors
+           * calls it an order, so the widget words it in the visitor's language.
+           */
+          record: z.object({ type: z.string(), order: z.boolean() }).optional(),
         }),
       ),
       feedback: aiFeedbackSchema.nullable(),
+      /** M24-09: a handoff because a connected system could not be asked. */
+      recordsUnavailable: z.boolean().optional(),
     })
     .optional(),
   createdAt: z.iso.datetime(),

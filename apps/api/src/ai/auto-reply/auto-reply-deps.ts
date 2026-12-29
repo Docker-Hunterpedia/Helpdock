@@ -1,6 +1,9 @@
 import type { Ai } from '@helpdock/ai';
+import type { ConnectionTransport } from '@helpdock/connections';
 import type { Db } from '@helpdock/db';
 import type { JobLogger } from '@helpdock/jobs';
+import type { Redis } from 'ioredis';
+import { createConnectionLookups } from '../../connections/connection-lookups.js';
 import { EmailRepository } from '../../email/email.repository.js';
 import { EmailReplyHook } from '../../email/email-reply.hook.js';
 import { OutboundEmailService } from '../../email/outbound-email.service.js';
@@ -30,11 +33,18 @@ export const createAutoReplyDeps = ({
   ai,
   installSmtp,
   log,
+  redis,
+  env,
+  transport = {},
 }: {
   readonly db: Db;
   readonly ai: Pick<Ai, 'complete' | 'embed'>;
   readonly installSmtp: InstallSmtp;
   readonly log: JobLogger;
+  readonly redis: Redis;
+  readonly env: Parameters<typeof createConnectionLookups>[0]['env'];
+  /** The outbound request to a connected system, which suites replace. */
+  readonly transport?: ConnectionTransport;
 }): AutoReplyDeps => {
   const hooks = new SlaLifecycleHooks(
     new TicketLifecycleRepository(),
@@ -43,6 +53,7 @@ export const createAutoReplyDeps = ({
   return {
     db,
     ai,
+    lookups: createConnectionLookups({ env, db, redis, log, transport }).lookups,
     retriever: createRetriever({
       db,
       embedQuery: createQueryEmbedder(db, ai, (error) =>

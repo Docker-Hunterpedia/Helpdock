@@ -39,6 +39,7 @@ export interface AssistMessage {
   readonly kind: 'public' | 'note' | 'system' | 'ai';
   readonly authorType: 'staff' | 'contact' | 'system' | 'ai';
   readonly bodyText: string;
+  readonly aiMeta?: unknown;
 }
 
 export interface Named {
@@ -90,6 +91,7 @@ export class AssistRepository {
         kind: ticketMessages.kind,
         authorType: ticketMessages.authorType,
         bodyText: ticketMessages.bodyText,
+        aiMeta: ticketMessages.aiMeta,
       })
       .from(ticketMessages)
       .where(

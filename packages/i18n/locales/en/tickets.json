@@ -964,6 +964,8 @@
       "customer_request": "Assistant paused · the customer asked for a person",
       "staff_reply": "Assistant paused · {{name}} replied",
       "staff_assigned": "Assistant paused · {{name}} took the ticket",
+      "needs_records": "Handed off to a person · the question needs the customer’s records",
+      "records_unavailable": "Handed off to a person · a connected system could not be checked",
       "resumed": "{{name}} returned the conversation to the assistant",
       "someone": "a staff member"
     },

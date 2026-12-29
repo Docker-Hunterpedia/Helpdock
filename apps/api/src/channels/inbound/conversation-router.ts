@@ -468,6 +468,7 @@ export class ConversationRouter {
       remoteImagePolicy: context.mailbox.remoteImages,
       inlineAttachmentIds,
       authFailed: message.email.authFailed,
+      senderCheck: message.email.senderCheck,
       mismatch: null,
       ...(references.length === 0 ? {} : { references }),
     };

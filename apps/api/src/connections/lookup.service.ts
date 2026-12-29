@@ -22,7 +22,6 @@ import {
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import type { RateLimiter, RateLimitRule } from '../auth/rate-limit.js';
-import type { Logger } from '../logging/logger.js';
 
 /**
  * Looking a customer up in a brand's connected systems (M24-01): every
@@ -85,11 +84,17 @@ const within = <T>(work: Promise<T>, signal: AbortSignal): Promise<T> =>
     work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
   });
 
+/** What the service logs with: the api's logger, or a worker's. */
+export interface LookupLog {
+  info(fields: Record<string, unknown>, message: string): void;
+  error(fields: Record<string, unknown>, message: string): void;
+}
+
 export interface ConnectionLookupServiceDeps {
   readonly redis: Redis;
   readonly keyring: Keyring;
   readonly limiter: Pick<RateLimiter, 'consume'>;
-  readonly log: Logger;
+  readonly log: LookupLog;
   /** A connection's credentials; rotating ones are refreshed through it. */
   readonly credentials: (brandId: string, connection: ExternalConnectionRow) => CredentialStore;
   readonly transport?: ConnectionTransport;

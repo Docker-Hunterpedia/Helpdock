@@ -6,10 +6,10 @@ import type { Redis } from 'ioredis';
 import { RateLimiter } from '../auth/rate-limit.js';
 import type { Logger } from '../logging/logger.js';
 import { createConnectionDestinationCheck } from './connection-destination.js';
+import { createConnectionLookups } from './connection-lookups.js';
 import { ConnectionsController } from './connections.controller.js';
 import { ConnectionsRepository } from './connections.repository.js';
 import { ConnectionsService } from './connections.service.js';
-import { createCredentialStore } from './credential-store.js';
 import { ConnectionLookupService } from './lookup.service.js';
 import { CustomerRecordsController } from './records.controller.js';
 import { CustomerRecordsService } from './records.service.js';
@@ -19,8 +19,9 @@ import { WooCommerceApprovals } from './woocommerce-approvals.js';
 import { WooCommerceCallbackController } from './woocommerce-callback.controller.js';
 
 /**
- * M24-01, M24-02: connected systems and the customer records card. The look-up
- * service is exported for the assistant (M24-09).
+ * M24-01, M24-02: connected systems and the customer records card. The
+ * assistant (M24-09) builds its own look-up service in the worker from the
+ * same parts (`connection-lookups.ts`).
  */
 
 export interface ConnectionsModuleOptions {
@@ -44,25 +45,13 @@ export class ConnectionsModule {
   }: ConnectionsModuleOptions): DynamicModule {
     const keyring = createKeyring(env);
     const repository = new ConnectionsRepository();
-    const outbound: ConnectionTransport = {
-      ...transport,
-      policy: {
-        allowCidrs: env.OUTBOUND_ALLOW_CIDRS,
-        // DOMAIN-RULES §13: every blocked attempt is logged with where it went.
-        onBlocked: ({ code, host, address }) =>
-          logger.warn({ code, host, address }, 'connected system address refused'),
-        ...transport.policy,
-      },
-    };
     const approvals = new WooCommerceApprovals(redis, env.APP_URL);
-    const lookups = new ConnectionLookupService({
+    const { lookups, outbound } = createConnectionLookups({
+      env,
+      db,
       redis,
-      keyring,
-      limiter: new RateLimiter(redis),
       log: logger,
-      credentials: (brandId, connection) =>
-        createCredentialStore({ db, keyring, repository, brandId, connection }),
-      transport: outbound,
+      transport,
     });
     const checkDestination = createConnectionDestinationCheck({
       allowCidrs: env.OUTBOUND_ALLOW_CIDRS,
@@ -111,7 +100,6 @@ export class ConnectionsModule {
           }),
         },
       ],
-      exports: [ConnectionLookupService],
     };
   }
 }

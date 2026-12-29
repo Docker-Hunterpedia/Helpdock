@@ -405,7 +405,8 @@ export const ticketAiCallsParamSchema = z.object({ brandId: z.uuid(), ticketId: 
 
 /**
  * Why the assistant stopped answering a conversation (DOMAIN-RULES §9): it
- * handed off below the threshold or on a citation it was not given, the
+ * handed off below the threshold, on a citation it was not given or on a
+ * question about the customer's own records (§22), the
  * customer asked for a person, or a staff member replied or took the ticket.
  */
 export const aiPauseReasonSchema = z.enum([
@@ -414,6 +415,10 @@ export const aiPauseReasonSchema = z.enum([
   'customer_request',
   'staff_reply',
   'staff_assigned',
+  /** M24-09: a question about the customer's own records that the assistant may not or cannot answer. */
+  'needs_records',
+  /** The same, when a connected system could not be asked. */
+  'records_unavailable',
 ]);
 export type AiPauseReason = z.infer<typeof aiPauseReasonSchema>;
 
@@ -438,6 +443,10 @@ export const aiCitationViewSchema = z.object({
   title: z.string(),
   url: z.string().nullable(),
   visibility: z.enum(['public', 'internal']),
+  /** M24-09: a customer's record rather than an article; `title` is its number. */
+  record: z
+    .object({ connection: z.string(), type: z.string(), ownConnector: z.boolean() })
+    .optional(),
 });
 export type AiCitationView = z.infer<typeof aiCitationViewSchema>;
 

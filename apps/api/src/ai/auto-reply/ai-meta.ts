@@ -1,6 +1,7 @@
 import {
   aiFeedbackSchema,
   aiPauseReasonSchema,
+  connectionKindSchema,
   type TicketMessageAi,
   type WidgetMessage,
 } from '@helpdock/schemas';
@@ -14,7 +15,7 @@ import { z } from 'zod';
  * the thread.
  */
 
-export const storedCitationSchema = z.object({
+const articleCitationSchema = z.object({
   marker: z.int().positive(),
   chunkId: z.uuid(),
   title: z.string(),
@@ -22,7 +23,34 @@ export const storedCitationSchema = z.object({
   articleId: z.uuid().nullable(),
   visibility: z.enum(['public', 'internal']),
 });
+export type ArticleCitation = z.infer<typeof articleCitationSchema>;
+
+/** M24-09: a record the answer cites, by what names it and never by its fields. */
+const recordCitationSchema = z.object({
+  marker: z.int().positive(),
+  record: z.object({
+    connectionId: z.uuid(),
+    connectionName: z.string(),
+    connectionKind: connectionKindSchema,
+    type: z.string(),
+    /** The record's number, or its title where the system has no number. */
+    title: z.string(),
+  }),
+});
+export type RecordCitation = z.infer<typeof recordCitationSchema>;
+
+export const storedCitationSchema = z.union([recordCitationSchema, articleCitationSchema]);
 export type StoredCitation = z.infer<typeof storedCitationSchema>;
+
+export const isRecordCitation = (citation: StoredCitation): citation is RecordCitation =>
+  'record' in citation;
+
+/**
+ * Whether Helpdock calls it an order, which it then says in the reader's
+ * language. An own system's type stays as that system writes it.
+ */
+export const isShopOrder = ({ record }: RecordCitation): boolean =>
+  record.connectionKind !== 'custom' && record.type === 'Order';
 
 export const storedAiMetaSchema = z.object({
   feature: z.literal('auto_reply'),
@@ -39,6 +67,12 @@ export const storedAiMetaSchema = z.object({
   citations: z.array(storedCitationSchema),
   reason: aiPauseReasonSchema.nullable(),
   feedback: aiFeedbackSchema.nullable(),
+  /**
+   * M24-09. Set on an answer written with a proven customer's records, or with
+   * an earlier such answer, in the prompt: only the same customer's next
+   * question may show it to the model again.
+   */
+  recordsFor: z.object({ contactId: z.uuid(), identityId: z.uuid() }).optional(),
 });
 export type StoredAiMeta = z.infer<typeof storedAiMetaSchema>;
 
@@ -78,12 +112,26 @@ export const toTicketMessageAi = (value: unknown): TicketMessageAi | undefined =
     model: meta.model,
     confidence: meta.confidence,
     threshold: meta.threshold,
-    citations: meta.citations.map(({ marker, title, url, visibility }) => ({
-      marker,
-      title,
-      url,
-      visibility,
-    })),
+    citations: meta.citations.map((citation) =>
+      isRecordCitation(citation)
+        ? {
+            marker: citation.marker,
+            title: citation.record.title,
+            url: null,
+            visibility: 'public' as const,
+            record: {
+              connection: citation.record.connectionName,
+              type: citation.record.type,
+              ownConnector: citation.record.connectionKind !== 'custom',
+            },
+          }
+        : {
+            marker: citation.marker,
+            title: citation.title,
+            url: citation.url,
+            visibility: citation.visibility,
+          },
+    ),
     reason: meta.reason,
     feedback: meta.feedback,
   };
@@ -101,9 +149,22 @@ export const toWidgetMessageAi = (value: unknown): WidgetMessage['ai'] => {
   }
   return {
     kind: meta.kind,
-    citations: meta.citations
-      .filter((citation) => citation.visibility === 'public')
-      .map(({ marker, title, url, articleId }) => ({ marker, title, url, articleId })),
+    citations: meta.citations.flatMap((citation) => {
+      if (isRecordCitation(citation)) {
+        return [
+          {
+            marker: citation.marker,
+            title: citation.record.title,
+            url: null,
+            articleId: null,
+            record: { type: citation.record.type, order: isShopOrder(citation) },
+          },
+        ];
+      }
+      const { marker, title, url, articleId, visibility } = citation;
+      return visibility === 'public' ? [{ marker, title, url, articleId }] : [];
+    }),
+    ...(meta.reason === 'records_unavailable' ? { recordsUnavailable: true } : {}),
     feedback: meta.feedback,
   };
 };

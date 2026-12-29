@@ -1,12 +1,19 @@
 import { escapeHtml, type SanitizedBody, sanitizeMessageBody } from '@helpdock/channels';
 import { createI18n, type Locale } from '@helpdock/i18n';
 import { plainTextToHtml } from '../../widget/plain-text.js';
-import type { StoredCitation } from './ai-meta.js';
+import {
+  type ArticleCitation,
+  isRecordCitation,
+  isShopOrder,
+  type RecordCitation,
+  type StoredCitation,
+} from './ai-meta.js';
 
 /**
  * The body an assistant message is stored with, which is what email and
  * Telegram send (M7-06): the answer, then its public sources by number so a
- * reader without the widget can still follow `[1]`. Built as HTML and run
+ * reader without the widget can still follow `[1]`, and a line for each of the
+ * customer's records it is based on (M24-09), with no link. Built as HTML and run
  * through the message sanitiser like every other body, which also derives the
  * text.
  */
@@ -15,17 +22,29 @@ export const answerBody = (
   citations: readonly StoredCitation[],
   locale: Locale,
 ): SanitizedBody => {
-  const shown = citations.filter((citation) => citation.visibility === 'public');
-  if (shown.length === 0) {
+  const articles = citations.filter(
+    (citation): citation is ArticleCitation =>
+      !isRecordCitation(citation) && citation.visibility === 'public',
+  );
+  const records = citations.filter(isRecordCitation);
+  if (articles.length === 0 && records.length === 0) {
     return sanitizeMessageBody(plainTextToHtml(answer));
   }
   const t = createI18n({ lng: locale }).getFixedT(locale, 'ticket');
-  const sources = shown.map(({ marker, title, url }) => {
+  const sources = articles.map(({ marker, title, url }) => {
     const label = escapeHtml(title === '' ? `[${String(marker)}]` : title);
     const linked = url === null ? label : `<a href="${escapeHtml(url)}">${label}</a>`;
     return `<p>[${String(marker)}] ${linked}</p>`;
   });
+  const basedOn = records.map((citation: RecordCitation) => {
+    const { type, title: number } = citation.record;
+    const line = isShopOrder(citation)
+      ? t('system.aiBasedOnOrder', { number })
+      : t('system.aiBasedOnRecord', { type, number });
+    return `<p>${escapeHtml(line)}</p>`;
+  });
+  const heading = sources.length === 0 ? '' : `<p>${escapeHtml(t('system.aiSources'))}</p>`;
   return sanitizeMessageBody(
-    `${plainTextToHtml(answer)}<p>${escapeHtml(t('system.aiSources'))}</p>${sources.join('')}`,
+    `${plainTextToHtml(answer)}${basedOn.join('')}${heading}${sources.join('')}`,
   );
 };

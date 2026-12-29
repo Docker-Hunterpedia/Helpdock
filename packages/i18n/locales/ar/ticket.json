@@ -20,6 +20,10 @@
     },
     "aiResumed": "أُعيدت المحادثة إلى المساعد",
     "aiSources": "المصادر",
+    "aiEmailOffer": "للبحث عن طلبك، أكّد بريدك الإلكتروني. سنرسل إليك رمزًا.",
+    "emailConfirmed": "تم تأكيد البريد",
+    "aiNoOrdersForEmail": "لم أجد طلبات لهذا البريد.",
+    "aiNoRecordsForEmail": "لم أجد سجلات لهذا البريد.",
     "aiBasedOnOrder": "استنادًا إلى طلبك {{number}}",
     "aiBasedOnRecord": "استنادًا إلى سجلّك: {{type}} {{number}}",
     "aiRecordsUnavailable": "تعذّر التحقق من طلبك الآن. سيرد عليك موظف هنا."

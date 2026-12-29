@@ -379,5 +379,12 @@
     "body": "Quelqu’un a demandé à se connecter à {{site}} avec {{email}}. Si c’était vous, utilisez ce lien dans les 15 minutes :",
     "action": "Se connecter pour voir vos tickets",
     "ignore": "Le lien ne fonctionne qu’une fois. Si vous ne l’avez pas demandé, ignorez cet e-mail ; personne ne peut se connecter sans lui."
+  },
+  "widgetCode": {
+    "subject": "Votre code {{brand}}",
+    "title": "Votre code",
+    "body": "Saisissez ce code dans la discussion pour retrouver votre commande.",
+    "expiry": "Il ne fonctionne qu'une fois, pendant 10 minutes. Nous ne vous le demanderons jamais par téléphone ni par e-mail.",
+    "ignore": "Si vous n'avez rien demandé, ignorez ce message. Personne ne peut utiliser ce code sans cet e-mail."
   }
 }

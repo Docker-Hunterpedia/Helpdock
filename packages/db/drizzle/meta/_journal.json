@@ -589,6 +589,13 @@
       "when": 1798508797786,
       "tag": "0085_widget_signing_site",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798517590366,
+      "tag": "0086_widget_email_codes",
+      "breakpoints": true
     }
   ]
 }

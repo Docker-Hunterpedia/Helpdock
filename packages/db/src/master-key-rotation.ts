@@ -33,6 +33,7 @@ export const ENVELOPE_COLUMNS: readonly EnvelopeColumn[] = [
   { table: 'meta_accounts', column: 'access_token' },
   { table: 'webhooks', column: 'secret' },
   { table: 'external_connections', column: 'secret_encrypted' },
+  { table: 'widget_email_codes', column: 'address_encrypted' },
   { table: 'knowledge_sources', column: 'config_encrypted' },
   { table: 'sso_connections', column: 'secret_encrypted' },
   { table: 'import_runs', column: 'credentials_encrypted' },

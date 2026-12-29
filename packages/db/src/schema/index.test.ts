@@ -129,6 +129,7 @@ describe('the schema', () => {
       'webauthn_credentials',
       'webhook_deliveries',
       'webhooks',
+      'widget_email_codes',
       'widget_settings',
       'widget_visitors',
       'workflow_rules',

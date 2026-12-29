@@ -943,6 +943,8 @@
     "author": "Assistant",
     "badge": "AI",
     "answerMeta": "auto-reply",
+    "emailOfferMeta": "asked for the customer’s email",
+    "noRecordsMeta": "found no records for the email",
     "handoffMeta": "handoff message",
     "sources": "Sources",
     "source": "Source {{n}}, {{title}}",

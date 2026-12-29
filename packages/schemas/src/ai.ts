@@ -459,7 +459,15 @@ export type AiFeedback = z.infer<typeof aiFeedbackSchema>;
  * handoff message, or the System event of a pause or a resume.
  */
 export const ticketMessageAiSchema = z.object({
-  kind: z.enum(['answer', 'handoff', 'paused', 'resumed']),
+  kind: z.enum([
+    'answer',
+    'handoff',
+    'paused',
+    'resumed',
+    'email_offer',
+    'email_no_records',
+    'email_confirmed',
+  ]),
   /** The answer as plain text without the sources list the body carries for email and Telegram. */
   answer: z.string().nullable(),
   /** The `ai_calls` row behind it; null when no model was asked. */

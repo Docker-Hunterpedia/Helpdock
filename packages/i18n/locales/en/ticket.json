@@ -20,6 +20,10 @@
     },
     "aiResumed": "Returned the conversation to the assistant",
     "aiSources": "Sources",
+    "aiEmailOffer": "To look up your order, confirm your email. We will send you a code.",
+    "emailConfirmed": "Email confirmed",
+    "aiNoOrdersForEmail": "I found no orders for this email.",
+    "aiNoRecordsForEmail": "I found no records for this email.",
     "aiBasedOnOrder": "Based on your order {{number}}",
     "aiBasedOnRecord": "Based on your {{type}} {{number}}",
     "aiRecordsUnavailable": "We could not check your order just now. A person will reply here."

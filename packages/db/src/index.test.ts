@@ -123,6 +123,7 @@ describe('@helpdock/db', () => {
       'web-form-settings.ts',
       'webauthn.ts',
       'webhooks.ts',
+      'widget-email-codes.ts',
       'widget-settings.ts',
       'widget-visitors.ts',
       'workflow-rules.ts',

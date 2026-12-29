@@ -103,6 +103,8 @@ const MIGRATION_TAGS = [
   '0082_portal_lifecycle',
   '0083_contact_fields',
   '0084_external_connections',
+  '0085_widget_signing_site',
+  '0086_widget_email_codes',
 ];
 
 const hasDocker = await promisify(execFile)('docker', ['info', '--format', '{{.ServerVersion}}'], {

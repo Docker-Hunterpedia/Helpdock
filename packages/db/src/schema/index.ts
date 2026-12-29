@@ -62,6 +62,7 @@ export * from './views.js';
 export * from './web-form-settings.js';
 export * from './webauthn.js';
 export * from './webhooks.js';
+export * from './widget-email-codes.js';
 export * from './widget-settings.js';
 export * from './widget-visitors.js';
 export * from './workflow-rules.js';

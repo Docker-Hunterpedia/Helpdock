@@ -105,6 +105,7 @@ import {
   webFormSettings,
   webhookDeliveries,
   webhooks,
+  widgetEmailCodes,
   widgetSettings,
   widgetVisitors,
   workflowRules,
@@ -177,6 +178,7 @@ const knowledgeSourceId = perBrand();
 const knowledgeDocumentId = perBrand();
 const apiKeyId = perBrand();
 const webhookId = perBrand();
+const visitorId = perBrand();
 const importRunId = perBrand();
 const bulkOperationId = perBrand();
 
@@ -867,7 +869,21 @@ const fixtures = [
     name: 'widget_visitors',
     // M4-02. The hash is unique across the install, so each brand's needs its own.
     insert: (tx: DbTransaction, brandId: string) =>
-      tx.insert(widgetVisitors).values({ brandId, secretHash: `fixture-${brandId}` }),
+      tx
+        .insert(widgetVisitors)
+        .values({ id: visitorId[brandId], brandId, secretHash: `fixture-${brandId}` }),
+  },
+  {
+    name: 'widget_email_codes',
+    insert: (tx: DbTransaction, brandId: string) =>
+      tx.insert(widgetEmailCodes).values({
+        brandId,
+        ticketId: ticketId[brandId] ?? '',
+        visitorId: visitorId[brandId] ?? '',
+        codeDigest: 'fixture',
+        addressDigest: 'fixture',
+        expiresAt: new Date(),
+      }),
   },
   // M4-09. Configuration, one row per brand.
   {

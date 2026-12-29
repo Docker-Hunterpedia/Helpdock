@@ -995,6 +995,8 @@
     "author": "المساعد",
     "badge": "AI",
     "answerMeta": "رد تلقائي",
+    "emailOfferMeta": "طلب بريد العميل",
+    "noRecordsMeta": "لم يجد سجلات للبريد",
     "handoffMeta": "رسالة التحويل",
     "sources": "المصادر",
     "source": "المصدر {{n}}، {{title}}",

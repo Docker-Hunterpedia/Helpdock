@@ -495,6 +495,18 @@ export const widgetConversationSchema = z.object({
    * never opens. Optional for clients built before this change.
    */
   hours: widgetConversationHoursSchema.optional(),
+  /**
+   * M24-13: the code this visitor is being asked to enter here, so a reload or
+   * a second tab shows the same step. `email` is the address this visitor
+   * typed. Absent on pushed conversations, which changes nothing.
+   */
+  emailCode: z
+    .object({
+      email: z.string(),
+      expiresAt: z.iso.datetime(),
+      triesLeft: z.int().nonnegative(),
+    })
+    .optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -551,8 +563,12 @@ export const widgetMessageSchema = z.object({
   /** M7-06: on the assistant's messages only. */
   ai: z
     .object({
-      /** `handoff`: the brand's handoff text, after which the team takes over. */
-      kind: z.enum(['answer', 'handoff']),
+      /**
+       * `handoff`: the brand's handoff text, after which the team takes over.
+       * M24-13: `email_offer` asks for the visitor's email to look their
+       * records up; `email_no_records` says none were found for it.
+       */
+      kind: z.enum(['answer', 'handoff', 'email_offer', 'email_no_records']),
       /** Public help center articles and sources only (DOMAIN-RULES §5). */
       citations: z.array(
         z.object({
@@ -578,8 +594,12 @@ export const widgetMessageSchema = z.object({
       hidden: z.boolean().optional(),
       /** M24-09: a handoff because a connected system could not be asked. */
       recordsUnavailable: z.boolean().optional(),
+      /** M24-13: with `hidden`, a new emailed code would show this answer again. */
+      confirmEmail: z.boolean().optional(),
     })
     .optional(),
+  /** M24-13: a system line the widget words itself. */
+  event: z.literal('email_confirmed').optional(),
   createdAt: z.iso.datetime(),
 });
 export type WidgetMessage = z.infer<typeof widgetMessageSchema>;
@@ -688,6 +708,29 @@ export type WidgetFeedbackRequest = z.infer<typeof widgetFeedbackRequestSchema>;
 
 export const widgetTypingRequestSchema = z.object({ typing: z.boolean() });
 export type WidgetTypingRequest = z.infer<typeof widgetTypingRequestSchema>;
+
+/** M24-13: `POST …/email-code`. `locale` is the widget's, and the email's. */
+export const widgetEmailCodeRequestSchema = z.object({
+  email: z.string().trim().min(3).max(320),
+  locale: z.enum(['en', 'ar']),
+});
+export type WidgetEmailCodeRequest = z.infer<typeof widgetEmailCodeRequestSchema>;
+
+/** M24-13: `POST …/email-code/confirm`. Spaces and Arabic digits are accepted. */
+export const widgetEmailCodeConfirmSchema = z.object({ code: z.string().min(1).max(32) });
+export type WidgetEmailCodeConfirm = z.infer<typeof widgetEmailCodeConfirmSchema>;
+
+/**
+ * M24-13: what became of a code request or an entry. `sent` answers every
+ * well-formed address alike and says nothing about it. `exhausted`: this code
+ * has no tries left; `expired`: it can no longer be used; `handed_off`: this
+ * conversation has no codes left, and a person will answer.
+ */
+export const widgetEmailCodeResultSchema = z.object({
+  outcome: z.enum(['sent', 'confirmed', 'wrong', 'exhausted', 'expired', 'handed_off']),
+  conversation: widgetConversationSchema,
+});
+export type WidgetEmailCodeResult = z.infer<typeof widgetEmailCodeResultSchema>;
 
 /** `POST …/transcript`: this conversation only, to the address typed (§4.1). */
 export const widgetTranscriptRequestSchema = z.object({

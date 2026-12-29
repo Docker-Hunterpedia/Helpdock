@@ -904,6 +904,41 @@ export const portalSignInEmailJob = defineJob({
 export const portalSignInEmailJobId = (sourceOutboxId: string): string =>
   `portal.sign_in_email.${sourceOutboxId}`;
 
+export const widgetCodeEmailPayloadSchema = z.object({
+  brandId: z.uuid(),
+  /** The `widget.email_code_requested` outbox row. The job id and the receipt are built from it. */
+  sourceOutboxId: z.uuid(),
+  /** The widget's language, which is the email's (M24-13). */
+  locale: z.enum(['en', 'ar']),
+  /**
+   * `{ to, code, expiresAt }` sealed with AES-256-GCM under `APP_MASTER_KEY`:
+   * neither the outbox row nor Redis holds the address or the code in clear.
+   */
+  sealed: z.string().min(1),
+});
+export type WidgetCodeEmailPayload = z.infer<typeof widgetCodeEmailPayloadSchema>;
+
+/**
+ * A chat's one-time code (M24-13, DOMAIN-RULES §22). Like the sign-in link: a
+ * few close attempts, because the code lives ten minutes. A failed job is kept
+ * for a day only.
+ */
+export const widgetCodeEmailJob = defineJob({
+  name: 'widget.code_email',
+  queue: QUEUE_NAMES.notify,
+  schema: widgetCodeEmailPayloadSchema,
+  options: {
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 5_000 },
+    removeOnComplete: { age: 86_400, count: 1_000 },
+    removeOnFail: { age: 86_400 },
+  },
+  idempotencyKey: (payload) => `widget.code_email:${payload.sourceOutboxId}`,
+});
+
+export const widgetCodeEmailJobId = (sourceOutboxId: string): string =>
+  `widget.code_email.${sourceOutboxId}`;
+
 export const domainVerifyPayloadSchema = z.object({
   brandId: z.uuid(),
   /**
@@ -1488,6 +1523,11 @@ export const aiAutoReplyPayloadSchema = z.object({
   ticketId: z.uuid(),
   /** The customer message to answer. A newer one makes this job stand down. */
   messageId: z.uuid(),
+  /**
+   * M24-13: set on the second run for a message, after its writer confirmed an
+   * emailed code. Names the `widget_email_codes` row.
+   */
+  proofId: z.uuid().optional(),
 });
 export type AiAutoReplyPayload = z.infer<typeof aiAutoReplyPayloadSchema>;
 
@@ -1509,11 +1549,19 @@ export const aiAutoReplyJob = defineJob({
     removeOnComplete: { age: 86_400, count: 10_000 },
     removeOnFail: 1_000,
   },
-  idempotencyKey: ({ messageId }) => `ai.auto_reply:${messageId}`,
+  // The first run claimed the message's receipt, so the run after a confirmed
+  // code needs one of its own.
+  idempotencyKey: ({ messageId, proofId }) =>
+    proofId === undefined
+      ? `ai.auto_reply:${messageId}`
+      : `ai.auto_reply:${messageId}:proof:${proofId}`,
 });
 
 /** BullMQ refuses a custom job id with a colon. One job per customer message. */
 export const aiAutoReplyJobId = (messageId: string): string => `ai.auto_reply.${messageId}`;
+
+/** M24-13: one second run per confirmed code. */
+export const aiAutoReplyProofJobId = (proofId: string): string => `ai.auto_reply.proof.${proofId}`;
 
 // --------------------------------------------------------------------------
 // M10-03: the files a message named
@@ -1864,6 +1912,7 @@ export const JOB_DEFINITIONS = Object.freeze({
   [notifyEmailTestJob.name]: notifyEmailTestJob,
   [authEmailJob.name]: authEmailJob,
   [portalSignInEmailJob.name]: portalSignInEmailJob,
+  [widgetCodeEmailJob.name]: widgetCodeEmailJob,
   [domainVerifyJob.name]: domainVerifyJob,
   [domainVerifyScheduleJob.name]: domainVerifyScheduleJob,
   [helpCenterPublishDueJob.name]: helpCenterPublishDueJob,

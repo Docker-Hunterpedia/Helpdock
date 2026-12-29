@@ -20,6 +20,10 @@
     },
     "aiResumed": "Conversation rendue à l’assistant",
     "aiSources": "Sources",
+    "aiEmailOffer": "Pour retrouver votre commande, confirmez votre adresse e-mail. Nous vous enverrons un code.",
+    "emailConfirmed": "Adresse e-mail confirmée",
+    "aiNoOrdersForEmail": "Je n'ai trouvé aucune commande pour cette adresse.",
+    "aiNoRecordsForEmail": "Je n'ai trouvé aucun enregistrement pour cette adresse.",
     "aiBasedOnOrder": "D’après votre commande {{number}}",
     "aiBasedOnRecord": "D’après vos données : {{type}} {{number}}",
     "aiRecordsUnavailable": "Nous n’avons pas pu vérifier votre commande pour le moment. Une personne vous répondra ici."

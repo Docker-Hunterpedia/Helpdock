@@ -71,6 +71,43 @@ export const SAMPLE_AI_HANDOFF: Record<WidgetLocale, string> = {
   ar: 'لست متأكداً من الإجابة، لذلك سأحوّلك إلى الفريق بدلاً من التخمين. سيرد عليك أحدهم هنا قريباً.',
 };
 
+/** M24-09: `Widget/AI-Record-Answer` board 1, an answer from the customer's own order. */
+export const SAMPLE_AI_RECORD_ANSWER: Record<
+  WidgetLocale,
+  { readonly body: string; readonly ai: AiPart }
+> = {
+  en: {
+    body: 'Your order #2041 was shipped on 21 December with Aramex. The tracking number is 3401772590.',
+    ai: recordAnswerPart(),
+  },
+  ar: {
+    body: 'شُحن طلبك #2041 في 21 ديسمبر مع أرامكس. رقم التتبّع هو 3401772590.',
+    ai: recordAnswerPart(),
+  },
+};
+
+/** Board 6: the handoff when the shop could not be asked. */
+export const SAMPLE_AI_RECORDS_DOWN: Record<WidgetLocale, string> = {
+  en: 'We could not check your order just now. A person will reply here.',
+  ar: 'تعذّر التحقق من طلبك الآن. سيرد عليك موظف هنا.',
+};
+
+function recordAnswerPart(): AiPart {
+  return {
+    kind: 'answer',
+    citations: [
+      {
+        marker: 1,
+        title: '#2041',
+        url: null,
+        article_id: null,
+        record: { type: 'Order', order: true },
+      },
+    ],
+    feedback: null,
+  };
+}
+
 export const LINA: AgentSummary = {
   id: 'agent-lina',
   name: 'Lina',

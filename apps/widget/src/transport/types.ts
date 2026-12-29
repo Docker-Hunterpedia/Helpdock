@@ -239,6 +239,8 @@ export interface AiCitation {
   readonly url: string | null;
   /** Opens in the widget when the article has no help center address. */
   readonly article_id: string | null;
+  /** M24-09: the visitor's own record, never a link; `title` is its number. */
+  readonly record?: { readonly type: string; readonly order: boolean };
 }
 
 /** M7-06: what the assistant wrote — an answer with sources, or the brand's handoff text. */
@@ -246,6 +248,8 @@ export interface AiPart {
   readonly kind: 'answer' | 'handoff';
   readonly citations: readonly AiCitation[];
   readonly feedback: AiFeedback | null;
+  /** M24-09: a handoff because the visitor's records could not be checked. */
+  readonly recordsUnavailable?: boolean;
 }
 
 /** A system line the widget words itself, in the visitor's language. */

@@ -152,6 +152,28 @@ function Feedback({ message, ai }: { message: WidgetMessage; ai: AiPart }) {
   );
 }
 
+/**
+ * M24-09 (`Widget/AI-Record-Answer`): which of the visitor's own records the
+ * answer is from. A line, never a link: the record is private and the shop's
+ * admin page is not theirs.
+ */
+function BasedOn({ citation }: { citation: AiCitation }) {
+  const { t } = useWidget();
+  const record = citation.record;
+  if (record === undefined) {
+    return null;
+  }
+  return (
+    <div class="hd-based-on">
+      <Icon name="package" size={16} />
+      <span>
+        {record.order ? t('ai.basedOnOrder') : t('ai.basedOnRecord', { type: record.type })}{' '}
+        <bdi class="hd-mono">{citation.title}</bdi>
+      </span>
+    </div>
+  );
+}
+
 /** One assistant message: the answer with its sources and feedback, or the handoff text. */
 export function AssistantMessage({
   message,
@@ -163,7 +185,8 @@ export function AssistantMessage({
   const { t } = useWidget();
   const { config } = useWidgetState();
   const ai = message.ai ?? { kind: 'answer', citations: [], feedback: null };
-  const citations = ai.kind === 'answer' ? ai.citations : [];
+  const cited = ai.kind === 'answer' ? ai.citations : [];
+  const citations = cited.filter((citation) => citation.record === undefined);
   return (
     <li class="hd-row hd-row-agent hd-row-ai">
       <span class="hd-avatar hd-avatar-md hd-avatar-ai" aria-hidden="true">
@@ -179,6 +202,11 @@ export function AssistantMessage({
         </span>
         <div class="hd-bubble hd-bubble-agent hd-bubble-ai">
           <CitedText message={message} citations={citations} />
+          {cited.map((citation) =>
+            citation.record === undefined ? null : (
+              <BasedOn key={citation.marker} citation={citation} />
+            ),
+          )}
           {citations.length > 0 ? (
             <Sources message={message} citations={citations} onOpenArticle={onOpenArticle} />
           ) : null}
@@ -199,9 +227,17 @@ const AWAY_TITLE = {
 /**
  * The handoff line (DESIGN §6.6): who answers now, and where. A log entry, so
  * it is read once. With a `closure` (M7-06) the team that answers is away: the
- * moon, when it opens in its own zone, and that the message is saved.
+ * moon, when it opens in its own zone, and that the message is saved. With
+ * `recordsUnavailable` (M24-09) it stands for the handoff message itself and
+ * says the visitor's order could not be checked.
  */
-export function HandoffLine({ closure }: { closure: Closure | null }) {
+export function HandoffLine({
+  closure,
+  recordsUnavailable = false,
+}: {
+  closure: Closure | null;
+  recordsUnavailable?: boolean;
+}) {
   const { t, locale } = useWidget();
   const { visitorEmail } = useWidgetState();
 
@@ -212,7 +248,9 @@ export function HandoffLine({ closure }: { closure: Closure | null }) {
         <span>
           <strong class="hd-handoff-title">{t('ai.connecting')}</strong>
           <br />
-          {visitorEmail ? (
+          {recordsUnavailable ? (
+            t('ai.recordsUnavailable')
+          ) : visitorEmail ? (
             <Sentence id="ai.steppedBackEmail" vars={{ email: visitorEmail }} isolate={['email']} />
           ) : (
             t('ai.steppedBack')
@@ -247,6 +285,7 @@ export function HandoffLine({ closure }: { closure: Closure | null }) {
           )}
         </strong>
         <br />
+        {recordsUnavailable ? `${t('ai.recordsNotChecked')} ` : null}
         {visitorEmail ? (
           <Sentence id="ai.awaySavedEmail" vars={{ email: visitorEmail }} isolate={['email']} />
         ) : (

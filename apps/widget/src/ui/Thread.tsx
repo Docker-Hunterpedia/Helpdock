@@ -111,9 +111,11 @@ export function Thread({ onOpenArticle }: { onOpenArticle: OpenArticle }) {
   const closure = awaitingTeam ? closedUntil(hours, now) : null;
   // A new key replaces the <li>, so the log announces the new wording.
   const handoffLine = <HandoffLine key={closure ? 'handoff-away' : 'handoff'} closure={closure} />;
+  // M24-09: that handoff message is drawn as the line itself, so no second line follows it.
+  const lineIsAMessage = thread.confirmed[handoffBefore - 1]?.ai?.recordsUnavailable === true;
 
   thread.confirmed.forEach((message, index) => {
-    if (index === handoffBefore) {
+    if (index === handoffBefore && !lineIsAMessage) {
       items.push(handoffLine);
     }
     addDay(message.created_at);
@@ -127,7 +129,9 @@ export function Thread({ onOpenArticle }: { onOpenArticle: OpenArticle }) {
       );
     }
     items.push(
-      message.author.kind === 'ai' ? (
+      message.ai?.recordsUnavailable === true ? (
+        <HandoffLine key={message.seq} closure={closure} recordsUnavailable />
+      ) : message.author.kind === 'ai' ? (
         <AssistantMessage key={message.seq} message={message} onOpenArticle={onOpenArticle} />
       ) : (
         <MessageItem
@@ -141,7 +145,7 @@ export function Thread({ onOpenArticle }: { onOpenArticle: OpenArticle }) {
       addNotice();
     }
   });
-  if (handoffBefore === thread.confirmed.length) {
+  if (handoffBefore === thread.confirmed.length && !lineIsAMessage) {
     items.push(handoffLine);
   }
 

@@ -3,6 +3,8 @@ import {
   LINA,
   SAMPLE_AI_ANSWER,
   SAMPLE_AI_HANDOFF,
+  SAMPLE_AI_RECORD_ANSWER,
+  SAMPLE_AI_RECORDS_DOWN,
   type SampleOptions,
   sampleMockOptions,
 } from '../src/transport/fixtures.js';
@@ -45,7 +47,12 @@ Object.assign(window, {
   helpdock: {
     mock,
     agent: LINA,
-    ai: { answer: SAMPLE_AI_ANSWER[locale], handoff: SAMPLE_AI_HANDOFF[locale] },
+    ai: {
+      answer: SAMPLE_AI_ANSWER[locale],
+      handoff: SAMPLE_AI_HANDOFF[locale],
+      recordAnswer: SAMPLE_AI_RECORD_ANSWER[locale],
+      recordsDown: SAMPLE_AI_RECORDS_DOWN[locale],
+    },
   },
 });
 

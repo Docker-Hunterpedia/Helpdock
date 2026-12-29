@@ -11,6 +11,9 @@ import { expect, LOCALES, openWidget, server, strings, test, violations } from '
 const answer = `const { answer } = window.helpdock.ai; mock.aiReply(answer.body, answer.ai);`;
 const handoff = `const { handoff } = window.helpdock.ai; mock.aiReply(handoff, { kind: 'handoff', citations: [], feedback: null });`;
 
+const recordAnswer = `const { recordAnswer } = window.helpdock.ai; mock.aiReply(recordAnswer.body, recordAnswer.ai);`;
+const recordsDown = `const { recordsDown } = window.helpdock.ai; mock.aiReply(recordsDown, { kind: 'handoff', citations: [], feedback: null, recordsUnavailable: true });`;
+
 for (const locale of LOCALES) {
   const t = strings(locale);
 
@@ -64,6 +67,43 @@ for (const locale of LOCALES) {
 
       await expect(log.getByText(t('ai.connecting'))).toBeVisible();
       await expect(log.getByRole('group', { name: t('ai.helpful') })).toHaveCount(0);
+      await expect(window.getByRole('button', { name: t('ai.talkToHuman') })).toHaveCount(0);
+      expect(await violations(page)).toEqual([]);
+    });
+
+    const askAboutAnOrder = async (page: Page) => {
+      await openWidget(page, locale);
+      await page.keyboard.type(locale === 'ar' ? 'أين طلبي؟' : 'Where is my order?');
+      await page.keyboard.press('Enter');
+      const window = page.getByRole('region', { name: t('window.label') });
+      const log = window.getByRole('log', { name: t('thread.label') });
+      await expect(log.getByText(t('message.sent'))).toBeVisible();
+      return { window, log };
+    };
+
+    // M24-09, `Widget/AI-Record-Answer` board 1: the order is named, never linked.
+    test('an answer from the customer’s order says which order, without a link', async ({
+      page,
+    }) => {
+      const { window, log } = await askAboutAnOrder(page);
+
+      await server(page, recordAnswer);
+
+      await expect(log.getByText(`${t('ai.basedOnOrder')} #2041`)).toBeVisible();
+      await expect(log.getByRole('list', { name: t('ai.sources') })).toHaveCount(0);
+      await expect(log.getByRole('link')).toHaveCount(0);
+      await expect(window.getByRole('button', { name: t('ai.talkToHuman') })).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+    });
+
+    // Board 6: the shop could not be asked, which is not the same as no order.
+    test('a shop that cannot be asked hands off saying so, once', async ({ page }) => {
+      const { window, log } = await askAboutAnOrder(page);
+
+      await server(page, recordsDown);
+
+      await expect(log.getByText(t('ai.connecting'))).toBeVisible();
+      await expect(log.getByText(t('ai.recordsUnavailable'))).toHaveCount(1);
       await expect(window.getByRole('button', { name: t('ai.talkToHuman') })).toHaveCount(0);
       expect(await violations(page)).toEqual([]);
     });

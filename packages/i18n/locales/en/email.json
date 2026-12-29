@@ -329,7 +329,8 @@
     "intro": "Here is a copy of your chat with {{brandName}}, as you asked.",
     "you": "You",
     "agent": "{{brandName}} support",
-    "note": "This email holds this conversation only. Nothing in it opens your chat."
+    "note": "This email holds this conversation only. Nothing in it opens your chat.",
+    "withheld": "This answer is private and is not included here."
   },
   "csat": {
     "subject": "[{{reference}}] How did we do?",

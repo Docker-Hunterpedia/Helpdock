@@ -904,3 +904,66 @@ describe('the help center over the remote transport (M5-10)', () => {
     ).rejects.toMatchObject({ code: 'not_found' });
   });
 });
+
+describe('a pushed record answer (M24-09)', () => {
+  const hidden = message(3, {
+    author: 'ai',
+    text: '',
+    ai: { kind: 'answer', citations: [], feedback: null, hidden: true },
+  });
+
+  const pushed = async (read: Handler) => {
+    const live = fakeSocket();
+    const api = fakeApi({
+      'POST /conversations': () => ({ conversation: conversation(), message: null }),
+      [`GET /conversations/${CONVERSATION}/queue`]: () => ({
+        conversationId: CONVERSATION,
+        position: null,
+      }),
+      [`GET /conversations/${CONVERSATION}/messages`]: read,
+    });
+    const transport = createRemoteTransport({
+      apiOrigin: API,
+      brand: BRAND,
+      storage: memoryStore({ [secretKeyFor(BRAND)]: SECRET }),
+      fetch: api.fetch,
+      openSocket: () => live.socket as unknown as LiveSocket,
+      network: null,
+    });
+    await transport.startConversation({});
+    const events: WidgetEvent[] = [];
+    transport.subscribe(CONVERSATION, {
+      onEvent: (event) => events.push(event),
+      onConnection: () => undefined,
+    });
+    live.socket.connected = true;
+    live.fire('connect');
+    live.envelope('message', hidden, 3);
+    await vi.waitFor(() => expect(api.calls.at(-1)?.path).toContain('/messages'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return { events, api };
+  };
+
+  it('is shown as this visitor reads it, asked for with their credential', async () => {
+    const { events, api } = await pushed(() => ({
+      messages: [{ ...hidden, text: 'Your order was shipped.', ai: undefined }],
+      hasMore: false,
+    }));
+
+    await vi.waitFor(() =>
+      expect(events).toContainEqual({
+        type: 'message',
+        message: expect.objectContaining({ seq: 3, body: 'Your order was shipped.' }),
+      }),
+    );
+    expect(api.calls.at(-1)?.auth).toBe(`Visitor ${SECRET}`);
+  });
+
+  it('is not drawn from the push when the read fails', async () => {
+    const { events } = await pushed(() => {
+      throw new TypeError('Failed to fetch');
+    });
+
+    expect(events.filter((event) => event.type === 'message')).toEqual([]);
+  });
+});

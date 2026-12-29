@@ -337,6 +337,14 @@ describe('toMessage', () => {
   });
 });
 
+describe('a hidden answer (M24-09)', () => {
+  it('is marked, so the widget can say so in its place', () => {
+    const ai = { kind: 'answer' as const, citations: [], feedback: null, hidden: true };
+
+    expect(toMessage(wireMessage({ author: 'ai', ai }), 'Acme').ai).toEqual(ai);
+  });
+});
+
 describe('toConversation', () => {
   const wire: WireConversation = {
     id: CONVERSATION,

@@ -200,6 +200,7 @@ export const toMessage = (wire: WireMessage, brandName: string): WidgetMessage =
             ...(citation.record === undefined ? {} : { record: citation.record }),
           })),
           feedback: wire.ai.feedback,
+          ...(wire.ai.hidden === true ? { hidden: true } : {}),
           ...(wire.ai.recordsUnavailable === true ? { recordsUnavailable: true } : {}),
         },
       }),

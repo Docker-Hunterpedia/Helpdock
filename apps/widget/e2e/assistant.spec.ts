@@ -90,9 +90,30 @@ for (const locale of LOCALES) {
       await server(page, recordAnswer);
 
       await expect(log.getByText(`${t('ai.basedOnOrder')} #2041`)).toBeVisible();
+      if (locale === 'ar') {
+        const number = log.locator('bdi', { hasText: '3401 7725 90' });
+        await expect(number).toHaveAttribute('dir', 'ltr');
+      }
       await expect(log.getByRole('list', { name: t('ai.sources') })).toHaveCount(0);
       await expect(log.getByRole('link')).toHaveCount(0);
       await expect(window.getByRole('button', { name: t('ai.talkToHuman') })).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+    });
+
+    test('somebody else’s answer from their records is a quiet line in the bubble, with no feedback', async ({
+      page,
+    }) => {
+      const { log } = await askAboutAnOrder(page);
+
+      await server(
+        page,
+        `mock.aiReply('', { kind: 'answer', citations: [], feedback: null, hidden: true });`,
+      );
+
+      await expect(log.getByText(t('ai.answerHidden'))).toBeVisible();
+      await expect(log.getByText(t('ai.badge'), { exact: true })).toBeVisible();
+      await expect(log.getByRole('group', { name: t('ai.helpful') })).toHaveCount(0);
+      await expect(log.getByRole('link')).toHaveCount(0);
       expect(await violations(page)).toEqual([]);
     });
 

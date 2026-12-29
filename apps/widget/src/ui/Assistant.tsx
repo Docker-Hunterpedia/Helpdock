@@ -20,6 +20,23 @@ const MARKER = /\[(\d+(?:,\s*\d+)*)\]/g;
 
 const sourceId = (messageId: string, marker: number): string => `hd-source-${messageId}-${marker}`;
 
+/**
+ * A spaced tracking number keeps its order in an Arabic answer. The pattern is
+ * `DIGIT_GROUPS` of `@helpdock/schemas`, repeated because the widget imports
+ * only types from that package.
+ */
+const DIGIT_GROUPS = /(\p{Nd}+(?:[ \u00a0]\p{Nd}+)+)/u;
+const isolateDigitGroups = (text: string): ComponentChildren =>
+  text.split(DIGIT_GROUPS).map((part, index) =>
+    index % 2 === 0 ? (
+      part
+    ) : (
+      <bdi key={part} dir="ltr">
+        {part}
+      </bdi>
+    ),
+  );
+
 /** The answer's text with each `[n]` a link to its source in the list below. */
 function CitedText({
   message,
@@ -33,7 +50,7 @@ function CitedText({
   let last = 0;
   for (const match of message.body.matchAll(MARKER)) {
     const index = match.index;
-    parts.push(message.body.slice(last, index));
+    parts.push(isolateDigitGroups(message.body.slice(last, index)));
     for (const number of (match[1] ?? '').split(',').map((value) => Number(value.trim()))) {
       const citation = citations.find((entry) => entry.marker === number);
       parts.push(
@@ -58,7 +75,7 @@ function CitedText({
     }
     last = index + match[0].length;
   }
-  parts.push(message.body.slice(last));
+  parts.push(isolateDigitGroups(message.body.slice(last)));
   return <>{parts}</>;
 }
 
@@ -201,7 +218,11 @@ export function AssistantMessage({
           </span>
         </span>
         <div class="hd-bubble hd-bubble-agent hd-bubble-ai">
-          <CitedText message={message} citations={citations} />
+          {ai.hidden === true ? (
+            <span class="hd-answer-hidden">{t('ai.answerHidden')}</span>
+          ) : (
+            <CitedText message={message} citations={citations} />
+          )}
           {cited.map((citation) =>
             citation.record === undefined ? null : (
               <BasedOn key={citation.marker} citation={citation} />
@@ -211,7 +232,7 @@ export function AssistantMessage({
             <Sources message={message} citations={citations} onOpenArticle={onOpenArticle} />
           ) : null}
         </div>
-        {ai.kind === 'answer' ? <Feedback message={message} ai={ai} /> : null}
+        {ai.kind === 'answer' && ai.hidden !== true ? <Feedback message={message} ai={ai} /> : null}
       </div>
     </li>
   );

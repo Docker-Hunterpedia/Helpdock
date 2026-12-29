@@ -249,7 +249,8 @@ export interface AiPart {
   readonly citations: readonly AiCitation[];
   readonly feedback: AiFeedback | null;
   /** M24-09: a handoff because the visitor's records could not be checked. */
-  readonly recordsUnavailable?: boolean;
+  readonly hidden?: boolean;
+  recordsUnavailable?: boolean;
 }
 
 /** A system line the widget words itself, in the visitor's language. */

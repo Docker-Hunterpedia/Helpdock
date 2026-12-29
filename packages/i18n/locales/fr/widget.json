@@ -187,6 +187,7 @@
     "basedOnRecord": "D’après vos données : {{type}}",
     "recordsUnavailable": "Nous n’avons pas pu vérifier votre commande pour le moment. Une personne vous répondra ici.",
     "recordsNotChecked": "Nous n’avons pas pu vérifier votre commande pour le moment.",
+    "answerHidden": "Connectez-vous pour voir cette réponse.",
     "awayToday": "L’équipe est absente jusqu’à {{time}} aujourd’hui ({{zone}})",
     "awayTomorrow": "L’équipe est absente jusqu’à demain à {{time}} ({{zone}})",
     "awayWeekday": "L’équipe est absente jusqu’à {{day}} à {{time}} ({{zone}})",

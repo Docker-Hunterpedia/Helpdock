@@ -252,15 +252,44 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
     return true;
   };
 
+  /**
+   * What this visitor may read of a pushed record answer, asked for with their
+   * credential. A failed read is tried again, then left to the next catch-up.
+   */
+  const readOwn = async (pushed: WireMessage, attempt = 1): Promise<void> => {
+    try {
+      const page = await http.get<WidgetMessagePage>(
+        conversationPath(
+          pushed.conversationId,
+          `/messages?after=${String(pushed.seq - 1)}&limit=1`,
+        ),
+      );
+      const own = page.messages.find((message) => message.seq === pushed.seq);
+      if (own !== undefined && current?.id === pushed.conversationId) {
+        emit({ type: 'message', message: toMessage(own, brandName) });
+      }
+    } catch {
+      if (attempt < 3) {
+        setTimeout(() => void readOwn(pushed, attempt + 1), attempt * 1_000);
+      }
+    }
+  };
+
   /** One handler for a socket frame and an SSE frame alike: they are the same envelope. */
   const dispatch = (event: string, envelope: WidgetEnvelope<unknown>): void => {
     const mine = (conversationId: string) => current?.id === conversationId;
     switch (event) {
       case EVENTS.message: {
         const message = envelope.data as WireMessage;
-        if (mine(message.conversationId)) {
-          emit({ type: 'message', message: toMessage(message, brandName) });
+        if (!mine(message.conversationId)) {
+          return;
         }
+        // M24-09: a pushed record answer carries no text for anybody.
+        if (message.ai?.hidden === true) {
+          void readOwn(message);
+          return;
+        }
+        emit({ type: 'message', message: toMessage(message, brandName) });
         return;
       }
       case EVENTS.receipt: {

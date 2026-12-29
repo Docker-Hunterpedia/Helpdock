@@ -108,6 +108,8 @@ export interface TranscriptCopy {
   readonly you: string;
   readonly agent: string;
   readonly note: string;
+  /** M24-09: stands where an answer from a customer's records was. */
+  readonly withheld: string;
 }
 
 export const transcriptCopy = (
@@ -122,6 +124,7 @@ export const transcriptCopy = (
     you: t('transcript.you'),
     agent: t('transcript.agent', values),
     note: t('transcript.note'),
+    withheld: t('transcript.withheld'),
   };
 };
 

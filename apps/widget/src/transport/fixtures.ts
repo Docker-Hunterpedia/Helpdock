@@ -81,7 +81,7 @@ export const SAMPLE_AI_RECORD_ANSWER: Record<
     ai: recordAnswerPart(),
   },
   ar: {
-    body: 'شُحن طلبك #2041 في 21 ديسمبر مع أرامكس. رقم التتبّع هو 3401772590.',
+    body: 'شُحن طلبك #2041 في 21 ديسمبر مع أرامكس. رقم التتبّع هو 3401 7725 90.',
     ai: recordAnswerPart(),
   },
 };

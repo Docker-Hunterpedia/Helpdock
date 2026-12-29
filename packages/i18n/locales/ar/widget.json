@@ -202,6 +202,7 @@
     "basedOnRecord": "استنادًا إلى سجلّك: {{type}}",
     "recordsUnavailable": "تعذّر التحقق من طلبك الآن. سيرد عليك موظف هنا.",
     "recordsNotChecked": "تعذّر التحقق من طلبك الآن.",
+    "answerHidden": "سجّل الدخول لرؤية هذه الإجابة.",
     "awayToday": "فريق الدعم غير متاح حتى الساعة {{time}} اليوم ({{zone}})",
     "awayTomorrow": "فريق الدعم غير متاح حتى الغد الساعة {{time}} ({{zone}})",
     "awayWeekday": "فريق الدعم غير متاح حتى {{day}} الساعة {{time}} ({{zone}})",

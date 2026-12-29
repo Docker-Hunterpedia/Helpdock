@@ -347,7 +347,7 @@ const transcriptContent = (
   const lines = facts.transcript.map((line) => ({
     who: line.from === 'visitor' ? copy.you : (line.agentName ?? copy.agent),
     when: time.format(line.at),
-    text: line.text,
+    text: line.withheld === true ? copy.withheld : line.text,
   }));
 
   return {

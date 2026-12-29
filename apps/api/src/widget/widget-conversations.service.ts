@@ -19,6 +19,7 @@ import type { z } from 'zod';
 import { readAiMeta } from '../ai/auto-reply/ai-meta.js';
 import { pauseAi } from '../ai/auto-reply/ai-pause.js';
 import { AutoReplyRepository } from '../ai/auto-reply/auto-reply.repository.js';
+import { mayShowMessage, visibleRecordAnswers } from '../ai/auto-reply/record-visibility.js';
 import type { AssignmentRepository } from '../assignment/assignment.repository.js';
 import { requestAutoAssign } from '../assignment/assignment-events.js';
 import { routesAutomatically } from '../assignment/ticket-assignment.js';
@@ -199,11 +200,17 @@ export class WidgetConversationsService {
       if (row === undefined || row.ticketId !== entry.ticket.id || meta?.kind !== 'answer') {
         throw new WidgetFailure('not_found');
       }
+      // M24-09: what a viewer may not read, they may not rate either.
+      const visible = await visibleRecordAnswers(scope.tx, [row], recordViewer(scope));
+      if (!mayShowMessage(row, visible)) {
+        throw new WidgetFailure('not_found');
+      }
       const updated = { ...meta, feedback };
       await autoReplies.saveFeedback(scope.tx, row.id, updated);
       return toWidgetMessage({ ...row, aiMeta: updated }, [], {
         agents: new Map(),
         showAgentIdentity: false,
+        visibleRecordAnswers: visible,
       });
     });
   }
@@ -802,14 +809,24 @@ export class WidgetConversationsService {
             await this.#deps.widget.ticketLanguage(scope.tx, rows[0].ticketId),
           );
 
+    const visible = await visibleRecordAnswers(scope.tx, rows, recordViewer(scope));
+
     return rows.map((row) =>
       toWidgetMessage(row, files.get(row.id) ?? [], {
         agents,
         showAgentIdentity: scope.settings.conversation.showAgentIdentity,
+        visibleRecordAnswers: visible,
       }),
     );
   }
 }
+
+/**
+ * M24-09: who is proven to be reading. The signed identity's contact only,
+ * never `contactId`, which outlives a sign-out.
+ */
+const recordViewer = (scope: VisitorScope): string | null =>
+  scope.settings.signedIdentityEnabled ? scope.visitor.verifiedContactId : null;
 
 /** The visitor, as `ticket_activity` and the lifecycle record them. */
 export const actorFor = (visitor: Pick<WidgetVisitor, 'id'>): ActivityActor => ({

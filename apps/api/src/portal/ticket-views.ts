@@ -80,6 +80,8 @@ export const portalMessageSchema = z.strictObject({
   text: z.string().max(200_000),
   /** The text was cut (`portal-clip.ts`); the page says so. */
   truncated: z.boolean(),
+  /** M24-09: an answer from another customer's records; `text` is empty. */
+  hidden: z.boolean(),
   attachments: z.array(portalAttachmentSchema).max(50),
   /** Files beyond the first 50 on this message, not listed. */
   moreFiles: z.number().int().min(0),

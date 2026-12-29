@@ -10,6 +10,7 @@ const message = (over: Partial<PortalMessage>): PortalMessage => ({
   at: '2026-11-10T11:48:00.000Z',
   text: 'Hello',
   truncated: false,
+  hidden: false,
   attachments: [],
   moreFiles: 0,
   ...over,

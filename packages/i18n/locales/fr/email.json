@@ -354,7 +354,8 @@
     "intro": "Voici, comme demandé, une copie de votre conversation avec {{brandName}}.",
     "you": "Vous",
     "agent": "Assistance {{brandName}}",
-    "note": "Cet e-mail contient uniquement cette conversation. Rien ici n’ouvre votre chat."
+    "note": "Cet e-mail contient uniquement cette conversation. Rien ici n’ouvre votre chat.",
+    "withheld": "Cette réponse est privée et n’est pas incluse ici."
   },
   "csat": {
     "subject": "[{{reference}}] Comment nous sommes-nous débrouillés ?",

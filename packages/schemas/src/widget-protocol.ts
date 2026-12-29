@@ -570,6 +570,12 @@ export const widgetMessageSchema = z.object({
         }),
       ),
       feedback: aiFeedbackSchema.nullable(),
+      /**
+       * M24-09: an answer from somebody's records that this viewer is not
+       * proven to be. `text` is empty and nothing else of it is sent. A live
+       * push always says so; who may read it asks over REST.
+       */
+      hidden: z.boolean().optional(),
       /** M24-09: a handoff because a connected system could not be asked. */
       recordsUnavailable: z.boolean().optional(),
     })

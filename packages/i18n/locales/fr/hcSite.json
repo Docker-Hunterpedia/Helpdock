@@ -248,6 +248,7 @@
       "attachments": "Pièces jointes",
       "noMessages": "Ce ticket n’a encore aucun message.",
       "someone": "Un autre participant",
+      "answerHidden": "Seul le client qui a posé la question peut voir cette réponse.",
       "truncated": "Ce message est long et n’est affiché qu’en partie.",
       "moreFiles_one": "et {{count}} autre fichier",
       "moreFiles_many": "et {{count}} autres fichiers",

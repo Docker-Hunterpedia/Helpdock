@@ -105,6 +105,7 @@ const message = {
   at: AT,
   text: 'Hello',
   truncated: false,
+  hidden: false,
   attachments: [attachment],
   moreFiles: 0,
 };
@@ -196,6 +197,7 @@ const wrote = (over: Partial<ThreadRow>): ThreadRow => ({
   authorType: 'contact',
   authorId: null,
   bodyText: 'x',
+  aiMeta: null,
   createdAt: new Date(AT),
   ticketContactId: 'me',
   ...over,

@@ -232,6 +232,7 @@ describe.skipIf(!hasDocker)('the customer portal ticket pages (M21-03)', () => {
       type: 'contact',
       id: null,
     },
+    aiMeta?: Record<string, unknown>,
   ): Promise<void> => {
     const id = uuidv7();
     t[key] = id;
@@ -246,6 +247,7 @@ describe.skipIf(!hasDocker)('the customer portal ticket pages (M21-03)', () => {
         kind,
         authorType: author.type,
         authorId: author.id,
+        ...(aiMeta === undefined ? {} : { aiMeta }),
         bodyHtml: `<p>${text}</p>`,
         bodyText: text,
         channel: 'email',
@@ -1151,6 +1153,55 @@ describe.skipIf(!hasDocker)('the customer portal ticket pages (M21-03)', () => {
         404,
       );
       expect((await get(HOST_A, fileUrl('chA', 'chBF'), await cookieFor('mona'))).status).toBe(303);
+    });
+  });
+
+  describe('an answer from one customer’s records (M24-09)', () => {
+    const ONLY = 'Only the customer who asked can see this answer.';
+
+    beforeAll(async () => {
+      await setVisibility('all');
+      const [identity] = await withSystem(runtime.db, brandA(), (tx) =>
+        tx
+          .select({ id: contactIdentities.id })
+          .from(contactIdentities)
+          .where(eq(contactIdentities.contactId, who.omar ?? '')),
+      );
+      const recordsFor = { contactId: who.omar, identityId: identity?.id };
+      const assistant = { type: 'ai' as const, id: null };
+      await seedTicket('records', { contactId: who.omar ?? null });
+      await seedMessage('recordsM', 'records', 'ai', 'RECORD-ANSWER-TEXT', assistant, {
+        recordsFor,
+      });
+      // And one that arrives through a merged ticket's thread.
+      await seedTicket('recordsMerged', {
+        contactId: who.omar ?? null,
+        mergedIntoId: t.records ?? null,
+        statusId: status.merged ?? '',
+        closedAt: new Date(),
+      });
+      await seedMessage('recordsMergedM', 'recordsMerged', 'ai', 'MERGED-ANSWER-TEXT', assistant, {
+        recordsFor,
+      });
+    });
+
+    const read = async (viewer: string) =>
+      mainOf(await get(HOST_A, `/tickets/${refs.records ?? ''}`, await cookieFor(viewer)));
+
+    it('is shown to the customer it was written for, merged tickets included', async () => {
+      const body = await read('omar');
+
+      expect(body).toContain('RECORD-ANSWER-TEXT');
+      expect(body).toContain('MERGED-ANSWER-TEXT');
+      expect(body).not.toContain(ONLY);
+    });
+
+    it('is replaced for a coworker who can read the ticket', async () => {
+      const body = await read('mona');
+
+      expect(body).not.toContain('RECORD-ANSWER-TEXT');
+      expect(body).not.toContain('MERGED-ANSWER-TEXT');
+      expect(body.split(ONLY)).toHaveLength(3);
     });
   });
 

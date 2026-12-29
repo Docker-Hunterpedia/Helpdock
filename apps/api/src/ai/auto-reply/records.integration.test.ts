@@ -8,6 +8,7 @@ import {
   type DbHandle,
   departments,
   emailDeliveries,
+  emailOutboundSettings,
   externalConnections,
   mailboxes,
   outbox,
@@ -31,14 +32,18 @@ import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redi
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { threadLines } from '../../assist/thread-lines.js';
 import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../../bootstrap.js';
 import { createInboundEmailService } from '../../channels/inbound/factory.js';
+import { EmailRepository } from '../../email/email.repository.js';
 import { createLogger } from '../../logging/logger.js';
 import { type SeededInstall, seedDevInstall } from '../../seed/dev-seed.js';
 import { withSystemJob } from '../../tenant/system-job.js';
 import { dockerAvailable } from '../../testing/docker-available.js';
 import { FakeStorage, silentJobLogger } from '../../testing/media.js';
 import { signInForTest } from '../../testing/staff-sign-in.js';
+import { createWidgetMessageHandler } from '../../widget/widget-events.js';
+import type { WidgetBroadcast } from '../../widget/widget-relay.js';
 import { createAiRuntime } from '../db-ai-ports.js';
 import { type AutoReplyDeps, runAutoReply } from './auto-reply.job.js';
 import { createAutoReplyDeps } from './auto-reply-deps.js';
@@ -160,7 +165,11 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       OUTBOUND_ALLOW_CIDRS: [],
     }) as Env;
 
-  const staff = async <T>(method: 'POST' | 'PUT', url: string, payload?: unknown): Promise<T> => {
+  const staff = async <T>(
+    method: 'DELETE' | 'PATCH' | 'POST' | 'PUT',
+    url: string,
+    payload?: unknown,
+  ): Promise<T> => {
     const response = await app.inject({
       method,
       url,
@@ -308,6 +317,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       to?: string[];
       inReplyTo?: string;
       replyTo?: string;
+      subject?: string;
     } = {},
   ): Promise<{ ticketId: string; messageId: string }> => {
     const [mailbox] = await owner.db.select().from(mailboxes).where(eq(mailboxes.address, MAILBOX));
@@ -332,7 +342,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
           from: { address: from, name: 'Sara' },
           to: to.map((address) => ({ address, name: null })),
           cc: (overrides.cc ?? []).map((address) => ({ address, name: null })),
-          subject: 'My order',
+          subject: overrides.subject ?? 'My order',
           date: new Date(),
           html: null,
           text: overrides.text ?? 'Where is my order?',
@@ -419,6 +429,12 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       departmentId: mailboxDepartment,
       method: 'inbound_parse',
     });
+    // A sender for the brand, so a transcript has somewhere to come from.
+    await owner.db.insert(emailOutboundSettings).values({
+      brandId: seeded.brandId,
+      defaultFromName: 'Help',
+      defaultFromAddress: MAILBOX,
+    });
     connectionId = uuidv7();
     await owner.db.insert(externalConnections).values({
       id: connectionId,
@@ -458,7 +474,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
   }, 400_000);
 
   beforeEach(async () => {
-    const cached = await redis.keys('conn:*');
+    const cached = [...(await redis.keys('conn:*')), ...(await redis.keys('*rate*'))];
     if (cached.length > 0) {
       await redis.del(...cached);
     }
@@ -853,5 +869,315 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     const sent = await deliveries(ticketId);
     expect(sent).toHaveLength(1);
     expect(await ticketOf(ticketId)).toMatchObject({ aiPauseReason: 'needs_records' });
+  });
+
+  const messagesOf = async (visitor: Visitor, conversationId: string): Promise<WidgetMessage[]> =>
+    (await widget<WidgetMessagePage>('GET', `/conversations/${conversationId}/messages`, visitor))
+      .messages;
+
+  const answerOf = async (visitor: Visitor, conversationId: string): Promise<WidgetMessage> =>
+    (await messagesOf(visitor, conversationId)).find(
+      (message) => message.ai?.kind === 'answer',
+    ) as WidgetMessage;
+
+  const HIDDEN = {
+    text: '',
+    html: null,
+    ai: { kind: 'answer', citations: [], feedback: null, hidden: true },
+  };
+
+  const rate = (visitor: Visitor, conversationId: string, messageId: string) =>
+    app.inject({
+      method: 'POST',
+      url: `/api/widget/${seeded.brandId}/conversations/${conversationId}/messages/${messageId}/feedback`,
+      headers: {
+        origin: SHOP,
+        authorization: `Visitor ${visitor.secret}`,
+        'content-type': 'application/json',
+      },
+      payload: JSON.stringify({ feedback: 'helpful' }),
+    });
+
+  it.each([
+    ['signed out', undefined],
+    ['signed in as somebody else', 'u_77'],
+  ])('keeps a record answer from a reader who has %s on the same browser', async (_, userId) => {
+    const { visitor, conversationId } = await answeredConversation();
+    await load(visitor, userId);
+
+    const messages = await messagesOf(visitor, conversationId);
+
+    expect(await answerOf(visitor, conversationId)).toMatchObject(HIDDEN);
+    expect(JSON.stringify(messages)).not.toContain('2041');
+    expect((await rate(visitor, conversationId, messages.at(-1)?.id ?? '')).statusCode).toBe(404);
+  });
+
+  it('shows the answer again once the customer it was written for signs back in', async () => {
+    const { visitor, conversationId } = await answeredConversation();
+    await load(visitor);
+    await load(visitor, 'u_42');
+
+    const answer = await answerOf(visitor, conversationId);
+
+    expect(answer.text).toBe('Your order #2041 was shipped.');
+    expect((await rate(visitor, conversationId, answer.id)).statusCode).toBeLessThan(300);
+  });
+
+  it('pushes a record answer to the conversation room without any of it', async () => {
+    const { conversationId } = await answeredConversation();
+    const [message] = await thread(conversationId);
+    const frames: Parameters<WidgetBroadcast['emit']>[0][] = [];
+    const handler = createWidgetMessageHandler({ emit: async (frame) => void frames.push(frame) }, {
+      of: async () => new Map(),
+    } as never);
+
+    await withSystemJob(runtime.db, seeded.brandId, uuidv7(), (tx) =>
+      handler({
+        outboxId: uuidv7(),
+        brandId: seeded.brandId,
+        event: 'ticket.replied',
+        payload: {
+          brandId: seeded.brandId,
+          ticketId: conversationId,
+          departmentId: message?.departmentId,
+          messageId: message?.id,
+          kind: 'ai',
+        },
+        tx,
+        log: silentJobLogger,
+      }),
+    );
+
+    expect(frames).toHaveLength(1);
+    expect(frames[0]?.data).toMatchObject(HIDDEN);
+    expect(JSON.stringify(frames)).not.toContain('2041');
+  });
+
+  it('leaves a record answer out of a transcript, which goes to any typed address', async () => {
+    await staff('PUT', `/api/brands/${seeded.brandId}/widget/conversation`, {
+      prechatEnabled: false,
+      prechatFields: [],
+      showAgentIdentity: true,
+      whenUnavailable: 'keep_chat',
+      transcriptEnabled: true,
+    });
+    const { visitor, conversationId } = await answeredConversation();
+    await load(visitor);
+    const asked = await app.inject({
+      method: 'POST',
+      url: `/api/widget/${seeded.brandId}/conversations/${conversationId}/transcript`,
+      headers: {
+        origin: SHOP,
+        authorization: `Visitor ${visitor.secret}`,
+        'content-type': 'application/json',
+      },
+      payload: JSON.stringify({ email: 'anybody@example.net' }),
+    });
+    expect(asked.statusCode).toBe(202);
+    const [delivery] = await deliveries(conversationId);
+    const repository = new EmailRepository();
+
+    const facts = await withSystemJob(runtime.db, seeded.brandId, uuidv7(), (tx) =>
+      repository.sendFacts(tx, delivery as never),
+    );
+
+    expect(facts?.transcript.at(-1)).toMatchObject({ text: '', withheld: true });
+    expect(JSON.stringify(facts?.transcript)).not.toContain('2041');
+  });
+
+  const contactOf = async (conversationId: string): Promise<string> =>
+    (await ticketOf(conversationId))?.contactId ?? '';
+
+  const mergeContacts = (into: string, merged: string) =>
+    staff('POST', `/api/brands/${seeded.brandId}/contacts/${into}/merge`, {
+      mergedContactId: merged,
+    });
+
+  it.each([
+    ['the customer’s contact is merged into another', false],
+    ['another contact is merged into the customer’s', true],
+  ])('still shows the customer their answer after %s', async (_, intoCustomer) => {
+    const userId = `u_merge_${String(intoCustomer)}`;
+    answer = { status: 200, records: [order('2041', { externalId: userId })] };
+    const { visitor, conversationId } = await answeredConversation(userId);
+    const customer = await contactOf(conversationId);
+    const other = await load(undefined, `${userId}_other`);
+    const theirs = await contactOf(await start(other, 'Hello'));
+
+    await mergeContacts(
+      ...((intoCustomer ? [customer, theirs] : [theirs, customer]) as [string, string]),
+    );
+    await load(visitor, userId);
+
+    expect((await answerOf(visitor, conversationId)).text).toBe('Your order #2041 was shipped.');
+  });
+
+  const split = async (ticketId: string): Promise<{ id: string; reference: string }> => {
+    const rows = await owner.db
+      .select({ id: ticketMessages.id })
+      .from(ticketMessages)
+      .where(
+        and(eq(ticketMessages.ticketId, ticketId), inArray(ticketMessages.kind, ['public', 'ai'])),
+      );
+    const created = await staff<{ ticket: { id: string; prefix: string; number: number } }>(
+      'POST',
+      `/api/brands/${seeded.brandId}/tickets/${ticketId}/split`,
+      {
+        messageIds: rows.map((row) => row.id),
+        subject: 'Split off',
+        departmentId: (await ticketOf(ticketId))?.departmentId,
+      },
+    );
+    const { id, prefix, number } = created.ticket;
+    return { id, reference: `${prefix}-${String(number)}` };
+  };
+
+  const answeredMail = async (from: string) => {
+    answer = { status: 200, records: [order('2041', { email: from })] };
+    const { ticketId } = await mail({ from });
+    await answerWith(SHIPPED);
+    return ticketId;
+  };
+
+  it('carries a record answer’s owner onto a split ticket, and keeps it out of drafts', async () => {
+    const ticketId = await answeredMail('split@example.com');
+    const [original] = await thread(ticketId);
+
+    const { id: splitId } = await split(ticketId);
+
+    const [copy] = await thread(splitId);
+    expect(copy?.aiMeta).toEqual(original?.aiMeta);
+    const rows = await owner.db
+      .select()
+      .from(ticketMessages)
+      .where(eq(ticketMessages.ticketId, splitId));
+    expect(JSON.stringify(threadLines(rows, { publicOnly: true }))).not.toContain('2041');
+  });
+
+  it('does not show the model a copied record answer for somebody unproven', async () => {
+    const ticketId = await answeredMail('copy@example.com');
+    const { id: splitId, reference } = await split(ticketId);
+    asked.splice(0);
+    queued.splice(0);
+
+    const reply = await mail({
+      from: 'copy@example.com',
+      cc: ['friend@example.com'],
+      subject: `Re: [${reference}] Split off`,
+    });
+    expect(reply.ticketId).toBe(splitId);
+    const prompt = await answerWith('NEEDS_RECORDS');
+
+    expect(asked).toEqual([]);
+    expect(prompt.turns).not.toContain('was shipped');
+  });
+
+  /** The job, with `meanwhile` happening between the model's answer and the send. */
+  const answerWhile = async (
+    meanwhile: () => Promise<unknown>,
+    overrides: Partial<AutoReplyDeps> = {},
+  ): Promise<void> => {
+    const ai: AutoReplyDeps['ai'] = {
+      complete: async (request) => {
+        const completion = await deps.ai.complete(request);
+        await meanwhile();
+        return completion;
+      },
+    };
+    await answerWith(SHIPPED, { ...overrides, ai });
+  };
+
+  const expectDropped = async (conversationId: string): Promise<void> => {
+    const messages = await thread(conversationId);
+    expect(JSON.stringify(messages.at(-1))).not.toContain('2041');
+    expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: 'needs_records' });
+  };
+
+  it.each([
+    ['switched off for the assistant', () => ({ useInAutoReply: false })],
+    ['edited', () => ({ configVersion: sql`${externalConnections.configVersion} + 1` })],
+  ])('drops the answer when the connection is %s while it is written', async (_, change) => {
+    const conversationId = await start(await load(undefined, 'u_42'));
+
+    await answerWhile(() => setConnection(change() as never));
+
+    await expectDropped(conversationId);
+  });
+
+  it('drops the answer when the connection is deleted while it is written', async () => {
+    const [row] = await owner.db
+      .select()
+      .from(externalConnections)
+      .where(eq(externalConnections.id, connectionId));
+    const conversationId = await start(await load(undefined, 'u_42'));
+
+    await answerWhile(() =>
+      staff('DELETE', `/api/brands/${seeded.brandId}/connections/${connectionId}`),
+    );
+    await owner.db.insert(externalConnections).values(row as never);
+
+    await expectDropped(conversationId);
+  });
+
+  it('drops the answer when the ticket moves to a department the connection does not serve', async () => {
+    const other = { id: uuidv7() };
+    await owner.db
+      .insert(departments)
+      .values({ id: other.id, brandId: seeded.brandId, name: 'Elsewhere' });
+    const conversationId = await start(await load(undefined, 'u_42'));
+    await setConnection({
+      departmentIds: [(await ticketOf(conversationId))?.departmentId ?? ''],
+    });
+
+    await answerWhile(() =>
+      staff('PATCH', `/api/brands/${seeded.brandId}/tickets/${conversationId}`, {
+        departmentId: other?.id,
+      }),
+    );
+
+    await expectDropped(conversationId);
+  });
+
+  it('drops the answer when another customer signs in while it is written', async () => {
+    const visitor = await load(undefined, 'u_42');
+    const conversationId = await start(visitor);
+
+    await answerWhile(() => load(visitor, 'u_77'));
+
+    await expectDropped(conversationId);
+  });
+
+  it('drops an answer that could only repeat an earlier one, once the proof is gone', async () => {
+    const { visitor, conversationId } = await answeredConversation();
+    // No longer searchable by the signed id, so only the earlier turn holds anything private.
+    await setConnection({ externalIdIsCustomerId: false });
+    await send(visitor, conversationId, 'What did you say about it?');
+
+    // An article to cite, so the answer is one that could be sent.
+    const article = {
+      index: 1,
+      chunkId: uuidv7(),
+      sourceId: uuidv7(),
+      sourceKind: 'file' as const,
+      sourceName: 'Shipping',
+      title: 'Shipping',
+      url: null,
+      articleId: null,
+      locale: 'en',
+      visibility: 'public' as const,
+      content: 'Parcels take three days.',
+      meta: {},
+      suspicious: false,
+      score: 1,
+    };
+
+    await answerWhile(() => load(visitor), {
+      retriever: { retrieve: async () => ({ chunks: [article], mode: 'lexical' as const }) },
+    });
+
+    const messages = await thread(conversationId);
+    expect(messages).toHaveLength(2);
+    expect(JSON.stringify(messages.at(-1))).not.toContain('shipped');
+    expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: 'needs_records' });
   });
 });

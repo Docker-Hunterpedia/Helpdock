@@ -1406,3 +1406,7 @@ button:disabled {
     animation: none;
   }
 }
+
+.hd-answer-hidden {
+  color: var(--hd-text-secondary);
+}

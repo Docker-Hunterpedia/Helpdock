@@ -6,6 +6,7 @@ import type {
   WidgetMessage,
 } from '@helpdock/schemas';
 import { readAiMeta, toWidgetMessageAi } from '../ai/auto-reply/ai-meta.js';
+import { mayShowMessage } from '../ai/auto-reply/record-visibility.js';
 import type { AgentCard } from './agent-cards.js';
 import type { TicketWithStatus } from './widget.repository.js';
 
@@ -36,12 +37,14 @@ export interface MessageViewOptions {
   readonly agents: ReadonlyMap<string, AgentCard>;
   /** The brand's "Show the agent's name and photo" (M4-08). */
   readonly showAgentIdentity: boolean;
+  /** M24-09: `visibleRecordAnswers` for this viewer. Left out, none of them is shown. */
+  readonly visibleRecordAnswers?: ReadonlySet<string>;
 }
 
 export const toWidgetMessage = (
   row: TicketMessageRow,
   files: readonly AttachmentRow[],
-  { agents, showAgentIdentity }: MessageViewOptions,
+  { agents, showAgentIdentity, visibleRecordAnswers = new Set() }: MessageViewOptions,
 ): WidgetMessage => {
   const author = AUTHOR[row.authorType];
   const card =
@@ -49,7 +52,7 @@ export const toWidgetMessage = (
       ? agents.get(row.authorId)
       : undefined;
 
-  return {
+  const view: WidgetMessage = {
     id: row.id,
     conversationId: row.ticketId,
     seq: row.seq,
@@ -63,7 +66,17 @@ export const toWidgetMessage = (
     ...aiOf(row),
     createdAt: row.createdAt.toISOString(),
   };
+  return mayShowMessage(row, visibleRecordAnswers) ? view : withheld(view);
 };
+
+/** M24-09: somebody else's record answer, as this viewer gets it: that there is one. */
+const withheld = (view: WidgetMessage): WidgetMessage => ({
+  ...view,
+  text: '',
+  html: null,
+  attachments: [],
+  ai: { kind: view.ai?.kind ?? 'answer', citations: [], feedback: null, hidden: true },
+});
 
 /** M7-06: an assistant answer's text without the sources list, which the widget draws itself. */
 const answerOf = (row: TicketMessageRow): string | undefined =>

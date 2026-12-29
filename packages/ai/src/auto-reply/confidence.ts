@@ -35,8 +35,17 @@ export const SUPPORT_FLOOR = 0.6;
 export const CONFIDENCE_LABEL = 'CONFIDENCE';
 /** What the model writes when its sources do not answer the question. */
 export const NO_ANSWER = 'NO_ANSWER';
+/**
+ * What the model writes when the question is about the customer's own order,
+ * payment or account and the sources do not answer it (M24-09). Offered only
+ * to a brand with a connected system that serves the assistant.
+ */
+export const NEEDS_RECORDS = 'NEEDS_RECORDS';
 
 const NO_ANSWER_MARK = /\bNO_ANSWER\b/i;
+const NEEDS_RECORDS_MARK = /\bNEEDS_RECORDS\b/i;
+
+export const saysNeedsRecords = (answer: string): boolean => NEEDS_RECORDS_MARK.test(answer);
 // A regex rather than an upper-cased copy, whose indices can drift from the original's.
 const LABEL_ANYWHERE = new RegExp(CONFIDENCE_LABEL, 'gi');
 // Matched against text with emphasis removed and blanks collapsed, so no run

@@ -88,6 +88,14 @@ Guide: [help center](docs/guides/help-center.md).
 
 Guide: [AI](docs/guides/ai.md).
 
+### Connected shops and systems
+
+- Look up a customer's orders in WooCommerce, Shopify, Zid, Salla or your own system. Helpdock only reads. Shopify, Zid and Salla have not yet been tried on a real store.
+- Agents see the records beside the ticket. The assistant answers "where is my order?" only for a customer the conversation proves.
+- A WordPress plugin adds the chat widget and signs the logged-in customer's identity.
+
+Guides: [connected systems](docs/guides/connections.md), [WordPress](docs/guides/wordpress.md).
+
 ### API, webhooks and reports
 
 - A public REST API with scoped API keys, idempotency keys, cursor pagination and an OpenAPI document generated from the same schemas that validate requests.

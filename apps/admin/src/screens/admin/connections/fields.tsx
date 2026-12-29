@@ -16,15 +16,17 @@ export function TextInput({
   dir = 'auto',
   inputMode,
   maxLength,
+  readOnly = false,
 }: {
   readonly label: string;
   readonly value: string;
-  onChange(value: string): void;
+  onChange?(value: string): void;
+  readonly readOnly?: boolean;
   readonly hint?: string;
   readonly error?: string | undefined;
   readonly dir?: 'auto' | 'ltr';
   readonly inputMode?: 'url' | 'email' | 'tel';
-  readonly maxLength: number;
+  readonly maxLength?: number;
 }): ReactNode {
   const id = useId();
 
@@ -35,10 +37,11 @@ export function TextInput({
         size="small"
         value={value}
         error={error !== undefined}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onChange?.(event.target.value)}
         slotProps={{
           htmlInput: {
             dir,
+            readOnly,
             inputMode,
             maxLength,
             spellCheck: false,
@@ -93,7 +96,11 @@ export function SecretInput({
               onFocus: (event: { currentTarget: HTMLInputElement }) => event.currentTarget.select(),
             },
           }}
-          sx={{ flexGrow: 1, minWidth: 0, backgroundColor: tokens['bg.muted'] }}
+          sx={{
+            flexGrow: 1,
+            minWidth: 0,
+            '& .MuiOutlinedInput-root': { backgroundColor: tokens['bg.muted'] },
+          }}
         />
         <Button
           variant="outlined"

@@ -179,7 +179,6 @@ function Try({
   const toast = useToast();
   const titleId = useId();
   const testId = useId();
-  const addressId = useId();
   const [testing, setTesting] = useState(false);
 
   const connect = useMutation({
@@ -202,14 +201,13 @@ function Try({
         {t('connections:settings.setup.title')}
       </DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <Box>
-          <Typography id={addressId} sx={{ fontSize: 13, fontWeight: 500, lineHeight: '20px' }}>
-            {t('connections:settings.setup.address')}
-          </Typography>
-          <Typography variant="body2" component="p" sx={{ overflowWrap: 'anywhere' }}>
-            <bdi dir="ltr">{connection.baseUrl}</bdi>
-          </Typography>
-        </Box>
+        <TextInput
+          label={t('connections:settings.setup.address')}
+          value={connection.baseUrl}
+          readOnly
+          dir="ltr"
+          hint={t('connections:settings.setup.addressHint')}
+        />
         {secret === undefined ? (
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>
             {t('connections:settings.setup.secretGone')}

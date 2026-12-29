@@ -265,7 +265,7 @@ requires a GPL-compatible licence
   secret (write-only once saved), and where the widget shows.
 - It adds the widget script. Nothing loads before the owner has entered an
   address, and the readme says what is sent where.
-- For a logged-in customer it signs `{ user_id, email, name, ts }` on the server.
+- For a logged-in customer it signs `{ user_id, email, name, ts, site }` on the server.
   The WordPress user id is also WooCommerce's customer id, which is what lets the
   assistant look orders up.
 - The signature comes from an uncached REST route that answers only the current
@@ -313,6 +313,18 @@ Settled while building 08, where the board and the API differ:
   carrier, tracking or total of its own.
 - There is no "Open in shop" link for more than 5 records, because the card is
   not given a system's address; it says how many there are.
+
+Settled while building 10:
+
+- A contact is keyed on the signed `user_id`, and every WordPress site numbers
+  users from 1. The payload therefore carries an optional signed `site`; a brand
+  remembers the first one in `widget_settings.signing_site` (migration 0085) and
+  treats another as anonymous until the signing secret is replaced
+  (DOMAIN-RULES §4.2). Owner code that signs without `site` is unchanged, and
+  must not reuse another website's user ids for one brand. There is no screen
+  for the signing site.
+- `POST /api/widget/:brandId/identity/verify` checks a signature and writes
+  nothing. The plugin's save-time check uses it and nothing else.
 
 Settled while building 07:
 

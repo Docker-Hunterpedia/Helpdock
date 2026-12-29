@@ -47,7 +47,7 @@ the page defines first. The widget replays it in order when it loads:
 
 | Command | Effect |
 |---|---|
-| `Helpdock('identify', payload)` | Signed identity (M4-02, [DOMAIN-RULES §4.2](../../docs/planning/DOMAIN-RULES.md#42-signed-identity)). `payload` is `{ user_id, email?, name?, ts, signature }`, where `signature` is `HMAC-SHA256(brand_widget_secret, canonical_json)` computed **on your server**; never put the secret in the page. The widget forwards the payload untouched and restarts its session under it. An invalid signature leaves the visitor anonymous. |
+| `Helpdock('identify', payload)` | Signed identity (M4-02, [DOMAIN-RULES §4.2](../../docs/planning/DOMAIN-RULES.md#42-signed-identity)). `payload` is `{ user_id, email?, name?, ts, site?, signature }`, where `signature` is `HMAC-SHA256(brand_widget_secret, canonical_json)` computed **on your server**; never put the secret in the page. The widget forwards the payload untouched and restarts its session under it. An invalid signature leaves the visitor anonymous. |
 | `Helpdock('open')` | Opens the window. |
 | `Helpdock('open', { article: '<article id>' })` | Opens it from a help center article's "Still need help?" (M5-08). The next conversation or contact form the visitor sends names that article, and the agents see it in the ticket's thread. The api records it only for a published public article of the brand. |
 | `Helpdock('close')` | Minimises it. |

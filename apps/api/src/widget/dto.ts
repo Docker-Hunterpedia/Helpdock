@@ -20,6 +20,8 @@ import {
   widgetCsatRequestSchema,
   widgetCsatResponseSchema,
   widgetFeedbackRequestSchema,
+  widgetIdentityVerifyRequestSchema,
+  widgetIdentityVerifySchema,
   widgetMessagePageSchema,
   widgetMessageParamSchema,
   widgetMessageSchema,
@@ -68,6 +70,10 @@ export class WidgetAvailabilityDto extends createZodDto(widgetAvailabilitySchema
 export class CaptchaChallengeDto extends createZodDto(captchaChallengeSchema) {}
 export class WidgetSessionRequestDto extends createZodDto(widgetSessionRequestSchema) {}
 export class WidgetSessionDto extends createZodDto(widgetSessionSchema) {}
+export class WidgetIdentityVerifyRequestDto extends createZodDto(
+  widgetIdentityVerifyRequestSchema,
+) {}
+export class WidgetIdentityVerifyDto extends createZodDto(widgetIdentityVerifySchema) {}
 export class WidgetConversationDto extends createZodDto(widgetConversationSchema) {}
 export class WidgetConversationListDto extends createZodDto(widgetConversationListSchema) {}
 export class WidgetStartRequestDto extends createZodDto(widgetStartRequestSchema) {}

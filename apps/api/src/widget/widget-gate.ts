@@ -48,6 +48,16 @@ export const WIDGET_SESSION_RULE: RateLimitRule = {
   windowSeconds: 600,
 };
 
+/**
+ * Identity checks from one address (`identity/verify`): a site owner saving
+ * settings needs one or two, somebody guessing a secret gets ten.
+ */
+export const WIDGET_IDENTITY_VERIFY_RULE: RateLimitRule = {
+  bucket: 'widget-identity-verify',
+  limit: 10,
+  windowSeconds: 600,
+};
+
 /** Messages, uploads and transcripts from one visitor. */
 export const WIDGET_VISITOR_WRITE_RULE: RateLimitRule = {
   bucket: 'widget-visitor-write',
@@ -109,6 +119,24 @@ export class WidgetGate {
     await this.#throttle(WIDGET_IP_RULE, `${brandId}:${facts.ip ?? 'unknown'}`);
 
     return withSystemJob(this.#deps.db, brandId, 'widget:config', async (tx) =>
+      fn(await this.#scope(tx, brandId, facts)),
+    );
+  }
+
+  /**
+   * `identity/verify`: the session route's address and origin checks, and a
+   * budget of its own. No visitor is read or made.
+   */
+  async identityCheck<T>(
+    brandId: string,
+    facts: WidgetRequestFacts,
+    fn: (scope: WidgetScope) => Promise<T>,
+  ): Promise<T> {
+    const subject = `${brandId}:${facts.ip ?? 'unknown'}`;
+    await this.#throttle(WIDGET_IP_RULE, subject);
+    await this.#throttle(WIDGET_IDENTITY_VERIFY_RULE, subject);
+
+    return withSystemJob(this.#deps.db, brandId, 'widget:identity-verify', async (tx) =>
       fn(await this.#scope(tx, brandId, facts)),
     );
   }

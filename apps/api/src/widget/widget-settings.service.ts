@@ -219,6 +219,8 @@ export class WidgetSettingsService {
       signingSecret: encryptSecret(secret, this.#keyring),
       signingSecretSetAt: now,
       signingSecretSetBy: actorId,
+      // A new secret is also how an owner moves signing to another address.
+      signingSite: null,
     });
     await this.#audit(context, 'widget.signing_secret_replaced', { secret: 'changed' });
 

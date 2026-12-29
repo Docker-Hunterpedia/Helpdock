@@ -169,6 +169,8 @@ export interface SignedIdentity {
   readonly email?: string;
   readonly name?: string;
   readonly ts: number;
+  /** The website that signed, when the signer names one. */
+  readonly site?: string;
   readonly signature: string;
 }
 

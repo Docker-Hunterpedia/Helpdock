@@ -351,6 +351,29 @@ export type CaptchaChallenge = z.infer<typeof captchaChallengeSchema>;
 
 // --------------------------------------------------------------- session
 
+/** A signed `site`: a host, then an optional port and path. */
+const SIGNED_SITE =
+  /^(?:\[[0-9a-f:.]+\]|[\p{L}\p{M}\p{N}_.-]+)(?::\d{1,5})?(?:\/[^/\s\p{Cc}?#\\]+)*$/u;
+
+export const SIGNED_SITE_MAX_LENGTH = 255;
+
+/**
+ * Which website signed an identity, so that two sites numbering their users
+ * alike cannot reach each other's contacts. Refused rather than normalised:
+ * the signature is over the bytes the signer wrote.
+ */
+export const signedSiteSchema = z
+  .string()
+  .max(SIGNED_SITE_MAX_LENGTH)
+  .regex(
+    SIGNED_SITE,
+    'must be a host with an optional port and path, without a scheme or a trailing slash',
+  )
+  .refine((site) => {
+    const host = site.split('/', 1)[0] ?? '';
+    return host === host.toLowerCase();
+  }, 'the host must be lower-case');
+
 /**
  * What the host site signs (§4.2). The widget passes it through untouched; the
  * signature is over {@link canonicalIdentityJson} of `payload`.
@@ -361,6 +384,7 @@ export const signedIdentityPayloadSchema = z.object({
   name: z.string().trim().max(200).optional(),
   /** Seconds since the epoch. Valid within five minutes either way. */
   ts: z.int().nonnegative(),
+  site: signedSiteSchema.optional(),
 });
 export type SignedIdentityPayload = z.infer<typeof signedIdentityPayloadSchema>;
 
@@ -376,7 +400,7 @@ export const SIGNED_IDENTITY_WINDOW_SECONDS = 5 * 60;
 
 /**
  * The bytes a host site signs: the payload's keys in a fixed order
- * (`user_id`, `email`, `name`, `ts`), absent keys left out, no whitespace.
+ * (`user_id`, `email`, `name`, `ts`, `site`), absent keys left out, no whitespace.
  * Written out rather than `JSON.stringify(payload)`, whose key order is the
  * order the object was built in — which is the signer's, not ours.
  */
@@ -389,6 +413,9 @@ export const canonicalIdentityJson = (payload: SignedIdentityPayload): string =>
     ordered.name = payload.name;
   }
   ordered.ts = payload.ts;
+  if (payload.site !== undefined) {
+    ordered.site = payload.site;
+  }
 
   return JSON.stringify(ordered);
 };
@@ -413,6 +440,15 @@ export const widgetSessionSchema = z.object({
   verified: z.boolean(),
 });
 export type WidgetSession = z.infer<typeof widgetSessionSchema>;
+
+/** `POST /api/widget/:brandId/identity/verify`: would the session route believe this identity? */
+export const widgetIdentityVerifyRequestSchema = z.object({ identity: signedIdentitySchema });
+export type WidgetIdentityVerifyRequest = z.infer<typeof widgetIdentityVerifyRequestSchema>;
+
+export const widgetIdentityVerifySchema = z.object({
+  result: z.enum(['valid', 'bad_signature', 'expired', 'disabled', 'other_site']),
+});
+export type WidgetIdentityVerify = z.infer<typeof widgetIdentityVerifySchema>;
 
 // ---------------------------------------------------------- conversations
 

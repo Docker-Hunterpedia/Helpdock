@@ -148,6 +148,34 @@ describe('the remote transport', () => {
     expect(api.calls[1]?.auth).toBe(`Visitor ${SECRET}`);
   });
 
+  it('forwards the signing site of an identity unchanged', async () => {
+    const api = fakeApi({
+      'POST /session': () => ({ visitorId: BRAND, visitorSecret: SECRET, verified: true }),
+      'GET /conversations': () => ({ conversations: [] }),
+    });
+    const transport = createRemoteTransport({
+      apiOrigin: API,
+      brand: BRAND,
+      storage: memoryStore(),
+      fetch: api.fetch,
+      network: null,
+    });
+
+    await transport.startSession({
+      user_id: 'u1',
+      ts: 1,
+      site: 'shop.example.com/Store',
+      signature: 'f'.repeat(64),
+    });
+
+    expect(api.calls[0]?.body).toEqual({
+      identity: {
+        payload: { user_id: 'u1', ts: 1, site: 'shop.example.com/Store' },
+        signature: 'f'.repeat(64),
+      },
+    });
+  });
+
   it('opens a conversation without text, and repeats the same clientId when a start is retried', async () => {
     let attempts = 0;
     const api = fakeApi({

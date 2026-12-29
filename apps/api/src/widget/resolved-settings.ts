@@ -27,6 +27,7 @@ export interface ResolvedWidgetSettings {
   readonly signedIdentitySeesAllChannels: boolean;
   /** The encrypted envelope, or null when none was ever made. */
   readonly signingSecret: string | null;
+  readonly signingSite: string | null;
   readonly signingSecretSetAt: Date | null;
   readonly signingSecretSetBy: string | null;
   readonly updatedAt: Date | null;
@@ -59,6 +60,7 @@ export const resolveWidgetSettings = (
   signedIdentityEnabled: row?.signedIdentityEnabled ?? false,
   signedIdentitySeesAllChannels: row?.signedIdentitySeesAllChannels ?? false,
   signingSecret: row?.signingSecret ?? null,
+  signingSite: row?.signingSite ?? null,
   signingSecretSetAt: row?.signingSecretSetAt ?? null,
   signingSecretSetBy: row?.signingSecretSetBy ?? null,
   updatedAt: row?.updatedAt ?? null,

@@ -108,6 +108,54 @@
       },
       "canonical": "{\"user_id\":\"14\",\"email\":\"trim@example.com\",\"name\":\"Trim Me\",\"ts\":1790503200}",
       "signature": "be78fd4c1095493213b3b6a447d81ef81c40bd450146a3c1abf1c07d73bdae23"
+    },
+    {
+      "title": "a signing site",
+      "input": {
+        "user_id": "5",
+        "email": "mona@example.com",
+        "name": "Mona Haddad",
+        "ts": 1790503200,
+        "site": "shop.example.com"
+      },
+      "canonical": "{\"user_id\":\"5\",\"email\":\"mona@example.com\",\"name\":\"Mona Haddad\",\"ts\":1790503200,\"site\":\"shop.example.com\"}",
+      "signature": "0cd3cee03124079e1fcae69d72c99a3255f79b30d48364805493d3d3d1e1631a"
+    },
+    {
+      "title": "a signing site with a path",
+      "input": {
+        "user_id": "5",
+        "email": "mona@example.com",
+        "name": "Mona Haddad",
+        "ts": 1790503200,
+        "site": "example.com/blog/Shop"
+      },
+      "canonical": "{\"user_id\":\"5\",\"email\":\"mona@example.com\",\"name\":\"Mona Haddad\",\"ts\":1790503200,\"site\":\"example.com/blog/Shop\"}",
+      "signature": "76ac5ec48d9433cec06cbd4cf116c306d59ad277378ce87be2710baf2f21958b"
+    },
+    {
+      "title": "a signing site with a port",
+      "input": {
+        "user_id": "5",
+        "email": "mona@example.com",
+        "name": "Mona Haddad",
+        "ts": 1790503200,
+        "site": "shop.example.com:8443/store"
+      },
+      "canonical": "{\"user_id\":\"5\",\"email\":\"mona@example.com\",\"name\":\"Mona Haddad\",\"ts\":1790503200,\"site\":\"shop.example.com:8443/store\"}",
+      "signature": "02aebb66f926768019c88841098fc92a586e7cac58643743ea2a757f7151bff3"
+    },
+    {
+      "title": "a signing site with a non-Latin path",
+      "input": {
+        "user_id": "5",
+        "email": "mona@example.com",
+        "name": "سارة عبد الله",
+        "ts": 1790503200,
+        "site": "example.com/متجر"
+      },
+      "canonical": "{\"user_id\":\"5\",\"email\":\"mona@example.com\",\"name\":\"سارة عبد الله\",\"ts\":1790503200,\"site\":\"example.com/متجر\"}",
+      "signature": "f085c02c5ec011b63e598513e52152ad818b42a9500d7461677c558f41e4cb69"
     }
   ]
 }

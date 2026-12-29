@@ -513,7 +513,11 @@ no separate switch.
   only to a contact that holds the address verified another way.
 - If the assistant still needs records and the visitor ignored the request, or
   it found none, a person takes the conversation.
-- No code is sent to one of the install's own mailboxes.
+- While a code is waiting to be entered, a question that needs records gets no
+  reply of its own and no handoff: the field stays.
+- If the assistant cannot answer after a right code (no model or budget left, for
+  instance), a person takes the conversation.
+- No code is sent to one of the install's own mailboxes, `name+tag@` included.
 - Afterwards the answer reads "Confirm your email again to see this answer."
   until a new code for the same address is entered.
 - If the code never arrives, check the worker's log for the `widget.code_email`

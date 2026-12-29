@@ -1,5 +1,6 @@
+import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { resolveTracing } from './tracing.js';
+import { REDACTED_QUERY_PARAMS, resolveTracing } from './tracing.js';
 
 describe('resolveTracing', () => {
   it('is off when no OTLP endpoint is configured', () => {
@@ -35,5 +36,15 @@ describe('resolveTracing', () => {
     expect(
       resolveTracing({ APP_ROLE: 'worker', OTEL_SERVICE_NAME: 'support-desk' }).serviceName,
     ).toBe('support-desk');
+  });
+});
+
+describe('what a span keeps out of an address', () => {
+  it('is the approval state and everything the library redacts by default', () => {
+    const { DEFAULT_QUERY_STRINGS_TO_REDACT } = createRequire(import.meta.url)(
+      '@opentelemetry/instrumentation-http/build/src/internal-types.js',
+    ) as { DEFAULT_QUERY_STRINGS_TO_REDACT: string[] };
+
+    expect(REDACTED_QUERY_PARAMS).toEqual([...DEFAULT_QUERY_STRINGS_TO_REDACT, 'state']);
   });
 });

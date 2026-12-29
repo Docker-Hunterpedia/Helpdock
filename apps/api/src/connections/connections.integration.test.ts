@@ -58,6 +58,7 @@ import { ignoreAuthEmailInThisSuite, signInForTest } from '../testing/staff-sign
 import { ConnectionsRepository } from './connections.repository.js';
 import { createCredentialStore } from './credential-store.js';
 import { ConnectionLookupService } from './lookup.service.js';
+import { WooCommerceApprovals } from './woocommerce-approvals.js';
 
 /**
  * M24-01 and M24-02 against a real Postgres and Redis, over real sessions, with
@@ -116,6 +117,8 @@ describe.skipIf(!hasDocker)('connected systems', () => {
   let postgres: StartedPostgreSqlContainer;
   let redisContainer: StartedRedisContainer;
   let runtime: Runtime;
+  /** Every line the api logged, at every level. */
+  const logLines: string[] = [];
   let app: ApiApp;
   let owner: DbHandle;
   let redis: Redis;
@@ -388,7 +391,11 @@ describe.skipIf(!hasDocker)('connected systems', () => {
     await owner.db.execute(sql.raw('CREATE DATABASE helpdock'));
     runtime = await createRuntime({
       env: envFor(),
-      logger: createLogger({ env: { APP_ROLE: 'api', NODE_ENV: 'test', LOG_LEVEL: 'silent' } }),
+      logger: createLogger({
+        env: { APP_ROLE: 'api', NODE_ENV: 'test', LOG_LEVEL: 'silent' },
+        level: 'trace',
+        destination: { write: (line: string) => void logLines.push(line) },
+      }),
     });
     app = await createApiApp({ runtime, connections: { transport: { fetch: system } } });
     redis = new Redis(redisContainer.getConnectionUrl());
@@ -1208,6 +1215,49 @@ describe.skipIf(!hasDocker)('connected systems', () => {
 
       const huge = await post('e'.repeat(64), uuidv7(), { extra: { padding: 'x'.repeat(4096) } });
       expect(huge.status).toBe(413);
+    });
+
+    it('puts no state, key or secret in any log line', async () => {
+      const ok = await waitingShop();
+      const bad = await waitingShop();
+      const tooBig = await waitingShop();
+      logLines.length = 0;
+
+      const statuses = [
+        (await post(ok.state, ok.id)).status,
+        (await post(bad.state, bad.id, { permissions: 'read_write' })).status,
+        (await post(tooBig.state, tooBig.id, { extra: { padding: 'x'.repeat(4096) } })).status,
+      ];
+      for (let i = 0; i < 20; i += 1) {
+        statuses.push((await post(ok.state, ok.id, { ip: '198.51.100.9' })).status);
+      }
+      statuses.push((await post(ok.state, ok.id, { ip: '198.51.100.9' })).status);
+
+      expect(statuses.slice(0, 3)).toEqual([200, 400, 413]);
+      expect(statuses.at(-1)).toBe(429);
+      const logged = logLines.join('');
+      expect(logged).toContain('request refused');
+      for (const secret of [ok.state, bad.state, tooBig.state, shopKey.key, shopKey.secret]) {
+        expect(logged).not.toContain(secret);
+      }
+      expect(logged).not.toMatch(/c[ks]_[0-9a-f]{8}/);
+    });
+
+    it('reads as waiting until the callback has finished, and keeps a newer approval', async () => {
+      const approvals = new WooCommerceApprovals(redis, 'https://support.example.com');
+      const binding = { brandId: seeded.brandId, connectionId: uuidv7() };
+      const shopUrl = `https://${SHOP_HOST}`;
+      const first = stateIn((await approvals.issue(binding, shopUrl)).url);
+
+      const consumed = await approvals.consume(first);
+      expect(await approvals.waiting(binding.brandId, binding.connectionId)).toBe(true);
+
+      const second = stateIn((await approvals.issue(binding, shopUrl)).url);
+      await consumed?.release();
+      expect(await approvals.waiting(binding.brandId, binding.connectionId)).toBe(true);
+
+      await (await approvals.consume(second))?.release();
+      expect(await approvals.waiting(binding.brandId, binding.connectionId)).toBe(false);
     });
 
     it('shows the shop’s own name, read with the key, and connects what was shown', async () => {

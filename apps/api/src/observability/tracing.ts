@@ -16,6 +16,22 @@
 /** The service name spans are attributed to, before the role is appended. */
 const SERVICE_NAME = 'helpdock';
 
+/**
+ * Query parameters a server span records as `REDACTED`. Setting the option
+ * replaces the library's own list, so that list is repeated here. `state` is
+ * what binds a shop's approval callback, and OAuth's, to whoever asked.
+ */
+export const REDACTED_QUERY_PARAMS = [
+  'sig',
+  'Signature',
+  'AWSAccessKeyId',
+  'X-Goog-Signature',
+  'X-Amz-Signature',
+  'X-Amz-Credential',
+  'X-Amz-Security-Token',
+  'state',
+];
+
 export interface TracingConfig {
   readonly enabled: boolean;
   readonly endpoint: string | undefined;

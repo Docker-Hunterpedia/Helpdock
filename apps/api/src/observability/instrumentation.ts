@@ -3,7 +3,7 @@ import { FastifyInstrumentation } from '@opentelemetry/instrumentation-fastify';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { IORedisInstrumentation } from '@opentelemetry/instrumentation-ioredis';
 import { NodeSDK } from '@opentelemetry/sdk-node';
-import { resolveTracing } from './tracing.js';
+import { REDACTED_QUERY_PARAMS, resolveTracing } from './tracing.js';
 
 /**
  * OpenTelemetry, started before the application (ARCHITECTURE §14).
@@ -44,7 +44,7 @@ if (tracing.enabled) {
     serviceName: tracing.serviceName,
     traceExporter: new OTLPTraceExporter(),
     instrumentations: [
-      new HttpInstrumentation(),
+      new HttpInstrumentation({ redactedQueryParamsServer: REDACTED_QUERY_PARAMS }),
       new FastifyInstrumentation(),
       new IORedisInstrumentation(),
     ],

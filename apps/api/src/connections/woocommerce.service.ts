@@ -21,7 +21,7 @@ import { statusAfter } from './connection-status.js';
 import type { ConnectionsRepository } from './connections.repository.js';
 import { ConnectionsFailure } from './connections-failure.js';
 import type { ConnectionLookupService } from './lookup.service.js';
-import type { WooCommerceApprovals } from './woocommerce-approvals.js';
+import type { ApprovalBinding, WooCommerceApprovals } from './woocommerce-approvals.js';
 
 /**
  * What only a WooCommerce connection has (M24-03): asking the shop's owner to
@@ -129,14 +129,28 @@ export class WooCommerceService {
    * @throws {BadRequestException} The same one for every refusal.
    */
   async receive(state: unknown, body: unknown): Promise<void> {
-    const { db, repository, keyring, approvals } = this.#deps;
-    const bound = typeof state === 'string' ? await approvals.consume(state) : undefined;
-    const keys = wooCommerceCallbackSchema.safeParse(body);
-    if (bound === undefined || !keys.success || keys.data.user_id !== bound.connectionId) {
+    const bound = typeof state === 'string' ? await this.#deps.approvals.consume(state) : undefined;
+    if (bound === undefined) {
       throw new BadRequestException(CALLBACK_REFUSED);
     }
+    try {
+      if (!(await this.#store(bound, body))) {
+        throw new BadRequestException(CALLBACK_REFUSED);
+      }
+    } finally {
+      await bound.release();
+    }
+  }
 
-    const stored = await withSystem(db, bound.brandId, async (tx) => {
+  /** `false`: nothing was stored, because the body or the connection is not one to store for. */
+  async #store(bound: ApprovalBinding, body: unknown): Promise<boolean> {
+    const { db, repository, keyring } = this.#deps;
+    const keys = wooCommerceCallbackSchema.safeParse(body);
+    if (!keys.success || keys.data.user_id !== bound.connectionId) {
+      return false;
+    }
+
+    return withSystem(db, bound.brandId, async (tx) => {
       const row = await repository.find(tx, bound.connectionId, { lock: true });
       if (row === undefined || row.kind !== 'woocommerce' || row.status !== 'pending') {
         return false;
@@ -157,9 +171,6 @@ export class WooCommerceService {
       );
       return true;
     });
-    if (!stored) {
-      throw new BadRequestException(CALLBACK_REFUSED);
-    }
   }
 
   #credentials({ secretEncrypted }: ExternalConnectionRow): { secret: string; expiresAt: null } {

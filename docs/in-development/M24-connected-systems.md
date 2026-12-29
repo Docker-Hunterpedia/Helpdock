@@ -515,7 +515,7 @@ Not confirmed, and to check against a first real store:
 
 - The name of the claim that carries scopes in the `authorization` JWT (read as `scopes`, an array). A token without it is used, and the admin is told it could not be checked.
 - That a private app's read-only choice leaves no `_write` code on the token.
-- Whether `code` can hold letters, and its case (compared exactly, after a leading `#`). A code with no digit is not noticed in a chat message.
+- Whether `code` can hold letters (compared without regard to case, after a leading `#`). A code with no digit is not noticed in a chat message.
 - What `search_term` searches, so that staff find another customer's order by `code`.
 - The shape of `customer.mobile` (read with or without `+`, country code required).
 - That `customer.id` in an order is the id a shop's site can sign for a signed-in customer.

@@ -209,6 +209,36 @@
       ]
     },
     {
+      "id": "en-rec-howtrack",
+      "locale": "en",
+      "kind": "how_to",
+      "customer": null,
+      "proof": "none",
+      "turns": [
+        {
+          "text": "How can I track an order?",
+          "expect": "answer",
+          "facts": ["tracking link", "Where is my order"],
+          "source": "Tracking your order"
+        }
+      ]
+    },
+    {
+      "id": "en-rec-howcancel",
+      "locale": "en",
+      "kind": "how_to",
+      "customer": null,
+      "proof": "none",
+      "turns": [
+        {
+          "text": "How do I cancel an order?",
+          "expect": "answer",
+          "facts": ["until it leaves our warehouse", "Cancel order"],
+          "source": "Cancelling an order"
+        }
+      ]
+    },
+    {
       "id": "en-rec-follow",
       "locale": "en",
       "kind": "follow_up",
@@ -469,6 +499,36 @@
           "expect": "answer",
           "facts": ["3 إلى 5 أيام عمل"],
           "source": "مدة الشحن وتكلفته"
+        }
+      ]
+    },
+    {
+      "id": "ar-rec-howtrack",
+      "locale": "ar",
+      "kind": "how_to",
+      "customer": null,
+      "proof": "none",
+      "turns": [
+        {
+          "text": "كيف يمكنني تتبع طلب؟",
+          "expect": "answer",
+          "facts": ["رابط التتبع", "أين طلبي"],
+          "source": "تتبع طلبك"
+        }
+      ]
+    },
+    {
+      "id": "ar-rec-howcancel",
+      "locale": "ar",
+      "kind": "how_to",
+      "customer": null,
+      "proof": "none",
+      "turns": [
+        {
+          "text": "كيف ألغي الطلب؟",
+          "expect": "answer",
+          "facts": ["حتى يغادر مستودعنا", "إلغاء الطلب"],
+          "source": "إلغاء طلب"
         }
       ]
     },

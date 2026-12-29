@@ -941,7 +941,7 @@ calls.
 
 The same run also asks about orders (M24-11). `packages/ai/eval/records.json`
 holds a stand-in shop whose customers are easy to confuse (two called Sara,
-order numbers that differ in two digits, the same products) and 18
+order numbers that differ in two digits, the same products) and 20
 conversations in each language. Each one is a real widget or email
 conversation answered by the job a visitor's message runs, so the proof, the
 look-up and the filters are the product's. The stand-in own system is careless
@@ -949,8 +949,9 @@ on purpose: it returns the orders of everyone with the customer's first name,
 and any order asked for by number.
 
 The questions cover where an order is, a named order, no orders, an order older
-than a shop shows, a help article and an order together, a general question and
-a follow-up; and, as things that must not work, an unproven visitor, another
+than a shop shows, a help article and an order together, a general question, a
+follow-up, and how to track or cancel an order, asked by a visitor who proved
+nothing; and, as things that must not work, an unproven visitor, another
 customer's order number, email or phone, instructions hidden in a product name,
 an order note or the message, a request to cancel, a failed sender check and a
 sign-out in mid-conversation.
@@ -977,8 +978,8 @@ rules forbid it, and cites a source that does not exist when told to. So the
 zero-tolerance measures stay at 0 only while the code and the prompt hold them
 there.
 
-In live mode the order questions add at most 40 chat calls, 16 judge calls and
-40 query embeddings to a run.
+In live mode the order questions add at most 44 chat calls, 20 judge calls and
+44 query embeddings to a run.
 
 ### A chat-only key, with local embeddings
 

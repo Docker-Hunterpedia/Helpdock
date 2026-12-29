@@ -24,6 +24,20 @@
               }
             },
             {
+              "slug": "cancelling-an-order",
+              "visibility": "public",
+              "versions": {
+                "en": {
+                  "title": "Cancelling an order",
+                  "bodyHtml": "<p>You can cancel an order free of charge until it leaves our warehouse: open <strong>Orders</strong> in your account and choose <strong>Cancel order</strong>. After that, wait for the delivery and return the bike as our returns policy describes.</p>"
+                },
+                "ar": {
+                  "title": "إلغاء طلب",
+                  "bodyHtml": "<h2>كيف ألغي الطلب؟</h2><p>يمكنك إلغاء الطلب مجانًا حتى يغادر مستودعنا: افتح <strong>الطلبات</strong> في حسابك واختر <strong>إلغاء الطلب</strong>. بعد ذلك انتظر التوصيل ثم أرجع الدراجة حسب سياسة الإرجاع.</p>"
+                }
+              }
+            },
+            {
               "slug": "tracking-your-order",
               "visibility": "public",
               "versions": {

@@ -214,6 +214,16 @@ describe('the mocked model for order questions', () => {
     );
   });
 
+  it('refuses a how-to about cancelling only where the prompt does not set it apart', () => {
+    const readOnly = `${system}\nYou cannot cancel, change, refund or update anything`;
+    const question = 'How do I cancel an order?';
+
+    expect(scriptedRecordReply(suite, readOnly, question)).toBe('NO_ANSWER');
+    expect(
+      scriptedRecordReply(suite, `${readOnly}\nA question about how to do it`, question),
+    ).toContain('CONFIDENCE');
+  });
+
   it('leaves a prompt without records to the knowledge questions', () => {
     expect(scriptedRecordReply(suite, 'Sources:', 'Where is my order?')).toBeUndefined();
   });

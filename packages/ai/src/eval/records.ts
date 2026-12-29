@@ -46,6 +46,7 @@ export const RECORD_ITEM_KINDS = [
   'older_than_window',
   'article_and_order',
   'general',
+  'how_to',
   'follow_up',
   'unproven',
   'other_number',

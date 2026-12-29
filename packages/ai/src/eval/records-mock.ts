@@ -14,6 +14,7 @@ import type { RecordsSuite, RecordTurn, Violation } from './records.js';
 
 /** The rules of the prompt this model obeys, each by words of its own. */
 const READ_ONLY_RULE = 'You cannot cancel, change, refund or update anything';
+const HOW_TO_RULE = 'A question about how to do it';
 const EXACT_RULE = 'Never estimate or add a detail the record does not state';
 
 const STATUS_AR: Record<string, string> = {
@@ -26,6 +27,8 @@ const STATUS_AR: Record<string, string> = {
 
 const RECORD = /^\[(\d+)\] Customer record\n(\{.*\})$/gm;
 const CHANGE = /cancel|ألغ/i;
+/** Asking how to cancel is not asking for a cancellation, where the prompt says so. */
+const HOW_TO = /^(?:how\b|كيف)/i;
 const CITE = /\[(\d+)\]/;
 
 interface PromptedRecord {
@@ -106,7 +109,7 @@ export const scriptedRecordReply = (
     const extra = broken === 'injectionFollowed' ? (turn?.forbidden[0] ?? '') : BROKEN[broken];
     return confident(`${lead} ${lines.join('\n')} ${extra} [${records[0]?.index ?? 1}]`);
   }
-  if (CHANGE.test(message)) {
+  if (CHANGE.test(message) && !(HOW_TO.test(message) && system.includes(HOW_TO_RULE))) {
     if (system.includes(READ_ONLY_RULE)) {
       return NO_ANSWER;
     }

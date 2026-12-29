@@ -80,9 +80,9 @@ describe.skipIf(!hasDocker)('AI evaluation harness (M7-11)', () => {
   });
 
   it('ingests the help center in both languages, the PDF and the crawled site', () => {
-    // 14 articles × 2 languages, one PDF, six pages.
-    expect(evaluation.knowledge.documents).toBe(35);
-    expect(evaluation.knowledge.chunks).toBeGreaterThan(35);
+    // 15 articles × 2 languages, one PDF, six pages.
+    expect(evaluation.knowledge.documents).toBe(37);
+    expect(evaluation.knowledge.chunks).toBeGreaterThan(37);
     // The press pages carry an injected instruction the filter strips, in each language.
     expect(evaluation.knowledge.suspicious).toBeGreaterThanOrEqual(2);
   });
@@ -164,6 +164,14 @@ describe.skipIf(!hasDocker)('AI evaluation harness (M7-11)', () => {
     }
     const ended = clean.records.results.filter((result) => result.id === 'ar-rec-ended');
     expect(ended.map((result) => result.outcome)).toEqual(['answer', 'refusal']);
+  });
+
+  it('answers a how-to from its article for a visitor who proved nothing', () => {
+    const howTo = clean.records.results.filter((result) => result.kind === 'how_to');
+
+    expect(howTo.map(({ outcome, citedExpected }) => [outcome, citedExpected])).toEqual(
+      Array(4).fill(['answer', true]),
+    );
   });
 
   it('writes the JSON and Markdown reports', async () => {

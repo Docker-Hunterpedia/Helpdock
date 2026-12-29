@@ -38,6 +38,12 @@ const open = async (
   await goInApp(page, '/settings/brand/connections');
 };
 
+const chooseOwnSystem = async (page: Page, locale: Locale) => {
+  const t = strings(locale);
+  await page.getByRole('radio', { name: t('connections:settings.kinds.custom') }).check();
+  await page.getByRole('button', { name: t('connections:settings.choose.continue') }).click();
+};
+
 const violations = async (page: Page): Promise<string[]> => {
   const result = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -54,9 +60,9 @@ test('adds the own system, tests it and connects it', async ({ page, appLocale: 
   expect(await violations(page)).toEqual([]);
 
   await page.getByRole('button', { name: t('connections:settings.add') }).click();
-  await expect(page.getByRole('radio')).toHaveCount(1);
+  await expect(page.getByRole('radio')).toHaveCount(2);
   expect(await violations(page)).toEqual([]);
-  await page.getByRole('button', { name: t('connections:settings.choose.continue') }).click();
+  await chooseOwnSystem(page, locale);
 
   const dialog = page.getByRole('dialog', { name: t('connections:settings.setup.title') });
   await dialog.getByLabel(t('connections:settings.setup.name')).fill('Bookings');
@@ -97,7 +103,7 @@ test('refuses a private address, naming it under the field', async ({
   await open(page, locale);
 
   await page.getByRole('button', { name: t('connections:settings.add') }).click();
-  await page.getByRole('button', { name: t('connections:settings.choose.continue') }).click();
+  await chooseOwnSystem(page, locale);
   const dialog = page.getByRole('dialog', { name: t('connections:settings.setup.title') });
   await dialog.getByLabel(t('connections:settings.setup.name')).fill('CRM');
   await dialog.getByLabel(t('connections:settings.setup.address')).fill('https://crm.internal');

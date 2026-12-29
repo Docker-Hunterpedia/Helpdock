@@ -90,4 +90,22 @@ describe('HttpConnectionsApi', () => {
     expect(failure).toBeInstanceOf(AuthError);
     expect(failure).toMatchObject({ code: 'rate-limited' });
   });
+
+  it('asks for an approval, its state and the shop behind one connection', async () => {
+    const api = new HttpConnectionsApi();
+
+    const asked = respond(200, { state: 'waiting' });
+    await api.connectionApproval('brand', 'one');
+    expect(asked.mock.calls[0]?.[0]).toBe('/api/brands/brand/connections/one/approval');
+    expect(asked.mock.calls[0]?.[1]?.method).toBe('GET');
+
+    const link = { url: 'https://shop.example.com/x', expiresAt: '2026-12-29T10:00:00.000Z' };
+    const again = respond(200, link);
+    await expect(api.approveConnection('brand', 'one')).resolves.toEqual(link);
+    expect(again.mock.calls[0]?.[1]?.method).toBe('POST');
+
+    const shop = respond(200, { outcome: 'ok', name: 'Shop', revision: 2 });
+    await api.connectionShop('brand', 'one');
+    expect(shop.mock.calls[0]?.[0]).toBe('/api/brands/brand/connections/one/shop');
+  });
 });

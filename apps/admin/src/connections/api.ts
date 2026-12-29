@@ -1,12 +1,15 @@
 import type {
   Connection,
+  ConnectionApprovalLink,
+  ConnectionApprovalState,
+  ConnectionCreated,
   ConnectionCreateRequest,
   ConnectionList,
+  ConnectionShop,
   ConnectionsRefusal,
   ConnectionTestRequest,
   ConnectionTestResult,
   ConnectionUpdateRequest,
-  ConnectionWithSecret,
   CustomerRecords,
 } from '@helpdock/schemas';
 
@@ -17,11 +20,13 @@ import type {
  */
 export interface ConnectionsApi {
   connections(brandId: string): Promise<ConnectionList>;
-  /** The one answer that carries the signing secret. */
-  createConnection(
-    brandId: string,
-    request: ConnectionCreateRequest,
-  ): Promise<ConnectionWithSecret>;
+  /** The one answer that carries the signing secret, or a shop's approval address. */
+  createConnection(brandId: string, request: ConnectionCreateRequest): Promise<ConnectionCreated>;
+  /** A new approval address; the earlier one stops working. */
+  approveConnection(brandId: string, connectionId: string): Promise<ConnectionApprovalLink>;
+  connectionApproval(brandId: string, connectionId: string): Promise<ConnectionApprovalState>;
+  /** The shop's own name, read with the key that would be used. */
+  connectionShop(brandId: string, connectionId: string): Promise<ConnectionShop>;
   updateConnection(
     brandId: string,
     connectionId: string,

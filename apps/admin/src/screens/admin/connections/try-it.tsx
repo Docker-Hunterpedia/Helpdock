@@ -14,6 +14,7 @@ import { AlertBanner } from '../../../ui/alert-banner.tsx';
 import { Field } from '../../../ui/field.tsx';
 import { latinNumbering } from '../../../ui/format.js';
 import { TextInput } from './fields.tsx';
+import { problemKey } from './problem-key.js';
 import { connectionsKey } from './queries.js';
 
 /**
@@ -124,7 +125,7 @@ export function TryIt({
         </AlertBanner>
       ) : null}
       {result?.outcome === 'error' && result.code !== null ? (
-        <AlertBanner tone="danger">{t(`connections:settings.problem.${result.code}`)}</AlertBanner>
+        <AlertBanner tone="danger">{t(problemKey(connection.kind, result.code))}</AlertBanner>
       ) : null}
       {test.isError ? (
         <AlertBanner tone="danger">{t('connections:settings.failed')}</AlertBanner>

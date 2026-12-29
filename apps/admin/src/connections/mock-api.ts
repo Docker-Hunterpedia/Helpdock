@@ -1,12 +1,15 @@
 import {
   type Connection,
+  type ConnectionApprovalLink,
+  type ConnectionApprovalState,
+  type ConnectionCreated,
   type ConnectionCreateRequest,
   type ConnectionList,
   type ConnectionRecords,
+  type ConnectionShop,
   type ConnectionTestRequest,
   type ConnectionTestResult,
   type ConnectionUpdateRequest,
-  type ConnectionWithSecret,
   type CustomerRecords,
   type LookedUpRecord,
   MAX_CONNECTIONS_PER_BRAND,
@@ -34,6 +37,16 @@ export const MOCK_CONNECTIONS_STORAGE = 'helpdock.mock.connections';
 export const MOCK_RECORDS_STORAGE = 'helpdock.mock.records';
 
 export const MOCK_UNANSWERED_EMAIL = 'down@example.com';
+
+/**
+ * What the shop's owner did: nothing yet (the default), approved, or let the
+ * request expire. A pasted key that starts with {@link MOCK_REFUSED_KEY} is
+ * refused by the shop.
+ */
+export const MOCK_APPROVAL_STORAGE = 'helpdock.mock.approval';
+export type MockApproval = ConnectionApprovalState['state'];
+export const MOCK_REFUSED_KEY = `ck_${'0'.repeat(8)}`;
+export const MOCK_SHOP_NAME = 'Helpdock Shop';
 export const MOCK_RECORDS_SCENARIOS = [
   'arabic',
   'ok',
@@ -54,6 +67,7 @@ export interface MockConnectionsOptions {
   /** Replaces the seeded list, for a test that needs one particular connection. */
   readonly connections?: readonly Connection[];
   readonly scenario?: MockRecordsScenario;
+  readonly approval?: MockApproval;
 }
 
 const stored = (key: string): string | null => {
@@ -190,6 +204,9 @@ export class MockConnectionsApi implements ConnectionsApi {
   readonly #options: MockConnectionsOptions;
   #connections: Connection[];
   #sequence = 0;
+  /** What each shop connection still being set up holds. */
+  readonly #shops = new Map<string, { key: string | null; revision: number }>();
+  #approval: MockApproval | undefined;
 
   constructor(options: MockConnectionsOptions = {}) {
     this.#options = options;
@@ -204,34 +221,100 @@ export class MockConnectionsApi implements ConnectionsApi {
   async createConnection(
     _brandId: string,
     request: ConnectionCreateRequest,
-  ): Promise<ConnectionWithSecret> {
+  ): Promise<ConnectionCreated> {
     this.#checkDestination(request.baseUrl);
     if (this.#connections.length >= MAX_CONNECTIONS_PER_BRAND) {
       throw new ConnectionsError('connection-limit');
     }
     this.#sequence += 1;
+    const shop = request.kind === 'woocommerce';
     const connection = mockConnection({
       id: `0192d4e0-4c0a-7000-8000-0000000001${String(this.#sequence).padStart(2, '0')}`,
-      name: request.name,
+      kind: request.kind,
+      name: request.name ?? new URL(request.baseUrl).host,
       baseUrl: request.baseUrl,
+      searchesBy: shop ? ['externalId', 'email'] : ['externalId', 'email', 'phone'],
       status: 'pending',
       showToAgents: request.showToAgents ?? true,
       useInAutoReply: request.useInAutoReply ?? false,
       lastLookupAt: null,
     });
     this.#connections.push(connection);
+    if (request.kind === 'woocommerce') {
+      const key = request.consumerKey ?? null;
+      this.#shops.set(connection.id, { key, revision: 1 });
+      return key === null
+        ? { ...connection, approval: this.#approvalLink(connection) }
+        : connection;
+    }
     return {
       ...connection,
       signingSecret: `${WEBHOOK_SECRET_PREFIX}4f9c2a7e1b3d8c604f9c2a7e1b3d8c60`,
     };
   }
 
+  async approveConnection(_brandId: string, connectionId: string): Promise<ConnectionApprovalLink> {
+    this.#approval = 'waiting';
+    return this.#approvalLink(this.#require(connectionId));
+  }
+
+  async connectionApproval(
+    _brandId: string,
+    connectionId: string,
+  ): Promise<ConnectionApprovalState> {
+    this.#require(connectionId);
+    const shop = this.#shop(connectionId);
+    const state =
+      shop.key !== null
+        ? 'received'
+        : (this.#approval ??
+          (stored(MOCK_APPROVAL_STORAGE) as MockApproval | null) ??
+          this.#options.approval ??
+          'waiting');
+    if (state === 'received' && shop.key === null) {
+      this.#shops.set(connectionId, { key: `ck_${'a'.repeat(40)}`, revision: shop.revision + 1 });
+    }
+    return { state };
+  }
+
+  async connectionShop(_brandId: string, connectionId: string): Promise<ConnectionShop> {
+    this.#require(connectionId);
+    const { key, revision } = this.#shop(connectionId);
+    return key === null || key.startsWith(MOCK_REFUSED_KEY)
+      ? { outcome: 'error', code: 'auth_failed' }
+      : { outcome: 'ok', name: MOCK_SHOP_NAME, revision };
+  }
+
+  /** As if the shop had posted another key: what was shown no longer holds. */
+  replaceKey(connectionId: string): void {
+    const shop = this.#shop(connectionId);
+    this.#shops.set(connectionId, { key: `ck_${'b'.repeat(40)}`, revision: shop.revision + 1 });
+  }
+
+  #shop(connectionId: string): { key: string | null; revision: number } {
+    return this.#shops.get(connectionId) ?? { key: null, revision: 1 };
+  }
+
+  #approvalLink(connection: Connection): ConnectionApprovalLink {
+    return {
+      url: `${connection.baseUrl.replace(/\/$/, '')}/wc-auth/v1/authorize?app_name=Helpdock&scope=read`,
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    };
+  }
+
   async updateConnection(
     _brandId: string,
     connectionId: string,
-    { confirm, secret, baseUrl, departmentIds, ...switches }: ConnectionUpdateRequest,
+    { confirm, revision, secret, baseUrl, departmentIds, ...switches }: ConnectionUpdateRequest,
   ): Promise<Connection> {
     const current = this.#require(connectionId);
+    if (
+      current.kind === 'woocommerce' &&
+      confirm === true &&
+      revision !== this.#shop(connectionId).revision
+    ) {
+      throw new ConnectionsError('connection-changed');
+    }
     const moved = baseUrl !== undefined && baseUrl !== current.baseUrl;
     if (moved) {
       if (secret === undefined) {

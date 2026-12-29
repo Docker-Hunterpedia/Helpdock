@@ -17,10 +17,15 @@ export function TextInput({
   inputMode,
   maxLength,
   readOnly = false,
+  mono = false,
+  masked = false,
 }: {
   readonly label: string;
   readonly value: string;
   onChange?(value: string): void;
+  /** A key or an id, read character by character. */
+  readonly mono?: boolean;
+  readonly masked?: boolean;
   readonly readOnly?: boolean;
   readonly hint?: string;
   readonly error?: string | undefined;
@@ -35,6 +40,8 @@ export function TextInput({
       <TextField
         id={id}
         size="small"
+        type={masked ? 'password' : 'text'}
+        autoComplete="off"
         value={value}
         error={error !== undefined}
         onChange={(event) => onChange?.(event.target.value)}
@@ -46,6 +53,7 @@ export function TextInput({
             maxLength,
             spellCheck: false,
             autoCapitalize: 'none',
+            ...(mono ? { style: { ...monoFontStyle, fontSize: 13 } } : {}),
             'aria-invalid': error !== undefined,
             'aria-describedby': fieldDescribedBy(id, { hint, error }),
           },

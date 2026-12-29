@@ -33,9 +33,14 @@ const cached = ({ queryClient }: Awaited<ReturnType<typeof render>>): string =>
       .map((mutation) => [mutation.state.data, mutation.state.variables]),
   );
 
+const chooseOwnSystem = async () => {
+  await userEvent.click(screen.getByRole('radio', { name: /^Your own system/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+};
+
 const addSystem = async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Connect a system' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await chooseOwnSystem();
   await userEvent.type(screen.getByLabelText('Name in Helpdock'), 'Bookings');
   await userEvent.type(
     screen.getByLabelText('Address Helpdock calls'),
@@ -69,8 +74,8 @@ describe('ConnectionsTab', () => {
     await render(api);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Connect a system' }));
-    expect(screen.getAllByRole('radio')).toHaveLength(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    await chooseOwnSystem();
     await userEvent.type(screen.getByLabelText('Name in Helpdock'), 'Bookings');
     await userEvent.type(
       screen.getByLabelText('Address Helpdock calls'),
@@ -187,7 +192,7 @@ describe('ConnectionsTab', () => {
     await render(new MockConnectionsApi());
 
     await userEvent.click(await screen.findByRole('button', { name: 'Connect a system' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await chooseOwnSystem();
     await userEvent.type(screen.getByLabelText('Name in Helpdock'), 'Bookings');
     await userEvent.type(screen.getByLabelText('Address Helpdock calls'), 'https://crm.internal');
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));

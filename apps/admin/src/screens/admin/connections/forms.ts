@@ -1,4 +1,4 @@
-import { connectionCreateRequestSchema, WEBHOOK_SECRET_PREFIX } from '@helpdock/schemas';
+import { connectionUrlSchema, WEBHOOK_SECRET_PREFIX } from '@helpdock/schemas';
 import { useT } from '../../../app/i18n.js';
 import { isConnectionsError } from '../../../connections/api.js';
 
@@ -18,7 +18,7 @@ export type AddressProblem = 'invalid' | 'insecure';
 /** What the browser can tell about an address; the api decides the rest. */
 export const addressProblem = (value: string): AddressProblem | null => {
   const address = value.trim();
-  if (!connectionCreateRequestSchema.shape.baseUrl.safeParse(address).success) {
+  if (!connectionUrlSchema.safeParse(address).success) {
     return 'invalid';
   }
   return new URL(address).protocol === 'https:' ? null : 'insecure';

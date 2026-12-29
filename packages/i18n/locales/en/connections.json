@@ -52,7 +52,10 @@
     "connection-destination-blocked-unknown": "That address points to a private network. Use a public address.",
     "connection-secret-required": "A new address needs a new secret.",
     "connection-department-unknown": "One of those departments no longer exists. Choose again.",
-    "connection-contact-anonymised": "This contact was anonymised, so records cannot be looked up."
+    "connection-contact-anonymised": "This contact was anonymised, so records cannot be looked up.",
+    "connection-changed": "The key changed since the shop was shown. Look at it again, then connect.",
+    "connection-reconnect": "To change a shop’s address or key, disconnect it and connect it again.",
+    "connection-approval-unavailable": "Approval needs Helpdock to be on https. Paste a key instead."
   },
   "settings": {
     "add": "Connect a system",
@@ -104,7 +107,8 @@
       "custom": "Your own system"
     },
     "kindHints": {
-      "custom": "Your developer adds one address that Helpdock calls."
+      "custom": "Your developer adds one address that Helpdock calls.",
+      "woocommerce": "Connects your shop in a few clicks."
     },
     "setup": {
       "title": "Connect your own system",
@@ -196,6 +200,56 @@
       "connected": "{{name}} is connected.",
       "saved": "{{name}} was saved.",
       "removed": "{{name}} was disconnected."
+    },
+    "woocommerce": {
+      "title": "Connect WooCommerce",
+      "steps": {
+        "label": "Steps",
+        "done": "(done)",
+        "address": "Address",
+        "approve": "Approve",
+        "confirm": "Confirm"
+      },
+      "address": "Your shop’s address",
+      "addressHint": "The WordPress site WooCommerce runs on.",
+      "next": "Next, your site asks you to approve read-only access. Then you come back here.",
+      "pasteInstead": "Paste a key instead",
+      "approveInstead": "Approve on your site instead",
+      "continue": "Continue on your site",
+      "paste": {
+        "key": "Consumer key",
+        "secret": "Consumer secret",
+        "how": "In WooCommerce, open Settings, Advanced, REST API, add a key with the permission “Read”, and paste it here. Helpdock cannot tell if a pasted key can also write.",
+        "guide": "How to create the key",
+        "check": "Check the key",
+        "keyInvalid": "A consumer key starts with ck_ and has 43 characters.",
+        "secretInvalid": "A consumer secret starts with cs_ and has 43 characters."
+      },
+      "waiting": "Waiting for your approval on",
+      "valid": "The request is valid for 15 minutes. You can leave this open.",
+      "openAgain": "Open the page again",
+      "expired": "This request expired. Start again.",
+      "startAgain": "Start again",
+      "denied": "Access was not approved on your site. Open the page again to approve it.",
+      "isYours": "Is this your shop? Helpdock can read its customers and orders. It cannot change them.",
+      "showOrders": "Show orders to agents",
+      "showOrdersHint": "Beside tickets, in every department.",
+      "useOrders": "Let the assistant use orders",
+      "useOrdersHint": "Only for customers who proved who they are. Sends order details to your AI provider.",
+      "notMine": "Not my shop",
+      "changed": "A new key arrived. Check the shop again before you connect.",
+      "problem": {
+        "timeout": "The shop did not answer in 5 seconds.",
+        "unreachable": "The shop could not be reached. Check the address.",
+        "blocked_destination": "Helpdock may not connect to this address.",
+        "auth_failed": "The shop refused the key. Check that the key still exists, can read, and that no security plugin blocks it.",
+        "rate_limited": "Too many look-ups just now. Try again in a minute.",
+        "server_error": "The shop answered with an error.",
+        "invalid_response": "The answer was not from WooCommerce. Check the address, and that WordPress permalinks are not set to “Plain”.",
+        "response_too_large": "The shop’s answer is too large.",
+        "no_identifier": "There was nothing to search by.",
+        "unsupported": "This shop cannot be searched that way."
+      }
     }
   }
 }

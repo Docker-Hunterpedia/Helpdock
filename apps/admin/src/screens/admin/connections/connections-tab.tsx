@@ -2,7 +2,8 @@ import type { Connection, ConnectionKind } from '@helpdock/schemas';
 import { Box, Button, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plug, Plus } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useT } from '../../../app/i18n.js';
 import { currentBrand, useSession } from '../../../auth/session.tsx';
 import { useConnectionsApi } from '../../../connections/context.tsx';
@@ -32,6 +33,7 @@ type Open =
       readonly kind: 'setup';
       readonly system: ConnectionKind;
       readonly connection: Connection | null;
+      readonly denied?: boolean;
     }
   | { readonly kind: 'edit' | 'test' | 'disconnect'; readonly connection: Connection };
 
@@ -50,6 +52,22 @@ export function ConnectionsTab(): ReactNode {
   });
   const departmentList = useDepartmentsQuery(brand.id);
   const departments = departmentList.data?.departments;
+
+  // Where a shop sends its owner back after Approve or Deny (M24-03).
+  const [params, setParams] = useSearchParams();
+  const returned = params.get('woocommerce');
+  const denied = params.get('success') === '0';
+  const listed = list.data?.connections;
+  useEffect(() => {
+    if (returned === null || listed === undefined) {
+      return;
+    }
+    const connection = listed.find((row) => row.id === returned && row.status === 'pending');
+    if (connection !== undefined) {
+      setOpen({ kind: 'setup', system: connection.kind, connection, denied });
+    }
+    setParams({}, { replace: true });
+  }, [returned, denied, listed, setParams]);
 
   const remove = useMutation({
     mutationFn: (connection: Connection) => api.removeConnection(brand.id, connection.id),
@@ -128,7 +146,7 @@ export function ConnectionsTab(): ReactNode {
         />
       ) : null}
       {open?.kind === 'setup' && Setup !== undefined ? (
-        <Setup connection={open.connection} onClose={close} />
+        <Setup connection={open.connection} denied={open.denied === true} onClose={close} />
       ) : null}
       {open?.kind === 'edit' ? (
         <EditConnectionDialog

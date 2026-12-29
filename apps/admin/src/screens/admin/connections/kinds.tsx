@@ -2,10 +2,13 @@ import type { Connection, ConnectionKind } from '@helpdock/schemas';
 import { type LucideIcon, Server, Store } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { OwnSystemSetup } from './own-system-setup.tsx';
+import { WooCommerceSetup } from './woocommerce-setup.tsx';
 
 export interface SetupProps {
   /** A connection that is waiting to be connected, or `null` to add one. */
   readonly connection: Connection | null;
+  /** The owner pressed Deny on their own site and came back. */
+  readonly denied?: boolean;
   onClose(): void;
 }
 
@@ -22,6 +25,7 @@ export interface ConnectableKind {
  * without an entry is not offered.
  */
 export const CONNECTABLE_KINDS = {
+  woocommerce: { Setup: WooCommerceSetup, editableAddress: false },
   custom: { Setup: OwnSystemSetup, editableAddress: true },
 } satisfies Partial<Record<ConnectionKind, ConnectableKind>>;
 

@@ -1,16 +1,22 @@
 import {
   type Connection,
+  type ConnectionApprovalLink,
+  type ConnectionApprovalState,
+  type ConnectionCreated,
   type ConnectionCreateRequest,
   type ConnectionList,
+  type ConnectionShop,
   type ConnectionTestRequest,
   type ConnectionTestResult,
   type ConnectionUpdateRequest,
-  type ConnectionWithSecret,
   type CustomerRecords,
+  connectionApprovalLinkSchema,
+  connectionApprovalStateSchema,
+  connectionCreatedSchema,
   connectionListSchema,
   connectionSchema,
+  connectionShopSchema,
   connectionTestResultSchema,
-  connectionWithSecretSchema,
   customerRecordsSchema,
 } from '@helpdock/schemas';
 import { HttpTransport } from '../auth/http-transport.js';
@@ -33,9 +39,30 @@ export class HttpConnectionsApi implements ConnectionsApi {
   async createConnection(
     brandId: string,
     request: ConnectionCreateRequest,
-  ): Promise<ConnectionWithSecret> {
-    return connectionWithSecretSchema.parse(
+  ): Promise<ConnectionCreated> {
+    return connectionCreatedSchema.parse(
       await this.#transport.request('POST', this.#connections(brandId), request),
+    );
+  }
+
+  async approveConnection(brandId: string, connectionId: string): Promise<ConnectionApprovalLink> {
+    return connectionApprovalLinkSchema.parse(
+      await this.#transport.request('POST', `${this.#connection(brandId, connectionId)}/approval`),
+    );
+  }
+
+  async connectionApproval(
+    brandId: string,
+    connectionId: string,
+  ): Promise<ConnectionApprovalState> {
+    return connectionApprovalStateSchema.parse(
+      await this.#transport.request('GET', `${this.#connection(brandId, connectionId)}/approval`),
+    );
+  }
+
+  async connectionShop(brandId: string, connectionId: string): Promise<ConnectionShop> {
+    return connectionShopSchema.parse(
+      await this.#transport.request('POST', `${this.#connection(brandId, connectionId)}/shop`),
     );
   }
 

@@ -77,7 +77,8 @@ function Details({
         useInAutoReply,
       }),
     onSuccess: async ({ signingSecret, ...connection }) => {
-      onCreated(connection, signingSecret);
+      // An own system's answer always carries its secret.
+      onCreated(connection, signingSecret ?? '');
       await queryClient.invalidateQueries({ queryKey: connectionsKey(brand.id) });
     },
     onError: (error) => {

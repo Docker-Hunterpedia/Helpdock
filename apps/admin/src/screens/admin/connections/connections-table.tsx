@@ -20,6 +20,7 @@ import { Pill } from '../../tickets/badges.tsx';
 import { headCellSx } from '../developers/card.tsx';
 import { relativeTime } from '../developers/format.js';
 import { connectable, kindIcon } from './kinds.tsx';
+import { problemKey } from './problem-key.js';
 
 /** The list of `Admin/Connections`: each system, who reads it and how it is doing. */
 
@@ -123,7 +124,7 @@ function Row({
 
   const detail = (): string => {
     if (connection.lastErrorCode !== null) {
-      return t(`connections:settings.problem.${connection.lastErrorCode}`);
+      return t(problemKey(connection.kind, connection.lastErrorCode));
     }
     if (connection.status === 'pending') {
       return t('connections:settings.table.notConfirmed');

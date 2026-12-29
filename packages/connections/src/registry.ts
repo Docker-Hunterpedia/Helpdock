@@ -1,0 +1,37 @@
+import type { ConnectionKind, IdentifierKind } from '@helpdock/schemas';
+import type { Connector } from './connector.js';
+import type { ConnectionTransport } from './http.js';
+import { createOwnSystemConnector } from './own-system.js';
+
+/**
+ * Which kinds have a connector. M24-03 to M24-06 add the shops here; a row of a
+ * kind without one answers `unsupported`.
+ */
+
+export interface ConnectorConfig {
+  readonly baseUrl: string;
+  /** The stored secret, decrypted. */
+  readonly secret: string;
+  readonly transport: ConnectionTransport;
+}
+
+interface ConnectorKind {
+  readonly searchesBy: readonly IdentifierKind[];
+  readonly create: (config: ConnectorConfig) => Connector;
+}
+
+const CONNECTORS: Readonly<Partial<Record<ConnectionKind, ConnectorKind>>> = {
+  custom: {
+    searchesBy: ['externalId', 'email', 'phone'],
+    create: ({ baseUrl, secret, transport }) =>
+      createOwnSystemConnector({ url: baseUrl, secret, transport }),
+  },
+};
+
+export const searchesByKind = (kind: ConnectionKind): readonly IdentifierKind[] =>
+  CONNECTORS[kind]?.searchesBy ?? [];
+
+export const createConnector = (
+  kind: ConnectionKind,
+  config: ConnectorConfig,
+): Connector | undefined => CONNECTORS[kind]?.create(config);

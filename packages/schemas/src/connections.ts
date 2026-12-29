@@ -1,0 +1,217 @@
+import { z } from 'zod';
+
+/**
+ * Connected systems (M24, DOMAIN-RULES §21): the one record shape every
+ * connector returns, and the API of Settings › Connected systems and the
+ * customer records card.
+ */
+
+export const MAX_CONNECTIONS_PER_BRAND = 5;
+/** The most records one look-up of one connection returns. */
+export const MAX_RECORDS_PER_LOOKUP = 20;
+export const MAX_RECORD_FIELDS = 20;
+export const CONNECTION_NAME_MAX = 60;
+/** A secret an admin supplies for an own system has to be at least this long. */
+export const CONNECTION_SECRET_MIN = 32;
+
+export const connectionKindSchema = z.enum(['woocommerce', 'shopify', 'zid', 'salla', 'custom']);
+export type ConnectionKind = z.infer<typeof connectionKindSchema>;
+
+export const connectionStatusSchema = z.enum(['pending', 'connected', 'needs_auth', 'error']);
+export type ConnectionStatus = z.infer<typeof connectionStatusSchema>;
+
+/**
+ * Why a look-up of one connection has no answer. Fixed codes: the connected
+ * system's own words are never stored or shown.
+ */
+export const connectionErrorCodeSchema = z.enum([
+  'timeout',
+  'unreachable',
+  'blocked_destination',
+  'auth_failed',
+  'rate_limited',
+  'server_error',
+  'invalid_response',
+  'response_too_large',
+  /** The customer has nothing this connection can search by. Not "no records". */
+  'no_identifier',
+  /** No connector for this kind of connection, or one that cannot do this look-up. */
+  'unsupported',
+]);
+export type ConnectionErrorCode = z.infer<typeof connectionErrorCodeSchema>;
+
+export const identifierKindSchema = z.enum(['externalId', 'email', 'phone']);
+export type IdentifierKind = z.infer<typeof identifierKindSchema>;
+
+/** Who reads a record: a member of staff, or the model answering the customer. */
+export const recordAudienceSchema = z.enum(['agent', 'assistant']);
+export type RecordAudience = z.infer<typeof recordAudienceSchema>;
+
+export const recordFieldSchema = z.object({
+  label: z.string().min(1).max(60),
+  value: z.string().max(500),
+  /** `customer` may reach the assistant; everything else is for staff. */
+  audience: z.enum(['customer', 'agent']).default('agent'),
+});
+export type RecordField = z.infer<typeof recordFieldSchema>;
+
+export const customerRecordSchema = z.object({
+  id: z.string().min(1).max(100),
+  type: z.string().min(1).max(60),
+  title: z.string().min(1).max(200),
+  status: z.string().max(60),
+  date: z.iso.datetime({ offset: true }),
+  /** The record in the shop's own admin. Staff only; a link to open, never `javascript:`. */
+  url: z
+    .url({ protocol: /^https?$/ })
+    .max(2000)
+    .nullable()
+    .default(null),
+  fields: z.array(recordFieldSchema).max(MAX_RECORD_FIELDS).default([]),
+});
+export type CustomerRecord = z.infer<typeof customerRecordSchema>;
+
+/** A record as the card gets it: whether it was found by a proven identifier. */
+export const lookedUpRecordSchema = customerRecordSchema.extend({ verified: z.boolean() });
+export type LookedUpRecord = z.infer<typeof lookedUpRecordSchema>;
+
+const connectionNameSchema = z.string().trim().min(1).max(CONNECTION_NAME_MAX);
+/** `http` parses so the api can answer "use https" rather than "not an address". */
+const connectionUrlSchema = z
+  .url({ protocol: /^https?$/ })
+  .max(2000)
+  .refine((value) => {
+    const url = URL.parse(value);
+    return url !== null && url.username === '' && url.password === '';
+  }, 'No user name or password in the address');
+const departmentIdsSchema = z.array(z.uuid()).max(100);
+
+export const connectionSchema = z.object({
+  id: z.uuid(),
+  kind: connectionKindSchema,
+  name: z.string(),
+  baseUrl: z.string(),
+  status: connectionStatusSchema,
+  lastErrorCode: connectionErrorCodeSchema.nullable(),
+  externalIdIsCustomerId: z.boolean(),
+  showToAgents: z.boolean(),
+  useInAutoReply: z.boolean(),
+  /** Empty: every department. */
+  departmentIds: z.array(z.uuid()),
+  /** What this kind of system finds a customer by. Empty when it has no connector yet. */
+  searchesBy: z.array(identifierKindSchema),
+  /** The last look-up that reached the system, while Redis remembers it. */
+  lastLookupAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type Connection = z.infer<typeof connectionSchema>;
+
+export const connectionListSchema = z.object({
+  connections: z.array(connectionSchema),
+  limit: z.number().int(),
+});
+export type ConnectionList = z.infer<typeof connectionListSchema>;
+
+/** The one response that carries an own system's signing secret. */
+export const connectionWithSecretSchema = connectionSchema.extend({ signingSecret: z.string() });
+export type ConnectionWithSecret = z.infer<typeof connectionWithSecretSchema>;
+
+const connectionSwitches = {
+  externalIdIsCustomerId: z.boolean().optional(),
+  showToAgents: z.boolean().optional(),
+  useInAutoReply: z.boolean().optional(),
+  departmentIds: departmentIdsSchema.optional(),
+};
+
+/** Only an own system is created this way so far; each shop adds its member. */
+export const connectionCreateRequestSchema = z.strictObject({
+  kind: z.literal('custom'),
+  name: connectionNameSchema,
+  baseUrl: connectionUrlSchema,
+  ...connectionSwitches,
+});
+export type ConnectionCreateRequest = z.infer<typeof connectionCreateRequestSchema>;
+
+export const connectionUpdateRequestSchema = z.strictObject({
+  name: connectionNameSchema.optional(),
+  /** Changing it needs `secret` too, and puts the connection back to `pending`. */
+  baseUrl: connectionUrlSchema.optional(),
+  secret: z.string().min(CONNECTION_SECRET_MIN).max(500).optional(),
+  /** Switches a `pending` connection on. */
+  confirm: z.literal(true).optional(),
+  ...connectionSwitches,
+});
+export type ConnectionUpdateRequest = z.infer<typeof connectionUpdateRequestSchema>;
+
+export const connectionTestRequestSchema = z.strictObject({ email: z.email().max(320) });
+export type ConnectionTestRequest = z.infer<typeof connectionTestRequestSchema>;
+
+export const connectionTestResultSchema = z.object({
+  outcome: z.enum(['ok', 'error']),
+  /** How many records the address has. 0 when the outcome is `error`. */
+  records: z.number().int(),
+  code: connectionErrorCodeSchema.nullable(),
+  durationMs: z.number().int(),
+});
+export type ConnectionTestResult = z.infer<typeof connectionTestResultSchema>;
+
+export const connectionBrandParamSchema = z.object({ brandId: z.uuid() });
+export const connectionParamSchema = z.object({ brandId: z.uuid(), connectionId: z.uuid() });
+export const ticketRecordsParamSchema = z.object({ brandId: z.uuid(), ticketId: z.uuid() });
+export const contactRecordsParamSchema = z.object({ brandId: z.uuid(), contactId: z.uuid() });
+
+/** `number` is "Find by order number" on the card. */
+export const recordsQuerySchema = z.strictObject({
+  number: z.string().trim().min(1).max(100).optional(),
+});
+export type RecordsQuery = z.infer<typeof recordsQuerySchema>;
+
+const identifierSchema = z.object({ value: z.string(), verified: z.boolean() });
+export type Identifier = z.infer<typeof identifierSchema>;
+
+/** The identifiers of one customer, one of each kind at most. */
+export const customerIdentifiersSchema = z.object({
+  externalId: identifierSchema.optional(),
+  email: identifierSchema.optional(),
+  phone: identifierSchema.optional(),
+});
+export type CustomerIdentifiers = z.infer<typeof customerIdentifiersSchema>;
+
+const connectionResultBase = {
+  connectionId: z.uuid(),
+  name: z.string(),
+  kind: connectionKindSchema,
+};
+
+export const connectionRecordsSchema = z.discriminatedUnion('status', [
+  z.object({
+    ...connectionResultBase,
+    status: z.literal('records'),
+    records: z.array(lookedUpRecordSchema).min(1),
+  }),
+  z.object({ ...connectionResultBase, status: z.literal('empty') }),
+  z.object({
+    ...connectionResultBase,
+    status: z.literal('error'),
+    code: connectionErrorCodeSchema,
+  }),
+]);
+export type ConnectionRecords = z.infer<typeof connectionRecordsSchema>;
+
+export const customerRecordsSchema = z.object({
+  /** What the customer was looked up by, so the card can say it. */
+  customer: customerIdentifiersSchema,
+  /** One per connection that is on for this ticket or contact. None: no card. */
+  results: z.array(connectionRecordsSchema),
+});
+export type CustomerRecords = z.infer<typeof customerRecordsSchema>;
+
+export const connectionsRefusalSchema = z.enum([
+  'connection-limit',
+  'connection-https-required',
+  'connection-destination-blocked',
+  'connection-secret-required',
+  'connection-department-unknown',
+]);
+export type ConnectionsRefusal = z.infer<typeof connectionsRefusalSchema>;

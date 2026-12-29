@@ -38,6 +38,7 @@
     "@helpdock/ai": "workspace:*",
     "@helpdock/channels": "workspace:*",
     "@helpdock/config": "workspace:*",
+    "@helpdock/connections": "workspace:*",
     "@helpdock/db": "workspace:*",
     "@helpdock/i18n": "workspace:*",
     "@helpdock/importers": "workspace:*",

@@ -1,0 +1,30 @@
+/**
+ * `@helpdock/connections` — read-only look-ups of a customer's records in the
+ * systems a brand connects (M24, DOMAIN-RULES §21).
+ */
+export type {
+  ConnectionErrorCode,
+  ConnectionKind,
+  CustomerIdentifiers,
+  CustomerRecord,
+  Identifier,
+  IdentifierKind,
+  LookedUpRecord,
+  RecordAudience,
+  RecordField,
+} from '@helpdock/schemas';
+export type { Connector, FoundRecord, LookupQuery, RecordOwner } from './connector.js';
+export { type EligibilityFacts, eligibleConnections } from './eligibility.js';
+export { ConnectionError } from './errors.js';
+export type { ConnectionFetch, ConnectionTransport } from './http.js';
+export { requestJson } from './http.js';
+export { type ConnectionSettings, LOOKUP_TIMEOUT_MS, lookUpRecords, queryFor } from './lookup.js';
+export {
+  createOwnSystemConnector,
+  OWN_SYSTEM_CONTRACT_VERSION,
+  OWN_SYSTEM_MAX_BYTES,
+  type OwnSystemOptions,
+  ownSystemRequestBody,
+} from './own-system.js';
+export { acceptedRecords, recordForAudience } from './records.js';
+export { type ConnectorConfig, createConnector, searchesByKind } from './registry.js';

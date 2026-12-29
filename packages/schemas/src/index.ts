@@ -9,6 +9,7 @@ export * from './auth.js';
 export * from './automation-routing.js';
 export * from './brand.js';
 export * from './business-hours.js';
+export * from './connections.js';
 export * from './contact.js';
 export * from './contact-merge.js';
 export * from './countries.js';

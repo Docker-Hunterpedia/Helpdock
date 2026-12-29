@@ -3,6 +3,7 @@ import { aiRefusalSchema } from './ai.js';
 import { webhooksRefusalSchema } from './api.js';
 import { assistRefusalSchema } from './assist.js';
 import { authErrorSchema } from './auth.js';
+import { connectionsRefusalSchema } from './connections.js';
 import { contactRefusalSchema, identityProblemSchema } from './contact.js';
 import { domainsRefusalSchema } from './domains.js';
 import { channelsRefusalSchema } from './email-inbound.js';
@@ -134,6 +135,10 @@ export const errorResponseSchema = z.object({
      */
     webhooks: z
       .object({ reason: webhooksRefusalSchema, address: z.string().optional() })
+      .optional(),
+    /** Only on a refused connected system change (M24). */
+    connections: z
+      .object({ reason: connectionsRefusalSchema, address: z.string().optional() })
       .optional(),
     /**
      * Only on a refused SSO connection save (M11). `domains` names the email

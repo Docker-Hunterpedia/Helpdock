@@ -1,0 +1,49 @@
+import type {
+  CustomerIdentifiers,
+  CustomerRecord,
+  IdentifierKind,
+  RecordAudience,
+} from '@helpdock/schemas';
+
+/**
+ * What one connector is, whatever system it talks to. A connector only reads:
+ * none of these methods changes anything in the connected system.
+ */
+
+export interface LookupQuery {
+  /** Who the answer is for. For `assistant`, every identifier here is proven. */
+  readonly purpose: RecordAudience;
+  /** One identifier of each kind at most, already narrowed to what this connector searches by. */
+  readonly customer: CustomerIdentifiers;
+  /**
+   * Set for a look-up by number: return that record only. For `assistant`,
+   * only if it is the customer's; for `agent`, also if it is another's.
+   */
+  readonly recordNumber: string | null;
+  /** The most records wanted, newest first. */
+  readonly limit: number;
+}
+
+/** Who the connected system says a record belongs to. Phone in E.164. */
+export interface RecordOwner {
+  readonly externalId?: string | undefined;
+  readonly email?: string | undefined;
+  readonly phone?: string | undefined;
+}
+
+export interface FoundRecord {
+  readonly record: CustomerRecord;
+  readonly owner: RecordOwner | null;
+}
+
+export interface Connector {
+  readonly searchesBy: readonly IdentifierKind[];
+  /**
+   * Whether the system names each record's customer. A record without an owner
+   * from such a system is dropped. `false` only for an own system, whose code
+   * decides what belongs to whom.
+   */
+  readonly attributesRecords: boolean;
+  /** @throws {ConnectionError} */
+  find(query: LookupQuery, signal: AbortSignal): Promise<FoundRecord[]>;
+}

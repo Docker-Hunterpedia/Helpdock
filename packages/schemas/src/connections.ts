@@ -212,9 +212,6 @@ export const wooCommerceCallbackSchema = z.strictObject({
   consumer_secret: wooCommerceSecretSchema,
   key_permissions: z.literal('read'),
 });
-export const wooCommerceCallbackQuerySchema = z.object({
-  state: z.string().regex(/^[0-9a-f]{64}$/),
-});
 
 export const connectionUpdateRequestSchema = z.strictObject({
   name: connectionNameSchema.optional(),

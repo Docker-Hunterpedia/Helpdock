@@ -59,9 +59,21 @@ export const startHelpdock = async (): Promise<ShopHelpdock> => {
     HD_SMTP_FROM: 'help@example.com',
   };
 
-  const seeded = JSON.parse(
-    await run(path.join(apiRoot, 'dist/seed/seed-dev.js'), env, ['--with-totp', '--json']),
-  ) as { brandId: string; email: string; password: string; totpSecret: string };
+  const stopContainers = () => Promise.all([postgres.stop(), redis.stop()]);
+  // A seed that fails (an api nobody built) must not leave the containers running.
+  const seedOutput = await run(path.join(apiRoot, 'dist/seed/seed-dev.js'), env, [
+    '--with-totp',
+    '--json',
+  ]).catch(async (error: unknown) => {
+    await stopContainers();
+    throw error;
+  });
+  const seeded = JSON.parse(seedOutput) as {
+    brandId: string;
+    email: string;
+    password: string;
+    totpSecret: string;
+  };
   process.env[ACCOUNT_EMAIL_ENV] = seeded.email;
   process.env[ACCOUNT_PASSWORD_ENV] = seeded.password;
   process.env[TOTP_SECRET_ENV] = seeded.totpSecret;
@@ -91,7 +103,7 @@ export const startHelpdock = async (): Promise<ShopHelpdock> => {
           }),
       ),
     );
-    await Promise.all([postgres.stop(), redis.stop()]);
+    await stopContainers();
   };
   try {
     await waitForHealth(`http://127.0.0.1:${String(PORT)}`);

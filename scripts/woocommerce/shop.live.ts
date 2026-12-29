@@ -131,7 +131,8 @@ const linkIn = (body: string, className: string): string => {
   if (!found?.[1]) {
     throw new Error(`no ${className} link on the approval page`);
   }
-  return found[1].replaceAll('&#038;', '&').replaceAll('&amp;', '&');
+  // One pass, so what a replacement produces is never decoded again.
+  return found[1].replace(/&(?:#038|amp);/g, '&');
 };
 
 let receiver: Server;
@@ -258,8 +259,11 @@ describe('looking a customer up', () => {
   });
 
   it('receives no order meta but the tracking entry', async () => {
+    // From the seed file, so checked to be a number before it goes in an address.
+    const id = Number(order('tracked').id);
+    expect(Number.isSafeInteger(id)).toBe(true);
     const response = await fetch(
-      `${SHOP}/wp-json/wc/v3/orders?include=${order('tracked').id}&_fields=meta_data&include_meta=_wc_shipment_tracking_items`,
+      `${SHOP}/wp-json/wc/v3/orders?include=${id}&_fields=meta_data&include_meta=_wc_shipment_tracking_items`,
       {
         headers: { authorization: `Basic ${btoa(`${keys.consumer_key}:${keys.consumer_secret}`)}` },
       },

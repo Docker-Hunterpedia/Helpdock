@@ -4,6 +4,7 @@ import {
   type ConnectionCreateRequest,
   type ConnectionErrorCode,
   type ConnectionShop,
+  withoutTrailingSlashes,
 } from '@helpdock/schemas';
 import { Box, Button, DialogActions, DialogContent } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -36,7 +37,7 @@ export const shopKey = (brandId: string, connectionId: string) =>
 
 const shopHost = (baseUrl: string): string => {
   const url = URL.parse(baseUrl);
-  return url === null ? baseUrl : `${url.host}${url.pathname.replace(/\/+$/, '')}`;
+  return url === null ? baseUrl : `${url.host}${withoutTrailingSlashes(url.pathname)}`;
 };
 
 /** The confirmation's content, which takes the focus the waiting step held. */

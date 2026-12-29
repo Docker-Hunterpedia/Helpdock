@@ -72,7 +72,7 @@ export const requestJson = async (
   url: string,
   init: SafeFetchInit,
   {
-    transport: { policy = {}, fetch = safeFetch },
+    transport: { policy = {}, fetch: guardedFetch = safeFetch },
     maxBodyBytes,
     signal,
     timeoutMs = LOOKUP_TIMEOUT_MS,
@@ -96,7 +96,7 @@ export const requestJson = async (
 
   let response: SafeFetchResponse;
   try {
-    response = await fetch(
+    response = await guardedFetch(
       url,
       { ...init, signal },
       { ...policy, maxRedirects: 0, maxBodyBytes, totalTimeoutMs: timeoutMs },

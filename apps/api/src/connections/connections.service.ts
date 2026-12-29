@@ -247,9 +247,16 @@ export class ConnectionsService {
     const probed =
       kind === 'externalId' ? { ...connection, externalIdIsCustomerId: true } : connection;
     const phone = kind === 'phone' ? normalisePhone(value) : undefined;
+    const sent = { value: phone?.ok ? phone.value : value, verified: false };
+    // One literal per kind: the request names which, never a property to write.
+    const customers = {
+      email: { email: sent },
+      phone: { phone: sent },
+      externalId: { externalId: sent },
+    };
     const { outcome } = await lookups.probe(who.brandId, probed, {
       purpose: 'agent',
-      customer: { [kind]: { value: phone?.ok ? phone.value : value, verified: false } },
+      customer: customers[kind],
       recordNumber: null,
       limit: 20,
     });

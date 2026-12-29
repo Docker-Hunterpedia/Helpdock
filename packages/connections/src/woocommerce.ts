@@ -1,4 +1,9 @@
-import { type CustomerRecord, normaliseEmail, type RecordField } from '@helpdock/schemas';
+import {
+  type CustomerRecord,
+  normaliseEmail,
+  type RecordField,
+  withoutTrailingSlashes,
+} from '@helpdock/schemas';
 import { z } from 'zod';
 import type {
   Connector,
@@ -41,7 +46,7 @@ export const wooCommerceSecret = (consumerKey: string, consumerSecret: string): 
 
 /** `baseUrl` may carry a path: WordPress installed in a subfolder. */
 export const wooCommerceUrl = (baseUrl: string, path: string): URL =>
-  new URL(`${baseUrl.replace(/\/+$/, '')}/${path}`);
+  new URL(`${withoutTrailingSlashes(baseUrl)}/${path}`);
 
 const ENTITIES: Readonly<Record<string, string>> = {
   amp: '&',

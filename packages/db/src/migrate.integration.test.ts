@@ -105,6 +105,7 @@ const MIGRATION_TAGS = [
   '0084_external_connections',
   '0085_widget_signing_site',
   '0086_widget_email_codes',
+  '0087_connection_refresh_refused',
 ];
 
 const hasDocker = await promisify(execFile)('docker', ['info', '--format', '{{.ServerVersion}}'], {

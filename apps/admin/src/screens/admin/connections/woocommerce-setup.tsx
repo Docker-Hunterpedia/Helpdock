@@ -2,6 +2,7 @@ import {
   type Connection,
   type ConnectionApprovalLink,
   type ConnectionShop,
+  withoutTrailingSlashes,
   wooCommerceKeySchema,
   wooCommerceSecretSchema,
 } from '@helpdock/schemas';
@@ -68,7 +69,7 @@ const sendTo = (tab: Window | null, url: string): void => {
 
 const shopHost = (baseUrl: string): string => {
   const url = URL.parse(baseUrl);
-  return url === null ? baseUrl : `${url.host}${url.pathname.replace(/\/+$/, '')}`;
+  return url === null ? baseUrl : `${url.host}${withoutTrailingSlashes(url.pathname)}`;
 };
 
 export function WooCommerceSetup({ connection, denied = false, onClose }: SetupProps): ReactNode {

@@ -1194,6 +1194,58 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       expect(body.results.map((result) => result.connectionId)).toEqual([open.id]);
     });
 
+    it('shows each system’s own records under its name, and one failing hides none', async () => {
+      const own = await connected({ name: 'Booking system' });
+      const shop = await call<ConnectionCreated>('POST', `${base()}/connections`, ada, {
+        kind: 'woocommerce',
+        baseUrl: `https://${SHOP_HOST}`,
+        consumerKey: shopKey.key,
+        consumerSecret: shopKey.secret,
+      });
+      const read = await call<ConnectionShop>(
+        'POST',
+        `${base()}/connections/${shop.body.id}/shop`,
+        ada,
+      );
+      const revision = read.body.outcome === 'ok' ? read.body.revision : -1;
+      expect(
+        (await patch(shop.body.id, { confirm: true, revision, name: 'Main shop' })).status,
+      ).toBe(200);
+      const resultsByName = async () =>
+        Object.fromEntries(
+          (await recordsOf(supportTicket, sam)).body.results.map((result) => [result.name, result]),
+        );
+      const ownResult = {
+        connectionId: own.id,
+        kind: 'custom',
+        status: 'records',
+        records: [{ title: '#2041' }],
+      };
+
+      const both = await resultsByName();
+
+      expect(both).toMatchObject({
+        'Booking system': ownResult,
+        'Main shop': {
+          connectionId: shop.body.id,
+          kind: 'woocommerce',
+          status: 'records',
+          records: [{ title: '#7' }],
+        },
+      });
+      expect(both['Booking system']).toHaveProperty('records.length', 1);
+      expect(both['Main shop']).toHaveProperty('records.length', 1);
+
+      // The shop stops taking its key, with nothing left in the cache.
+      shopKeys = new Set();
+      await redis.del(...(await redis.keys('conn:*')));
+
+      expect(await resultsByName()).toMatchObject({
+        'Booking system': ownResult,
+        'Main shop': { kind: 'woocommerce', status: 'error', code: 'auth_failed' },
+      });
+    });
+
     it('says a system is down, never that there are no records', async () => {
       const { id } = await connected();
       reply = { status: 500, records: [] };

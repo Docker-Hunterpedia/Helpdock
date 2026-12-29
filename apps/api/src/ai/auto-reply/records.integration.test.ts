@@ -197,7 +197,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     }) as Env;
 
   const staff = async <T>(
-    method: 'DELETE' | 'PATCH' | 'POST' | 'PUT',
+    method: 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT',
     url: string,
     payload?: unknown,
   ): Promise<T> => {
@@ -402,6 +402,51 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
   const deliveries = (ticketId: string) =>
     owner.db.select().from(emailDeliveries).where(eq(emailDeliveries.ticketId, ticketId));
 
+  /** Every column that could hold words, from the catalog, so a new table is scanned too. */
+  const textColumns = () =>
+    owner.db.execute<{ schema: string; table: string; column: string }>(sql`
+      SELECT c.table_schema AS "schema", c.table_name AS "table", c.column_name AS "column"
+      FROM information_schema.columns c
+      JOIN information_schema.tables t USING (table_schema, table_name)
+      WHERE t.table_type = 'BASE TABLE'
+        AND c.table_schema NOT IN ('pg_catalog', 'information_schema')
+        AND (c.data_type IN ('text', 'character varying', 'character', 'json', 'jsonb', 'ARRAY')
+          OR c.udt_name = 'citext')
+    `);
+
+  /** The `table.column`s with a row holding `value`, whatever its case. */
+  const columnsHolding = async (value: string): Promise<string[]> => {
+    const held: string[] = [];
+    for (const { schema, table, column } of await textColumns()) {
+      const [row] = await owner.db.execute(sql`
+        SELECT 1 FROM ${sql.identifier(schema)}.${sql.identifier(table)}
+        WHERE strpos(lower(${sql.identifier(column)}::text), lower(${value})) > 0
+        LIMIT 1
+      `);
+      if (row !== undefined) {
+        held.push(`${table}.${column}`);
+      }
+    }
+    return held.sort();
+  };
+
+  /** Everything Redis holds, queued jobs included, as one string. */
+  const redisContents = async (): Promise<string> => {
+    const read: Record<string, (key: string) => Promise<unknown>> = {
+      string: (key) => redis.get(key),
+      hash: (key) => redis.hgetall(key),
+      list: (key) => redis.lrange(key, 0, -1),
+      set: (key) => redis.smembers(key),
+      zset: (key) => redis.zrange(key, 0, '-1'),
+      stream: (key) => redis.xrange(key, '-', '+'),
+    };
+    const contents: unknown[] = [];
+    for (const key of await redis.keys('*')) {
+      contents.push([key, await read[await redis.type(key)]?.(key)]);
+    }
+    return JSON.stringify(contents);
+  };
+
   beforeAll(async () => {
     [postgres, redisContainer] = await Promise.all([
       new PostgreSqlContainer('pgvector/pgvector:pg17')
@@ -421,7 +466,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
         destination: { write: (line: string) => void logged.push(line) },
       }),
     });
-    app = await createApiApp({ runtime });
+    app = await createApiApp({ runtime, connections: { transport: { fetch: system } } });
     seeded = await seedDevInstall({ db: runtime.db, env: envFor() });
     adminToken = await signInForTest(app, { email: seeded.email, password: seeded.password });
     fake = createFakeModel();
@@ -1480,6 +1525,59 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
         expect(text).not.toMatch(codePattern);
       }
       expect(JSON.stringify(await codeRows(conversationId))).not.toContain(ADDRESS);
+    });
+
+    it('keeps an order’s content in the messages and the AI log, and in no other column', async () => {
+      const ITEM = 'Zyxquill lantern';
+      const TRACKING = 'TRK-QX93-551-ZP';
+      const TOTAL = '8,473.91 SAR';
+      const distinct = (customer: Record<string, string>) => ({
+        ...order('2041', customer),
+        fields: [
+          { label: 'Items', value: ITEM, audience: 'customer' },
+          { label: 'Tracking number', value: TRACKING, audience: 'customer' },
+          { label: 'Total', value: TOTAL, audience: 'customer' },
+        ],
+      });
+      const reply = `Order #2041 holds the ${ITEM}, tracking ${TRACKING}, total ${TOTAL} [1].\nCONFIDENCE: 0.95`;
+
+      // An assistant answer to a signed-in visitor.
+      answer = { status: 200, records: [distinct({ externalId: 'u_42' })] };
+      const visitor = await load(undefined, 'u_42');
+      const signedIn = await start(visitor);
+      await answerWith(reply);
+      // An agent's look-up on that ticket.
+      const card = await staff('GET', `/api/brands/${seeded.brandId}/tickets/${signedIn}/records`);
+      // An answer behind an emailed code.
+      answer = { status: 200, records: [distinct({ email: ADDRESS })] };
+      const byCode = await proven();
+      await answerWith(reply);
+
+      for (const value of [ITEM, TRACKING, TOTAL]) {
+        expect(JSON.stringify(card)).toContain(value);
+        for (const ticketId of [signedIn, byCode.conversationId]) {
+          expect(JSON.stringify(await thread(ticketId))).toContain(value);
+        }
+      }
+      // A message's own text, and the log's prompt and answer (DOMAIN-RULES §22).
+      const allowed = [
+        'ai_calls.prompt',
+        'ai_calls.response',
+        'ticket_messages.ai_meta',
+        'ticket_messages.body_html',
+        'ticket_messages.body_text',
+      ];
+      for (const value of [ITEM, TRACKING, TOTAL, '8473.91']) {
+        const held = await columnsHolding(value);
+        expect(held.filter((column) => !allowed.includes(column))).toEqual([]);
+        // The scan does find what is there.
+        if (value !== '8473.91') {
+          expect(held).toEqual(
+            expect.arrayContaining(['ai_calls.prompt', 'ticket_messages.body_text']),
+          );
+        }
+        expect(await redisContents()).not.toContain(value);
+      }
     });
 
     it('answers the same for a known, an unknown, a blocked and a throttled address', async () => {

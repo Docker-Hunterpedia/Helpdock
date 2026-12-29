@@ -112,6 +112,10 @@ interface Visitor {
   readonly secret: string;
 }
 
+/** `value` as JSON without its UUIDs, whose random digits can spell an order number. */
+const withoutIds = (value: unknown): string =>
+  JSON.stringify(value).replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, '');
+
 describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)', () => {
   let postgres: StartedPostgreSqlContainer;
   let redisContainer: StartedRedisContainer;
@@ -600,7 +604,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     expect(system).not.toContain('] Customer record');
     expect(system).not.toContain('2041');
     for (const message of await thread(ticketId)) {
-      expect(JSON.stringify(message)).not.toContain('2041');
+      expect(withoutIds(message)).not.toContain('2041');
     }
     expect(await ticketOf(ticketId)).toMatchObject({ aiPauseReason: 'needs_records' });
   };
@@ -843,7 +847,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
 
     const messages = await thread(conversationId);
     expect(messages).toHaveLength(1);
-    expect(JSON.stringify(messages)).not.toContain('2041');
+    expect(withoutIds(messages)).not.toContain('2041');
     expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: 'needs_records' });
   });
 
@@ -953,7 +957,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
 
     await answerWith(SHIPPED, { ai });
 
-    expect(JSON.stringify(await thread(ticketId))).not.toContain('2041');
+    expect(withoutIds(await thread(ticketId))).not.toContain('2041');
     const sent = await deliveries(ticketId);
     expect(sent).toHaveLength(1);
     expect(await ticketOf(ticketId)).toMatchObject({ aiPauseReason: 'needs_records' });
@@ -996,7 +1000,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     const messages = await messagesOf(visitor, conversationId);
 
     expect(await answerOf(visitor, conversationId)).toMatchObject(HIDDEN);
-    expect(JSON.stringify(messages)).not.toContain('2041');
+    expect(withoutIds(messages)).not.toContain('2041');
     expect((await rate(visitor, conversationId, messages.at(-1)?.id ?? '')).statusCode).toBe(404);
   });
 
@@ -1054,7 +1058,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
 
     expect(frames).toHaveLength(1);
     expect(frames[0]?.data).toMatchObject(HIDDEN);
-    expect(JSON.stringify(frames)).not.toContain('2041');
+    expect(withoutIds(frames)).not.toContain('2041');
   });
 
   it('leaves a record answer out of a transcript, which goes to any typed address', async () => {
@@ -1086,7 +1090,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     );
 
     expect(facts?.transcript.at(-1)).toMatchObject({ text: '', withheld: true });
-    expect(JSON.stringify(facts?.transcript)).not.toContain('2041');
+    expect(withoutIds(facts?.transcript)).not.toContain('2041');
   });
 
   const contactOf = async (conversationId: string): Promise<string> =>
@@ -1155,7 +1159,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       .select()
       .from(ticketMessages)
       .where(eq(ticketMessages.ticketId, splitId));
-    expect(JSON.stringify(threadLines(rows, { publicOnly: true }))).not.toContain('2041');
+    expect(withoutIds(threadLines(rows, { publicOnly: true }))).not.toContain('2041');
   });
 
   it('does not show the model a copied record answer for somebody unproven', async () => {
@@ -1193,7 +1197,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
 
   const expectDropped = async (conversationId: string): Promise<void> => {
     const messages = await thread(conversationId);
-    expect(JSON.stringify(messages.at(-1))).not.toContain('2041');
+    expect(withoutIds(messages.at(-1))).not.toContain('2041');
     expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: 'needs_records' });
   };
 

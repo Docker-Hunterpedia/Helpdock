@@ -1,0 +1,113 @@
+{
+  "secret": "hdws_shared-test-vector-not-a-real-secret",
+  "cases": [
+    {
+      "title": "plain",
+      "input": {
+        "user_id": "42",
+        "email": "mona@example.com",
+        "name": "Mona Haddad",
+        "ts": 1790503200
+      },
+      "canonical": "{\"user_id\":\"42\",\"email\":\"mona@example.com\",\"name\":\"Mona Haddad\",\"ts\":1790503200}",
+      "signature": "944a9c365dbf15abf3a843214c2ac24c0e7245cfa1d49c4b434d3dc5dfdbf918"
+    },
+    {
+      "title": "Arabic name",
+      "input": {
+        "user_id": "7",
+        "email": "sara@example.com",
+        "name": "سارة عبد الله",
+        "ts": 1790503200
+      },
+      "canonical": "{\"user_id\":\"7\",\"email\":\"sara@example.com\",\"name\":\"سارة عبد الله\",\"ts\":1790503200}",
+      "signature": "fb00dcea3d979408e7efd21d1e0d5c8ceeb2913639bd48a93584e97003106d85"
+    },
+    {
+      "title": "slashes and backslash",
+      "input": {
+        "user_id": "shop/7",
+        "email": "a/b@example.com",
+        "name": "A / B \\ C </script>",
+        "ts": 1790503200
+      },
+      "canonical": "{\"user_id\":\"shop/7\",\"email\":\"a/b@example.com\",\"name\":\"A / B \\\\ C </script>\",\"ts\":1790503200}",
+      "signature": "431c06c9e331b1045031d37aff8eb44bbd9c6e2aaaea43a0533a770c8375044b"
+    },
+    {
+      "title": "quotes and ampersand",
+      "input": {
+        "user_id": "8",
+        "email": "o'neil@example.com",
+        "name": "Omar \"Abu\" O'Neil & Sons",
+        "ts": 1790503200
+      },
+      "canonical": "{\"user_id\":\"8\",\"email\":\"o'neil@example.com\",\"name\":\"Omar \\\"Abu\\\" O'Neil & Sons\",\"ts\":1790503200}",
+      "signature": "21b9146fc52b27e57facd9693cc70a8462c882674588cf8f3d9c97ba3dd1a53a"
+    },
+    {
+      "title": "emoji",
+      "input": {
+        "user_id": "9",
+        "email": "lina@example.com",
+        "name": "Lina 🌸👩‍👩‍👧",
+        "ts": 1790503200
+      },
+      "canonical": "{\"user_id\":\"9\",\"email\":\"lina@example.com\",\"name\":\"Lina 🌸👩‍👩‍👧\",\"ts\":1790503200}",
+      "signature": "c8cde2c595da6c6b86bf4957d88a0365ac228a0bc9f113f7e6971cb9940e4e5a"
+    },
+    {
+      "title": "empty name",
+      "input": {
+        "user_id": "10",
+        "email": "empty@example.com",
+        "name": "",
+        "ts": 1790503200
+      },
+      "canonical": "{\"user_id\":\"10\",\"email\":\"empty@example.com\",\"name\":\"\",\"ts\":1790503200}",
+      "signature": "6f1c8c4bdc2adfc57f86988545906b79b667ff260ede220d99e00b119aa35f58"
+    },
+    {
+      "title": "non-ASCII email",
+      "input": {
+        "user_id": "11",
+        "email": "ليلى@مثال.إختبار",
+        "name": "Leïla",
+        "ts": 1790503200
+      },
+      "canonical": "{\"user_id\":\"11\",\"email\":\"ليلى@مثال.إختبار\",\"name\":\"Leïla\",\"ts\":1790503200}",
+      "signature": "8742aaf9046b384ed13c4d466497a828728dbaea9aed25d4192ed60864f7162c"
+    },
+    {
+      "title": "no email",
+      "input": {
+        "user_id": "12",
+        "name": "No Email",
+        "ts": 1790503200
+      },
+      "canonical": "{\"user_id\":\"12\",\"name\":\"No Email\",\"ts\":1790503200}",
+      "signature": "b413e27ab0beda54b364c6574b418fd167f1162ffa6c205c9235ff0beb97f855"
+    },
+    {
+      "title": "control characters and separators",
+      "input": {
+        "user_id": "13",
+        "name": "a\tb\nc\u0001d\u001fef g h\bi\fj\rk",
+        "ts": 1790503200
+      },
+      "canonical": "{\"user_id\":\"13\",\"name\":\"a\\tb\\nc\\u0001d\\u001fef g h\\bi\\fj\\rk\",\"ts\":1790503200}",
+      "signature": "d1af9bbd10c2421858b7ac1606d4f9f75a1dca1147e4d445ec6cad9b66e7b78e"
+    },
+    {
+      "title": "space around the values",
+      "input": {
+        "user_id": " 14 ",
+        "email": " trim@example.com　",
+        "name": "﻿ Trim Me  ",
+        "ts": 1790503200
+      },
+      "canonical": "{\"user_id\":\"14\",\"email\":\"trim@example.com\",\"name\":\"Trim Me\",\"ts\":1790503200}",
+      "signature": "be78fd4c1095493213b3b6a447d81ef81c40bd450146a3c1abf1c07d73bdae23"
+    }
+  ]
+}

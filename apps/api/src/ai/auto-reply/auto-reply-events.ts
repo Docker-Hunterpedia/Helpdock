@@ -69,7 +69,11 @@ export const createAutoReplyEventHandler =
     );
   };
 
-/** The customer's latest message, run again under the proof just made. */
+/**
+ * The waiting question, run again under the proof just made: the customer's
+ * latest message if nothing has replied to it, else the one that drew the
+ * request for an email.
+ */
 export const createEmailConfirmedHandler =
   (queue: AutoReplyQueue, settings: AutoReplySettingsReader): OutboxEventHandler =>
   async ({ tx, brandId, payload }) => {
@@ -83,12 +87,19 @@ export const createEmailConfirmedHandler =
     ) {
       return;
     }
-    const message = await repository.latestCustomerMessage(tx, ticketId);
-    if (message === undefined) {
+    const latest = await repository.latestCustomerMessage(tx, ticketId);
+    if (latest === undefined) {
+      return;
+    }
+    const replied =
+      (await repository.answered(tx, ticketId, latest.id)) ||
+      (await repository.staffRepliedAfter(tx, ticketId, latest.seq));
+    const messageId = replied ? await repository.drewEmailOffer(tx, ticketId) : latest.id;
+    if (messageId === null) {
       return;
     }
     await queue.add(
-      { brandId, ticketId, messageId: message.id, proofId: codeId },
+      { brandId, ticketId, messageId, proofId: codeId },
       aiAutoReplyProofJobId(codeId),
     );
   };

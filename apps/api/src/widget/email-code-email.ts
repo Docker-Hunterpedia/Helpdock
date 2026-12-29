@@ -5,7 +5,7 @@ import {
   type Keyring,
   SecretDecryptionError,
 } from '@helpdock/config';
-import { brands, type Db, type DbTransaction } from '@helpdock/db';
+import { brands, type Db, type DbTransaction, mailboxes } from '@helpdock/db';
 import { createI18n, type Locale } from '@helpdock/i18n';
 import {
   createJobProcessor,
@@ -20,10 +20,12 @@ import {
 } from '@helpdock/jobs';
 import { fontFallbacks } from '@helpdock/ui/resolve';
 import { type Job, UnrecoverableError } from 'bullmq';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { brandSender, type SenderDeps } from '../email/can-send.js';
+import { sendSystemMail } from '../email/send-system-mail.js';
 import type { SmtpTransportFactory } from '../email/transport.js';
+import { withAllBrands } from '../tenant/all-brands.js';
 import { findBlockingEntry } from '../ticketing/sender-gate.js';
 
 /**
@@ -123,6 +125,8 @@ export class NoCodeSenderError extends Error {
 
 export interface CodeEmailWorkerDeps extends SenderDeps {
   readonly transports: SmtpTransportFactory;
+  /** Whether the address is one the install itself receives at, for any brand. */
+  readonly isOwnMailbox: (address: string) => Promise<boolean>;
   readonly now?: () => Date;
 }
 
@@ -156,6 +160,12 @@ export const createCodeEmailHandler =
       log.info({ brandId }, 'chat code email not sent: the address is blocked');
       return;
     }
+    // A code mailed to a mailbox of the install opens a ticket there with the
+    // code in it; the chat was told the same as anybody.
+    if (await deps.isOwnMailbox(sealed.to)) {
+      log.info({ brandId }, 'chat code email not sent: the address is one of the mailboxes');
+      return;
+    }
     const through = await brandSender(tx, brandId, deps);
     if (through === undefined) {
       throw new NoCodeSenderError();
@@ -166,23 +176,32 @@ export const createCodeEmailHandler =
       brandName: brand.name,
       code: sealed.code,
     });
-    const transport = deps.transports(through.server, through.sender.from);
-    try {
-      await transport.send({
-        ...message,
-        to: { address: sealed.to },
-        ...(through.sender.replyTo === null ? {} : { replyTo: through.sender.replyTo }),
-        headers: { 'Auto-Submitted': 'auto-generated' },
-      });
-    } finally {
-      transport.close();
-    }
+    await sendSystemMail(deps.transports(through.server, through.sender.from), {
+      ...message,
+      to: { address: sealed.to },
+      ...(through.sender.replyTo === null ? {} : { replyTo: through.sender.replyTo }),
+      headers: { 'Auto-Submitted': 'auto-generated' },
+    });
     // Never the address or the code.
     log.info({ brandId, locale: payload.locale }, 'chat code email sent');
   };
 
 export const createCodeEmailProcessor = (
-  deps: CodeEmailWorkerDeps,
+  deps: Omit<CodeEmailWorkerDeps, 'isOwnMailbox'>,
   { db, log = silentLogger }: { readonly db: Db; readonly log?: JobLogger | undefined },
-): ((job: Job) => Promise<void>) =>
-  createJobProcessor(widgetCodeEmailJob, createCodeEmailHandler(deps), { db, log });
+): ((job: Job) => Promise<void>) => {
+  const isOwnMailbox = async (address: string): Promise<boolean> => {
+    const rows = await withAllBrands(db, 'widget.code_email', (tx) =>
+      tx
+        .select({ id: mailboxes.id })
+        .from(mailboxes)
+        .where(sql`lower(${mailboxes.address}) = ${address.toLowerCase()}`)
+        .limit(1),
+    );
+    return rows.length > 0;
+  };
+  return createJobProcessor(widgetCodeEmailJob, createCodeEmailHandler({ ...deps, isOwnMailbox }), {
+    db,
+    log,
+  });
+};

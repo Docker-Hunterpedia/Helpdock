@@ -4,6 +4,7 @@ import type { ConnectionTransport } from '@helpdock/connections';
 import type { Db } from '@helpdock/db';
 import type { JobLogger } from '@helpdock/jobs';
 import type { Redis } from 'ioredis';
+import { RateLimiter } from '../../auth/rate-limit.js';
 import { createConnectionLookups } from '../../connections/connection-lookups.js';
 import { brandSender } from '../../email/can-send.js';
 import { EmailRepository } from '../../email/email.repository.js';
@@ -22,6 +23,7 @@ import { TelegramRepository } from '../../telegram/telegram.repository.js';
 import { TelegramReplyHook } from '../../telegram/telegram-reply.hook.js';
 import { TicketLifecycleRepository } from '../../tickets/lifecycle/lifecycle.repository.js';
 import { ChannelReplyDeliveryHooks } from '../../tickets/reply-delivery.hook.js';
+import { CODE_WRONG_BRAND_RULE } from '../../widget/email-code.js';
 import type { AutoReplyDeps } from './auto-reply.job.js';
 import { readAutoReplySettings } from './auto-reply-settings.js';
 
@@ -54,10 +56,12 @@ export const createAutoReplyDeps = ({
   );
   const keyring = createKeyring(env);
   const emails = new EmailRepository();
+  const limiter = new RateLimiter(redis);
   return {
     db,
     ai,
     keyring,
+    codesClosed: (brandId) => limiter.full(CODE_WRONG_BRAND_RULE, brandId),
     canEmail: async (tx, brandId) =>
       (await brandSender(tx, brandId, { repository: emails, keyring, installSmtp })) !== undefined,
     lookups: createConnectionLookups({ env, db, redis, log, transport }).lookups,

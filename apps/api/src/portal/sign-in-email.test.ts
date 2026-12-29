@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { renderSignInEmail } from './sign-in-email.js';
+import { inspect } from 'node:util';
+import { createKeyring, encryptSecret } from '@helpdock/config';
+import { describe, expect, it, vi } from 'vitest';
+import { SystemMailError } from '../email/send-system-mail.js';
+import { createSignInEmailHandler, renderSignInEmail } from './sign-in-email.js';
+
+vi.mock('../email/can-send.js', () => ({
+  brandSender: async () => ({ server: {}, sender: { from: 'help@acme.test', replyTo: null } }),
+}));
 
 const URL_TO_OPEN = 'https://help.acme.test/sign-in/confirm?token=abc&lang=en';
 
@@ -55,5 +62,48 @@ describe('renderSignInEmail', () => {
     expect(message.html).not.toContain('<img src=x');
     expect(message.html).toContain('&lt;img src=x onerror=1&gt;');
     expect(message.text.toLowerCase()).not.toContain('ticket #');
+  });
+});
+
+describe('sending the sign-in email', () => {
+  it('fails with the reason alone when the relay refuses the address', async () => {
+    const address = 'mona@acme.example';
+    const keyring = createKeyring({ APP_MASTER_KEY: Buffer.alloc(32, 7).toString('base64') });
+    const transport = {
+      send: async () => {
+        throw Object.assign(new Error(`all recipients were rejected: <${address}>`), {
+          code: 'EENVELOPE',
+          response: `550 5.1.1 <${address}>: user unknown`,
+          rejected: [address],
+          rejectedErrors: [new Error(`550 <${address}>`)],
+        });
+      },
+      close: vi.fn(),
+    };
+    const handler = createSignInEmailHandler({
+      repository: { settings: async () => undefined },
+      keyring,
+      installSmtp: { read: async () => undefined },
+      transports: () => transport,
+    });
+    const brand = [{ name: 'Acme', status: 'active' }];
+
+    const error = await handler({
+      brandId: 'b',
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+      tx: { select: () => ({ from: () => ({ where: () => ({ limit: async () => brand }) }) }) },
+      payload: {
+        locale: 'en',
+        sealed: encryptSecret(JSON.stringify({ to: address, url: URL_TO_OPEN }), keyring),
+      },
+    } as unknown as Parameters<typeof handler>[0]).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(SystemMailError);
+    expect((error as Error).cause).toBeUndefined();
+    expect(inspect(error, { depth: 5, showHidden: true })).not.toContain('mona');
+    expect(transport.close).toHaveBeenCalledOnce();
   });
 });

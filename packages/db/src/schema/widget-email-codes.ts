@@ -51,6 +51,9 @@ export const widgetEmailCodes = pgTable(
   (table) => [
     index('widget_email_codes_ticket_created_idx').on(table.ticketId, table.createdAt),
     index('widget_email_codes_brand_created_idx').on(table.brandId, table.createdAt),
+    index('widget_email_codes_visitor_idx').on(table.visitorId),
+    index('widget_email_codes_visitor_contact_idx').on(table.visitorContactId),
+    index('widget_email_codes_ticket_contact_idx').on(table.ticketContactId),
   ],
 );
 

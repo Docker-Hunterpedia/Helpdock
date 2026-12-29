@@ -58,10 +58,78 @@ export class AutoReplyRepository {
   }
 
   /**
+   * Whether the assistant has replied to this message: an answer or a handoff,
+   * and "no records" too unless `afresh`, which is the run for a newly proven
+   * address. Asking for an email is not a reply.
+   */
+  async answered(
+    tx: DbTransaction,
+    ticketId: string,
+    messageId: string,
+    { afresh = false }: { readonly afresh?: boolean } = {},
+  ): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: ticketMessages.id })
+      .from(ticketMessages)
+      .where(
+        and(
+          eq(ticketMessages.ticketId, ticketId),
+          sql`${ticketMessages.aiMeta} ->> 'answers' = ${messageId}`,
+          inArray(
+            sql`${ticketMessages.aiMeta} ->> 'kind'`,
+            afresh ? ['answer', 'handoff'] : ['answer', 'handoff', 'email_no_records'],
+          ),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
+  /** Whether a person has replied to the customer since `seq`. */
+  async staffRepliedAfter(tx: DbTransaction, ticketId: string, seq: number): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: ticketMessages.id })
+      .from(ticketMessages)
+      .where(
+        and(
+          eq(ticketMessages.ticketId, ticketId),
+          gt(ticketMessages.seq, seq),
+          eq(ticketMessages.kind, 'public'),
+          eq(ticketMessages.authorType, 'staff'),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
+  /** M24-13: the message that drew the latest request for an email. */
+  async drewEmailOffer(tx: DbTransaction, ticketId: string): Promise<string | null> {
+    const [row] = await tx
+      .select({ answers: sql<string | null>`${ticketMessages.aiMeta} ->> 'answers'` })
+      .from(ticketMessages)
+      .where(
+        and(
+          eq(ticketMessages.ticketId, ticketId),
+          sql`${ticketMessages.aiMeta} ->> 'kind' = 'email_offer'`,
+        ),
+      )
+      .orderBy(desc(ticketMessages.seq))
+      .limit(1);
+    return row?.answers ?? null;
+  }
+
+  /**
    * Whether anything after `seq` makes this job's answer stale: a newer
    * customer message (its own job answers it) or a person's public reply.
+   * The run for a confirmed code (`proofRun`) may answer an older message, so
+   * a newer one that was already answered does not count against it.
    */
-  async supersededAfter(tx: DbTransaction, ticketId: string, seq: number): Promise<boolean> {
+  async supersededAfter(
+    tx: DbTransaction,
+    ticketId: string,
+    seq: number,
+    { proofRun = false }: { readonly proofRun?: boolean } = {},
+  ): Promise<boolean> {
     const [row] = await tx
       .select({ id: ticketMessages.id })
       .from(ticketMessages)
@@ -71,6 +139,17 @@ export class AutoReplyRepository {
           gt(ticketMessages.seq, seq),
           eq(ticketMessages.kind, 'public'),
           inArray(ticketMessages.authorType, ['contact', 'staff']),
+          proofRun
+            ? or(
+                eq(ticketMessages.authorType, 'staff'),
+                sql`not exists (
+                  select 1 from ${ticketMessages} as reply
+                  where reply.ticket_id = ${ticketMessages.ticketId}
+                    and reply.ai_meta ->> 'answers' = ${ticketMessages.id}::text
+                    and reply.ai_meta ->> 'kind' in ('answer', 'handoff', 'email_no_records')
+                )`,
+              )
+            : undefined,
         ),
       )
       .limit(1);

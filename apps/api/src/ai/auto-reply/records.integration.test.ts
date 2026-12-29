@@ -35,6 +35,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { threadLines } from '../../assist/thread-lines.js';
+import { RateLimiter, type RateLimitRule } from '../../auth/rate-limit.js';
 import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../../bootstrap.js';
 import { createInboundEmailService } from '../../channels/inbound/factory.js';
 import { EmailRepository } from '../../email/email.repository.js';
@@ -44,7 +45,15 @@ import { withSystemJob } from '../../tenant/system-job.js';
 import { dockerAvailable } from '../../testing/docker-available.js';
 import { FakeStorage, silentJobLogger } from '../../testing/media.js';
 import { signInForTest } from '../../testing/staff-sign-in.js';
-import { codeDigest } from '../../widget/email-code.js';
+import {
+  CODE_BRAND_DAY_RULE,
+  CODE_BRAND_RULE,
+  CODE_IP_RULE,
+  CODE_VISITOR_RULE,
+  CODE_WRONG_BRAND_RULE,
+  CODE_WRONG_IP_RULE,
+  codeDigest,
+} from '../../widget/email-code.js';
 import { createCodeEmailHandler } from '../../widget/email-code-email.js';
 import { createWidgetMessageHandler } from '../../widget/widget-events.js';
 import type { WidgetBroadcast } from '../../widget/widget-relay.js';
@@ -53,6 +62,7 @@ import { type AutoReplyDeps, runAutoReply } from './auto-reply.job.js';
 import { createAutoReplyDeps } from './auto-reply-deps.js';
 import { registerAutoReplyEventHandlers } from './auto-reply-events.js';
 import { readAutoReplySettings } from './auto-reply-settings.js';
+import { visibleRecordAnswers } from './record-visibility.js';
 
 /**
  * M24-09 through the real job: a visitor's and a sender's question answered
@@ -252,7 +262,8 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     return page.messages.at(-1) as WidgetMessage;
   };
 
-  const takeJob = async (): Promise<AiAutoReplyPayload> => {
+  /** Dispatches what the outbox holds; answers the jobs that queued, oldest first. */
+  const dispatchJobs = async (): Promise<AiAutoReplyPayload[]> => {
     const rows = await owner.db
       .select()
       .from(outbox)
@@ -271,7 +282,11 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
         }),
       );
     }
-    const job = queued.splice(0).at(-1);
+    return queued.splice(0);
+  };
+
+  const takeJob = async (): Promise<AiAutoReplyPayload> => {
+    const job = (await dispatchJobs()).at(-1);
     expect(job).toBeDefined();
     return job as AiAutoReplyPayload;
   };
@@ -282,6 +297,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     overrides: Partial<AutoReplyDeps> = {},
   ): Promise<{ system: string; turns: string }> => {
     const job = await takeJob();
+    fake.reset();
     fake.reply(text);
     await runAutoReply({ ...deps, ...overrides }, job, `ai.auto_reply.${job.messageId}`);
     const context = fake.sent.at(-1)?.context;
@@ -495,6 +511,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     });
     asked.splice(0);
     queued.splice(0);
+    fake.reset();
     answer = { status: 200, records: [order('2041', { externalId: 'u_42' })] };
   });
 
@@ -1215,9 +1232,11 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       conversationId: string,
       path: 'email-code' | 'email-code/confirm',
       payload: Record<string, unknown>,
+      remoteAddress?: string,
     ) =>
       app.inject({
         method: 'POST',
+        ...(remoteAddress === undefined ? {} : { remoteAddress }),
         url: `/api/widget/${seeded.brandId}/conversations/${conversationId}/${path}`,
         headers: {
           origin: SHOP,
@@ -1226,8 +1245,8 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
         },
         payload: JSON.stringify(payload),
       });
-    const ask = (visitor: Visitor, conversationId: string, email = ADDRESS) =>
-      post(visitor, conversationId, 'email-code', { email, locale: 'en' });
+    const ask = (visitor: Visitor, conversationId: string, email = ADDRESS, from?: string) =>
+      post(visitor, conversationId, 'email-code', { email, locale: 'en' }, from);
     const enter = (visitor: Visitor, conversationId: string, code: string) =>
       post(visitor, conversationId, 'email-code/confirm', { code });
     const outcomeOf = (response: { statusCode: number; json: () => unknown }) =>
@@ -1270,6 +1289,35 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     };
     const wrong = (code: string): string => (code === '000000' ? '111111' : '000000');
 
+    /** Empties the named rate-limit buckets, and no other. */
+    const forget = async (...buckets: string[]) => {
+      for (const bucket of buckets) {
+        const keys = await redis.keys(`auth:rate:${bucket}:*`);
+        if (keys.length > 0) {
+          await redis.del(...keys);
+        }
+      }
+    };
+
+    /** Takes every slot a rule has for one subject. */
+    const fill = async (rule: RateLimitRule, subject: string, slots = rule.limit) => {
+      const limiter = new RateLimiter(redis);
+      for (let taken = 0; taken < slots; taken += 1) {
+        await limiter.consume(rule, subject);
+      }
+    };
+
+    /** Whether asking queued an email; the answer is checked to be the usual one. */
+    const emails = async (
+      { visitor, conversationId }: { visitor: Visitor; conversationId: string },
+      email: string,
+      from?: string,
+    ): Promise<boolean> => {
+      const before = (await mailRows()).length;
+      expect(outcomeOf(await ask(visitor, conversationId, email, from))).toBe('sent');
+      return (await mailRows()).length > before;
+    };
+
     const proven = async (question?: string) => {
       const conversation = await offered(question);
       const code = await askForCode(conversation.visitor, conversation.conversationId);
@@ -1299,6 +1347,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
             from: { name: 'Help', address: MAILBOX },
           }),
         } as never,
+        isOwnMailbox: async () => false,
         transports: () =>
           ({
             send: async (message: unknown) => void sent.push(message),
@@ -1417,7 +1466,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       for (let sent = 0; sent < 5; sent += 1) {
         const { visitor, conversationId } = await offered();
         await askForCode(visitor, conversationId, 'often@example.com');
-        await redis.del(...(await redis.keys('*widget-code-visitor*')));
+        await forget('widget-code-visitor', 'widget-code-address-ip');
       }
       const before = (await mailRows()).length;
       const { visitor, conversationId } = await offered();
@@ -1589,61 +1638,319 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       await expectDropped(conversationId);
     });
 
-    const holders = () =>
-      owner.db
-        .select({ contactId: contactIdentities.contactId, source: contactIdentities.source })
-        .from(contactIdentities)
-        .where(and(eq(contactIdentities.kind, 'email'), eq(contactIdentities.value, ADDRESS)));
-
-    it('records the address on a chat’s own new contact, and moves it to nobody', async () => {
+    it('changes no contact, and leaves the portal to an address proven another way', async () => {
+      const identities = () =>
+        owner.db.select().from(contactIdentities).orderBy(asc(contactIdentities.id));
       await owner.db.delete(contactIdentities).where(eq(contactIdentities.value, ADDRESS));
-      const first = await proven();
-      const firstContact = await contactOf(first.conversationId);
-      expect(await holders()).toEqual([{ contactId: firstContact, source: 'widget.email_code' }]);
-      queued.splice(0);
-
-      // Another visitor proves the same address: it stays where it is.
-      const second = await proven();
-      expect(await holders()).toEqual([{ contactId: firstContact, source: 'widget.email_code' }]);
-      expect(await contactOf(second.conversationId)).not.toBe(firstContact);
+      const { visitor, conversationId } = await offered();
+      const before = await identities();
+      const code = await askForCode(visitor, conversationId);
+      expect(outcomeOf(await enter(visitor, conversationId, code))).toBe('confirmed');
       await answerWith(SHIPPED);
-      expect((await answerOf(second.visitor, second.conversationId)).text).toBe(
-        'Your order #2041 was shipped.',
-      );
 
-      // A contact that has proven an address takes no second one.
+      expect(await identities()).toEqual(before);
+      const contactId = await contactOf(conversationId);
+      const [reply] = (await thread(conversationId)).filter(
+        ({ aiMeta }) => (aiMeta as { kind: string }).kind === 'answer',
+      );
+      const readable = () =>
+        withSystemJob(runtime.db, seeded.brandId, uuidv7(), async (tx) => [
+          ...(await visibleRecordAnswers(
+            tx,
+            reply === undefined ? [] : [reply],
+            { surface: 'portal', contactId },
+            { keyring: createKeyring(envFor()) },
+          )),
+        ]);
+      expect(await readable()).toEqual([]);
+
+      // The same address verified on that contact by some other route.
+      await owner.db.insert(contactIdentities).values({
+        brandId: seeded.brandId,
+        contactId,
+        kind: 'email',
+        value: ADDRESS,
+        verified: true,
+        verifiedAt: new Date(),
+        source: 'portal.link',
+      });
+      expect(await readable()).toEqual([reply?.id]);
+      await owner.db.delete(contactIdentities).where(eq(contactIdentities.value, ADDRESS));
+    });
+
+    it('counts name+tag as name, and lets one source use up no more than three', async () => {
+      const conversation = await offered();
+      const asking = async (email: string, from?: string) => {
+        await forget('widget-code-visitor', 'widget-code-address-visitor');
+        const other = await offered();
+        return emails(other, email, from);
+      };
+
+      // One visitor, three.
+      for (const tag of ['', '+a', '+b']) {
+        expect(await emails(conversation, `lina${tag}@example.com`, '198.51.100.1')).toBe(true);
+      }
+      expect(await emails(conversation, 'lina+c@example.com', '198.51.100.2')).toBe(false);
+      // One IP, three, whoever asks.
+      expect(await asking('lina@example.com', '198.51.100.1')).toBe(false);
+      // What one source was refused took nothing from the address: two of five are left.
+      expect(await asking('lina@example.com', '198.51.100.3')).toBe(true);
+      expect(await asking('lina+d@example.com', '198.51.100.4')).toBe(true);
+      expect(await asking('lina@example.com', '198.51.100.5')).toBe(false);
+    }, 60_000);
+
+    it('sends ten a day to one address, and counts no refusal against the day', async () => {
+      const address = 'daily@example.com';
+      const sent: boolean[] = [];
+      const run = async (times: number) => {
+        for (let time = 0; time < times; time += 1) {
+          await forget('widget-code-visitor', 'widget-code-address-visitor');
+          await forget('widget-code-address-ip');
+          sent.push(await emails(await offered(), address));
+        }
+      };
+
+      await run(8); // five sent, three refused by the hour
+      await forget('widget-code-address');
+      await run(6); // five more, then the day is spent
+      await forget('widget-code-address');
+      await run(1);
+
+      expect(sent.map(Number).join('')).toBe('11111000' + '111110' + '0');
+    }, 120_000);
+
+    it.each([
+      ['visitor', CODE_VISITOR_RULE, (visitor: Visitor) => visitor.id],
+      ['IP', CODE_IP_RULE, () => `${seeded.brandId}:127.0.0.1`],
+    ])('refuses with 429 past the limit for one %s', async (_, rule, subjectOf) => {
+      const { visitor, conversationId } = await offered();
+      await fill(rule, subjectOf(visitor), rule.limit - 1);
+      expect(outcomeOf(await ask(visitor, conversationId))).toBe('sent');
+
+      const refused = await ask(visitor, conversationId);
+
+      expect(refused.statusCode).toBe(429);
+    });
+
+    it.each([
+      ['hour', CODE_BRAND_RULE],
+      ['day', CODE_BRAND_DAY_RULE],
+    ])(
+      'sends nothing past the brand’s emails for the %s, and warns once',
+      async (_, rule) => {
+        const first = await offered();
+        const second = await offered();
+        await fill(rule, seeded.brandId);
+        logged.splice(0);
+
+        expect(await emails(first, 'one@example.com')).toBe(false);
+        expect(await emails(second, 'two@example.com')).toBe(false);
+
+        const warnings = logged.filter((line) => line.includes('brand ceiling'));
+        expect(warnings).toHaveLength(1);
+        expect(JSON.parse(warnings[0] ?? '{}')).toMatchObject({ brandId: seeded.brandId });
+        expect(warnings[0]).not.toContain('@');
+      },
+      120_000,
+    );
+
+    it('hands off past thirty wrong entries from one IP, and counts no right one', async () => {
+      const subject = `${seeded.brandId}:127.0.0.1`;
+      await fill(CODE_WRONG_IP_RULE, subject, CODE_WRONG_IP_RULE.limit - 1);
+      const right = await offered();
+      const code = await askForCode(right.visitor, right.conversationId);
+      expect(outcomeOf(await enter(right.visitor, right.conversationId, code))).toBe('confirmed');
+      queued.splice(0);
+      await answerWith(SHIPPED);
+
+      const { visitor, conversationId } = await offered();
+      const another = await askForCode(visitor, conversationId, 'other@example.com');
+      expect(outcomeOf(await enter(visitor, conversationId, wrong(another)))).toBe('wrong');
+      expect(outcomeOf(await enter(visitor, conversationId, another))).toBe('handed_off');
+
+      expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: 'needs_records' });
+    });
+
+    it('takes no entry and makes no offer past the brand’s wrong entries for the day', async () => {
+      const { visitor, conversationId } = await offered();
+      const code = await askForCode(visitor, conversationId);
+      await fill(CODE_WRONG_BRAND_RULE, seeded.brandId);
+      logged.splice(0);
+
+      expect(outcomeOf(await enter(visitor, conversationId, code))).toBe('handed_off');
+
+      expect(logged.filter((line) => line.includes('brand ceiling'))).toHaveLength(1);
+      const later = await load(undefined);
+      const laterId = await start(later);
+      await answerWith('NEEDS_RECORDS');
+      expect((await lastShown(later, laterId)).ai).toMatchObject({ kind: 'handoff' });
+    }, 60_000);
+
+    it('hands off rather than repeating a request that was ignored', async () => {
+      const { visitor, conversationId } = await offered();
+      await send(visitor, conversationId, 'Just tell me where it is');
+
+      await answerWith('NEEDS_RECORDS');
+
+      expect((await lastShown(visitor, conversationId)).ai).toMatchObject({ kind: 'handoff' });
+      expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: 'needs_records' });
+    });
+
+    it('hands off rather than asking again after finding no records', async () => {
+      answer = { status: 200, records: [] };
+      const { visitor, conversationId } = await proven();
+      await answerWith('NEEDS_RECORDS');
       await owner.db
         .update(widgetEmailCodes)
         .set({ proofExpiresAt: new Date(Date.now() - 1_000) })
-        .where(eq(widgetEmailCodes.ticketId, first.conversationId));
-      const code = await askForCode(
-        first.visitor,
-        first.conversationId,
-        'a-second-address@example.org',
-      );
-      await enter(first.visitor, first.conversationId, code);
-      expect(
-        await owner.db
-          .select()
-          .from(contactIdentities)
-          .where(eq(contactIdentities.value, 'a-second-address@example.org')),
-      ).toEqual([]);
+        .where(eq(widgetEmailCodes.ticketId, conversationId));
+      await send(visitor, conversationId, 'Are you sure?');
+
+      await answerWith('NEEDS_RECORDS');
+
+      expect((await lastShown(visitor, conversationId)).ai).toMatchObject({ kind: 'handoff' });
     });
 
-    it('records no address on a contact that has another conversation', async () => {
-      await owner.db.delete(contactIdentities).where(eq(contactIdentities.value, ADDRESS));
-      // A shared browser: somebody else's earlier chat is on the same contact.
-      const visitor = await load(undefined);
-      const earlier = await start(visitor, 'Hello');
-      await answerWith(SHIPPED);
-      const conversationId = await start(visitor);
-      await answerWith('NEEDS_RECORDS');
-      expect(await contactOf(conversationId)).toBe(await contactOf(earlier));
+    const answersTo = async (ticketId: string) =>
+      (await thread(ticketId)).flatMap(({ aiMeta }) => {
+        const meta = aiMeta as { kind: string; answers?: string };
+        return meta.kind === 'answer' ? [meta.answers] : [];
+      });
 
+    const run = async (
+      job: AiAutoReplyPayload,
+      reply = SHIPPED,
+      overrides: Partial<AutoReplyDeps> = {},
+    ) => {
+      fake.reset();
+      fake.reply(reply);
+      await runAutoReply(
+        { ...deps, ...overrides },
+        job,
+        `run.${job.messageId}.${job.proofId ?? ''}`,
+      );
+    };
+
+    /** A knowledge base with one passage, so a question that needs no records can be answered. */
+    const hours = {
+      retrieve: async () => ({
+        chunks: [
+          {
+            index: 1,
+            chunkId: uuidv7(),
+            sourceId: uuidv7(),
+            sourceKind: 'article' as const,
+            sourceName: 'Hours',
+            title: 'Opening hours',
+            url: null,
+            articleId: null,
+            locale: 'en',
+            visibility: 'public' as const,
+            content: 'We open at nine.',
+            meta: {},
+            suspicious: false,
+            score: 1,
+          },
+        ],
+        mode: 'lexical' as const,
+      }),
+    };
+
+    /** A second question sent after the offer, its own job still waiting. */
+    const askedAgain = async (text = 'And when will it arrive?') => {
+      const { visitor, conversationId } = await offered();
+      const [first] = await answersToOffer(conversationId);
+      const second = (await send(visitor, conversationId, text)).message.id;
+      const jobs = await dispatchJobs();
       const code = await askForCode(visitor, conversationId);
-      expect(outcomeOf(await enter(visitor, conversationId, code))).toBe('confirmed');
+      return { visitor, conversationId, first, second, jobs, code };
+    };
 
-      expect(await holders()).toEqual([]);
+    const answersToOffer = async (ticketId: string) =>
+      (await thread(ticketId)).flatMap(({ aiMeta }) => {
+        const meta = aiMeta as { kind: string; answers?: string };
+        return meta.kind === 'email_offer' ? [meta.answers] : [];
+      });
+
+    it.each([
+      ['its own job first', true],
+      ['the confirmed run first', false],
+    ])('answers a later unanswered message once, %s', async (_, ownFirst) => {
+      const { visitor, conversationId, second, jobs, code } = await askedAgain();
+      await enter(visitor, conversationId, code);
+      const confirmed = await takeJob();
+      expect(confirmed.messageId).toBe(second);
+
+      const inOrder = ownFirst ? [...jobs, confirmed] : [confirmed, ...jobs];
+      for (const job of inOrder) {
+        await run(job);
+      }
+
+      expect(await answersTo(conversationId)).toEqual([second]);
+    });
+
+    it('answers the question that drew the request when a later one has its reply', async () => {
+      const { visitor, conversationId, first, second, jobs, code } = await askedAgain(
+        'What are your opening hours?',
+      );
+      for (const job of jobs) {
+        await run(job, 'We open at nine [1].\nCONFIDENCE: 0.95', { retriever: hours });
+      }
+      expect(first).toBeDefined();
+
+      await enter(visitor, conversationId, code);
+      const confirmed = await takeJob();
+      expect(confirmed.messageId).toBe(first);
+      await run(confirmed);
+
+      expect(await answersTo(conversationId)).toEqual([second, first]);
+    });
+
+    it('answers the same question again for another address, after finding no records', async () => {
+      answer = { status: 200, records: [] };
+      const { visitor, conversationId } = await proven();
+      await answerWith('NEEDS_RECORDS');
+      answer = { status: 200, records: [order('2041', { email: 'other@example.com' })] };
+      const code = await askForCode(visitor, conversationId, 'other@example.com');
+      await enter(visitor, conversationId, code);
+
+      await answerWith(SHIPPED);
+
+      expect((await answerOf(visitor, conversationId)).text).toBe('Your order #2041 was shipped.');
+    });
+
+    it('takes no code once the contacts are merged, and answers under no proof', async () => {
+      const keep = async () =>
+        contactOf(await start(await load(undefined, `u_keeper_${uuidv7()}`), 'Hello'));
+      const pending = await offered();
+      const code = await askForCode(pending.visitor, pending.conversationId);
+      await mergeContacts(await keep(), await contactOf(pending.conversationId));
+      expect(outcomeOf(await enter(pending.visitor, pending.conversationId, code))).toBe('expired');
+
+      const confirmed = await proven();
+      const job = await takeJob();
+      await mergeContacts(await keep(), await contactOf(confirmed.conversationId));
+      asked.splice(0);
+      await run(job);
+
+      expect(asked).toEqual([]);
+      expect(await answersTo(confirmed.conversationId)).toEqual([]);
+    });
+
+    it('sends neither the code nor the address to Redis in clear', async () => {
+      const commands: string[] = [];
+      const monitor = await redis.monitor();
+      monitor.on('monitor', (_time: string, args: string[]) => commands.push(args.join(' ')));
+      const { visitor, conversationId } = await offered();
+      const code = await askForCode(visitor, conversationId);
+      await enter(visitor, conversationId, wrong(code));
+      await enter(visitor, conversationId, code);
+      await redis.ping();
+      monitor.disconnect();
+
+      expect(commands.join('\n')).toContain('widget-code-address');
+      expect(commands.join('\n')).not.toContain(ADDRESS);
+      expect(commands.join('\n')).not.toMatch(new RegExp(`(?<![0-9a-f-])${code}(?![0-9a-f-])`));
     });
 
     it('says no records were found, and takes another email', async () => {

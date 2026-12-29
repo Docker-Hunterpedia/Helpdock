@@ -31,11 +31,66 @@ export const CODE_IP_RULE: RateLimitRule = {
   limit: 20,
   windowSeconds: 3_600,
 };
-/** Over either of these the answer is the same and no email is queued. */
-export const CODE_ADDRESS_RULES: readonly RateLimitRule[] = [
-  { bucket: 'widget-code-address', limit: 5, windowSeconds: 3_600 },
-  { bucket: 'widget-code-address-day', limit: 10, windowSeconds: 86_400 },
-];
+/*
+ * Over any of the limits below the answer is the same and no email is queued.
+ * They are charged narrowest first, so a source that has used up its own share
+ * of an address takes nothing more from the address, and a day's window is
+ * charged only when the hour's allows.
+ */
+
+/** One IP asking for one address, so one source cannot use the address up. */
+export const CODE_ADDRESS_IP_RULE: RateLimitRule = {
+  bucket: 'widget-code-address-ip',
+  limit: 3,
+  windowSeconds: 3_600,
+};
+export const CODE_ADDRESS_VISITOR_RULE: RateLimitRule = {
+  bucket: 'widget-code-address-visitor',
+  limit: 3,
+  windowSeconds: 3_600,
+};
+export const CODE_ADDRESS_RULE: RateLimitRule = {
+  bucket: 'widget-code-address',
+  limit: 5,
+  windowSeconds: 3_600,
+};
+export const CODE_ADDRESS_DAY_RULE: RateLimitRule = {
+  bucket: 'widget-code-address-day',
+  limit: 10,
+  windowSeconds: 86_400,
+};
+
+/** Code emails one brand sends. */
+export const CODE_BRAND_RULE: RateLimitRule = {
+  bucket: 'widget-code-brand',
+  limit: 300,
+  windowSeconds: 3_600,
+};
+export const CODE_BRAND_DAY_RULE: RateLimitRule = {
+  bucket: 'widget-code-brand-day',
+  limit: 2_000,
+  windowSeconds: 86_400,
+};
+
+/** Wrong entries; over either, a person takes the conversation. */
+export const CODE_WRONG_IP_RULE: RateLimitRule = {
+  bucket: 'widget-code-wrong-ip',
+  limit: 30,
+  windowSeconds: 3_600,
+};
+/** While a brand is over this one, the assistant also makes no new offers. */
+export const CODE_WRONG_BRAND_RULE: RateLimitRule = {
+  bucket: 'widget-code-wrong-brand',
+  limit: 300,
+  windowSeconds: 86_400,
+};
+
+/**
+ * The address the limits count: `name+tag@` reaches the mailbox of `name@`, so
+ * it spends the same budget. Never what is looked up.
+ */
+export const limitedAddress = (address: string): string =>
+  address.replace(/^([^+@]+)\+[^@]*@/, '$1@');
 
 /** What a row that sends no email is made of: never six digits, so never matched. */
 export const unenterableCode = (): string => `unsent:${randomUUID()}`;

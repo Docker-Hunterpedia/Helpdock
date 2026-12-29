@@ -2,15 +2,23 @@ import type { Keyring } from '@helpdock/config';
 import { describe, expect, it } from 'vitest';
 import {
   addressDigests,
-  CODE_ADDRESS_RULES,
+  CODE_ADDRESS_DAY_RULE,
+  CODE_ADDRESS_IP_RULE,
+  CODE_ADDRESS_RULE,
+  CODE_ADDRESS_VISITOR_RULE,
   CODE_ATTEMPTS,
+  CODE_BRAND_DAY_RULE,
+  CODE_BRAND_RULE,
   CODE_IP_RULE,
   CODE_TTL_MS,
   CODE_VISITOR_RULE,
+  CODE_WRONG_BRAND_RULE,
+  CODE_WRONG_IP_RULE,
   CONVERSATION_CODE_LIMIT,
   CONVERSATION_WRONG_LIMIT,
   codeDigest,
   codeMatches,
+  limitedAddress,
   newCode,
   normaliseCode,
   PROOF_TTL_MS,
@@ -78,17 +86,41 @@ describe('addressDigests', () => {
   });
 });
 
+describe('limitedAddress', () => {
+  it.each([
+    ['mona+shop@acme.test', 'mona@acme.test'],
+    ['mona+a+b@acme.test', 'mona@acme.test'],
+    ['mona@acme.test', 'mona@acme.test'],
+    ['+mona@acme.test', '+mona@acme.test'],
+    ['mona@a+b.test', 'mona@a+b.test'],
+  ])('counts %s as %s', (address, counted) => {
+    expect(limitedAddress(address)).toBe(counted);
+  });
+});
+
 describe('the limits', () => {
   it('are the ones DOMAIN-RULES §22 states', () => {
+    const rule = ({ limit, windowSeconds }: { limit: number; windowSeconds: number }) => [
+      limit,
+      windowSeconds,
+    ];
+
     expect({
       codeMinutes: CODE_TTL_MS / 60_000,
       proofMinutes: PROOF_TTL_MS / 60_000,
       attempts: CODE_ATTEMPTS,
       codes: CONVERSATION_CODE_LIMIT,
       wrong: CONVERSATION_WRONG_LIMIT,
-      visitor: [CODE_VISITOR_RULE.limit, CODE_VISITOR_RULE.windowSeconds],
-      ip: [CODE_IP_RULE.limit, CODE_IP_RULE.windowSeconds],
-      address: CODE_ADDRESS_RULES.map((rule) => [rule.limit, rule.windowSeconds]),
+      visitor: rule(CODE_VISITOR_RULE),
+      ip: rule(CODE_IP_RULE),
+      addressFromOneIp: rule(CODE_ADDRESS_IP_RULE),
+      addressFromOneVisitor: rule(CODE_ADDRESS_VISITOR_RULE),
+      address: rule(CODE_ADDRESS_RULE),
+      addressDay: rule(CODE_ADDRESS_DAY_RULE),
+      brand: rule(CODE_BRAND_RULE),
+      brandDay: rule(CODE_BRAND_DAY_RULE),
+      wrongFromOneIp: rule(CODE_WRONG_IP_RULE),
+      wrongBrandDay: rule(CODE_WRONG_BRAND_RULE),
     }).toEqual({
       codeMinutes: 10,
       proofMinutes: 30,
@@ -97,10 +129,14 @@ describe('the limits', () => {
       wrong: 10,
       visitor: [5, 3_600],
       ip: [20, 3_600],
-      address: [
-        [5, 3_600],
-        [10, 86_400],
-      ],
+      addressFromOneIp: [3, 3_600],
+      addressFromOneVisitor: [3, 3_600],
+      address: [5, 3_600],
+      addressDay: [10, 86_400],
+      brand: [300, 3_600],
+      brandDay: [2_000, 86_400],
+      wrongFromOneIp: [30, 3_600],
+      wrongBrandDay: [300, 86_400],
     });
   });
 });

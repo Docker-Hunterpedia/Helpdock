@@ -302,6 +302,7 @@ export class WidgetModule {
               conversations,
               keyring,
               limiter: new RateLimiter(redis),
+              log: logger,
             }),
         },
         {

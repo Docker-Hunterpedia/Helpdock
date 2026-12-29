@@ -43,7 +43,13 @@ import { answerBody } from './answer-body.js';
 import { AutoReplyRepository, type ConversationRow } from './auto-reply.repository.js';
 import { type Generated, generateAutoReply } from './auto-reply-generate.js';
 import type { AutoReplySettings, AutoReplySettingsReader } from './auto-reply-settings.js';
-import { codesSpent, conversationCodeTotals, isSignedIn, searchesByEmail } from './email-step.js';
+import {
+  codesSpent,
+  conversationCodeTotals,
+  isSignedIn,
+  latestEmailStep,
+  searchesByEmail,
+} from './email-step.js';
 import {
   type AssistantRecords,
   assistantConnections,
@@ -103,6 +109,8 @@ export interface AutoReplyDeps {
   readonly lookups: RecordLookups;
   /** M24-13: opens the address a chat proof holds. */
   readonly keyring: Keyring;
+  /** M24-13: whether the brand is at its ceiling of wrong code entries. */
+  readonly codesClosed: (brandId: string) => Promise<boolean>;
   /** M24-13: whether the brand or the install can send a code at all. */
   readonly canEmail: (tx: DbTransaction, brandId: string) => Promise<boolean>;
   readonly settings: AutoReplySettingsReader;
@@ -238,7 +246,7 @@ const underTicketLock = async (
     if (
       current === undefined ||
       !answerable(current, at) ||
-      (await repository.supersededAfter(tx, payload.ticketId, prepared.messageSeq))
+      (await movedOn(tx, payload, prepared.messageSeq))
     ) {
       deps.log.info(
         { job: aiAutoReplyJob.name, ticketId: payload.ticketId },
@@ -285,13 +293,34 @@ const sendNoRecords = async (
     await writeAiMessage(tx, deps, conversation, {
       html: body.html,
       text: body.text,
-      meta: aiMeta('email_no_records', { answer: wording, recordsFor: ownerOf(proof) }),
+      meta: aiMeta('email_no_records', {
+        answer: wording,
+        recordsFor: ownerOf(proof),
+        answers: payload.messageId,
+      }),
     });
     await enqueueTicketEvent(tx, payload.brandId, TICKET_EVENTS.updated, {
       ticketId: conversation.ticket.id,
       departmentId: conversation.ticket.departmentId,
     });
   });
+};
+
+/**
+ * Whether the message is no longer this run's to answer: something newer took
+ * its place, or another run has replied to it (a confirmed code queues a run
+ * for a message whose own job may still be waiting).
+ */
+const movedOn = async (
+  tx: DbTransaction,
+  { ticketId, messageId, proofId }: AiAutoReplyPayload,
+  seq: number,
+): Promise<boolean> => {
+  const proofRun = proofId !== undefined;
+  return (
+    (await repository.answered(tx, ticketId, messageId, { afresh: proofRun })) ||
+    (await repository.supersededAfter(tx, ticketId, seq, { proofRun }))
+  );
 };
 
 const answerable = ({ ticket, status }: ConversationRow, at: Date): boolean =>
@@ -321,7 +350,7 @@ const prepare = async (
     message.kind !== 'public' ||
     message.authorType !== 'contact' ||
     message.bodyText.trim() === '' ||
-    (await repository.supersededAfter(tx, payload.ticketId, message.seq))
+    (await movedOn(tx, payload, message.seq))
   ) {
     return null;
   }
@@ -449,6 +478,7 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
       text: body.text,
       meta: aiMeta('answer', {
         ...common,
+        answers: payload.messageId,
         answer,
         confidence: outcome.decision.confidence,
         citations,
@@ -478,7 +508,7 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
     prepared.proof === null &&
     (await mayOfferEmail(tx, deps, conversation, payload, prepared))
   ) {
-    await offerEmail(tx, deps, conversation, prepared, common);
+    await offerEmail(tx, deps, conversation, prepared, { ...common, answers: payload.messageId });
     return;
   }
   if (handoff.withMessage) {
@@ -495,6 +525,7 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
       text: body.text,
       meta: aiMeta('handoff', {
         ...common,
+        answers: payload.messageId,
         answer: wording,
         confidence: handoff.confidence,
         reason: handoff.reason,
@@ -519,7 +550,9 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
 
 /**
  * A chat whose writer is not signed in, a connection that can be asked about an
- * address, somewhere to send a code from, and codes left in this conversation.
+ * address, somewhere to send a code from, codes left in this conversation, and a
+ * brand not at its ceiling of wrong entries. A request that was ignored, or that
+ * ended in "no records", is not made again: a person takes it.
  */
 const mayOfferEmail = async (
   tx: DbTransaction,
@@ -529,6 +562,13 @@ const mayOfferEmail = async (
   { connections }: Prepared,
 ): Promise<boolean> => {
   if (ticket.channel !== 'chat' || ticket.contactId === null || !searchesByEmail(connections)) {
+    return false;
+  }
+  const step = await latestEmailStep(tx, ticket.id);
+  if (step === 'email_offer' || step === 'email_no_records') {
+    return false;
+  }
+  if (await deps.codesClosed(payload.brandId)) {
     return false;
   }
   const message = await repository.message(tx, payload.messageId);
@@ -547,7 +587,7 @@ const offerEmail = async (
   deps: AutoReplyDeps,
   conversation: ConversationRow,
   { locale }: Prepared,
-  call: Pick<StoredAiMeta, 'callId' | 'model' | 'threshold'>,
+  call: Pick<StoredAiMeta, 'callId' | 'model' | 'threshold' | 'answers'>,
 ): Promise<void> => {
   const wording = createI18n({ lng: locale }).getFixedT(locale, 'ticket')('system.aiEmailOffer');
   const body = answerBody(wording, [], locale);

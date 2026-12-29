@@ -32,7 +32,6 @@ export const identitySourceSchema = z.enum([
   /** A customer portal sign-in link sent to the address was spent (M21-02). */
   'portal.sign_in',
   /** A one-time code emailed to the address was entered in the chat (M24-13). */
-  'widget.email_code',
   /** An address on the `Cc:` line of an inbound email, or added as a CC by an agent. */
   'email.cc',
   /** The chat id of a Telegram update (M6). */
@@ -81,7 +80,6 @@ export const IDENTITY_SOURCE_RULES: Readonly<Record<IdentitySource, SourceRule>>
   'email.unauthenticated': { kinds: ['email'], verified: false },
   'email.magic_link': { kinds: ['email'], verified: true },
   'portal.sign_in': { kinds: ['email'], verified: true },
-  'widget.email_code': { kinds: ['email'], verified: true },
   // Somebody else's mail client wrote that address; nothing proves its owner
   // took part.
   'email.cc': { kinds: ['email'], verified: false },

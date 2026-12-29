@@ -11,7 +11,6 @@ describe('isVerifiedIdentity (DOMAIN-RULES §4.4)', () => {
     ['email', 'email.inbound', true],
     ['email', 'email.magic_link', true],
     ['email', 'portal.sign_in', true],
-    ['email', 'widget.email_code', true],
     ['telegram', 'telegram.bot', true],
     ['whatsapp', 'whatsapp.cloud', true],
     ['phone', 'whatsapp.cloud', true],

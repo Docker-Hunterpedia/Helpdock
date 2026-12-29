@@ -24,6 +24,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { brandSender } from '../email/can-send.js';
 import type { EmailRepository } from '../email/email.repository.js';
+import { sendSystemMail } from '../email/send-system-mail.js';
 import type { InstallSmtp, SmtpTransportFactory } from '../email/transport.js';
 import { translator } from '../help-center/site/render/text.js';
 
@@ -170,17 +171,12 @@ export const createSignInEmailHandler =
       address: sealed.to,
       url: sealed.url,
     });
-    const transport = transports(server, sender.from);
-    try {
-      await transport.send({
-        ...message,
-        to: { address: sealed.to },
-        ...(sender.replyTo === null ? {} : { replyTo: sender.replyTo }),
-        headers: { 'Auto-Submitted': 'auto-generated' },
-      });
-    } finally {
-      transport.close();
-    }
+    await sendSystemMail(transports(server, sender.from), {
+      ...message,
+      to: { address: sealed.to },
+      ...(sender.replyTo === null ? {} : { replyTo: sender.replyTo }),
+      headers: { 'Auto-Submitted': 'auto-generated' },
+    });
     // Never the address or the link: the log is read by more people than the mailbox.
     log.info({ brandId, locale: payload.locale }, 'portal sign-in email sent');
   };

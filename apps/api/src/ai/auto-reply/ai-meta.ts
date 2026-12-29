@@ -103,6 +103,11 @@ export const storedAiMetaSchema = z.object({
    * question may show it to the model again.
    */
   recordsFor: z.union([identityOwnerSchema, codeOwnerSchema]).optional(),
+  /**
+   * The customer's message this reply was written for; on `email_offer`, the
+   * message that drew it. It is what keeps a message from being answered twice.
+   */
+  answers: z.uuid().optional(),
 });
 export type StoredAiMeta = z.infer<typeof storedAiMetaSchema>;
 

@@ -923,6 +923,22 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     expect((await rate(visitor, conversationId, answer.id)).statusCode).toBeLessThan(300);
   });
 
+  it('keeps a record answer back once the brand turns signed identity off', async () => {
+    const { visitor, conversationId } = await answeredConversation();
+    const signedIdentity = (enabled: boolean) =>
+      staff('PUT', `/api/brands/${seeded.brandId}/widget/signed-identity`, {
+        enabled,
+        seesAllChannels: false,
+      });
+    await signedIdentity(false);
+
+    try {
+      expect(await answerOf(visitor, conversationId)).toMatchObject(HIDDEN);
+    } finally {
+      await signedIdentity(true);
+    }
+  });
+
   it('pushes a record answer to the conversation room without any of it', async () => {
     const { conversationId } = await answeredConversation();
     const [message] = await thread(conversationId);

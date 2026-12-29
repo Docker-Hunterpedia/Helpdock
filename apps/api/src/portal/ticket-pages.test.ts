@@ -69,3 +69,11 @@ describe('a long message and many files', () => {
     expect(page([message({ moreFiles: 0 })])).not.toContain('more file');
   });
 });
+
+describe('a spaced number', () => {
+  it('keeps its order in what the assistant or the brand wrote', () => {
+    expect(
+      page([message({ author: { kind: 'brand' }, text: 'رقم التتبع 3401 7725 90' })], 'ar'),
+    ).toContain('<bdi dir="ltr">3401 7725 90</bdi>');
+  });
+});

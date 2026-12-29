@@ -5,6 +5,7 @@ import {
   applyCatchUp,
   applyLive,
   applyReadReceipt,
+  catchUpCursor,
   deliveryOf,
   emptyThread,
   type PendingMessage,
@@ -116,5 +117,38 @@ describe('read receipts', () => {
     expect(read.readSeq).toBe(1);
     expect(deliveryOf(read, message(1, 'a'))).toBe('seen');
     expect(deliveryOf(read, message(2, 'b'))).toBe('sent');
+  });
+});
+
+describe('an answer still to be loaded', () => {
+  const at = (seq: number, ai?: WidgetMessage['ai']): WidgetMessage => ({
+    id: `m${String(seq)}`,
+    conversation_id: 'c',
+    seq,
+    client_id: null,
+    author: { kind: 'ai' },
+    body: ai?.unloaded === true ? '' : 'Shipped.',
+    attachments: [],
+    system: null,
+    ...(ai === undefined ? {} : { ai }),
+    created_at: '2026-12-29T10:00:00.000Z',
+  });
+  const waiting = applyCatchUp(emptyThread, [
+    at(1),
+    at(2, { kind: 'answer', citations: [], feedback: null, unloaded: true }),
+    at(3),
+  ]).state;
+
+  it('is asked for again by the next catch-up, and replaced by what it answers', () => {
+    expect(catchUpCursor(waiting)).toBe(1);
+
+    const loaded = applyCatchUp(waiting, [at(2), at(3)]).state;
+
+    expect(loaded.confirmed.map((entry) => entry.body)).toEqual([
+      'Shipped.',
+      'Shipped.',
+      'Shipped.',
+    ]);
+    expect(catchUpCursor(loaded)).toBe(3);
   });
 });

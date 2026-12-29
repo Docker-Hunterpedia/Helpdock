@@ -536,9 +536,16 @@ messages arrive like any other, as `message` frames and in the catch-up, with
   `citations` lists the sources by that number. They are public, published
   sources only (DOMAIN-RULES §5). Open an article with `articleId` in the
   client, or `url` in a browser when there is one.
+- A citation may instead be one of the visitor's own records (M24-09): it has
+  `record: { "type": "Order", "order": true }`, `title` is the record's number,
+  `url` and `articleId` are `null`, and it is never a link. `order` says whether
+  to word it "Based on your order" rather than "Based on your {type}".
 - `kind: "handoff"` is the brand's handoff text: the assistant was not sure
   enough, and a person will answer. Draw it like an answer, without sources or
   feedback, then the handoff line.
+- `recordsUnavailable: true` on a handoff says the visitor's records could not
+  be checked. Draw its text as the handoff line itself, with no second line
+  after it.
 - `POST …/messages/:messageId/feedback` with `{ "feedback": "helpful" }` or
   `"not_helpful"` records "Was this helpful?" on an `answer`; the response is
   the message with `ai.feedback` set. Anything else is `not_found`.
@@ -566,6 +573,22 @@ messages arrive like any other, as `message` frames and in the catch-up, with
 A visitor is never told why the assistant is quiet: with auto-reply off, a
 spent AI budget or no model configured, the chat is the ordinary chat, with
 no `ai` messages and nothing marked as AI.
+
+#### Answers from the visitor's records
+
+An answer written from somebody's records is readable only while the visitor is
+proven to be that person (DOMAIN-RULES §22).
+
+- For anyone else the message arrives with `ai.hidden: true`, an empty `text`,
+  `html: null`, no citations and `feedback: null`. Say it cannot be shown.
+- **A realtime push never carries a record answer**: the `message` frame holds
+  the hidden form for everybody. On receiving it, read the message with your
+  own credential, `GET …/messages?after=<seq-1>&limit=1`, and draw what that
+  returns. If the read fails, keep the place in the thread and offer to try
+  again; a later catch-up does not return it unless you ask from before its
+  `seq`.
+- Feedback on an answer the visitor may not read is refused with `404`
+  (`not_found`).
 
 ### Satisfaction card
 

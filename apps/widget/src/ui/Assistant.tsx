@@ -31,7 +31,7 @@ const isolateDigitGroups = (text: string): ComponentChildren =>
     index % 2 === 0 ? (
       part
     ) : (
-      <bdi key={part} dir="ltr">
+      <bdi key={index} dir="ltr">
         {part}
       </bdi>
     ),
@@ -191,6 +191,26 @@ function BasedOn({ citation }: { citation: AiCitation }) {
   );
 }
 
+/** A record answer that was pushed but could not be read: said, with a way to ask again. */
+function NotLoaded({ message }: { message: WidgetMessage }) {
+  const { controller, t } = useWidget();
+  return (
+    <>
+      <span class="hd-answer-hidden">{t('ai.answerNotLoaded')}</span>
+      <div>
+        <button
+          type="button"
+          class="hd-button hd-button-secondary hd-button-small"
+          onClick={() => void controller.reloadMessage(message.seq)}
+        >
+          <Icon name="retry" size={16} />
+          {t('message.retry')}
+        </button>
+      </div>
+    </>
+  );
+}
+
 /** One assistant message: the answer with its sources and feedback, or the handoff text. */
 export function AssistantMessage({
   message,
@@ -218,7 +238,9 @@ export function AssistantMessage({
           </span>
         </span>
         <div class="hd-bubble hd-bubble-agent hd-bubble-ai">
-          {ai.hidden === true ? (
+          {ai.unloaded === true ? (
+            <NotLoaded message={message} />
+          ) : ai.hidden === true ? (
             <span class="hd-answer-hidden">{t('ai.answerHidden')}</span>
           ) : (
             <CitedText message={message} citations={citations} />

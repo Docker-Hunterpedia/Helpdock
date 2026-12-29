@@ -254,7 +254,8 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
 
   /**
    * What this visitor may read of a pushed record answer, asked for with their
-   * credential. A failed read is tried again, then left to the next catch-up.
+   * credential. A failed read is tried again, then drawn as a bubble that can
+   * ask once more.
    */
   const readOwn = async (pushed: WireMessage, attempt = 1): Promise<void> => {
     try {
@@ -271,6 +272,14 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
     } catch {
       if (attempt < 3) {
         setTimeout(() => void readOwn(pushed, attempt + 1), attempt * 1_000);
+      } else if (current?.id === pushed.conversationId) {
+        emit({
+          type: 'message',
+          message: {
+            ...toMessage(pushed, brandName),
+            ai: { kind: 'answer', citations: [], feedback: null, unloaded: true },
+          },
+        });
       }
     }
   };

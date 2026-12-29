@@ -183,6 +183,7 @@
     "recordsUnavailable": "We could not check your order just now. A person will reply here.",
     "recordsNotChecked": "We could not check your order just now.",
     "answerHidden": "Sign in to see this answer.",
+    "answerNotLoaded": "This answer could not be loaded.",
     "awayToday": "The team is away until {{time}} today ({{zone}})",
     "awayTomorrow": "The team is away until tomorrow at {{time}} ({{zone}})",
     "awayWeekday": "The team is away until {{day}} at {{time}} ({{zone}})",

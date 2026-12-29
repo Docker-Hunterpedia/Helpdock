@@ -959,11 +959,23 @@ describe('a pushed record answer (M24-09)', () => {
     expect(api.calls.at(-1)?.auth).toBe(`Visitor ${SECRET}`);
   });
 
-  it('is not drawn from the push when the read fails', async () => {
+  it('is drawn as one that can be asked for again once every read has failed', async () => {
     const { events } = await pushed(() => {
       throw new TypeError('Failed to fetch');
     });
-
     expect(events.filter((event) => event.type === 'message')).toEqual([]);
-  });
+
+    await vi.waitFor(
+      () =>
+        expect(events).toContainEqual({
+          type: 'message',
+          message: expect.objectContaining({
+            seq: 3,
+            body: '',
+            ai: { kind: 'answer', citations: [], feedback: null, unloaded: true },
+          }),
+        }),
+      { timeout: 6_000 },
+    );
+  }, 10_000);
 });

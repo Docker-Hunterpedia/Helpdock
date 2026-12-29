@@ -78,9 +78,12 @@ function merge(
   const added: WidgetMessage[] = [];
 
   for (const message of incoming) {
-    if (!bySeq.has(message.seq)) {
+    const held = bySeq.get(message.seq);
+    if (held === undefined) {
       bySeq.set(message.seq, message);
       added.push(message);
+    } else if (held.ai?.unloaded === true) {
+      bySeq.set(message.seq, message);
     }
   }
 
@@ -94,6 +97,12 @@ function merge(
     added,
   };
 }
+
+/** Where a catch-up starts: the cursor, or before the oldest answer still to be loaded. */
+export const catchUpCursor = (state: ThreadState): number => {
+  const unloaded = state.confirmed.find((message) => message.ai?.unloaded === true);
+  return unloaded === undefined ? state.lastSeq : Math.min(state.lastSeq, unloaded.seq - 1);
+};
 
 /** A socket event or a send response: one message whose neighbours may be missing. */
 export function applyLive(state: ThreadState, message: WidgetMessage): ApplyResult {

@@ -112,6 +112,12 @@ describe('ai_meta', () => {
 });
 
 describe('answerBody', () => {
+  it('keeps the order of a spaced number inside an Arabic answer', () => {
+    expect(answerBody('رقم التتبع 3401 7725 90 الآن', [], 'ar').html).toContain(
+      '<bdi dir="ltr">3401 7725 90</bdi>',
+    );
+  });
+
   it('lists the public sources under the answer for email and Telegram', () => {
     const body = answerBody('Card refunds take 3 to 5 days [1].', citations, 'en');
 

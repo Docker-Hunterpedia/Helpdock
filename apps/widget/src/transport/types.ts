@@ -248,9 +248,12 @@ export interface AiPart {
   readonly kind: 'answer' | 'handoff';
   readonly citations: readonly AiCitation[];
   readonly feedback: AiFeedback | null;
-  /** M24-09: a handoff because the visitor's records could not be checked. */
+  /** M24-09: an answer from somebody's records that this visitor may not read now. */
   readonly hidden?: boolean;
-  recordsUnavailable?: boolean;
+  /** M24-09: a handoff because the visitor's records could not be checked. */
+  readonly recordsUnavailable?: boolean;
+  /** A pushed record answer whose read failed; the bubble offers to try again. */
+  readonly unloaded?: boolean;
 }
 
 /** A system line the widget words itself, in the visitor's language. */

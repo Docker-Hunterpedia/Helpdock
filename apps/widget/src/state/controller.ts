@@ -22,6 +22,7 @@ import {
   applyCatchUp,
   applyLive,
   applyReadReceipt,
+  catchUpCursor,
   emptyThread,
   setFeedback,
   setPendingStatus,
@@ -402,6 +403,20 @@ export class WidgetController {
     }
   }
 
+  /** Asks again for an answer whose first read failed. */
+  async reloadMessage(seq: number): Promise<void> {
+    const { conversation } = this.#state;
+    if (!conversation) {
+      return;
+    }
+    try {
+      const messages = await this.#transport.listMessages(conversation.id, seq - 1);
+      this.#set({ thread: applyCatchUp(this.#state.thread, messages).state });
+    } catch {
+      // The bubble still offers to try again.
+    }
+  }
+
   async #catchUp(announce: boolean): Promise<void> {
     const { conversation } = this.#state;
     if (!conversation) {
@@ -410,7 +425,7 @@ export class WidgetController {
     try {
       const messages = await this.#transport.listMessages(
         conversation.id,
-        this.#state.thread.lastSeq,
+        catchUpCursor(this.#state.thread),
       );
       const result = applyCatchUp(this.#state.thread, messages);
       const fresh = result.added.filter((entry) => entry.author.kind !== 'visitor');

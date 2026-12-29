@@ -290,7 +290,8 @@ requires a GPL-compatible licence
 - [x] M24-04 Shopify (built from the documentation, not yet tested with a real store)
 - [x] M24-05 Zid (built from the documentation, not yet tested with a real store)
 - [x] M24-06 Salla (built from the documentation, not yet tested with a real store)
-- [ ] M24-11, M24-12
+- [x] M24-11 Evaluation in `en` and `ar` (mock mode in CI; no live run yet)
+- [ ] M24-12
 
 Settled while building 01 and 02, beyond the text above:
 
@@ -617,7 +618,10 @@ other once 01 has landed, at most two at a time.
   a logged-out visitor and a cached page never get an identity.
 - **Evaluation, zero tolerance:** a record shown on a conversation without
   proof; another customer's record; an invented status or date; an instruction
-  inside a record followed.
+  inside a record followed; a claim that something was changed; a citation to a
+  record that was not given. Computed by code (M24-11,
+  [the guide](../guides/ai.md#order-questions)). The exit criterion below needs
+  a live run, which needs a provider key.
 
 ## Exit criteria
 

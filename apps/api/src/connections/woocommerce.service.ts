@@ -7,6 +7,7 @@ import {
   wooCommerceCallbackSchema,
 } from '@helpdock/schemas';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { isBrandGone } from '../brands/brand-availability.js';
 import type { BrandActor } from '../context/brand-actor.js';
 import { auditConnection } from './connection-audit.js';
 import type { ConnectionsRepository } from './connections.repository.js';
@@ -89,7 +90,11 @@ export class WooCommerceService {
   async #store(bound: ApprovalBinding, body: unknown): Promise<boolean> {
     const { db, repository, keyring } = this.#deps;
     const keys = wooCommerceCallbackSchema.safeParse(body);
-    if (!keys.success || keys.data.user_id !== bound.connectionId) {
+    if (
+      !keys.success ||
+      keys.data.user_id !== bound.connectionId ||
+      (await isBrandGone(db, bound.brandId))
+    ) {
       return false;
     }
 

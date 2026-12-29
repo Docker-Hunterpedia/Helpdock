@@ -31,6 +31,7 @@ import { SessionPrincipalResolver } from './auth/session/session-principal-resol
 import { loadOrCreateSigningKeys, type SigningKeys } from './auth/session/signing-keys.js';
 import { BrandAvailability } from './brands/brand-availability.js';
 import { INBOUND_PARSE_ROUTE, registerFormBodies } from './channels/inbound/inbound-parse-body.js';
+import { WOOCOMMERCE_CALLBACK_ROUTE } from './connections/woocommerce-callback-body.js';
 import { registerClientFacts } from './context/client-facts.js';
 import { PORTAL_FORM_ROUTE } from './help-center/site/site.controller.js';
 import { registerJsonDisposition } from './http/json-disposition.js';
@@ -383,6 +384,7 @@ export const createApiApp = async ({
     PROFILE_PHOTO_ROUTE,
     UNSUBSCRIBE_ROUTE,
     PORTAL_FORM_ROUTE,
+    WOOCOMMERCE_CALLBACK_ROUTE,
   ]);
 
   // M18, #424. Passkey bodies are under 40 KB, so these routes take 64 KiB, not 1 MB.

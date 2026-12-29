@@ -85,7 +85,7 @@ export type LookedUpRecord = z.infer<typeof lookedUpRecordSchema>;
 
 const connectionNameSchema = z.string().trim().min(1).max(CONNECTION_NAME_MAX);
 /** `http` parses so the api can answer "use https" rather than "not an address". */
-const connectionUrlSchema = z
+export const connectionUrlSchema = z
   .url({ protocol: /^https?$/ })
   .max(2000)
   .refine((value) => {
@@ -123,10 +123,6 @@ export const connectionListSchema = z.object({
 });
 export type ConnectionList = z.infer<typeof connectionListSchema>;
 
-/** The one response that carries an own system's signing secret. */
-export const connectionWithSecretSchema = connectionSchema.extend({ signingSecret: z.string() });
-export type ConnectionWithSecret = z.infer<typeof connectionWithSecretSchema>;
-
 const connectionSwitches = {
   externalIdIsCustomerId: z.boolean().optional(),
   showToAgents: z.boolean().optional(),
@@ -134,14 +130,91 @@ const connectionSwitches = {
   departmentIds: departmentIdsSchema.optional(),
 };
 
-/** Only an own system is created this way so far; each shop adds its member. */
-export const connectionCreateRequestSchema = z.strictObject({
-  kind: z.literal('custom'),
-  name: connectionNameSchema,
-  baseUrl: connectionUrlSchema,
-  ...connectionSwitches,
-});
+/** A WooCommerce REST key and secret, as WooCommerce writes them. */
+export const wooCommerceKeySchema = z
+  .string()
+  .trim()
+  .regex(/^ck_[0-9a-f]{40}$/);
+export const wooCommerceSecretSchema = z
+  .string()
+  .trim()
+  .regex(/^cs_[0-9a-f]{40}$/);
+
+/** The other shops add their member here with their connector (M24-04 to M24-06). */
+export const connectionCreateRequestSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('custom'),
+    name: connectionNameSchema,
+    baseUrl: connectionUrlSchema,
+    ...connectionSwitches,
+  }),
+  z
+    .strictObject({
+      kind: z.literal('woocommerce'),
+      /** The shop's host, until the admin names it when confirming. */
+      name: connectionNameSchema.optional(),
+      baseUrl: connectionUrlSchema,
+      /** A pasted read-only key. Without both, the owner approves on their site. */
+      consumerKey: wooCommerceKeySchema.optional(),
+      consumerSecret: wooCommerceSecretSchema.optional(),
+      ...connectionSwitches,
+    })
+    .refine(
+      ({ consumerKey, consumerSecret }) =>
+        (consumerKey === undefined) === (consumerSecret === undefined),
+      { path: ['consumerSecret'], message: 'Give both the key and the secret' },
+    ),
+]);
 export type ConnectionCreateRequest = z.infer<typeof connectionCreateRequestSchema>;
+
+/** Where the shop's owner approves read access, and until when that link works. */
+export const connectionApprovalLinkSchema = z.object({
+  url: z.url({ protocol: /^https$/ }),
+  expiresAt: z.iso.datetime(),
+});
+export type ConnectionApprovalLink = z.infer<typeof connectionApprovalLinkSchema>;
+
+/**
+ * The answer to a create. An own system gets its `signingSecret`, the only
+ * response that carries one; a shop the owner approves gets `approval`.
+ */
+export const connectionCreatedSchema = connectionSchema.extend({
+  signingSecret: z.string().optional(),
+  approval: connectionApprovalLinkSchema.optional(),
+});
+export type ConnectionCreated = z.infer<typeof connectionCreatedSchema>;
+
+/** `received`: keys are stored and wait to be confirmed. */
+export const connectionApprovalStateSchema = z.object({
+  state: z.enum(['waiting', 'expired', 'received']),
+});
+export type ConnectionApprovalState = z.infer<typeof connectionApprovalStateSchema>;
+
+/**
+ * What the shop calls itself, read with the stored key from the address the
+ * admin typed. `revision` names the credentials it was read with; confirming
+ * sends it back.
+ */
+export const connectionShopSchema = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('ok'), name: z.string().max(200), revision: z.number().int() }),
+  z.object({ outcome: z.literal('error'), code: connectionErrorCodeSchema }),
+]);
+export type ConnectionShop = z.infer<typeof connectionShopSchema>;
+
+/**
+ * What WooCommerce posts after the owner presses Approve (`class-wc-auth.php`).
+ * `user_id` is the reference Helpdock put in the approval address.
+ */
+export const wooCommerceCallbackSchema = z.strictObject({
+  key_id: z.coerce.number().int().positive(),
+  user_id: z.string().max(100),
+  consumer_key: wooCommerceKeySchema,
+  consumer_secret: wooCommerceSecretSchema,
+  key_permissions: z.literal('read'),
+});
+export const wooCommerceCallbackQuerySchema = z.object({
+  state: z.string().regex(/^[0-9a-f]{64}$/),
+});
 
 export const connectionUpdateRequestSchema = z.strictObject({
   name: connectionNameSchema.optional(),
@@ -150,6 +223,8 @@ export const connectionUpdateRequestSchema = z.strictObject({
   secret: z.string().min(CONNECTION_SECRET_MIN).max(500).optional(),
   /** Switches a `pending` connection on. */
   confirm: z.literal(true).optional(),
+  /** With `confirm` of a shop: the `revision` of the shop name the admin was shown. */
+  revision: z.number().int().optional(),
   ...connectionSwitches,
 });
 export type ConnectionUpdateRequest = z.infer<typeof connectionUpdateRequestSchema>;
@@ -244,5 +319,11 @@ export const connectionsRefusalSchema = z.enum([
   'connection-secret-required',
   'connection-department-unknown',
   'connection-contact-anonymised',
+  /** The keys or the connection changed after the admin was shown the shop. */
+  'connection-changed',
+  /** This system's address and keys are set by connecting it again. */
+  'connection-reconnect',
+  /** Approval needs Helpdock itself to be on `https`. */
+  'connection-approval-unavailable',
 ]);
 export type ConnectionsRefusal = z.infer<typeof connectionsRefusalSchema>;

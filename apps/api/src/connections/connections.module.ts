@@ -13,6 +13,10 @@ import { createCredentialStore } from './credential-store.js';
 import { ConnectionLookupService } from './lookup.service.js';
 import { CustomerRecordsController } from './records.controller.js';
 import { CustomerRecordsService } from './records.service.js';
+import { WooCommerceController } from './woocommerce.controller.js';
+import { WooCommerceService } from './woocommerce.service.js';
+import { WooCommerceApprovals } from './woocommerce-approvals.js';
+import { WooCommerceCallbackController } from './woocommerce-callback.controller.js';
 
 /**
  * M24-01, M24-02: connected systems and the customer records card. The look-up
@@ -40,6 +44,17 @@ export class ConnectionsModule {
   }: ConnectionsModuleOptions): DynamicModule {
     const keyring = createKeyring(env);
     const repository = new ConnectionsRepository();
+    const outbound: ConnectionTransport = {
+      ...transport,
+      policy: {
+        allowCidrs: env.OUTBOUND_ALLOW_CIDRS,
+        // DOMAIN-RULES §13: every blocked attempt is logged with where it went.
+        onBlocked: ({ code, host, address }) =>
+          logger.warn({ code, host, address }, 'connected system address refused'),
+        ...transport.policy,
+      },
+    };
+    const approvals = new WooCommerceApprovals(redis, env.APP_URL);
     const lookups = new ConnectionLookupService({
       redis,
       keyring,
@@ -47,16 +62,7 @@ export class ConnectionsModule {
       log: logger,
       credentials: (brandId, connection) =>
         createCredentialStore({ db, keyring, repository, brandId, connection }),
-      transport: {
-        ...transport,
-        policy: {
-          allowCidrs: env.OUTBOUND_ALLOW_CIDRS,
-          // DOMAIN-RULES §13: every blocked attempt is logged with where it went.
-          onBlocked: ({ code, host, address }) =>
-            logger.warn({ code, host, address }, 'connected system address refused'),
-          ...transport.policy,
-        },
-      },
+      transport: outbound,
     });
     const checkDestination = createConnectionDestinationCheck({
       allowCidrs: env.OUTBOUND_ALLOW_CIDRS,
@@ -64,7 +70,12 @@ export class ConnectionsModule {
 
     return {
       module: ConnectionsModule,
-      controllers: [ConnectionsController, CustomerRecordsController],
+      controllers: [
+        ConnectionsController,
+        CustomerRecordsController,
+        WooCommerceController,
+        WooCommerceCallbackController,
+      ],
       providers: [
         { provide: ConnectionLookupService, useValue: lookups },
         {
@@ -74,9 +85,22 @@ export class ConnectionsModule {
             repository,
             keyring,
             lookups,
+            approvals,
             checkDestination,
           }),
         },
+        {
+          provide: WooCommerceService,
+          useValue: new WooCommerceService({
+            db,
+            repository,
+            keyring,
+            lookups,
+            approvals,
+            transport: outbound,
+          }),
+        },
+        { provide: RateLimiter, useValue: new RateLimiter(redis) },
         {
           provide: CustomerRecordsService,
           useValue: new CustomerRecordsService({

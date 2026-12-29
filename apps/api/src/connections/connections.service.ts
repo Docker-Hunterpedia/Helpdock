@@ -1,14 +1,15 @@
 import { encryptSecret, type Keyring } from '@helpdock/config';
-import { searchesByKind } from '@helpdock/connections';
-import { auditLog, type Db, type DbTransaction, type ExternalConnectionRow } from '@helpdock/db';
+import { searchesByKind, wooCommerceSecret } from '@helpdock/connections';
+import type { Db, DbTransaction, ExternalConnectionRow } from '@helpdock/db';
 import {
+  CONNECTION_NAME_MAX,
   type Connection,
+  type ConnectionCreated,
   type ConnectionCreateRequest,
   type ConnectionList,
   type ConnectionTestRequest,
   type ConnectionTestResult,
   type ConnectionUpdateRequest,
-  type ConnectionWithSecret,
   connectionErrorCodeSchema,
   connectionKindSchema,
   connectionStatusSchema,
@@ -19,10 +20,12 @@ import { NotFoundException } from '@nestjs/common';
 import type { BrandActor } from '../context/brand-actor.js';
 import { inRequestTenant } from '../tenant/step-transactions.js';
 import { issueWebhookSecret } from '../webhooks/webhook-signature.js';
+import { auditConnection, type Who } from './connection-audit.js';
 import { statusAfter } from './connection-status.js';
 import type { ConnectionsRepository } from './connections.repository.js';
 import { ConnectionsFailure } from './connections-failure.js';
 import type { ConnectionLookupService } from './lookup.service.js';
+import type { WooCommerceApprovals } from './woocommerce-approvals.js';
 
 /**
  * Settings › Connected systems (M24-01): a brand's connections, for its Admin.
@@ -30,7 +33,8 @@ import type { ConnectionLookupService } from './lookup.service.js';
  * A secret is sealed under `APP_MASTER_KEY` and never returned, except an own
  * system's signing secret in the answer that creates it. A new address needs
  * the secret again, so a stored credential is never sent to a host its owner
- * did not give it to. Every change is written to `audit_log`.
+ * did not give it to. A WooCommerce shop's address and key are never edited.
+ * Every change is written to `audit_log`.
  */
 
 export type DestinationCheck = (url: string) => Promise<void>;
@@ -40,39 +44,10 @@ export interface ConnectionsServiceDeps {
   readonly repository: ConnectionsRepository;
   readonly keyring: Keyring;
   readonly lookups: ConnectionLookupService;
+  readonly approvals: WooCommerceApprovals;
   /** Refuses an address that is not public `https`. */
   readonly checkDestination: DestinationCheck;
 }
-
-interface Who {
-  readonly brandId: string;
-  readonly principalType: 'staff' | 'apikey';
-  readonly principalId: string;
-}
-
-type ConnectionAuditAction =
-  | 'connection.created'
-  | 'connection.updated'
-  | 'connection.deleted'
-  | 'connection.tested';
-
-const audit = async (
-  tx: DbTransaction,
-  { brandId, principalType, principalId }: Who,
-  action: ConnectionAuditAction,
-  connectionId: string,
-  meta: Record<string, unknown> = {},
-): Promise<void> => {
-  await tx.insert(auditLog).values({
-    brandId,
-    actorType: principalType,
-    actorId: principalId,
-    action,
-    targetType: 'external_connection',
-    targetId: connectionId,
-    meta,
-  });
-};
 
 export class ConnectionsService {
   readonly #deps: ConnectionsServiceDeps;
@@ -89,21 +64,36 @@ export class ConnectionsService {
     };
   }
 
-  async create(actor: BrandActor, request: ConnectionCreateRequest): Promise<ConnectionWithSecret> {
+  /**
+   * An own system gets a signing secret, returned once. A WooCommerce shop gets
+   * the address its owner approves at, unless a key was pasted.
+   */
+  async create(actor: BrandActor, request: ConnectionCreateRequest): Promise<ConnectionCreated> {
     const { tx, brandId } = actor;
     await this.#deps.checkDestination(request.baseUrl);
     const departmentIds = await this.#departments(tx, request.departmentIds);
+    const signingSecret = request.kind === 'custom' ? issueWebhookSecret() : undefined;
+    const pasted =
+      request.kind === 'woocommerce' &&
+      request.consumerKey !== undefined &&
+      request.consumerSecret !== undefined
+        ? wooCommerceSecret(request.consumerKey, request.consumerSecret)
+        : undefined;
+    const approve = request.kind === 'woocommerce' && pasted === undefined;
+    if (approve && !this.#deps.approvals.available) {
+      throw new ConnectionsFailure('connection-approval-unavailable');
+    }
     if ((await this.#deps.repository.countForInsert(tx, brandId)) >= MAX_CONNECTIONS_PER_BRAND) {
       throw new ConnectionsFailure('connection-limit');
     }
 
-    const signingSecret = issueWebhookSecret();
+    const secret = signingSecret ?? pasted;
     const row = await this.#deps.repository.insert(tx, {
       brandId,
       kind: request.kind,
-      name: request.name,
+      name: request.name ?? new URL(request.baseUrl).host.slice(0, CONNECTION_NAME_MAX),
       baseUrl: request.baseUrl,
-      secretEncrypted: encryptSecret(signingSecret, this.#deps.keyring),
+      secretEncrypted: secret === undefined ? null : encryptSecret(secret, this.#deps.keyring),
       status: 'pending',
       createdBy: actor.principalType === 'staff' ? actor.principalId : null,
       externalIdIsCustomerId: request.externalIdIsCustomerId ?? false,
@@ -111,14 +101,19 @@ export class ConnectionsService {
       useInAutoReply: request.useInAutoReply ?? false,
       departmentIds: departmentIds ?? [],
     });
-    await audit(tx, actor, 'connection.created', row.id, {
+    await auditConnection(tx, actor, 'connection.created', row.id, {
       kind: row.kind,
       baseUrl: row.baseUrl,
       showToAgents: row.showToAgents,
       useInAutoReply: row.useInAutoReply,
     });
 
-    return { ...(await this.#view(brandId, row)), signingSecret };
+    const connection = await this.#view(brandId, row);
+    if (approve) {
+      const binding = { brandId, connectionId: row.id };
+      return { ...connection, approval: await this.#deps.approvals.issue(binding, row.baseUrl) };
+    }
+    return signingSecret === undefined ? connection : { ...connection, signingSecret };
   }
 
   async update(
@@ -129,8 +124,19 @@ export class ConnectionsService {
     const { tx, brandId } = actor;
     // Locked: a confirm must apply to the address it was given for.
     const current = await this.#require(tx, connectionId, { lock: true });
-    const { baseUrl, secret, confirm, departmentIds: requested, ...switches } = request;
+    const { baseUrl, secret, confirm, revision, departmentIds: requested, ...switches } = request;
     const moved = baseUrl !== undefined && baseUrl !== current.baseUrl;
+    const confirming = confirm === true && current.status === 'pending';
+    if (current.kind === 'woocommerce') {
+      // Its address and key are set by connecting it again, never edited.
+      if (moved || secret !== undefined) {
+        throw new ConnectionsFailure('connection-reconnect');
+      }
+      // Confirm only what the admin was shown: the key may have changed since.
+      if (confirming && (current.secretEncrypted === null || revision !== current.configVersion)) {
+        throw new ConnectionsFailure('connection-changed');
+      }
+    }
     if (moved) {
       if (secret === undefined) {
         throw new ConnectionsFailure('connection-secret-required');
@@ -145,9 +151,7 @@ export class ConnectionsService {
       ...(secret === undefined
         ? {}
         : { secretEncrypted: encryptSecret(secret, this.#deps.keyring) }),
-      ...(confirm === true && current.status === 'pending'
-        ? { status: 'connected', lastErrorCode: null }
-        : {}),
+      ...(confirming ? { status: 'connected', lastErrorCode: null } : {}),
       // A new address is untested, whatever else was asked in the same request.
       ...(moved ? { baseUrl, status: 'pending', lastErrorCode: null } : {}),
       // New credentials end a refresh under way: its answer belongs to the old ones.
@@ -161,7 +165,10 @@ export class ConnectionsService {
     if (moved || secret !== undefined) {
       await this.#deps.lookups.forget(brandId, connectionId);
     }
-    await audit(tx, actor, 'connection.updated', connectionId, {
+    if (confirming) {
+      await this.#deps.approvals.revoke(brandId, connectionId);
+    }
+    await auditConnection(tx, actor, 'connection.updated', connectionId, {
       fields: Object.keys(request),
       // The new values, but never the secret.
       ...switches,
@@ -177,7 +184,8 @@ export class ConnectionsService {
       throw new NotFoundException('No such connection');
     }
     await this.#deps.lookups.forget(actor.brandId, connectionId);
-    await audit(actor.tx, actor, 'connection.deleted', connectionId);
+    await this.#deps.approvals.revoke(actor.brandId, connectionId);
+    await auditConnection(actor.tx, actor, 'connection.deleted', connectionId);
   }
 
   /**
@@ -211,7 +219,7 @@ export class ConnectionsService {
       if (change !== undefined) {
         await repository.recordOutcome(tx, connection, change);
       }
-      await audit(tx, who, 'connection.tested', connectionId, { outcome: code ?? 'ok' });
+      await auditConnection(tx, who, 'connection.tested', connectionId, { outcome: code ?? 'ok' });
     });
 
     return {

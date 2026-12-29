@@ -309,9 +309,7 @@ const trackingFields = (order: Order): RecordField[] => {
 };
 
 const recordFields = (order: Order): RecordField[] => {
-  const items = order.line_items
-    .map(({ name, quantity }) => `${name} × ${quantity}`)
-    .join(', ');
+  const items = order.line_items.map(({ name, quantity }) => `${name} × ${quantity}`).join(', ');
   const refunded = order.refunds.reduce((sum, refund) => sum + Math.abs(Number(refund.total)), 0);
   return [
     ...(items === '' ? [] : [field('Items', items)]),

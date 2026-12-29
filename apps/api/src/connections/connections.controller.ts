@@ -1,8 +1,10 @@
-import type {
-  Connection,
-  ConnectionList,
-  ConnectionTestResult,
-  ConnectionWithSecret,
+import {
+  type Connection,
+  type ConnectionCreated,
+  type ConnectionCreateRequest,
+  type ConnectionList,
+  type ConnectionTestResult,
+  connectionCreateRequestSchema,
 } from '@helpdock/schemas';
 import {
   Body,
@@ -25,14 +27,13 @@ import { StepTransactions } from '../tenant/step-transactions.js';
 import { ConnectionsService } from './connections.service.js';
 import {
   ConnectionBrandParamDto,
-  ConnectionCreateRequestDto,
+  ConnectionCreatedDto,
   ConnectionDto,
   ConnectionListDto,
   ConnectionParamDto,
   ConnectionTestRequestDto,
   ConnectionTestResultDto,
   ConnectionUpdateRequestDto,
-  ConnectionWithSecretDto,
 } from './dto.js';
 
 /** M24-01: Settings › Connected systems, for the brand's Admin (`brand:manage`). */
@@ -56,11 +57,12 @@ export class ConnectionsController {
   /** The one response that carries a signing secret. */
   @Post()
   @Requires('brand:manage')
-  @ZodSerializerDto(ConnectionWithSecretDto)
+  @ZodSerializerDto(ConnectionCreatedDto)
   create(
     @Param(new ZodValidationPipe(ConnectionBrandParamDto)) _params: ConnectionBrandParamDto,
-    @Body(new ZodValidationPipe(ConnectionCreateRequestDto)) body: ConnectionCreateRequestDto,
-  ): Promise<ConnectionWithSecret> {
+    // A union has no DTO class, so the schema is named itself.
+    @Body(new ZodValidationPipe(connectionCreateRequestSchema)) body: ConnectionCreateRequest,
+  ): Promise<ConnectionCreated> {
     return this.#connections.create(brandActor(), body);
   }
 

@@ -3,6 +3,7 @@ import {
   connectionCreateRequestSchema,
   connectionTestRequestSchema,
   connectionUpdateRequestSchema,
+  wooCommerceCallbackSchema,
 } from './connections.js';
 
 const create = { kind: 'custom', name: 'Booking system', baseUrl: 'https://api.example.com/x' };
@@ -29,6 +30,50 @@ describe('the connection requests', () => {
     expect(connectionUpdateRequestSchema.safeParse({ secret: 'short' }).success).toBe(false);
     expect(connectionUpdateRequestSchema.safeParse({ status: 'connected' }).success).toBe(false);
     expect(connectionUpdateRequestSchema.safeParse({ confirm: false }).success).toBe(false);
+  });
+});
+
+const key = `ck_${'0'.repeat(40)}`;
+const secret = `cs_${'1'.repeat(40)}`;
+
+describe('connecting a WooCommerce shop', () => {
+  const shop = { kind: 'woocommerce', baseUrl: 'https://shop.example.com/store' };
+
+  it('needs an address alone, or an address with a pasted key and secret', () => {
+    expect(connectionCreateRequestSchema.safeParse(shop).success).toBe(true);
+    expect(
+      connectionCreateRequestSchema.safeParse({
+        ...shop,
+        consumerKey: key,
+        consumerSecret: secret,
+      }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['a key without its secret', { consumerKey: key }],
+    ['a secret without its key', { consumerSecret: secret }],
+    ['the two swapped', { consumerKey: secret, consumerSecret: key }],
+    ['half a key', { consumerKey: 'ck_123', consumerSecret: secret }],
+  ])('refuses %s', (_name, pasted) => {
+    expect(connectionCreateRequestSchema.safeParse({ ...shop, ...pasted }).success).toBe(false);
+  });
+
+  const posted = {
+    key_id: 4,
+    user_id: 'ref',
+    consumer_key: key,
+    consumer_secret: secret,
+    key_permissions: 'read',
+  };
+
+  it('takes what the shop posts, for a key that can only read', () => {
+    expect(wooCommerceCallbackSchema.safeParse(posted).success).toBe(true);
+    expect(wooCommerceCallbackSchema.safeParse({ ...posted, key_id: '4' }).success).toBe(true);
+  });
+
+  it.each(['write', 'read_write', ''])('refuses the permission "%s"', (key_permissions) => {
+    expect(wooCommerceCallbackSchema.safeParse({ ...posted, key_permissions }).success).toBe(false);
   });
 });
 

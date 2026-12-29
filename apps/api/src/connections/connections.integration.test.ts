@@ -32,9 +32,12 @@ import {
   API_SCOPES,
   type ApiKeyCreated,
   type Connection,
+  type ConnectionApprovalLink,
+  type ConnectionApprovalState,
+  type ConnectionCreated,
   type ConnectionList,
+  type ConnectionShop,
   type ConnectionTestResult,
-  type ConnectionWithSecret,
   type ContactDetail,
   type CustomerRecords,
   type ErrorResponse,
@@ -134,7 +137,57 @@ describe.skipIf(!hasDocker)('connected systems', () => {
   /** What the stand-in answers next; `'silent'` never answers. */
   let reply: { status: number; records: unknown[] } | 'silent' = { status: 200, records: [] };
 
+  const SHOP_HOST = 'shop.example.com';
+  const KEY = (fill: string) => ({ key: `ck_${fill.repeat(40)}`, secret: `cs_${fill.repeat(40)}` });
+  const shopKey = KEY('a');
+  /** Every request the stand-in shop got, and the keys it knows. */
+  const shopAsked: { url: URL; authorization: string }[] = [];
+  let shopKeys = new Set<string>();
+  const basic = ({ key, secret }: { key: string; secret: string }) =>
+    `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`;
+
+  const shop: ConnectionFetch = async (href, init) => {
+    const url = new URL(href);
+    const authorization = init.headers?.authorization ?? '';
+    shopAsked.push({ url, authorization });
+    const json = (body: unknown, status = 200) => ({
+      status,
+      headers: {},
+      body: Buffer.from(JSON.stringify(body)),
+      url: href,
+      redirects: [],
+    });
+    if (url.pathname === '/wp-json/') {
+      return json({ name: 'Sara&#039;s Shop' });
+    }
+    if (!shopKeys.has(authorization)) {
+      return json({ code: 'woocommerce_rest_cannot_view' }, 401);
+    }
+    if (url.pathname.endsWith('/customers')) {
+      return json([]);
+    }
+    if (url.pathname.endsWith('/statuses')) {
+      return json([{ slug: 'processing', name: 'Processing' }]);
+    }
+    return json([
+      {
+        id: 7,
+        number: '7',
+        status: 'processing',
+        date_created_gmt: '2026-12-21T09:30:00',
+        customer_id: 0,
+        billing: { email: EMAIL },
+        currency: 'USD',
+        total: '49.00',
+        line_items: [{ name: 'Mug', quantity: 1 }],
+      },
+    ]);
+  };
+
   const system: ConnectionFetch = async (url, init, policy) => {
+    if (new URL(url).hostname === SHOP_HOST) {
+      return shop(url, init, policy);
+    }
     // A host that resolves to a private address goes to the real client, which
     // must refuse it at request time.
     if (new URL(url).hostname === 'rebound.example.com') {
@@ -221,7 +274,7 @@ describe.skipIf(!hasDocker)('connected systems', () => {
   const base = () => `/api/brands/${seeded.brandId}`;
 
   const create = (body: Record<string, unknown> = {}) =>
-    call<ConnectionWithSecret & ErrorResponse>('POST', `${base()}/connections`, ada, {
+    call<ConnectionCreated & ErrorResponse>('POST', `${base()}/connections`, ada, {
       kind: 'custom',
       name: 'Booking system',
       baseUrl: 'https://api.example.com/helpdock',
@@ -231,7 +284,7 @@ describe.skipIf(!hasDocker)('connected systems', () => {
   const patch = (id: string, body: Record<string, unknown>) =>
     call<Connection & ErrorResponse>('PATCH', `${base()}/connections/${id}`, ada, body);
 
-  const connected = async (body: Record<string, unknown> = {}): Promise<ConnectionWithSecret> => {
+  const connected = async (body: Record<string, unknown> = {}): Promise<ConnectionCreated> => {
     const created = await create(body);
     expect(created.status).toBe(201);
     expect((await patch(created.body.id, { confirm: true })).status).toBe(200);
@@ -346,6 +399,8 @@ describe.skipIf(!hasDocker)('connected systems', () => {
 
   beforeEach(async () => {
     asked.length = 0;
+    shopAsked.length = 0;
+    shopKeys = new Set([basic(shopKey)]);
     reply = { status: 200, records: [order('2041')] };
     await redis?.flushdb();
     await withSystem(runtime.db, seeded.brandId, (tx) => tx.delete(externalConnections));
@@ -822,7 +877,7 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       const [request] = asked;
       expect(
         verifyRequestSignature({
-          secret: signingSecret,
+          secret: signingSecret ?? '',
           header: request?.signature ?? '',
           body: request?.raw ?? '',
         }),
@@ -948,6 +1003,321 @@ describe.skipIf(!hasDocker)('connected systems', () => {
 
       expect((await call('DELETE', `${base()}/connections/${id}`, ada)).status).toBe(204);
       expect(await redis.keys('conn:*')).toEqual([]);
+    });
+  });
+
+  describe('a WooCommerce shop', () => {
+    const connections = () => `${base()}/connections`;
+
+    const addShop = async (body: Record<string, unknown> = {}) => {
+      const created = await call<ConnectionCreated & ErrorResponse>('POST', connections(), ada, {
+        kind: 'woocommerce',
+        baseUrl: `https://${SHOP_HOST}`,
+        ...body,
+      });
+      expect(created.status).toBe(201);
+      return created.body;
+    };
+
+    const stateIn = (approvalUrl: string): string => {
+      const callback = new URL(approvalUrl).searchParams.get('callback_url') ?? '';
+      return new URL(callback).searchParams.get('state') ?? '';
+    };
+
+    /** What the shop posts after its owner pressed Approve. */
+    const post = async (
+      state: string,
+      connectionId: string,
+      {
+        keys = shopKey,
+        permissions = 'read',
+        ip = '203.0.113.9',
+        extra = {},
+      }: {
+        keys?: { key: string; secret: string };
+        permissions?: string;
+        ip?: string;
+        extra?: Record<string, unknown>;
+      } = {},
+    ) => {
+      const response = await app.inject({
+        method: 'POST',
+        url: `/api/connections/woocommerce/callback?state=${state}`,
+        remoteAddress: ip,
+        headers: { 'content-type': 'application/json;charset=UTF-8' },
+        payload: JSON.stringify({
+          key_id: 4,
+          user_id: connectionId,
+          consumer_key: keys.key,
+          consumer_secret: keys.secret,
+          key_permissions: permissions,
+          ...extra,
+        }),
+      });
+      return { status: response.statusCode, body: response.json() as ErrorResponse };
+    };
+
+    const readShop = (id: string) =>
+      call<ConnectionShop>('POST', `${connections()}/${id}/shop`, ada);
+    const approvalOf = async (id: string) =>
+      (await call<ConnectionApprovalState>('GET', `${connections()}/${id}/approval`, ada)).body
+        .state;
+    const newApproval = async (id: string) =>
+      (await call<ConnectionApprovalLink>('POST', `${connections()}/${id}/approval`, ada)).body;
+    const secretOf = async (id: string) => {
+      const sealed = (await row(id))?.secretEncrypted;
+      return sealed == null ? sealed : decryptSecret(sealed, createKeyring(envFor()));
+    };
+    const revisionOf = async (id: string): Promise<number> => {
+      const shown = await readShop(id);
+      expect(shown.body.outcome).toBe('ok');
+      return shown.body.outcome === 'ok' ? shown.body.revision : -1;
+    };
+    const waitingShop = async () => {
+      const created = await addShop();
+      const approval = created.approval as ConnectionApprovalLink;
+      return { id: created.id, state: stateIn(approval.url), approval };
+    };
+
+    it('answers a new shop with the address to approve read access at, in its subfolder', async () => {
+      const created = await addShop({ baseUrl: `https://${SHOP_HOST}/store/` });
+
+      expect(created).toMatchObject({ status: 'pending', name: SHOP_HOST, useInAutoReply: false });
+      expect(created.signingSecret).toBeUndefined();
+      const url = new URL(created.approval?.url ?? '');
+      expect(url.origin + url.pathname).toBe(`https://${SHOP_HOST}/store/wc-auth/v1/authorize`);
+      expect(url.searchParams.get('scope')).toBe('read');
+      expect(url.searchParams.get('user_id')).toBe(created.id);
+      // Only the callback's address carries the state: `return_url` reaches a browser.
+      const state = stateIn(url.href);
+      expect(state).toMatch(/^[0-9a-f]{64}$/);
+      expect(url.searchParams.get('return_url')).not.toContain(state);
+      const keys = await redis.keys('conn:woo:*');
+      expect(keys.join()).not.toContain(state);
+      for (const key of keys) {
+        expect(await redis.get(key)).not.toContain(state);
+        expect(await redis.ttl(key)).toBeGreaterThan(14 * 60);
+        expect(await redis.ttl(key)).toBeLessThanOrEqual(15 * 60);
+      }
+      expect(await approvalOf(created.id)).toBe('waiting');
+    });
+
+    it('stores the key the shop posts, looks nothing up and leaves the connection pending', async () => {
+      const { id, state } = await waitingShop();
+
+      expect((await post(state, id)).status).toBe(200);
+
+      expect(await secretOf(id)).toBe(`${shopKey.key}:${shopKey.secret}`);
+      expect((await row(id))?.status).toBe('pending');
+      expect(await approvalOf(id)).toBe('received');
+      expect(shopAsked).toEqual([]);
+      const audits = await auditsOf(id);
+      expect(audits.map((entry) => entry.action).sort()).toEqual([
+        'connection.created',
+        'connection.keys_received',
+      ]);
+      expect(JSON.stringify(audits)).not.toContain(shopKey.secret);
+    });
+
+    it('refuses a reused, an unknown and an expired state with one same answer', async () => {
+      const used = await waitingShop();
+      await post(used.state, used.id);
+      const late = await waitingShop();
+      for (const key of await redis.keys('conn:woo:*')) {
+        await redis.pexpire(key, 1);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      const answers = await Promise.all([
+        post(used.state, used.id, { keys: KEY('b') }),
+        post('f'.repeat(64), used.id),
+        post(late.state, late.id),
+        post('not-a-state', used.id),
+      ]);
+
+      expect(answers.map((answer) => answer.status)).toEqual([400, 400, 400, 400]);
+      expect(new Set(answers.map((answer) => answer.body.error.message)).size).toBe(1);
+      expect(await secretOf(used.id)).toBe(`${shopKey.key}:${shopKey.secret}`);
+      expect(await secretOf(late.id)).toBeNull();
+      // Redis forgot the late approval, so the admin is asked to start again.
+      expect(await approvalOf(late.id)).toBe('expired');
+    });
+
+    it.each([
+      ['a key that can also write', { permissions: 'read_write' }],
+      ['a key that can only write', { permissions: 'write' }],
+      ['a field the shop does not send', { extra: { note: 'x' } }],
+      ['a key of another shape', { keys: { key: 'ck_1', secret: 'cs_1' } }],
+    ])('refuses %s, and spends the state', async (_name, options) => {
+      const { id, state } = await waitingShop();
+
+      expect((await post(state, id, options)).status).toBe(400);
+      expect((await post(state, id)).status).toBe(400);
+      expect(await secretOf(id)).toBeNull();
+    });
+
+    it('binds a state to its own connection and brand', async () => {
+      const first = await waitingShop();
+      const theirs = `/api/brands/${otherBrand}/connections`;
+      const second = await call<ConnectionCreated>('POST', theirs, ola, {
+        kind: 'woocommerce',
+        baseUrl: `https://${SHOP_HOST}`,
+      });
+      const state = stateIn(second.body.approval?.url ?? '');
+
+      // The other brand's state names this brand's connection: refused.
+      expect((await post(state, first.id)).status).toBe(400);
+      expect(await secretOf(first.id)).toBeNull();
+      // And neither brand's Admin reaches the other's approval or shop.
+      expect((await call('GET', `${connections()}/${first.id}/approval`, ola)).status).toBe(403);
+      expect((await call('POST', `${theirs}/${first.id}/shop`, ola)).status).toBe(404);
+      expect((await call('POST', `${theirs}/${first.id}/approval`, ola)).status).toBe(404);
+    });
+
+    it('takes one of two callbacks that arrive at once', async () => {
+      const { id, state } = await waitingShop();
+
+      const answers = await Promise.all([
+        post(state, id, { keys: KEY('b') }),
+        post(state, id, { keys: KEY('c') }),
+      ]);
+
+      expect(answers.map((answer) => answer.status).sort()).toEqual([200, 400]);
+      const winner = answers[0]?.status === 200 ? KEY('b') : KEY('c');
+      expect(await secretOf(id)).toBe(`${winner.key}:${winner.secret}`);
+      expect(
+        (await auditsOf(id)).filter((a) => a.action === 'connection.keys_received'),
+      ).toHaveLength(1);
+    });
+
+    it('ends the earlier approval when another is asked for', async () => {
+      const { id, state } = await waitingShop();
+      const next = stateIn((await newApproval(id)).url);
+
+      expect((await post(state, id)).status).toBe(400);
+      expect((await post(next, id)).status).toBe(200);
+    });
+
+    it('limits one address’s callbacks, and takes only a small body', async () => {
+      const answers: number[] = [];
+      for (let i = 0; i < 21; i += 1) {
+        answers.push((await post('e'.repeat(64), uuidv7(), { ip: '198.51.100.7' })).status);
+      }
+      expect(answers.slice(0, 20).every((status) => status === 400)).toBe(true);
+      expect(answers[20]).toBe(429);
+
+      const huge = await post('e'.repeat(64), uuidv7(), { extra: { padding: 'x'.repeat(4096) } });
+      expect(huge.status).toBe(413);
+    });
+
+    it('shows the shop’s own name, read with the key, and connects what was shown', async () => {
+      const { id, state } = await waitingShop();
+      await post(state, id);
+
+      const shown = await readShop(id);
+      expect(shown.body).toMatchObject({ outcome: 'ok', name: "Sara's Shop" });
+      expect(shopAsked.map((sent) => sent.authorization)).toEqual([basic(shopKey), basic(shopKey)]);
+      const unseen = await patch(id, { confirm: true });
+      expect(unseen.body.error.connections?.reason).toBe('connection-changed');
+      expect((await row(id))?.status).toBe('pending');
+
+      const revision = shown.body.outcome === 'ok' ? shown.body.revision : -1;
+      const confirmed = await patch(id, { confirm: true, revision, name: 'Main shop' });
+      expect(confirmed.body).toMatchObject({ status: 'connected', name: 'Main shop' });
+    });
+
+    it('does not confirm a key that arrived after the shop was shown', async () => {
+      const { id, state } = await waitingShop();
+      await post(state, id);
+      const revision = await revisionOf(id);
+      const next = stateIn((await newApproval(id)).url);
+      await post(next, id, { keys: KEY('b') });
+
+      const refused = await patch(id, { confirm: true, revision });
+
+      expect(refused.body.error.connections?.reason).toBe('connection-changed');
+      expect((await row(id))?.status).toBe('pending');
+    });
+
+    it('never connects a key nobody was shown, however a confirm and a callback race', async () => {
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        await withSystem(runtime.db, seeded.brandId, (tx) => tx.delete(externalConnections));
+        const { id, state } = await waitingShop();
+        await post(state, id);
+        const revision = await revisionOf(id);
+        const next = stateIn((await newApproval(id)).url);
+
+        const [confirmed, posted] = await Promise.all([
+          patch(id, { confirm: true, revision }),
+          post(next, id, { keys: KEY('b'), ip: `203.0.113.${attempt + 20}` }),
+        ]);
+
+        const connected = (await row(id))?.status === 'connected';
+        expect(connected).toBe(confirmed.status === 200);
+        // One of the two wins, never both.
+        expect([confirmed.status === 200, posted.status === 200].filter(Boolean)).toHaveLength(1);
+        const shownKey = connected ? shopKey : KEY('b');
+        expect(await secretOf(id)).toBe(`${shownKey.key}:${shownKey.secret}`);
+      }
+    });
+
+    it('takes a pasted key, and says when the shop refuses it', async () => {
+      const wrong = KEY('d');
+      const refused = await addShop({ consumerKey: wrong.key, consumerSecret: wrong.secret });
+      expect(refused.approval).toBeUndefined();
+      expect((await readShop(refused.id)).body).toEqual({ outcome: 'error', code: 'auth_failed' });
+      expect((await row(refused.id))?.status).toBe('pending');
+
+      const good = await addShop({ consumerKey: shopKey.key, consumerSecret: shopKey.secret });
+      expect(await secretOf(good.id)).toBe(`${shopKey.key}:${shopKey.secret}`);
+      expect(JSON.stringify(good)).not.toContain(shopKey.secret);
+      expect((await readShop(good.id)).body.outcome).toBe('ok');
+    });
+
+    it('sets the address and key by connecting again, never by editing', async () => {
+      const { id } = await waitingShop();
+
+      for (const change of [
+        { secret: 's'.repeat(40) },
+        { baseUrl: 'https://other.example.com', secret: 's'.repeat(40) },
+      ]) {
+        const refused = await patch(id, change);
+        expect(refused.body.error.connections?.reason).toBe('connection-reconnect');
+      }
+      expect((await row(id))?.baseUrl).toBe(`https://${SHOP_HOST}`);
+    });
+
+    it('forgets the approval of a shop that is removed', async () => {
+      const { id, state } = await waitingShop();
+
+      await call('DELETE', `${connections()}/${id}`, ada);
+
+      expect(await redis.keys('conn:woo:*')).toEqual([]);
+      expect((await post(state, id)).status).toBe(400);
+    });
+
+    it('is for the brand’s Admin alone', async () => {
+      const { id } = await waitingShop();
+
+      for (const [method, path] of [
+        ['GET', 'approval'],
+        ['POST', 'approval'],
+        ['POST', 'shop'],
+      ] as const) {
+        expect((await call(method, `${connections()}/${id}/${path}`, sam)).status).toBe(403);
+      }
+    });
+
+    it('shows a connected shop’s orders on a ticket', async () => {
+      const { id, state } = await waitingShop();
+      await post(state, id);
+      await patch(id, { confirm: true, revision: await revisionOf(id) });
+
+      const records = await recordsOf(supportTicket);
+
+      expect(records.body.results).toMatchObject([
+        { kind: 'woocommerce', status: 'records', records: [{ title: '#7', verified: false }] },
+      ]);
     });
   });
 });

@@ -15,6 +15,10 @@ const MESSAGE_BY_REASON: Readonly<Record<ConnectionsRefusal, string>> = {
   'connection-secret-required': 'A new address needs the secret again',
   'connection-department-unknown': 'One of those departments is not in this brand',
   'connection-contact-anonymised': 'This contact was anonymised; records cannot be looked up',
+  'connection-changed': 'The connection changed since it was shown; check the shop again',
+  'connection-reconnect': 'Connect the shop again to change its address or key',
+  'connection-approval-unavailable':
+    'Approval needs Helpdock on https; paste a read-only key instead',
 };
 
 export class ConnectionsFailure extends HttpException {

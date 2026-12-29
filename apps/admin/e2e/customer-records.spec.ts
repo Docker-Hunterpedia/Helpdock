@@ -162,17 +162,42 @@ test('names a connector’s field in the reader’s language', async ({ page, ap
   expect(before < (await leftOf(record, 'Canvas backpack'))).toBe(locale !== 'ar');
 });
 
-for (const [data, first, second, leftToRight] of [
-  ['ok', 'Order', '#2041', true],
-  ['arabic', 'الطلب', '#2041', false],
-  ['arabic', 'المنتجات', 'Canvas backpack', false],
+/**
+ * What Helpdock's own connector calls an order, in the reader's language: the
+ * Arabic card says it in Arabic and reads from the right.
+ */
+test('reads a connector’s “Order #2041” in the reader’s language', async ({
+  page,
+  appLocale: locale,
+}) => {
+  const t = strings(locale);
+  await seed(page, 'ok');
+  await open(page, locale, TICKET);
+  const record = card(page, t('connections:card.orders'))
+    .getByRole('listitem')
+    .filter({ hasText: '#2041' });
+  const type = t('connections:card.typeOrder');
+
+  await expect(record).toContainText(`${type} #2041`);
+  expect((await leftOf(record, type)) < (await leftOf(record, '#2041'))).toBe(locale !== 'ar');
+  const folder = process.env.HELPDOCK_SHOTS;
+  if (folder !== undefined) {
+    await card(page, t('connections:card.orders')).screenshot({
+      path: `${folder}/code-admin-card-${locale}.png`,
+    });
+  }
+});
+
+for (const [first, second, leftToRight] of [
+  ['الطلب', '#2041', false],
+  ['المنتجات', 'Canvas backpack', false],
 ] as const) {
   test(`reads “${first} ${second}” in the data’s own order`, async ({
     page,
     appLocale: locale,
   }) => {
     const t = strings(locale);
-    await seed(page, data);
+    await seed(page, 'arabic');
     await open(page, locale, TICKET);
     const record = card(page, t('connections:card.orders'))
       .getByRole('listitem')

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Connected systems (M24, DOMAIN-RULES §21): the one record shape every
+ * Connected systems (M24, DOMAIN-RULES §22): the one record shape every
  * connector returns, and the API of Settings › Connected systems and the
  * customer records card.
  */

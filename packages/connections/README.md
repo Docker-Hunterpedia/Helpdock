@@ -2,7 +2,7 @@
 
 Read-only look-ups of a customer's records in the systems a brand connects
 (M24). Pure code: no NestJS, no database, no Redis. See
-[DOMAIN-RULES §21](../../docs/planning/DOMAIN-RULES.md#21-connected-systems)
+[DOMAIN-RULES §22](../../docs/planning/DOMAIN-RULES.md#22-connected-systems)
 for the rules and [the connections guide](../../docs/guides/connections.md) for
 the own-system contract.
 

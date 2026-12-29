@@ -5,7 +5,7 @@ import { brands } from './brands.js';
 import { users } from './users.js';
 
 /**
- * A brand's connected system (M24-01, DOMAIN-RULES §21): a shop, or the
+ * A brand's connected system (M24-01, DOMAIN-RULES §22): a shop, or the
  * brand's own address, that Helpdock reads a customer's records from. No
  * record is ever written to the database.
  *

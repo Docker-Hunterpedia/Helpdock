@@ -1,5 +1,9 @@
 import { SIGNATURE_HEADER, signRequest } from '@helpdock/net';
-import { customerRecordSchema, MAX_RECORDS_PER_LOOKUP } from '@helpdock/schemas';
+import {
+  customerRecordSchema,
+  type IdentifierKind,
+  MAX_RECORDS_PER_LOOKUP,
+} from '@helpdock/schemas';
 import { z } from 'zod';
 import type { Connector, LookupQuery, RecordOwner } from './connector.js';
 import { ConnectionError } from './errors.js';
@@ -12,6 +16,7 @@ import { type ConnectionTransport, requestJson } from './http.js';
 
 export const OWN_SYSTEM_CONTRACT_VERSION = 1;
 export const OWN_SYSTEM_MAX_BYTES = 64 * 1024;
+export const OWN_SYSTEM_SEARCHES_BY: readonly IdentifierKind[] = ['externalId', 'email', 'phone'];
 
 const ownerSchema = z.object({
   externalId: z.string().max(320).optional(),
@@ -46,7 +51,7 @@ export const createOwnSystemConnector = ({
   transport = {},
   now = () => new Date(),
 }: OwnSystemOptions): Connector => ({
-  searchesBy: ['externalId', 'email', 'phone'],
+  searchesBy: OWN_SYSTEM_SEARCHES_BY,
   attributesRecords: false,
   async find(query, signal) {
     const body = ownSystemRequestBody(query);

@@ -1,6 +1,6 @@
 /**
  * `@helpdock/connections` — read-only look-ups of a customer's records in the
- * systems a brand connects (M24, DOMAIN-RULES §21).
+ * systems a brand connects (M24, DOMAIN-RULES §22).
  */
 export type {
   ConnectionErrorCode,

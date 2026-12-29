@@ -1,7 +1,7 @@
 import type { ConnectionKind, IdentifierKind } from '@helpdock/schemas';
 import type { Connector } from './connector.js';
 import type { ConnectionTransport } from './http.js';
-import { createOwnSystemConnector } from './own-system.js';
+import { createOwnSystemConnector, OWN_SYSTEM_SEARCHES_BY } from './own-system.js';
 
 /**
  * Which kinds have a connector. M24-03 to M24-06 add the shops here; a row of a
@@ -22,7 +22,7 @@ interface ConnectorKind {
 
 const CONNECTORS: Readonly<Partial<Record<ConnectionKind, ConnectorKind>>> = {
   custom: {
-    searchesBy: ['externalId', 'email', 'phone'],
+    searchesBy: OWN_SYSTEM_SEARCHES_BY,
     create: ({ baseUrl, secret, transport }) =>
       createOwnSystemConnector({ url: baseUrl, secret, transport }),
   },

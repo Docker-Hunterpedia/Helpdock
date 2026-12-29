@@ -10,7 +10,7 @@ import {
 import type { Connector, FoundRecord, LookupQuery, RecordOwner } from './connector.js';
 
 /**
- * The two rules every connector's results pass through (DOMAIN-RULES §21): a
+ * The two rules every connector's results pass through (DOMAIN-RULES §22): a
  * record is kept only if it is the customer's, and each audience gets only the
  * fields it may see.
  */

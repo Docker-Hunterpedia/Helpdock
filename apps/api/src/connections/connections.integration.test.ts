@@ -378,9 +378,9 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       expect((await call('DELETE', `${path}/${id}`, sam)).status).toBe(403);
       // Another brand's Admin neither reaches this brand nor its row by id.
       expect((await call('GET', path, ola)).status).toBe(403);
-      expect((await call('GET', `/api/brands/${otherBrand}/connections/${id}`, ola)).status).toBe(
-        404,
-      );
+      const theirs = `/api/brands/${otherBrand}/connections/${id}`;
+      expect((await call('DELETE', theirs, ola)).status).toBe(404);
+      expect((await row(id))?.status).toBe('connected');
     });
 
     it('takes a new address only with the secret, and goes back to pending', async () => {

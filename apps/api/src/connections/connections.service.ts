@@ -87,10 +87,6 @@ export class ConnectionsService {
     };
   }
 
-  async find({ tx, brandId }: BrandActor, connectionId: string): Promise<Connection> {
-    return this.#view(brandId, await this.#require(tx, connectionId));
-  }
-
   async create(actor: BrandActor, request: ConnectionCreateRequest): Promise<ConnectionWithSecret> {
     const { tx, brandId } = actor;
     await this.#deps.checkDestination(request.baseUrl);
@@ -146,7 +142,9 @@ export class ConnectionsService {
       ...(secret === undefined
         ? {}
         : { secretEncrypted: encryptSecret(secret, this.#deps.keyring) }),
-      ...(confirm === true && current.status === 'pending' ? { status: 'connected' } : {}),
+      ...(confirm === true && current.status === 'pending'
+        ? { status: 'connected', lastErrorCode: null }
+        : {}),
       // A new address is untested, whatever else was asked in the same request.
       ...(moved ? { baseUrl, status: 'pending', lastErrorCode: null } : {}),
     });

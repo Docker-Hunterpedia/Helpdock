@@ -64,15 +64,6 @@ export class ConnectionsController {
     return this.#connections.create(brandActor(), body);
   }
 
-  @Get(':connectionId')
-  @Requires('brand:manage')
-  @ZodSerializerDto(ConnectionDto)
-  find(
-    @Param(new ZodValidationPipe(ConnectionParamDto)) { connectionId }: ConnectionParamDto,
-  ): Promise<Connection> {
-    return this.#connections.find(brandActor(), connectionId);
-  }
-
   @Patch(':connectionId')
   @Requires('brand:manage')
   @ZodSerializerDto(ConnectionDto)

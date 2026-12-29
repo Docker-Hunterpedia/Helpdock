@@ -11,7 +11,7 @@ import { ConnectionError } from './errors.js';
 import { LOOKUP_TIMEOUT_MS } from './lookup.js';
 
 /**
- * The outbound request every connector makes (DOMAIN-RULES §13 and §21):
+ * The outbound request every connector makes (DOMAIN-RULES §13 and §22):
  * `https` only, through `safeFetch`, and no redirect is followed, so neither a
  * credential nor a signed body ever reaches another address.
  */

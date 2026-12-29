@@ -669,7 +669,7 @@ The rules arrive with the M18 deliverables that implement them ([plan](../in-dev
 
 ## 13. Outbound network safety
 
-Applies to the crawler, webhook deliveries, remote-image proxy, Notion and Google Drive connectors, and any feature that fetches a URL supplied by a user.
+Applies to the crawler, webhook deliveries, remote-image proxy, Notion and Google Drive connectors, connected-system look-ups (§22), and any feature that fetches a URL supplied by a user.
 
 - Only `http` and `https`. No credentials in URLs. Max 5 redirects; **every hop** is re-validated.
 - Resolve the hostname first, then connect to the resolved IP with the `Host` header set, so DNS rebinding cannot swap targets. Block loopback, private (RFC 1918), link-local, CGNAT, multicast, and cloud metadata ranges for both IPv4 and IPv6, including IPv4-mapped IPv6.
@@ -759,7 +759,7 @@ M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md); the c
 
 **Secrets and data.** A connection's secret is sealed under `APP_MASTER_KEY`, re-encrypted by key rotation and never returned after it is created; a new address needs the secret again. Successful answers are cached in Redis for 2 minutes, sealed, under an HMAC of the query. Logs carry the connection, outcome and duration. At most 5 connections per brand. Creating, changing, deleting and testing one is audited.
 
-**Lifecycle.** A brand purge deletes `external_connections` with its other tables. Retention and contact erasure have nothing to delete: no record is stored, and a cached answer expires within 2 minutes. Contact and brand exports do not include connections.
+**Lifecycle.** A brand purge deletes `external_connections` with its other tables. Retention and contact erasure have nothing to delete: no record is stored, and a cached answer expires within 2 minutes. A contact export does not include connections.
 
 ---
 

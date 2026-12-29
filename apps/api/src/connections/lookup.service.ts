@@ -197,7 +197,15 @@ export class ConnectionLookupService {
    */
   #queryHash(connection: ExternalConnectionRow, kind: ConnectionKind, query: LookupQuery): string {
     return createHmac('sha256', this.#deps.keyring.current.key)
-      .update(JSON.stringify([kind, connection.baseUrl, connection.secretEncrypted, query]))
+      .update(
+        JSON.stringify([
+          'connected-system-cache',
+          kind,
+          connection.baseUrl,
+          connection.secretEncrypted,
+          query,
+        ]),
+      )
       .digest('hex');
   }
 

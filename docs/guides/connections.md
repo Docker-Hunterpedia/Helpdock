@@ -427,7 +427,8 @@ Salla cancels all access if a spent one is used, so a renewal whose answer may b
 lost is never tried again: the connection shows **Needs attention**. A renewal
 that never reached Salla (no network, a failed TLS handshake) is tried again the
 next day. Removing the app from the store also shows **Needs attention**, when
-Salla reports it or at the next look-up.
+Salla reports it or at the next look-up. Removed before you confirmed the
+connection, it goes back to waiting for keys.
 
 **To recover, reinstall the app in Salla**: it sends new tokens to the same
 address, and the connection works again. **Disconnect** only when the app's keys

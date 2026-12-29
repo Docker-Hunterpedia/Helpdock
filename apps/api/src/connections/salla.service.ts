@@ -43,8 +43,12 @@ export interface SallaServiceDeps {
 /** One answer for every delivery that is refused, whatever was wrong with it. */
 export const SALLA_REFUSED = 'This delivery cannot be accepted';
 
-/** Whether Salla's tokens have arrived. */
+/**
+ * Whether Salla's tokens have arrived and still hold: a store that removed the
+ * app, or whose refresh was refused, has to install it again.
+ */
 export const sallaReceived = (row: ExternalConnectionRow, keyring: Keyring): boolean =>
+  row.refreshRefusedAt === null &&
   row.secretEncrypted !== null &&
   openSallaSecret(decryptSecret(row.secretEncrypted, keyring)).merchantId !== undefined;
 

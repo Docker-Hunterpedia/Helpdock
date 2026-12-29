@@ -2126,6 +2126,21 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       expect((await row(id))?.status).toBe('connected');
     });
 
+    it('will not confirm a pending store that removed the app, until it installs it again', async () => {
+      const { id, url } = await addSalla();
+      await deliver(url, event());
+      await deliver(url, event({ name: 'app.uninstalled', createdAt: later(5) }));
+      const removed = await stateOf(id);
+      const refused = await patch(id, { confirm: true, revision: (await row(id))?.configVersion });
+
+      await deliver(url, event({ createdAt: later(10) }));
+
+      expect(removed).toBe('waiting');
+      expect(refused.body.error.connections?.reason).toBe('connection-changed');
+      expect((await row(id))?.status).toBe('pending');
+      expect(await stateOf(id)).toBe('received');
+    });
+
     it('takes no notice of a removal older than its tokens, or by another store', async () => {
       const { id, url } = await connectedSalla();
 

@@ -289,13 +289,18 @@ message stored before this release has none and is not looked up.
   redaction as for messages applies, so a number that looks like a phone or card
   number is replaced on the way out and restored in the answer.
 - **What is kept.** The answer stays in the ticket like any message, so staff,
-  the customer portal (including a company's account managers), webhooks and
-  exports show it as they show other messages. The redacted prompt, records
-  included, is kept in the AI log under its retention. An answer based on
-  records is never used to draft a help center article.
-- **In a shared browser.** Signing out on your site stops further look-ups, and
-  earlier record answers are no longer shown to the model. They stay in that
-  browser's chat history, as the rest of the conversation does.
+  webhooks and exports show it as they show other messages. The redacted
+  prompt, records included, is kept in the AI log under its retention. An
+  answer based on records is never used to draft a help center article.
+- **Who sees the answer again.** Only the customer it was written for. In the
+  widget that is somebody signed in on your site as that customer: after
+  signing out, or when another person signs in on the same browser, the answer
+  reads "Sign in to see this answer." In the customer portal, a coworker or
+  company manager who can read the ticket sees "Only the customer who asked can
+  see this answer." A transcript sent by email never includes it. The email
+  that delivers the answer to the customer's proven address carries it in full.
+  What is already on screen stays until the page is loaded again or the
+  identity changes.
 
 ## For agents: the card
 

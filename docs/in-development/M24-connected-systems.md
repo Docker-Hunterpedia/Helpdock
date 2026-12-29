@@ -369,6 +369,21 @@ Settled while building 09:
 - A record's "Order" type is translated for Helpdock's own connectors; an own
   system's type is shown as written.
 
+Settled in the review of 09:
+
+- A record answer is shown only to the customer it was written for, on every
+  customer-facing read (DOMAIN-RULES §22, "Who reads a record answer").
+- A transcript never carries one: its address is typed, so it proves nobody.
+- M24-13 proves a customer by an emailed code rather than a sign-in. It must
+  define who may read the answers it produces under that rule; as built, a
+  visitor who has not signed in would not see them.
+
+Accepted limits:
+
+- The email sender check trusts the report of the receiving mail server.
+- When one of two connected systems fails, the assistant may answer from the
+  other.
+
 Settled while building 03:
 
 - The approval state is in Redis; no migration. It travels in the callback

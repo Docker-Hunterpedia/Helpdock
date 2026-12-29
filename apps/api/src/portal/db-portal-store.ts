@@ -183,6 +183,7 @@ export class DbPortalStore implements PortalStore {
     return readTicket(this.#db, scopeOf(session), reference, {
       locale,
       keyring: this.#keyring,
+      identityId: session.identityId,
     });
   }
 

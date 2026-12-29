@@ -27,7 +27,8 @@ export interface StoredAnswer {
 
 /**
  * Who is reading. In the widget the signed identity's contact, and the visitor
- * for M24-13's emailed codes; in the portal the signed-in contact.
+ * for M24-13's emailed codes; in the portal the signed-in contact and the
+ * identity whose address the session was signed in with.
  */
 export type RecordViewer =
   | {
@@ -35,7 +36,12 @@ export type RecordViewer =
       readonly signedContactId: string | null;
       readonly visitorId: string;
     }
-  | { readonly surface: 'portal'; readonly contactId: string };
+  | {
+      readonly surface: 'portal';
+      readonly contactId: string;
+      /** Null hides every answer proven by an identity. */
+      readonly identityId: string | null;
+    };
 
 export interface VisibilityContext {
   readonly keyring?: Keyring | undefined;
@@ -61,7 +67,9 @@ type Owned = {
  * One proven by a signed identity or a sender: the contact that holds the
  * answer's identity **now** is the viewer's. Asked through the identity rather
  * than the stored contact id, so a merge in either direction moves the answers
- * with the person, and a removed identity hides them.
+ * with the person, and a removed identity hides them. In the portal the
+ * viewer must also have signed in with that very identity, or with an address
+ * something other than a portal sign-in has verified.
  *
  * One proven by an emailed code: in the widget, only the same visitor, in that
  * conversation, while they hold a live proof of the same address; in the portal,
@@ -94,10 +102,17 @@ const byIdentity = async (
   viewer: RecordViewer,
 ): Promise<readonly string[]> => {
   const viewerContactId = viewer.surface === 'widget' ? viewer.signedContactId : viewer.contactId;
-  const mine = owned.flatMap(({ id, owner }) =>
+  const proofs = owned.flatMap(({ id, owner }) =>
     'identityId' in owner ? [{ id, identityId: owner.identityId }] : [],
   );
-  if (viewerContactId === null || mine.length === 0) {
+  if (viewerContactId === null || proofs.length === 0) {
+    return [];
+  }
+  const mine =
+    viewer.surface === 'widget' || (await isAddressProvenElsewhere(tx, viewer.identityId))
+      ? proofs
+      : proofs.filter(({ identityId }) => identityId === viewer.identityId);
+  if (mine.length === 0) {
     return [];
   }
   const identities = await tx
@@ -113,6 +128,25 @@ const byIdentity = async (
     identities.filter((row) => row.contactId === viewerContactId).map((row) => row.id),
   );
   return mine.filter(({ identityId }) => viewers.has(identityId)).map(({ id }) => id);
+};
+
+/**
+ * A portal sign-in marks the address it used as verified, also one a stranger
+ * holds because it was mistyped onto this contact. Such an identity keeps
+ * `portal.sign_in` as its source, so it says nothing about who the contact is.
+ */
+const isAddressProvenElsewhere = async (
+  tx: DbTransaction,
+  identityId: string | null,
+): Promise<boolean> => {
+  if (identityId === null) {
+    return false;
+  }
+  const [row] = await tx
+    .select({ verified: contactIdentities.verified, source: contactIdentities.source })
+    .from(contactIdentities)
+    .where(eq(contactIdentities.id, identityId));
+  return row?.verified === true && row.source !== 'portal.sign_in';
 };
 
 const byCode = async (

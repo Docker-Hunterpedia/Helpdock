@@ -659,6 +659,8 @@ export const readTicket = async (
     readonly now?: Date;
     /** M24-13: without it an answer proven by an emailed code is not shown. */
     readonly keyring?: Keyring;
+    /** M24-09: the session's sign-in identity. Without it an answer proven by an identity is not shown. */
+    readonly identityId?: string;
   } = { locale: 'en' },
 ): Promise<TicketLookup> => {
   const own = await withTenant(db, customerTenantContext(scope), async (tx) => {
@@ -793,7 +795,11 @@ export const readTicket = async (
         visibleRecordAnswers(
           tx,
           thread,
-          { surface: 'portal', contactId: scope.contactId },
+          {
+            surface: 'portal',
+            contactId: scope.contactId,
+            identityId: options.identityId ?? null,
+          },
           { keyring: options.keyring },
         ),
       )

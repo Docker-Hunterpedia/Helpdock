@@ -6,9 +6,10 @@ const IDENTITY = '01900000-0000-7000-8000-00000000000a';
 const VIEWER = '01900000-0000-7000-8000-00000000000c';
 const row = { id: 'm1', aiMeta: { recordsFor: { identityId: IDENTITY } } };
 
-/** Answers the one identity query with `rows`. */
-const identities = (rows: { id: string; contactId: string }[]): DbTransaction =>
-  ({ select: () => ({ from: () => ({ where: async () => rows }) }) }) as never;
+/** Answers every identity query with `rows`. */
+const identities = (
+  rows: { id: string; contactId: string; verified?: boolean; source?: string }[],
+): DbTransaction => ({ select: () => ({ from: () => ({ where: async () => rows }) }) }) as never;
 
 const widget = (signedContactId: string | null) =>
   ({ surface: 'widget', signedContactId, visitorId: 'v1' }) as const;
@@ -35,12 +36,26 @@ describe('who may read a record answer (DOMAIN-RULES §22)', () => {
     expect(await visibleRecordAnswers(tx, [row], widget(VIEWER))).toEqual(new Set(['m1']));
   });
 
-  it('shows the portal customer the answer their contact holds the identity of', async () => {
-    const tx = identities([{ id: IDENTITY, contactId: VIEWER }]);
+  const portal = (identityId: string | null) =>
+    ({ surface: 'portal', contactId: VIEWER, identityId }) as const;
 
-    expect(await visibleRecordAnswers(tx, [row], { surface: 'portal', contactId: VIEWER })).toEqual(
-      new Set(['m1']),
-    );
+  it.each([
+    ['signed in with that very identity', IDENTITY, 'portal.sign_in'],
+    ['signed in with an address an email verified', 'other', 'email.inbound'],
+  ])('shows the portal customer the answer when they %s', async (_, signedInWith, source) => {
+    const tx = identities([{ id: IDENTITY, contactId: VIEWER, verified: true, source }]);
+
+    expect(await visibleRecordAnswers(tx, [row], portal(signedInWith))).toEqual(new Set(['m1']));
+  });
+
+  it.each([
+    ['only a portal sign-in verified the address', 'other', 'portal.sign_in', true],
+    ['the address is not verified', 'other', 'email.inbound', false],
+    ['the session names no identity', null, 'email.inbound', true],
+  ])('hides it in the portal when %s', async (_, signedInWith, source, verified) => {
+    const tx = identities([{ id: IDENTITY, contactId: VIEWER, verified, source }]);
+
+    expect(await visibleRecordAnswers(tx, [row], portal(signedInWith))).toEqual(new Set());
   });
 
   it('shows an answer proven by a code to nobody without the key', async () => {

@@ -778,13 +778,13 @@ M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md); the c
 
 "Every customer message came from that sender" includes the sender check: one earlier message marked `misaligned` or with an authentication failure means nothing is looked up. A connection that supplied a record is asked about again under the lock: switched off, edited, deleted or no longer serving the ticket's department, the answer is dropped.
 
-**Who reads a record answer (M24-09).** A message written with records in the prompt (`ai_meta.recordsFor`) shows its text, citations and feedback only to a customer proven, at the time of reading, to be the one it was written for: the contact that now holds the answer's identity is the reader's. So it follows a contact merge in either direction, and a removed identity hides it. It is one function on every customer-facing read, it fails closed, and the text does not leave the server.
+**Who reads a record answer (M24-09).** A message written with records in the prompt (`ai_meta.recordsFor`) shows its text, citations and feedback only to a customer proven, at the time of reading, to be the one it was written for: the contact that now holds the answer's identity is the reader's. So it follows a contact merge in either direction, and a removed identity hides it. A portal sign-in verifies the address it uses, also one mistyped onto the contact, so a session signed in with such an address reads no record answer unless the answer was proven by that very identity. It is one function on every customer-facing read, it fails closed, and the text does not leave the server.
 
 | Read | The reader is | Otherwise |
 |---|---|---|
 | Widget history, catch-up and feedback | The contact of the visitor's current signed identity, never `widget_visitors.contact_id` | "Sign in to see this answer."; feedback is a 404 |
 | Widget realtime push | Nobody: one frame reaches the whole conversation, so it never carries the text. The widget then reads the message with its own credential | Same line |
-| Customer portal thread, merged tickets included | The session's contact (for an answer proven by code: only if it holds that address verified) | "Only the customer who asked can see this answer." |
+| Customer portal thread, merged tickets included | The session's contact, signed in with the answer's own identity or with an address verified by something other than a portal sign-in (for an answer proven by code: only if it holds that address verified) | "Only the customer who asked can see this answer." |
 | Transcript by email | Nobody: the address is typed | A line saying the answer is private |
 
 Delivery of the answer itself, to the proven address, carries it in full. A split copies `ai_meta` with the message. Staff reads, webhooks and exports are unchanged.

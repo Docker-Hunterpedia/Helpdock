@@ -1702,7 +1702,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
           ...(await visibleRecordAnswers(
             tx,
             reply === undefined ? [] : [reply],
-            { surface: 'portal', contactId },
+            { surface: 'portal', contactId, identityId: null },
             { keyring: createKeyring(envFor()) },
           )),
         ]);

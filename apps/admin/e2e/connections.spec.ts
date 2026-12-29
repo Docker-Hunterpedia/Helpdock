@@ -60,7 +60,7 @@ test('adds the own system, tests it and connects it', async ({ page, appLocale: 
   expect(await violations(page)).toEqual([]);
 
   await page.getByRole('button', { name: t('connections:settings.add') }).click();
-  await expect(page.getByRole('radio')).toHaveCount(2);
+  await expect(page.getByRole('radio')).toHaveCount(4);
   expect(await violations(page)).toEqual([]);
   await chooseOwnSystem(page, locale);
 
@@ -122,7 +122,7 @@ test('lists the systems, edits one and disconnects it', async ({ page, appLocale
   await open(page, locale, { size: 'seeded' });
 
   const table = page.getByRole('table', { name: t('connections:settings.table.label') });
-  await expect(table).toContainText(t('connections:settings.problem.auth_failed'));
+  await expect(table).toContainText(t('connections:settings.shopify.problem.auth_failed'));
   expect(await violations(page)).toEqual([]);
 
   const actions = t('connections:settings.table.actionsFor', { name: 'Booking system' });

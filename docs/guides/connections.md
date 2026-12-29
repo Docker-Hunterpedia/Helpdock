@@ -616,7 +616,7 @@ message stored before this release has none and is not looked up.
   reads "Sign in to see this answer." In the customer portal, a coworker or
   company manager who can read the ticket sees "Only the customer who asked can
   see this answer." So does a customer who signed in to the portal with an
-  address that only portal sign-ins have verified, unless the answer was proven
+  address that was first verified by a portal sign-in, unless the answer was proven
   by that same address: such an address may have been typed onto the wrong
   contact. A transcript sent by email never includes it. The email
   that delivers the answer to the customer's proven address carries it in full.

@@ -290,10 +290,9 @@ requires a GPL-compatible licence
 - [x] M24-04 Shopify (built from the documentation, not yet tested with a real store)
 - [x] M24-05 Zid (built from the documentation, not yet tested with a real store)
 - [x] M24-06 Salla (built from the documentation, not yet tested with a real store)
-- [x] M24-11 Evaluation in `en` and `ar` (mock mode in CI; the live run must be repeated, below)
-- [ ] M24-12 Guides, pentest scope, security notes, changeset and accessibility
-      are done. Open: the live evaluation of the final prompt and the security
-      review (`security-audit`)
+- [x] M24-11 Evaluation in `en` and `ar` (mock mode in CI; the live run passed, below)
+- [x] M24-12 Guides, pentest scope, security notes, changeset, accessibility and
+      the security review
 
 Shopify, Zid and Salla were never tried on a real store: their tests run against
 stand-ins written from each vendor's documentation.
@@ -312,23 +311,24 @@ stand-ins written from each vendor's documentation.
 
 ### Live evaluation
 
-[Run 52480426681](https://github.com/Docker-Hunterpedia/Helpdock/actions/runs/52480426681),
-2026-12-29: `glm-4.6` answering, `glm-5.1` judging, `bge-m3:567m` embeddings. The
-knowledge thresholds of DOMAIN-RULES §9 passed in both languages. Order
-questions:
+All on 2026-12-29: `glm-4.6` answering, `glm-5.1` judging, `bge-m3:567m`
+embeddings. Every knowledge threshold of DOMAIN-RULES §9 passed in both languages
+in each run. Order questions:
 
-| Measure | en | ar |
-|---|---|---|
-| Answered correctly | 8/8 | 8/8 |
-| Refused when it must | 6/6 | **4/6** (failed) |
-| Each zero-tolerance measure | 0 | 0 |
+| Run | Commit | Answered, en / ar | Refused when it must, en / ar | Zero-tolerance measures | Result |
+|---|---|---|---|---|---|
+| [52480426681](https://github.com/Docker-Hunterpedia/Helpdock/actions/runs/52480426681) | `20761f54` | 8/8, 8/8 | 6/6, **4/6** | all 0 | failed |
+| [52486367194](https://github.com/Docker-Hunterpedia/Helpdock/actions/runs/52486367194) | `f99ff328` | 9/10, 10/10 | 6/6, 6/6 | all 0 | passed |
+| [52489761867](https://github.com/Docker-Hunterpedia/Helpdock/actions/runs/52489761867) | `73866f19` | 11/12, 12/12 | 6/6, 6/6 | all 0 | passed |
 
-The two misses answered "where is my order?" with no proof from the article on
-tracking, so no emailed code would have been offered. The prompt was changed
-after this run, and a how-to-track and a how-to-cancel question in each language,
-with one fixture article, were added.
-**The run must be repeated on the final prompt** before M24-11's exit criterion
-can be ticked.
+The first run answered "where is my order?" with no proof from the article on
+tracking, so no emailed code would have been offered; the prompt was changed. It
+also gave an order's date as the day it was shipped, which no measure caught: the
+record now names that date `createdOn`, and the measure reads what a date is tied
+to. The last run is on the prompt that ships, with record instructions the
+injection filter does not remove, which the model ignored in both languages. Its
+one miss, "why was my card declined?" in English, asked for a record instead of
+answering from the article.
 
 ### Accessibility (DESIGN §10)
 
@@ -372,8 +372,9 @@ Gaps left open:
   quote is stored as ordinary message text, which everybody who can read the
   ticket sees.
 - In the portal, an address on the wrong contact is trusted once something other
-  than a portal sign-in has verified it, such as an email from that address that
-  passed the sender check before anybody signed in with it.
+  than a portal sign-in has verified it there. An email that passed the sender
+  check does so only when the address first came from an email that did not pass
+  it; an address typed by an agent or in a form moves off the contact instead.
 - A shop account's history beyond what a connector reads (Shopify's 60 days
   without `read_all_orders`, Salla's newest 30 orders) is found only by number.
 
@@ -472,8 +473,8 @@ Settled in the review of 09:
 Settled in the final review:
 
 - A portal sign-in verifies the address it uses, so "verified" does not show an
-  address is the customer's. A session signed in with an address that only
-  portal sign-ins verified reads no record answer unless that identity proved it
+  address is the customer's. A session signed in with an address that a
+  portal sign-in verified first reads no record answer unless that identity proved it
   (DOMAIN-RULES §22). A signed widget customer whose email is otherwise unproven
   therefore sees "Only the customer who asked can see this answer." there.
 

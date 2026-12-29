@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { createFakeModel, type FakeModel } from '@helpdock/ai';
+import { AiNotConfiguredError, createFakeModel, type FakeModel } from '@helpdock/ai';
 import { createKeyring, decryptSecret, type Env, encryptSecret } from '@helpdock/config';
 import { type ConnectionFetch, shopifySecret } from '@helpdock/connections';
 import {
@@ -54,11 +54,11 @@ import {
   CODE_WRONG_IP_RULE,
   codeDigest,
 } from '../../widget/email-code.js';
-import { createCodeEmailHandler } from '../../widget/email-code-email.js';
+import { createCodeEmailHandler, createCodeEmailProcessor } from '../../widget/email-code-email.js';
 import { createWidgetMessageHandler } from '../../widget/widget-events.js';
 import type { WidgetBroadcast } from '../../widget/widget-relay.js';
 import { createAiRuntime } from '../db-ai-ports.js';
-import { type AutoReplyDeps, runAutoReply } from './auto-reply.job.js';
+import { type AutoReplyDeps, createAutoReplyProcessor, runAutoReply } from './auto-reply.job.js';
 import { createAutoReplyDeps } from './auto-reply-deps.js';
 import { registerAutoReplyEventHandlers } from './auto-reply-events.js';
 import { readAutoReplySettings } from './auto-reply-settings.js';
@@ -1350,26 +1350,31 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       return conversation;
     };
 
+    /** What the worker sends a code with; `sent` collects the messages. */
+    const mailDeps = (sent: unknown[]) => ({
+      keyring: createKeyring(envFor()),
+      repository: new EmailRepository(),
+      installSmtp: {
+        read: async () => ({
+          server: { host: 'smtp.example.com', port: 587, security: 'starttls', auth: null },
+          from: { name: 'Help', address: MAILBOX },
+        }),
+      } as never,
+      transports: () =>
+        ({
+          send: async (message: unknown) => void sent.push(message),
+          verify: async () => undefined,
+          close: () => undefined,
+        }) as never,
+    });
+
     /** Runs the queued code email through the worker's handler; answers what was sent. */
     const runMailJob = async () => {
       const sent: unknown[] = [];
       const row = (await mailRows()).at(-1);
       const handler = createCodeEmailHandler({
-        keyring: createKeyring(envFor()),
-        repository: new EmailRepository(),
-        installSmtp: {
-          read: async () => ({
-            server: { host: 'smtp.example.com', port: 587, security: 'starttls', auth: null },
-            from: { name: 'Help', address: MAILBOX },
-          }),
-        } as never,
+        ...mailDeps(sent),
         isOwnMailbox: async () => false,
-        transports: () =>
-          ({
-            send: async (message: unknown) => void sent.push(message),
-            verify: async () => undefined,
-            close: () => undefined,
-          }) as never,
       });
       await withSystemJob(runtime.db, seeded.brandId, uuidv7(), (tx) =>
         handler({
@@ -1388,6 +1393,29 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
 
     beforeEach(() => {
       answer = { status: 200, records: [order('2041', { email: ADDRESS })] };
+    });
+
+    it('sends no code to a plus address of one of its own mailboxes', async () => {
+      const conversation = await offered();
+      await ask(conversation.visitor, conversation.conversationId, MAILBOX.replace('@', '+x@'));
+      const row = (await mailRows()).at(-1);
+      const sent: unknown[] = [];
+      const processEmail = createCodeEmailProcessor(mailDeps(sent), { db: runtime.db });
+
+      await processEmail({
+        id: uuidv7(),
+        name: 'widget.code_email',
+        data: {
+          ...(row?.payload as object),
+          brandId: seeded.brandId,
+          sourceOutboxId: row?.id,
+        },
+        attemptsMade: 0,
+        opts: {},
+      } as never);
+
+      expect((await sentCode()).to).toContain('+x@');
+      expect(sent).toEqual([]);
     });
 
     it('offers, emails a code, confirms it and answers the waiting question', async () => {
@@ -1920,6 +1948,139 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       await run(confirmed);
 
       expect(await answersTo(conversationId)).toEqual([second, first]);
+    });
+
+    /** The whole conversation's pause, and the replies the assistant handed it over with. */
+    const pausedFor = async (conversationId: string) =>
+      (await ticketOf(conversationId)).aiPauseReason;
+
+    it('answers the drawing question when the latest was answered and one between never was', async () => {
+      const { visitor, conversationId } = await offered();
+      const [first] = await answersToOffer(conversationId);
+      await send(visitor, conversationId, 'wait');
+      const third = (await send(visitor, conversationId, 'What are your opening hours?')).message
+        .id;
+      for (const job of await dispatchJobs()) {
+        await run(job, 'We open at nine [1].\nCONFIDENCE: 0.95', { retriever: hours });
+      }
+      const code = await askForCode(visitor, conversationId);
+      await enter(visitor, conversationId, code);
+      await run(await takeJob());
+
+      expect(await answersTo(conversationId)).toEqual([third, first]);
+    });
+
+    it('answers the question before a screenshot sent with no words', async () => {
+      const { visitor, conversationId } = await offered();
+      const [first] = await answersToOffer(conversationId);
+      const [question] = await owner.db
+        .select()
+        .from(ticketMessages)
+        .where(eq(ticketMessages.id, first ?? ''));
+      if (question === undefined) {
+        throw new Error('no question');
+      }
+      await owner.db.insert(ticketMessages).values({
+        ...question,
+        id: uuidv7(),
+        clientId: uuidv7(),
+        seq: 1000,
+        bodyText: '',
+        bodyHtml: '',
+      });
+      const code = await askForCode(visitor, conversationId);
+      await enter(visitor, conversationId, code);
+      const job = await takeJob();
+      await run(job);
+
+      expect(job.messageId).toBe(first);
+      expect(await answersTo(conversationId)).toEqual([first]);
+    });
+
+    it.each([
+      ['no model is left to ask', 'budget'],
+      ['the proof has run out before it starts', 'expired'],
+    ])('hands a confirmed conversation to the team when %s', async (_, why) => {
+      const { conversationId } = await proven();
+      const job = await takeJob();
+      if (why === 'expired') {
+        await owner.db
+          .update(widgetEmailCodes)
+          .set({ proofExpiresAt: new Date(Date.now() - 1000) })
+          .where(eq(widgetEmailCodes.ticketId, conversationId));
+      }
+      await run(job, SHIPPED, {
+        ...(why === 'budget'
+          ? {
+              ai: {
+                complete: async () => {
+                  throw new AiNotConfiguredError('auto_reply');
+                },
+              },
+            }
+          : {}),
+      });
+
+      expect(await pausedFor(conversationId)).toBe('needs_records');
+    });
+
+    it('hands over when the last attempt of a confirmed run fails, and not before', async () => {
+      const { conversationId } = await proven();
+      const job = await takeJob();
+      const processor = createAutoReplyProcessor({
+        ...deps,
+        ai: {
+          complete: async () => {
+            throw new Error('provider down');
+          },
+        },
+      });
+      const attempt = (attemptsMade: number) =>
+        processor({
+          id: 'proof-run',
+          name: 'ai.auto_reply',
+          data: job,
+          attemptsMade,
+          opts: { attempts: 2 },
+        } as never);
+
+      await expect(attempt(0)).rejects.toThrow('provider down');
+      expect(await pausedFor(conversationId)).toBeNull();
+      await expect(attempt(1)).rejects.toThrow('provider down');
+      expect(await pausedFor(conversationId)).toBe('needs_records');
+    });
+
+    it('leaves a question to the field while its code is waiting to be entered', async () => {
+      const { visitor, conversationId } = await offered();
+      const code = await askForCode(visitor, conversationId);
+      const second = (await send(visitor, conversationId, 'And my refund?')).message.id;
+      await run(await takeJob(), 'NEEDS_RECORDS');
+
+      expect(await pausedFor(conversationId)).toBeNull();
+      expect(outcomeOf(await enter(visitor, conversationId, code))).toBe('confirmed');
+      await run(await takeJob());
+      expect(await answersTo(conversationId)).toEqual([second]);
+    });
+
+    it('asks for no second email when the code was entered while the model was asked', async () => {
+      const { visitor, conversationId } = await offered();
+      const code = await askForCode(visitor, conversationId);
+      await send(visitor, conversationId, 'And my refund?');
+      const waiting = await takeJob();
+      await run(waiting, SHIPPED, {
+        ai: {
+          complete: async () => {
+            await enter(visitor, conversationId, code);
+            return { text: 'NEEDS_RECORDS', callId: null, model: 'fake' } as never;
+          },
+        },
+      });
+
+      expect(await pausedFor(conversationId)).toBeNull();
+      expect(await answersToOffer(conversationId)).toHaveLength(1);
+      const confirmed = await takeJob();
+      await run(confirmed);
+      expect(await answersTo(conversationId)).toEqual([waiting.messageId]);
     });
 
     it('answers the same question again for another address, after finding no records', async () => {

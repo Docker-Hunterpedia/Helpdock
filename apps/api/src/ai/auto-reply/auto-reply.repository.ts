@@ -22,6 +22,8 @@ const ANSWERS = ['answer', 'handoff'] as const;
 /** "No records" replies too, except to the run for another proven address. */
 const REPLIES = [...ANSWERS, 'email_no_records'] as const;
 
+const hasWords = sql`${ticketMessages.bodyText} ~ '\\S'`;
+
 export class AutoReplyRepository {
   async conversation(tx: DbTransaction, ticketId: string): Promise<ConversationRow | undefined> {
     const [row] = await tx
@@ -42,7 +44,10 @@ export class AutoReplyRepository {
     return row;
   }
 
-  /** The customer's newest public message, which is the one a new ticket's job answers. */
+  /**
+   * The customer's newest public message with words in it, which is the one a
+   * job can answer. A screenshot sent alone is nothing to reply to.
+   */
   async latestCustomerMessage(
     tx: DbTransaction,
     ticketId: string,
@@ -55,6 +60,7 @@ export class AutoReplyRepository {
           eq(ticketMessages.ticketId, ticketId),
           eq(ticketMessages.kind, 'public'),
           eq(ticketMessages.authorType, 'contact'),
+          hasWords,
         ),
       )
       .orderBy(desc(ticketMessages.seq))
@@ -122,16 +128,10 @@ export class AutoReplyRepository {
 
   /**
    * Whether anything after `seq` makes this job's answer stale: a newer
-   * customer message (its own job answers it) or a person's public reply.
-   * The run for a confirmed code (`proofRun`) may answer an older message, so
-   * a newer one that was already answered does not count against it.
+   * customer message with words in it (its own job answers it) or a person's
+   * public reply.
    */
-  async supersededAfter(
-    tx: DbTransaction,
-    ticketId: string,
-    seq: number,
-    { proofRun = false }: { readonly proofRun?: boolean } = {},
-  ): Promise<boolean> {
+  async supersededAfter(tx: DbTransaction, ticketId: string, seq: number): Promise<boolean> {
     const [row] = await tx
       .select({ id: ticketMessages.id })
       .from(ticketMessages)
@@ -140,21 +140,10 @@ export class AutoReplyRepository {
           eq(ticketMessages.ticketId, ticketId),
           gt(ticketMessages.seq, seq),
           eq(ticketMessages.kind, 'public'),
-          inArray(ticketMessages.authorType, ['contact', 'staff']),
-          proofRun
-            ? or(
-                eq(ticketMessages.authorType, 'staff'),
-                sql`not exists (
-                  select 1 from ${ticketMessages} as reply
-                  where reply.ticket_id = ${ticketMessages.ticketId}
-                    and reply.ai_meta ->> 'answers' = ${ticketMessages.id}::text
-                    and reply.ai_meta ->> 'kind' in (${sql.join(
-                      REPLIES.map((kind) => sql`${kind}`),
-                      sql`, `,
-                    )})
-                )`,
-              )
-            : undefined,
+          or(
+            eq(ticketMessages.authorType, 'staff'),
+            and(eq(ticketMessages.authorType, 'contact'), hasWords),
+          ),
         ),
       )
       .limit(1);

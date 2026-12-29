@@ -31,7 +31,6 @@ export const identitySourceSchema = z.enum([
   'email.magic_link',
   /** A customer portal sign-in link sent to the address was spent (M21-02). */
   'portal.sign_in',
-  /** A one-time code emailed to the address was entered in the chat (M24-13). */
   /** An address on the `Cc:` line of an inbound email, or added as a CC by an agent. */
   'email.cc',
   /** The chat id of a Telegram update (M6). */

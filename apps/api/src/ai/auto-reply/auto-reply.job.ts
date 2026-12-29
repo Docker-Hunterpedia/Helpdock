@@ -20,6 +20,7 @@ import {
   aiAutoReplyJob,
   claimReceipt,
   idempotencyKeyFor,
+  isLastAttempt,
   type JobLogger,
   parseJobPayload,
 } from '@helpdock/jobs';
@@ -31,6 +32,8 @@ import type { ReplyDeliveryHook } from '../../tickets/reply-delivery.hook.js';
 import { writeTicketActivity } from '../../tickets/ticket-activity.js';
 import { enqueueTicketEvent, TICKET_EVENTS } from '../../tickets/ticket-events.js';
 import { TicketRepository } from '../../tickets/tickets.repository.js';
+import { CODE_ATTEMPTS } from '../../widget/email-code.js';
+import { pendingCode } from '../../widget/email-code.repository.js';
 import {
   aiMeta,
   isRecordCitation,
@@ -50,6 +53,7 @@ import {
   latestEmailStep,
   searchesByEmail,
 } from './email-step.js';
+import { liveCodeProof } from './record-code-proof.js';
 import {
   type AssistantRecords,
   assistantConnections,
@@ -152,7 +156,13 @@ export const createAutoReplyProcessor =
     } catch (error) {
       throw new UnrecoverableError(error instanceof Error ? error.message : String(error));
     }
-    return runAutoReply(deps, payload, job.id ?? aiAutoReplyJob.name);
+    const jobId = job.id ?? aiAutoReplyJob.name;
+    return runAutoReply(deps, payload, jobId).catch(async (error: unknown) => {
+      if (isLastAttempt(aiAutoReplyJob, job, error)) {
+        await giveUp(deps, payload, jobId, deps.now?.() ?? new Date());
+      }
+      throw error;
+    });
   };
 
 export const runAutoReply = async (
@@ -165,6 +175,7 @@ export const runAutoReply = async (
     prepare(tx, deps, payload, now()),
   );
   if (prepared === null) {
+    await giveUp(deps, payload, jobId, now());
     return;
   }
 
@@ -210,6 +221,7 @@ export const runAutoReply = async (
     ...(connections.length === 0 ? {} : { records: { lookUp } }),
   });
   if (generated === null) {
+    await giveUp(deps, payload, jobId, now());
     return;
   }
 
@@ -292,7 +304,9 @@ const sendNoRecords = async (
       : t(`system.aiNoRecent${noun}ForEmail`, { days: recentOnlyDays });
 
   await underTicketLock(deps, { payload, jobId, prepared, now }, async (tx, conversation) => {
-    if (!(await stillProven(tx, deps, conversation, payload.messageId, prepared, now()))) {
+    const at = now();
+    if (!(await stillProven(tx, deps, conversation, payload.messageId, prepared, at))) {
+      await handToTeam(tx, payload, at);
       return;
     }
     const body = answerBody(wording, [], prepared.locale);
@@ -322,11 +336,71 @@ const movedOn = async (
   { ticketId, messageId, proofId }: AiAutoReplyPayload,
   seq: number,
 ): Promise<boolean> => {
-  const proofRun = proofId !== undefined;
+  if (proofId === undefined) {
+    return (
+      (await repository.answered(tx, ticketId, messageId)) ||
+      (await repository.supersededAfter(tx, ticketId, seq))
+    );
+  }
+  // The run for a confirmed code may answer an older message. Only a person's
+  // reply takes it away, or a newer message still waiting for its own job.
+  const latest = await repository.latestCustomerMessage(tx, ticketId);
   return (
-    (await repository.answered(tx, ticketId, messageId, { afresh: proofRun })) ||
-    (await repository.supersededAfter(tx, ticketId, seq, { proofRun }))
+    (await repository.answered(tx, ticketId, messageId, { afresh: true })) ||
+    (await repository.staffRepliedAfter(tx, ticketId, seq)) ||
+    (latest !== undefined &&
+      latest.seq > seq &&
+      !(await repository.answered(tx, ticketId, latest.id)))
   );
+};
+
+/**
+ * "Email confirmed" is never followed by silence: a confirmed run that cannot
+ * answer hands the conversation to the team.
+ */
+const handToTeam = async (
+  tx: DbTransaction,
+  { brandId, ticketId }: AiAutoReplyPayload,
+  at: Date,
+): Promise<void> => {
+  const paused = await pauseAi(tx, {
+    brandId,
+    ticketId,
+    reason: 'needs_records',
+    at,
+    actorId: AUTO_REPLY_ACTOR,
+  });
+  if (paused !== undefined) {
+    await enqueueTicketEvent(tx, brandId, TICKET_EVENTS.updated, {
+      ticketId: paused.id,
+      departmentId: paused.departmentId,
+    });
+  }
+};
+
+/** {@link handToTeam} for a confirmed run that stops before it takes the ticket's lock. */
+const giveUp = async (
+  deps: AutoReplyDeps,
+  payload: AiAutoReplyPayload,
+  jobId: string,
+  at: Date,
+): Promise<void> => {
+  if (payload.proofId === undefined) {
+    return;
+  }
+  await withSystemJob(deps.db, payload.brandId, jobId, async (tx) => {
+    await nextMessageSeq(tx, payload.ticketId);
+    const current = await repository.conversation(tx, payload.ticketId);
+    const message = await repository.message(tx, payload.messageId);
+    if (
+      current !== undefined &&
+      message !== undefined &&
+      answerable(current, at) &&
+      !(await movedOn(tx, payload, message.seq))
+    ) {
+      await handToTeam(tx, payload, at);
+    }
+  });
 };
 
 const answerable = ({ ticket, status }: ConversationRow, at: Date): boolean =>
@@ -506,14 +580,14 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
     outcome.kind === 'handoff'
       ? outcome
       : { reason: 'needs_records', confidence: null, withMessage: true };
+  const asksForRecords =
+    outcome.kind === 'handoff' && outcome.reason === 'needs_records' && prepared.proof === null;
+  if (asksForRecords && (await leftToTheCode(tx, deps, conversation, payload.messageId, at))) {
+    return;
+  }
   // Only the model's own "I need the records" offers the step, and never to
   // somebody already proven, so a proof that finds it again hands off.
-  if (
-    outcome.kind === 'handoff' &&
-    outcome.reason === 'needs_records' &&
-    prepared.proof === null &&
-    (await mayOfferEmail(tx, deps, conversation, payload, prepared))
-  ) {
+  if (asksForRecords && (await mayOfferEmail(tx, deps, conversation, payload, prepared))) {
     await offerEmail(tx, deps, conversation, prepared, { ...common, answers: payload.messageId });
     return;
   }
@@ -552,6 +626,36 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
     ticketId: conversation.ticket.id,
     departmentId: conversation.ticket.departmentId,
   });
+};
+
+/**
+ * Whether a message that needs records is the code's to deal with, so nothing
+ * is said about it: a code is waiting to be entered, and the field stays, or one
+ * was entered while this run was away, and the confirmed run answers.
+ */
+const leftToTheCode = async (
+  tx: DbTransaction,
+  deps: AutoReplyDeps,
+  { ticket }: ConversationRow,
+  messageId: string,
+  at: Date,
+): Promise<boolean> => {
+  const message = await repository.message(tx, messageId);
+  const writer = message === undefined ? null : await writerOf(tx, { ticket, message });
+  if (writer === null) {
+    return false;
+  }
+  const code = await pendingCode(tx, ticket.id, writer);
+  if (code !== undefined && code.expiresAt > at && code.wrongAttempts < CODE_ATTEMPTS) {
+    return true;
+  }
+  const proof = await liveCodeProof(tx, {
+    ticketId: ticket.id,
+    visitorId: writer,
+    keyring: deps.keyring,
+    now: at,
+  });
+  return proof !== null;
 };
 
 /**

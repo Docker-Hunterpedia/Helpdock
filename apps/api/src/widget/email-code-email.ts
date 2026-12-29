@@ -20,13 +20,14 @@ import {
 } from '@helpdock/jobs';
 import { fontFallbacks } from '@helpdock/ui/resolve';
 import { type Job, UnrecoverableError } from 'bullmq';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { brandSender, type SenderDeps } from '../email/can-send.js';
 import { sendSystemMail } from '../email/send-system-mail.js';
 import type { SmtpTransportFactory } from '../email/transport.js';
 import { withAllBrands } from '../tenant/all-brands.js';
 import { findBlockingEntry } from '../ticketing/sender-gate.js';
+import { limitedAddress } from './email-code.js';
 
 /**
  * The email that carries a chat's one-time code (M24-13, artboard
@@ -191,11 +192,13 @@ export const createCodeEmailProcessor = (
   { db, log = silentLogger }: { readonly db: Db; readonly log?: JobLogger | undefined },
 ): ((job: Job) => Promise<void>) => {
   const isOwnMailbox = async (address: string): Promise<boolean> => {
+    const lower = address.toLowerCase();
     const rows = await withAllBrands(db, 'widget.code_email', (tx) =>
       tx
         .select({ id: mailboxes.id })
         .from(mailboxes)
-        .where(sql`lower(${mailboxes.address}) = ${address.toLowerCase()}`)
+        // `name+tag@` is delivered to `name@`, so either being a mailbox counts.
+        .where(inArray(sql`lower(${mailboxes.address})`, [lower, limitedAddress(lower)]))
         .limit(1),
     );
     return rows.length > 0;

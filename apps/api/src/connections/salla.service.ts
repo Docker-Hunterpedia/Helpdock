@@ -79,11 +79,19 @@ interface Stamp {
   readonly zoned: boolean;
 }
 
+/** A time written out in words that names its offset: `… 09:35:16 GMT+0300`. */
+const SPELLED_OFFSET = /GMT[+-]\d{4}/;
+
 /** One of Salla's timestamps; `undefined` when unreadable. */
 const stampOf = (createdAt: string): Stamp | undefined => {
-  const [, date, time, offset] = STAMP.exec(createdAt.trim()) ?? [];
+  const parts = STAMP.exec(createdAt.trim());
+  if (parts === null) {
+    const spelled = SPELLED_OFFSET.test(createdAt) ? Date.parse(createdAt) : Number.NaN;
+    return Number.isNaN(spelled) ? undefined : { at: spelled, zoned: true };
+  }
+  const [, date, time, offset] = parts;
   const zone = offset?.replace(/^([+-]\d\d)(\d\d)$/, '$1:$2') ?? 'Z';
-  const at = Date.parse(`${date ?? ''}T${time ?? ''}${zone}`);
+  const at = Date.parse(`${date}T${time}${zone}`);
   return Number.isNaN(at) ? undefined : { at, zoned: offset !== undefined };
 };
 

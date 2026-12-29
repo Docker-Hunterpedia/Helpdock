@@ -468,7 +468,7 @@ const byNumber = async (
       order.reference_id === wanted &&
       (!assistant || customerIds.includes(order.customer?.id ?? '')),
   );
-  if (found.length === 0 && more) {
+  if (found.length === 0 && (more || answered.more)) {
     throw new ConnectionError('too_many_to_search');
   }
   return found;

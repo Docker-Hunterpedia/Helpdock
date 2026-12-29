@@ -282,6 +282,25 @@ describe('a customer with more orders than one page', () => {
     });
   });
 
+  it('never says there is no such order when the number’s own answer has more pages', async () => {
+    const stub = stubStore({
+      api: (url) => {
+        if (!url.pathname.endsWith('/orders')) {
+          return undefined;
+        }
+        const pages = url.searchParams.has('reference_id') ? 2 : 1;
+        return {
+          status: 200,
+          body: page([order(100, sara)], { currentPage: 1, totalPages: pages }),
+        };
+      },
+    });
+
+    await expect(found(stub, named('agent'))).rejects.toMatchObject({
+      code: 'too_many_to_search',
+    });
+  });
+
   it.each([
     ['the customer’s orders', query(byEmail)],
     ['a number Salla cannot be asked for', query(byEmail, { recordNumber: 'INV-9' })],

@@ -2172,6 +2172,23 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       },
     );
 
+    /** The long form Salla's store events show: `Tue Aug 03 2021 09:35:16 GMT+0300`. */
+    const spelled = (minutes: number) => {
+      const riyadh = new Date(Date.now() + (minutes + 180) * 60_000).toUTCString();
+      const [weekday, day, month, year, time] = riyadh.replace(',', '').split(' ');
+      return `${weekday} ${month} ${day} ${year} ${time} GMT+0300`;
+    };
+
+    it('reads a time written out in words, and orders it by the instant it names', async () => {
+      const { id, url } = await addSalla();
+
+      const taken = await deliver(url, event({ createdAt: spelled(0) }));
+      await deliver(url, event({ createdAt: zoned(-1), access: 'salla-access-0' }));
+
+      expect(taken.status).toBe(200);
+      expect(await openedSecret(id)).toMatchObject({ accessToken: 'salla-access-1' });
+    });
+
     it('orders two times that both carry an offset by the instant they name', async () => {
       const { id, url } = await addSalla();
       await deliver(url, event({ createdAt: zoned(0) }));

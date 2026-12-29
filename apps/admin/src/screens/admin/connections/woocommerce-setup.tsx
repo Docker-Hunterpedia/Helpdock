@@ -19,7 +19,7 @@ import {
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
-import { type FormEvent, type ReactNode, useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
 import { currentBrand, useSession } from '../../../auth/session.tsx';
 import { isConnectionsError } from '../../../connections/api.js';
@@ -28,6 +28,7 @@ import { AlertBanner } from '../../../ui/alert-banner.tsx';
 import { LoadingSkeleton } from '../../../ui/loading-skeleton.tsx';
 import { StepTrail } from '../../../ui/step-trail.tsx';
 import { useToast } from '../../../ui/toasts.tsx';
+import { visuallyHidden } from '../../../ui/visually-hidden.js';
 import { SwitchRow, TextInput } from './fields.tsx';
 import { useFieldMessages } from './forms.js';
 import type { SetupProps } from './kinds.tsx';
@@ -173,22 +174,38 @@ function Address({
         return { added, approval, problem: null };
       }
       // A pasted key is tried at once, and not kept when the shop refuses it.
-      const shop = await api.connectionShop(brand.id, added.id);
+      let shop: ConnectionShop;
+      try {
+        shop = await api.connectionShop(brand.id, added.id);
+        if (shop.outcome === 'error') {
+          await api.removeConnection(brand.id, added.id);
+        }
+      } catch (error) {
+        try {
+          await api.removeConnection(brand.id, added.id);
+        } catch {
+          // It could not be removed: show it, with Try again and Not my shop,
+          // rather than leave a key behind unseen and add another on a retry.
+          return { added, approval, problem: null };
+        }
+        throw error;
+      }
       if (shop.outcome === 'error') {
-        await api.removeConnection(brand.id, added.id);
         return { added, approval, problem: shop.code };
       }
       queryClient.setQueryData(shopKey(brand.id, added.id), shop);
       return { added, approval, problem: null };
     },
-    onSuccess: async ({ added, approval, problem }) => {
+    onSuccess: ({ added, approval, problem }) => {
       if (problem === null) {
         onAdded(added, approval);
       } else {
         setErrors({ secret: t(problemKey('woocommerce', problem)) });
       }
-      await queryClient.invalidateQueries({ queryKey: connectionsKey(brand.id), exact: true });
     },
+    // After a failure too: a connection may have been added before it.
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: connectionsKey(brand.id), exact: true }),
     onError: (error, { tab }) => {
       tab?.close();
       const { onAddress, message } = messages.refusal(error);
@@ -356,15 +373,41 @@ function Waiting({
     }
   };
 
-  const failed = approval.isError || again.isError;
+  // Read, never fetched, here: the confirmation step fetches it.
+  const shop = useQuery({
+    queryKey: shopKey(brand.id, connection.id),
+    queryFn: () => api.connectionShop(brand.id, connection.id),
+    gcTime: 0,
+    enabled: false,
+  });
 
-  if (approval.data?.state === 'received') {
-    return <Confirm connection={connection} onClose={onClose} onRejected={onRejected} />;
+  const failed = approval.isError || again.isError;
+  const unread = approval.isError && approval.data === undefined;
+  const expired = approval.data?.state === 'expired';
+  const received = approval.data?.state === 'received';
+  const announced =
+    received && shop.data?.outcome === 'ok' ? 'shown' : (approval.data?.state ?? null);
+
+  // Always in the same place, so a screen reader is already listening to it
+  // when the step under it changes.
+  const announcement = (
+    <Box role="status" sx={visuallyHidden}>
+      {announced === null ? '' : t(`connections:settings.woocommerce.live.${announced}`)}
+    </Box>
+  );
+
+  if (received) {
+    return (
+      <>
+        {announcement}
+        <Confirm connection={connection} onClose={onClose} onRejected={onRejected} />
+      </>
+    );
   }
 
-  const expired = approval.data?.state === 'expired';
   return (
     <>
+      {announcement}
       <DialogContent sx={contentSx}>
         <Trail current={1} />
         {failed ? (
@@ -379,7 +422,7 @@ function Waiting({
             {denied ? (
               <AlertBanner tone="info">{t('connections:settings.woocommerce.denied')}</AlertBanner>
             ) : null}
-            <Box role="status" sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <CircularProgress size={16} aria-hidden="true" />
               <Typography variant="body2">
                 {t('connections:settings.woocommerce.waiting')}{' '}
@@ -406,19 +449,41 @@ function Waiting({
             <Button variant="text" color="secondary" onClick={onClose}>
               {t('common:actions.cancel')}
             </Button>
-            <Button
-              variant="outlined"
-              color="secondary"
-              disabled={approval.data === undefined || again.isPending}
-              startIcon={<ExternalLink size={16} aria-hidden="true" />}
-              onClick={openAgain}
-            >
-              {t('connections:settings.woocommerce.openAgain')}
-            </Button>
+            {unread ? (
+              <Button
+                variant="outlined"
+                color="secondary"
+                disabled={approval.isFetching}
+                onClick={() => void approval.refetch()}
+              >
+                {t('connections:card.tryAgain')}
+              </Button>
+            ) : (
+              <Button
+                variant="outlined"
+                color="secondary"
+                disabled={approval.data === undefined || again.isPending}
+                startIcon={<ExternalLink size={16} aria-hidden="true" />}
+                onClick={openAgain}
+              >
+                {t('connections:settings.woocommerce.openAgain')}
+              </Button>
+            )}
           </>
         )}
       </DialogActions>
     </>
+  );
+}
+
+/** The confirmation's content, which takes the focus the waiting step held. */
+function FocusedContent({ children }: { readonly children: ReactNode }): ReactNode {
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => content.current?.focus(), []);
+  return (
+    <DialogContent ref={content} tabIndex={-1} sx={{ ...contentSx, outline: 'none' }}>
+      {children}
+    </DialogContent>
   );
 }
 
@@ -471,7 +536,7 @@ function Confirm({
   if (answer?.outcome !== 'ok') {
     return (
       <>
-        <DialogContent sx={contentSx}>
+        <FocusedContent>
           <Trail current={2} />
           {shop.isFetching ? (
             <LoadingSkeleton rows={3} />
@@ -482,7 +547,7 @@ function Confirm({
                 : t(problemKey('woocommerce', answer.code))}
             </AlertBanner>
           )}
-        </DialogContent>
+        </FocusedContent>
         <DialogActions sx={actionsSx}>
           {notMine}
           <Button
@@ -587,7 +652,7 @@ function ConfirmForm({
 
   return (
     <Box component="form" noValidate onSubmit={submit} sx={{ display: 'contents' }}>
-      <DialogContent sx={contentSx}>
+      <FocusedContent>
         <Trail current={2} />
         {changed ? (
           <AlertBanner tone="warning">{t('connections:settings.woocommerce.changed')}</AlertBanner>
@@ -617,7 +682,7 @@ function ConfirmForm({
           checked={useInAutoReply}
           onChange={setUseInAutoReply}
         />
-      </DialogContent>
+      </FocusedContent>
       <DialogActions sx={actionsSx}>
         {notMine}
         <Button type="submit" variant="contained" disabled={connect.isPending}>

@@ -153,7 +153,9 @@ function Row({
       icon: Pencil,
       onSelect: () => actions.onEdit(connection),
     },
-    ...(connection.searchesBy.length > 0
+    // A shop not yet confirmed has nothing a test could ask.
+    ...(connection.searchesBy.length > 0 &&
+    !(connection.kind === 'woocommerce' && connection.status === 'pending')
       ? [
           {
             id: 'test',

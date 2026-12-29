@@ -159,12 +159,56 @@ describe('WooCommerceSetup', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
 
-    expect(await screen.findByText(/A new key arrived/)).toBeVisible();
+    expect(await screen.findByText(/The connection changed\. Check the shop again/)).toBeVisible();
     expect(await listed(connectionsApi)).toMatchObject([{ status: 'pending' }]);
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
     await waitFor(async () =>
       expect(await listed(connectionsApi)).toMatchObject([{ status: 'connected' }]),
     );
+  });
+
+  it('announces each step through one region, and moves focus to the confirmation', async () => {
+    stubTab();
+    const connectionsApi = api('waiting');
+    await render(connectionsApi);
+    await startShop();
+    await continueOnSite();
+    const dialog = screen.getByRole('dialog');
+    const region = await within(dialog).findByText(/Waiting for the shop’s owner/);
+    expect(region).toHaveAttribute('role', 'status');
+    const [shop] = await listed(connectionsApi);
+
+    connectionsApi.replaceKey(shop?.id ?? '');
+
+    await waitFor(() => expect(region).toHaveTextContent('The shop answered.'), { timeout: 5000 });
+    expect(region).toBeInTheDocument();
+    expect(document.activeElement).toContainElement(screen.getByLabelText('Name in Helpdock'));
+  }, 10_000);
+
+  it('offers to try again when the approval cannot be read', async () => {
+    stubTab();
+    const connectionsApi = api('waiting');
+    vi.spyOn(connectionsApi, 'connectionApproval').mockRejectedValueOnce(new Error('offline'));
+    await render(connectionsApi);
+    await startShop();
+    await continueOnSite();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' }, { timeout: 5000 }),
+    );
+
+    expect(await screen.findByText(/Waiting for your approval on/)).toBeVisible();
+  });
+
+  it('offers no test of a shop that is still to be confirmed', async () => {
+    await render(new MockConnectionsApi({ connections: [pending] }));
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Actions for shop.example.com' }),
+    );
+
+    expect(screen.getByRole('menuitem', { name: 'Set up' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: 'Test' })).not.toBeInTheDocument();
   });
 
   describe('with a pasted key', () => {
@@ -196,6 +240,36 @@ describe('WooCommerceSetup', () => {
       expect(await screen.findByText(/The shop refused the key/)).toBeVisible();
       expect(screen.getByLabelText('Consumer secret')).toHaveValue(`cs_${'1'.repeat(40)}`);
       expect(await listed(connectionsApi)).toEqual([]);
+    });
+
+    it('removes the shop it added when reading it fails, so a retry adds one', async () => {
+      const connectionsApi = api();
+      vi.spyOn(connectionsApi, 'connectionShop').mockRejectedValue(new Error('offline'));
+      await render(connectionsApi);
+
+      await paste(`ck_${'a'.repeat(40)}`);
+
+      expect(await screen.findByRole('alert')).toBeVisible();
+      expect(screen.getByLabelText('Consumer key')).toBeVisible();
+      expect(await listed(connectionsApi)).toEqual([]);
+    });
+
+    it('shows the shop it could not remove, with a way to retry or drop it', async () => {
+      const connectionsApi = api();
+      vi.spyOn(connectionsApi, 'connectionShop').mockRejectedValue(new Error('offline'));
+      vi.spyOn(connectionsApi, 'removeConnection').mockRejectedValue(new Error('offline'));
+      await render(connectionsApi);
+
+      await paste(`ck_${'a'.repeat(40)}`);
+
+      expect(await screen.findByRole('button', { name: 'Not my shop' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+      expect(screen.queryByLabelText('Consumer key')).not.toBeInTheDocument();
+      // Listed behind the dialog, not hidden.
+      expect(await listed(connectionsApi)).toHaveLength(1);
+      expect(
+        screen.getByRole('button', { name: 'Actions for shop.example.com', hidden: true }),
+      ).toBeInTheDocument();
     });
 
     it('says which of the two is not a key', async () => {

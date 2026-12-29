@@ -43,7 +43,14 @@
     "ordersShown_one": "{{count}} order shown",
     "ordersShown_other": "{{count}} orders shown",
     "recordsShown_one": "{{count}} record shown",
-    "recordsShown_other": "{{count}} records shown"
+    "recordsShown_other": "{{count}} records shown",
+    "field": {
+      "items": "Items",
+      "total": "Total",
+      "refunded": "Refunded",
+      "tracking": "Tracking number",
+      "trackingLink": "Tracking link"
+    }
   },
   "refusals": {
     "connection-limit": "A brand can connect at most 5 systems. Disconnect one first.",
@@ -53,7 +60,7 @@
     "connection-secret-required": "A new address needs a new secret.",
     "connection-department-unknown": "One of those departments no longer exists. Choose again.",
     "connection-contact-anonymised": "This contact was anonymised, so records cannot be looked up.",
-    "connection-changed": "The key changed since the shop was shown. Look at it again, then connect.",
+    "connection-changed": "The connection changed since the shop was shown. Look at it again, then connect.",
     "connection-reconnect": "To change a shop’s address or key, disconnect it and connect it again.",
     "connection-approval-unavailable": "Approval needs Helpdock to be on https. Paste a key instead."
   },
@@ -237,7 +244,7 @@
       "useOrders": "Let the assistant use orders",
       "useOrdersHint": "Only for customers who proved who they are. Sends order details to your AI provider.",
       "notMine": "Not my shop",
-      "changed": "A new key arrived. Check the shop again before you connect.",
+      "changed": "The connection changed. Check the shop again before you connect.",
       "problem": {
         "timeout": "The shop did not answer in 5 seconds.",
         "unreachable": "The shop could not be reached. Check the address.",
@@ -249,6 +256,12 @@
         "response_too_large": "The shop’s answer is too large.",
         "no_identifier": "There was nothing to search by.",
         "unsupported": "This shop cannot be searched that way."
+      },
+      "live": {
+        "waiting": "Waiting for the shop’s owner to approve.",
+        "expired": "The request is no longer valid.",
+        "received": "Approved. Reading the shop.",
+        "shown": "The shop answered. Check that it is yours, then connect."
       }
     }
   }

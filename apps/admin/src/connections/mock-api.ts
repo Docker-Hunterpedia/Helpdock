@@ -109,9 +109,9 @@ const ORDERS: readonly LookedUpRecord[] = [
     status: 'Shipped',
     date: '2026-12-21T09:30:00Z',
     fields: [
-      { label: 'Items', value: 'Canvas backpack × 1', audience: 'customer' },
+      { key: 'items', label: 'Items', value: 'Canvas backpack × 1', audience: 'customer' },
       { label: 'Aramex', value: '3401 7725 90', audience: 'customer' },
-      { label: 'Total', value: '$49.00', audience: 'customer' },
+      { key: 'total', label: 'Total', value: '$49.00', audience: 'customer' },
     ],
   }),
   record({

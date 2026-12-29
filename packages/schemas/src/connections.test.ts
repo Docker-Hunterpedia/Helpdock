@@ -3,6 +3,7 @@ import {
   connectionCreateRequestSchema,
   connectionTestRequestSchema,
   connectionUpdateRequestSchema,
+  recordFieldSchema,
   wooCommerceCallbackSchema,
 } from './connections.js';
 
@@ -30,6 +31,15 @@ describe('the connection requests', () => {
     expect(connectionUpdateRequestSchema.safeParse({ secret: 'short' }).success).toBe(false);
     expect(connectionUpdateRequestSchema.safeParse({ status: 'connected' }).success).toBe(false);
     expect(connectionUpdateRequestSchema.safeParse({ confirm: false }).success).toBe(false);
+  });
+});
+
+describe('a record’s field', () => {
+  const field = { label: 'Total', value: 'USD 1.00' };
+
+  it('may name itself with a key Helpdock translates, and no other', () => {
+    expect(recordFieldSchema.parse({ ...field, key: 'total' }).key).toBe('total');
+    expect(recordFieldSchema.safeParse({ ...field, key: 'margin' }).success).toBe(false);
   });
 });
 

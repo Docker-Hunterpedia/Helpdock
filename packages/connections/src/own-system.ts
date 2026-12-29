@@ -2,8 +2,10 @@ import { SIGNATURE_HEADER, signRequest } from '@helpdock/net';
 import {
   customerRecordSchema,
   type IdentifierKind,
+  MAX_RECORD_FIELDS,
   MAX_RECORDS_PER_LOOKUP,
   normalisePhone,
+  recordFieldSchema,
 } from '@helpdock/schemas';
 import { z } from 'zod';
 import type { Connector, LookupQuery, RecordOwner } from './connector.js';
@@ -27,9 +29,17 @@ const ownerSchema = z.strictObject({
   phone: z.string().max(40).optional(),
 });
 
+/** A `key` an own system sends is dropped, so the label it wrote is what shows. */
+const fieldSchema = recordFieldSchema.omit({ key: true });
+
 const ownSystemResponseSchema = z.object({
   records: z
-    .array(customerRecordSchema.extend({ customer: ownerSchema.optional() }))
+    .array(
+      customerRecordSchema.extend({
+        fields: z.array(fieldSchema).max(MAX_RECORD_FIELDS).default([]),
+        customer: ownerSchema.optional(),
+      }),
+    )
     .max(MAX_RECORDS_PER_LOOKUP),
 });
 

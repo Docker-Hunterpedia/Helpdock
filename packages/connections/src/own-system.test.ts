@@ -128,6 +128,27 @@ describe('the own-system answer', () => {
     ]);
   });
 
+  it('keeps an own system’s label: a key it sends is dropped', async () => {
+    const found = await find(
+      answering({
+        records: [
+          {
+            ...wire,
+            fields: [
+              { key: 'total', label: 'Deposit', value: '10' },
+              { key: 'no-such-key', label: 'Room', value: '4' },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(found.records[0]?.record.fields).toEqual([
+      { label: 'Deposit', value: '10', audience: 'agent' },
+      { label: 'Room', value: '4', audience: 'agent' },
+    ]);
+  });
+
   it.each([
     ['not JSON', '<html>'],
     ['no records list', { orders: [] }],

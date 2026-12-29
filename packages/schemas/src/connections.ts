@@ -48,7 +48,22 @@ export type IdentifierKind = z.infer<typeof identifierKindSchema>;
 export const recordAudienceSchema = z.enum(['agent', 'assistant']);
 export type RecordAudience = z.infer<typeof recordAudienceSchema>;
 
+/**
+ * A field one of Helpdock's own connectors names, so the card can label it in
+ * the reader's language. `label` is what shows without it. An own system's
+ * fields have no key: its words are its own.
+ */
+export const recordFieldKeySchema = z.enum([
+  'items',
+  'total',
+  'refunded',
+  'tracking',
+  'trackingLink',
+]);
+export type RecordFieldKey = z.infer<typeof recordFieldKeySchema>;
+
 export const recordFieldSchema = z.object({
+  key: recordFieldKeySchema.optional(),
   label: z.string().min(1).max(60),
   value: z.string().max(500),
   /** `customer` may reach the assistant; everything else is for staff. */

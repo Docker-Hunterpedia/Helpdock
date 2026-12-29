@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { LOCALE_STORAGE_KEY } from '../../app/preferences.js';
 import { AuthError } from '../../auth/api.js';
 import { MockConnectionsApi, type MockRecordsScenario } from '../../connections/mock-api.js';
 import { renderApp } from '../../test/render.tsx';
@@ -55,6 +56,19 @@ describe('CustomerRecordsCard', () => {
     expect(links[0]).toHaveAttribute('target', '_blank');
     expect(links[0]).toHaveAttribute('rel', 'noopener noreferrer');
     expect(within(card).getByText('3401 7725 90')).toBeInTheDocument();
+  });
+
+  it('labels our connectors’ fields in the reader’s language, and keeps other labels', async () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, 'ar');
+
+    renderCard(answering('ok'));
+
+    expect(await screen.findByText('المنتجات')).toBeInTheDocument();
+    expect(screen.getByText('الإجمالي')).toBeInTheDocument();
+    // A carrier's name is the shop's word: it has no key.
+    expect(screen.getByText('Aramex')).toBeInTheDocument();
+    expect(screen.queryByText('Items')).not.toBeInTheDocument();
+    localStorage.removeItem(LOCALE_STORAGE_KEY);
   });
 
   it('says a failed look-up is not the same as no orders', async () => {

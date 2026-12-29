@@ -627,7 +627,7 @@ function RecordRow({
             <Box key={index}>
               <bdi>
                 <Box component="span" sx={{ color: 'text.secondary' }}>
-                  {field.label}
+                  {field.key === undefined ? field.label : t(`connections:card.field.${field.key}`)}
                 </Box>{' '}
                 <bdi>{field.value}</bdi>
               </bdi>

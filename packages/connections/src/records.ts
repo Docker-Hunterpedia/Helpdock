@@ -121,7 +121,12 @@ export const recordForAudience = (
   url: audience === 'agent' ? record.url : null,
   fields: record.fields
     .filter((field) => audience === 'agent' || field.audience === 'customer')
-    .map(({ label, value, audience: tag }) => ({ label, value, audience: tag })),
+    .map(({ key, label, value, audience: tag }) => ({
+      ...(key === undefined ? {} : { key }),
+      label,
+      value,
+      audience: tag,
+    })),
 });
 
 /** The second filter, newest first, capped, and narrowed to the query's audience. */

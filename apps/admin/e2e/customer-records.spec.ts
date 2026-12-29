@@ -142,9 +142,28 @@ const leftOf = (within: Locator, text: string): Promise<number> =>
     throw new Error(`no text ${wanted}`);
   }, text);
 
+test('names a connector’s field in the reader’s language', async ({ page, appLocale: locale }) => {
+  const t = strings(locale);
+  await seed(page);
+  await open(page, locale, TICKET);
+  const record = card(page, t('connections:card.orders'))
+    .getByRole('listitem')
+    .filter({ hasText: '#2041' });
+
+  await expect(record).toContainText(t('connections:card.field.items'));
+  const folder = process.env.HELPDOCK_SHOTS;
+  if (folder !== undefined) {
+    await card(page, t('connections:card.orders')).screenshot({
+      path: `${folder}/woo-card-labels-${locale}.png`,
+    });
+  }
+  const before = await leftOf(record, t('connections:card.field.items'));
+  // An Arabic label directs the run from the right, an English one from the left.
+  expect(before < (await leftOf(record, 'Canvas backpack'))).toBe(locale !== 'ar');
+});
+
 for (const [data, first, second, leftToRight] of [
   ['ok', 'Order', '#2041', true],
-  ['ok', 'Items', 'Canvas backpack', true],
   ['arabic', 'الطلب', '#2041', false],
   ['arabic', 'المنتجات', 'Canvas backpack', false],
 ] as const) {

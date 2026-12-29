@@ -902,8 +902,8 @@ Helpdock looks up a customer's orders in the brand's own shop or system, shows t
 
 Exit criteria:
 
-- [ ] A WooCommerce shop is connected without a plugin, and an agent sees the customer's orders beside the ticket. (Waits for a green `woocommerce` CI job.)
-- [ ] A customer signed in to a WordPress shop asks where their order is and gets the right status, in `en` and `ar`. (The `en` walk waits for the CI job; `ar` has no WordPress walk, only the widget specs and the live evaluation.)
+- [x] A WooCommerce shop is connected without a plugin, and an agent sees the customer's orders beside the ticket. (The `woocommerce` CI job.)
+- [ ] A customer signed in to a WordPress shop asks where their order is and gets the right status, in `en` and `ar`. (The `en` walk passes in the `woocommerce` CI job; `ar` has no WordPress walk, only the widget specs and the live evaluation.)
 - [x] No conversation without proof of identity, and no other customer, ever gets a record: 0 in the live evaluation (run 52489761867).
 - [x] A guest proves their email in the chat with a code and gets their order's status (`records.integration.test.ts`, against a stand-in system).
 - [x] A shop that is down leads to a handoff, and no order is stored in the database. (`records.integration.test.ts`: "says the order could not be checked when the system is down", and "keeps an order’s content in the messages and the AI log, and in no other column"; webhook delivery logs, not run by that test, keep a reply's text for 30 days.)

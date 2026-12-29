@@ -720,22 +720,22 @@ New DESIGN §6 component: CustomerRecordsCard.
 ## Exit criteria
 
 A criterion is ticked only where a test or a run shows all of it. The
-`woocommerce` and `wordpress` CI jobs had not run on GitHub when this was
-written. Test files are under `apps/api/src` unless named otherwise.
+`woocommerce` and `wordpress` CI jobs first passed in run
+[52497226580](https://github.com/Docker-Hunterpedia/Helpdock/actions/runs/52497226580).
+Test files are under `apps/api/src` unless named otherwise.
 
-- [ ] A WooCommerce shop is connected without a plugin and without pasting a key.
-  Missing: a green `woocommerce` job, whose walk
-  (`apps/admin/e2e/shop/shop.shop.spec.ts`) approves on a real WooCommerce, as
-  does `scripts/woocommerce/shop.live.ts`. `connections.integration.test.ts`
+- [x] A WooCommerce shop is connected without a plugin and without pasting a key.
+  The `woocommerce` job's walk (`apps/admin/e2e/shop/shop.shop.spec.ts`) approves
+  on a real WooCommerce, as does `scripts/woocommerce/shop.live.ts`. `connections.integration.test.ts`
   covers the approval against a stand-in.
 - [x] An agent opens a ticket and sees that customer's orders from each connected
   system. `connections.integration.test.ts`, "shows each system’s own records
   under its name, and one failing hides none" (an own system and a WooCommerce
   stand-in); each other kind is looked up on its own in the same file.
 - [ ] A customer signed in to a WordPress shop asks "where is my order?" in the
-  widget and gets the right status, in `en` and `ar`. Missing: a green
-  `woocommerce` job for the `en` walk on WordPress. There is no `ar` walk on
-  WordPress; `ar` is covered by the widget specs on mock data and by the live
+  widget and gets the right status, in `en` and `ar`. The `en`
+  walk passes on a real WordPress in the `woocommerce` job. Missing: an `ar` walk
+  on WordPress; `ar` is covered by the widget specs on mock data and by the live
   evaluation, against a stand-in shop.
 - [x] The same question by email is answered for an `aligned` sender and handed
   off for any other. `ai/auto-reply/records.integration.test.ts`, "answers an
@@ -763,8 +763,8 @@ written. Test files are under `apps/api/src` unless named otherwise.
   WooCommerce, Shopify and Salla connectors search by email in their own tests.
   Missing: the code flow completed through a shop connector; the WooCommerce walk
   stops at the offer.
-- [ ] WooCommerce passes against a real WordPress and WooCommerce install in CI.
-  Missing: a green `woocommerce` job on GitHub.
+- [x] WooCommerce passes against a real WordPress and WooCommerce install in CI:
+  the `woocommerce` job.
 - [x] Shopify, Zid and Salla pass against stand-ins built from their
   documentation, and say "Not yet tested with a real store" in the admin and the
   guide. `packages/connections` tests; `shopify.spec.ts` and `zid.spec.ts` assert

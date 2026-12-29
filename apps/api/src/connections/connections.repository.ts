@@ -1,4 +1,5 @@
 import {
+  auditLog,
   contactIdentities,
   contacts,
   type DbTransaction,
@@ -34,12 +35,18 @@ export class ConnectionsRepository {
     return tx.select().from(externalConnections).orderBy(externalConnections.createdAt);
   }
 
-  async find(tx: DbTransaction, id: string): Promise<ExternalConnectionRow | undefined> {
-    const [row] = await tx
+  /** `lock` holds the row until the transaction ends. */
+  async find(
+    tx: DbTransaction,
+    id: string,
+    { lock = false }: { readonly lock?: boolean } = {},
+  ): Promise<ExternalConnectionRow | undefined> {
+    const query = tx
       .select()
       .from(externalConnections)
       .where(eq(externalConnections.id, id))
       .limit(1);
+    const [row] = await (lock ? query.for('update') : query);
     return row;
   }
 
@@ -78,9 +85,9 @@ export class ConnectionsRepository {
   }
 
   /**
-   * What a look-up or a test learned. Written only while the status, address
-   * and secret are still the ones read, so a slow answer cannot mark a changed
-   * connection.
+   * What a look-up or a test learned. Written only while no admin has changed
+   * the connection since it was read, so a slow answer cannot mark a changed
+   * one. A token refresh is not such a change.
    */
   async recordOutcome(
     tx: DbTransaction,
@@ -93,13 +100,56 @@ export class ConnectionsRepository {
       .where(
         and(
           eq(externalConnections.id, used.id),
-          eq(externalConnections.status, used.status),
-          eq(externalConnections.baseUrl, used.baseUrl),
-          used.secretEncrypted === null
-            ? isNull(externalConnections.secretEncrypted)
-            : eq(externalConnections.secretEncrypted, used.secretEncrypted),
+          eq(externalConnections.configVersion, used.configVersion),
         ),
       );
+  }
+
+  async claimRefresh(
+    tx: DbTransaction,
+    id: string,
+    claimId: string,
+    leaseMs: number,
+  ): Promise<void> {
+    await tx
+      .update(externalConnections)
+      .set({ refreshClaim: claimId, refreshClaimedUntil: new Date(Date.now() + leaseMs) })
+      .where(eq(externalConnections.id, id));
+  }
+
+  /** Stores new credentials if the lease is still this one. */
+  async storeRefresh(
+    tx: DbTransaction,
+    id: string,
+    claimId: string,
+    credentials: Pick<ExternalConnectionRow, 'secretEncrypted' | 'tokenExpiresAt'>,
+  ): Promise<void> {
+    await tx
+      .update(externalConnections)
+      .set({ ...credentials, refreshClaim: null, refreshClaimedUntil: null })
+      .where(and(eq(externalConnections.id, id), eq(externalConnections.refreshClaim, claimId)));
+  }
+
+  /** Gives the lease up; a refused refresh also asks the admin to connect again. */
+  async releaseRefresh(
+    tx: DbTransaction,
+    id: string,
+    claimId: string,
+    { refused }: { readonly refused: boolean },
+  ): Promise<void> {
+    await tx
+      .update(externalConnections)
+      .set({
+        refreshClaim: null,
+        refreshClaimedUntil: null,
+        ...(refused
+          ? {
+              lastErrorCode: 'auth_failed',
+              status: sql`CASE WHEN ${externalConnections.status} = 'pending' THEN 'pending' ELSE 'needs_auth' END`,
+            }
+          : {}),
+      })
+      .where(and(eq(externalConnections.id, id), eq(externalConnections.refreshClaim, claimId)));
   }
 
   async delete(tx: DbTransaction, id: string): Promise<boolean> {
@@ -131,13 +181,23 @@ export class ConnectionsRepository {
     return row;
   }
 
-  async contactExists(tx: DbTransaction, contactId: string): Promise<boolean> {
-    const rows = await tx
-      .select({ id: contacts.id })
+  async contact(
+    tx: DbTransaction,
+    contactId: string,
+  ): Promise<{ anonymised: boolean } | undefined> {
+    const [row] = await tx
+      .select({ anonymisedAt: contacts.anonymisedAt })
       .from(contacts)
       .where(eq(contacts.id, contactId))
       .limit(1);
-    return rows.length > 0;
+    return row === undefined ? undefined : { anonymised: row.anonymisedAt !== null };
+  }
+
+  async recordViewedUnmatched(
+    tx: DbTransaction,
+    entries: readonly (typeof auditLog.$inferInsert)[],
+  ): Promise<void> {
+    await tx.insert(auditLog).values([...entries]);
   }
 
   /**

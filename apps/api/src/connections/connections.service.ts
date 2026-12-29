@@ -5,6 +5,7 @@ import {
   type Connection,
   type ConnectionCreateRequest,
   type ConnectionList,
+  type ConnectionTestRequest,
   type ConnectionTestResult,
   type ConnectionUpdateRequest,
   type ConnectionWithSecret,
@@ -12,6 +13,7 @@ import {
   connectionKindSchema,
   connectionStatusSchema,
   MAX_CONNECTIONS_PER_BRAND,
+  normalisePhone,
 } from '@helpdock/schemas';
 import { NotFoundException } from '@nestjs/common';
 import type { BrandActor } from '../context/brand-actor.js';
@@ -125,7 +127,8 @@ export class ConnectionsService {
     request: ConnectionUpdateRequest,
   ): Promise<Connection> {
     const { tx, brandId } = actor;
-    const current = await this.#require(tx, connectionId);
+    // Locked: a confirm must apply to the address it was given for.
+    const current = await this.#require(tx, connectionId, { lock: true });
     const { baseUrl, secret, confirm, departmentIds: requested, ...switches } = request;
     const moved = baseUrl !== undefined && baseUrl !== current.baseUrl;
     if (moved) {
@@ -147,6 +150,9 @@ export class ConnectionsService {
         : {}),
       // A new address is untested, whatever else was asked in the same request.
       ...(moved ? { baseUrl, status: 'pending', lastErrorCode: null } : {}),
+      // New credentials end a refresh under way: its answer belongs to the old ones.
+      ...(moved || secret !== undefined ? { refreshClaim: null, refreshClaimedUntil: null } : {}),
+      configVersion: current.configVersion + 1,
     });
     /* c8 ignore next 3 -- the row was read in this transaction a moment ago. */
     if (row === undefined) {
@@ -157,6 +163,9 @@ export class ConnectionsService {
     }
     await audit(tx, actor, 'connection.updated', connectionId, {
       fields: Object.keys(request),
+      // The new values, but never the secret.
+      ...switches,
+      ...(departmentIds === undefined ? {} : { departmentIds }),
       ...(moved ? { baseUrl: row.baseUrl } : {}),
     });
 
@@ -175,14 +184,22 @@ export class ConnectionsService {
    * Looks up an address the admin types. Runs under `@StepTransactions()`: the
    * system is asked with no transaction open.
    */
-  async test(who: Who, connectionId: string, email: string): Promise<ConnectionTestResult> {
+  async test(
+    who: Who,
+    connectionId: string,
+    { kind, value }: ConnectionTestRequest,
+  ): Promise<ConnectionTestResult> {
     const { db, repository, lookups } = this.#deps;
     const connection = await inRequestTenant(db, (tx) => this.#require(tx, connectionId));
 
     const started = performance.now();
-    const { outcome } = await lookups.probe(who.brandId, connection, {
+    // An external id typed by the admin is the system's own, whatever the switch says.
+    const probed =
+      kind === 'externalId' ? { ...connection, externalIdIsCustomerId: true } : connection;
+    const phone = kind === 'phone' ? normalisePhone(value) : undefined;
+    const { outcome } = await lookups.probe(who.brandId, probed, {
       purpose: 'agent',
-      customer: { email: { value: email, verified: false } },
+      customer: { [kind]: { value: phone?.ok ? phone.value : value, verified: false } },
       recordNumber: null,
       limit: 20,
     });
@@ -205,8 +222,12 @@ export class ConnectionsService {
     };
   }
 
-  async #require(tx: DbTransaction, connectionId: string): Promise<ExternalConnectionRow> {
-    const row = await this.#deps.repository.find(tx, connectionId);
+  async #require(
+    tx: DbTransaction,
+    connectionId: string,
+    options?: { readonly lock: boolean },
+  ): Promise<ExternalConnectionRow> {
+    const row = await this.#deps.repository.find(tx, connectionId, options);
     if (row === undefined) {
       throw new NotFoundException('No such connection');
     }

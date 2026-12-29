@@ -97,6 +97,6 @@ export class ConnectionsController {
       principalType: 'staff' as const,
       principalId: requireStaffPrincipalId(requireRequestContext().principal),
     };
-    return this.#connections.test(who, connectionId, body.email);
+    return this.#connections.test(who, connectionId, body);
   }
 }

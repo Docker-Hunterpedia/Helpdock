@@ -1,8 +1,22 @@
-import { decodeMasterKey, type Env } from '@helpdock/config';
-import type { ConnectionFetch } from '@helpdock/connections';
+import {
+  createKeyring,
+  decodeMasterKey,
+  decryptSecret,
+  type Env,
+  encryptSecret,
+} from '@helpdock/config';
+import {
+  ConnectionError,
+  type ConnectionFetch,
+  type CredentialStore,
+  type Credentials,
+  type Rotate,
+} from '@helpdock/connections';
 import {
   auditLog,
   brands,
+  contactIdentities,
+  contacts,
   createDb,
   type Db,
   type DbHandle,
@@ -14,15 +28,17 @@ import {
   withSystem,
 } from '@helpdock/db';
 import { safeFetch, verifyRequestSignature } from '@helpdock/net';
-import type {
-  Connection,
-  ConnectionList,
-  ConnectionTestResult,
-  ConnectionWithSecret,
-  ContactDetail,
-  CustomerRecords,
-  ErrorResponse,
-  TicketDetail,
+import {
+  API_SCOPES,
+  type ApiKeyCreated,
+  type Connection,
+  type ConnectionList,
+  type ConnectionTestResult,
+  type ConnectionWithSecret,
+  type ContactDetail,
+  type CustomerRecords,
+  type ErrorResponse,
+  type TicketDetail,
 } from '@helpdock/schemas';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
@@ -30,11 +46,15 @@ import { eq, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PasswordHasher } from '../auth/password.js';
+import { RateLimiter } from '../auth/rate-limit.js';
 import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../bootstrap.js';
 import { createLogger } from '../logging/logger.js';
 import { type SeededInstall, seedDevInstall } from '../seed/dev-seed.js';
 import { dockerAvailable } from '../testing/docker-available.js';
 import { ignoreAuthEmailInThisSuite, signInForTest } from '../testing/staff-sign-in.js';
+import { ConnectionsRepository } from './connections.repository.js';
+import { createCredentialStore } from './credential-store.js';
+import { ConnectionLookupService } from './lookup.service.js';
 
 /**
  * M24-01 and M24-02 against a real Postgres and Redis, over real sessions, with
@@ -102,6 +122,7 @@ describe.skipIf(!hasDocker)('connected systems', () => {
   let sam: Person;
   let ada: Person;
   let ola: Person;
+  let vic: Person;
   let otherBrand: string;
   let contactId: string;
   let supportTicket: string;
@@ -247,6 +268,7 @@ describe.skipIf(!hasDocker)('connected systems', () => {
     ada = { id: seeded.userId, email: seeded.email, token: '' };
     sam = await addPerson(db, 'sam');
     ola = await addPerson(db, 'ola');
+    vic = await addPerson(db, 'vic');
     otherBrand = uuidv7();
     await db.insert(brands).values({ id: otherBrand, name: 'Globex', prefix: 'GLX' });
     await withSystem(db, seeded.brandId, async (tx) => {
@@ -265,6 +287,12 @@ describe.skipIf(!hasDocker)('connected systems', () => {
         role: 'agent',
         departmentIds: [support],
       });
+      await tx.insert(userBrandRoles).values({
+        userId: vic.id,
+        brandId: seeded.brandId,
+        role: 'viewer',
+        departmentIds: [support],
+      });
     });
     await withSystem(db, otherBrand, (tx) =>
       tx
@@ -274,6 +302,7 @@ describe.skipIf(!hasDocker)('connected systems', () => {
     ada.token = await signInForTest(app, { email: seeded.email, password: seeded.password });
     sam.token = await signInForTest(app, { email: sam.email, password: AGENT_PASSWORD });
     ola.token = await signInForTest(app, { email: ola.email, password: AGENT_PASSWORD });
+    vic.token = await signInForTest(app, { email: vic.email, password: AGENT_PASSWORD });
 
     const contact = await call<ContactDetail>('POST', `${base()}/contacts`, ada, {
       name: 'Sara',
@@ -324,6 +353,7 @@ describe.skipIf(!hasDocker)('connected systems', () => {
     ada.token = await signInForTest(app, { email: seeded.email, password: seeded.password });
     sam.token = await signInForTest(app, { email: sam.email, password: AGENT_PASSWORD });
     ola.token = await signInForTest(app, { email: ola.email, password: AGENT_PASSWORD });
+    vic.token = await signInForTest(app, { email: vic.email, password: AGENT_PASSWORD });
   });
 
   afterAll(async () => {
@@ -360,6 +390,20 @@ describe.skipIf(!hasDocker)('connected systems', () => {
 
       expect(refused.status).toBe(400);
       expect(refused.body.error.connections?.reason).toBe(reason);
+    });
+
+    it('audits the new values of an update, never the secret', async () => {
+      const { id } = await connected();
+
+      await patch(id, { showToAgents: false, departmentIds: [billing], secret: 's'.repeat(32) });
+
+      const [update] = (await auditsOf(id)).slice(-1);
+      expect(update?.meta).toMatchObject({ showToAgents: false, departmentIds: [billing] });
+      expect(JSON.stringify(update?.meta)).not.toContain('sss');
+    });
+
+    it('refuses a token in the address', async () => {
+      expect((await create({ baseUrl: 'https://api.example.com/x?key=abc' })).status).toBe(400);
     });
 
     it('refuses a password in the address', async () => {
@@ -404,7 +448,8 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       const { id } = (await create()).body;
 
       const ok = await call<ConnectionTestResult>('POST', `${base()}/connections/${id}/test`, ada, {
-        email: EMAIL,
+        kind: 'email',
+        value: EMAIL,
       });
       expect(ok.body).toMatchObject({ outcome: 'ok', records: 1, code: null });
       expect((await row(id))?.status).toBe('pending');
@@ -414,10 +459,339 @@ describe.skipIf(!hasDocker)('connected systems', () => {
         'POST',
         `${base()}/connections/${id}/test`,
         ada,
-        { email: EMAIL },
+        { kind: 'email', value: EMAIL },
       );
       expect(refused.body).toMatchObject({ outcome: 'error', code: 'auth_failed' });
       expect(await row(id)).toMatchObject({ status: 'pending', lastErrorCode: 'auth_failed' });
+    });
+  });
+
+  const newContact = async (name: string, email: string) => {
+    const contact = await call<ContactDetail>('POST', `${base()}/contacts`, ada, {
+      name,
+      identities: [{ kind: 'email', value: email }],
+    });
+    expect(contact.status).toBe(201);
+    const ticket = await call<TicketDetail>('POST', `${base()}/tickets`, ada, {
+      subject: 'Hello',
+      bodyHtml: '<p>Hello</p>',
+      departmentId: support,
+      contactId: contact.body.id,
+    });
+    expect(ticket.status).toBe(201);
+    return { contactId: contact.body.id, ticketId: ticket.body.ticket.id };
+  };
+
+  const auditsOf = (connectionId: string) =>
+    withSystem(runtime.db, seeded.brandId, (tx) =>
+      tx.select().from(auditLog).where(eq(auditLog.targetId, connectionId)),
+    );
+
+  describe('looking a number up', () => {
+    const stranger = { status: 200, records: [order('77', 'other@example.com')] };
+
+    it('takes the write permission, so a Viewer reads the customer’s own records only', async () => {
+      await connected();
+
+      expect((await recordsOf(supportTicket, vic)).status).toBe(200);
+      expect((await recordsOf(supportTicket, vic, '?number=77')).status).toBe(403);
+      expect(
+        (await call('GET', `${base()}/contacts/${contactId}/records?number=77`, vic)).status,
+      ).toBe(403);
+      expect(asked).toHaveLength(1);
+    });
+
+    it('audits who opened a record that is not the customer’s, from the cache too', async () => {
+      const { id } = await connected();
+      reply = stranger;
+
+      await recordsOf(supportTicket, sam, '?number=77');
+      const { body } = await recordsOf(supportTicket, sam, '?number=77');
+
+      expect(body.results[0]).toMatchObject({ records: [{ matched: false, verified: false }] });
+      const audits = (await auditsOf(id)).filter(
+        (entry) => entry.action === 'connection.unmatched_record_viewed',
+      );
+      expect(audits).toHaveLength(2);
+      expect(audits[0]).toMatchObject({
+        actorId: sam.id,
+        meta: { recordNumber: '77', ticketId: supportTicket },
+      });
+    });
+
+    it('audits nothing for the customer’s own record', async () => {
+      const { id } = await connected();
+
+      await recordsOf(supportTicket, sam, '?number=2041');
+
+      expect((await auditsOf(id)).map((entry) => entry.action)).not.toContain(
+        'connection.unmatched_record_viewed',
+      );
+    });
+
+    it('allows one person twenty a minute', async () => {
+      await connected();
+
+      for (let number = 0; number < 20; number += 1) {
+        expect((await recordsOf(supportTicket, sam, `?number=${String(number)}`)).status).toBe(200);
+      }
+
+      expect((await recordsOf(supportTicket, sam, '?number=20')).status).toBe(429);
+      expect((await recordsOf(supportTicket, ada, '?number=20')).status).toBe(200);
+      expect((await recordsOf(supportTicket, sam)).status).toBe(200);
+    });
+  });
+
+  describe('who the customer is', () => {
+    it('looks an anonymised contact up by nothing, and refuses a number', async () => {
+      await connected();
+      const erased = await newContact('Erased', 'erased@example.com');
+      await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .update(contacts)
+          .set({ anonymisedAt: new Date() })
+          .where(eq(contacts.id, erased.contactId)),
+      );
+
+      const plain = await recordsOf(erased.ticketId);
+      expect(plain.body.customer).toEqual({});
+      expect(plain.body.results[0]).toMatchObject({ status: 'error', code: 'no_identifier' });
+
+      for (const path of [`tickets/${erased.ticketId}`, `contacts/${erased.contactId}`]) {
+        const refused = await call<ErrorResponse>(
+          'GET',
+          `${base()}/${path}/records?number=77`,
+          ada,
+        );
+        expect(refused.body.error.connections?.reason).toBe('connection-contact-anonymised');
+      }
+      expect(asked).toHaveLength(0);
+    });
+
+    it('prefers a proven address over a newer unproved one, and says so', async () => {
+      await connected();
+      const two = await newContact('Two', 'newer@example.com');
+      await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx.insert(contactIdentities).values({
+          brandId: seeded.brandId,
+          contactId: two.contactId,
+          kind: 'email',
+          value: 'proven@example.com',
+          verified: true,
+          source: 'agent',
+          createdAt: new Date('2020-01-01T00:00:00Z'),
+        }),
+      );
+      reply = { status: 200, records: [order('5', 'proven@example.com')] };
+
+      const { body } = await recordsOf(two.ticketId);
+
+      expect(body.customer.email).toEqual({ value: 'proven@example.com', verified: true });
+      expect(body.results[0]).toMatchObject({ records: [{ matched: true, verified: true }] });
+    });
+
+    it('gives another brand’s Admin nothing for this brand’s ticket or contact', async () => {
+      await connected();
+      const theirs = `/api/brands/${otherBrand}`;
+
+      expect((await call('GET', `${theirs}/tickets/${supportTicket}/records`, ola)).status).toBe(
+        404,
+      );
+      expect((await call('GET', `${theirs}/contacts/${contactId}/records`, ola)).status).toBe(404);
+      expect(asked).toHaveLength(0);
+    });
+
+    it('refuses an API key with every scope on each of these routes', async () => {
+      const { id } = await connected();
+      const key = await call<ApiKeyCreated>('POST', `${base()}/api-keys`, ada, {
+        name: 'All scopes',
+        scopes: API_SCOPES,
+      });
+      expect(key.status).toBe(201);
+      const holder: Person = { id: '', email: '', token: key.body.key };
+
+      for (const [method, path] of [
+        ['GET', 'connections'],
+        ['POST', 'connections'],
+        ['PATCH', `connections/${id}`],
+        ['DELETE', `connections/${id}`],
+        ['POST', `connections/${id}/test`],
+        ['GET', `tickets/${supportTicket}/records`],
+        ['GET', `contacts/${contactId}/records`],
+      ] as const) {
+        const body = method === 'POST' || method === 'PATCH' ? {} : undefined;
+        expect((await call(method, `${base()}/${path}`, holder, body)).status, path).toBe(403);
+      }
+      expect(asked).toHaveLength(0);
+    });
+  });
+
+  describe('rotating credentials', () => {
+    const keyring = () => createKeyring(envFor());
+    let rotations: number;
+    /** What the vendor does with the next refresh. */
+    let vendor: () => Promise<void>;
+
+    /** A connector whose token `token-1` has lapsed and must be refreshed before it is used. */
+    const rotating = (credentials: CredentialStore, seen: string[]) => ({
+      searchesBy: ['email'] as const,
+      attributesRecords: true,
+      find: async () => {
+        const rotate: Rotate = async (): Promise<Credentials> => {
+          rotations += 1;
+          await vendor();
+          return { secret: 'token-2', expiresAt: new Date('2030-01-01T00:00:00Z') };
+        };
+        let current = await credentials.read();
+        if (current.secret === 'token-1') {
+          current = await credentials.refresh(current, rotate);
+        }
+        seen.push(current.secret);
+        return { records: [] };
+      },
+    });
+
+    const service = (seen: string[], timeoutMs?: number) =>
+      new ConnectionLookupService({
+        redis,
+        keyring: keyring(),
+        limiter: new RateLimiter(redis),
+        log: createLogger({ env: { APP_ROLE: 'api', NODE_ENV: 'test', LOG_LEVEL: 'silent' } }),
+        credentials: (brandId, connection) =>
+          createCredentialStore({
+            db: runtime.db,
+            keyring: keyring(),
+            repository: new ConnectionsRepository(),
+            brandId,
+            connection,
+          }),
+        createConnector: (_kind, { credentials }) => rotating(credentials, seen),
+        ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      });
+
+    const lapsed = async () => {
+      const { id } = await connected();
+      await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .update(externalConnections)
+          .set({ secretEncrypted: encryptSecret('token-1', keyring()) })
+          .where(eq(externalConnections.id, id)),
+      );
+      const found = await row(id);
+      if (found === undefined) {
+        throw new Error('no row');
+      }
+      return found;
+    };
+
+    const stored = async (id: string) =>
+      decryptSecret((await row(id))?.secretEncrypted ?? '', keyring());
+
+    const lookUp = (
+      lookups: ConnectionLookupService,
+      connection: Awaited<ReturnType<typeof lapsed>>,
+      address = EMAIL,
+    ) =>
+      lookups.lookUp(seeded.brandId, [connection], {
+        purpose: 'agent',
+        customer: { email: { value: address, verified: true } },
+        recordNumber: null,
+        limit: 20,
+      });
+
+    const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+    beforeEach(() => {
+      rotations = 0;
+      vendor = () => pause(300);
+    });
+
+    it('refreshes once for two look-ups at the same time, and gives both the new token', async () => {
+      const connection = await lapsed();
+      const seen: string[] = [];
+      const lookups = service(seen);
+
+      const results = await Promise.all([
+        lookUp(lookups, connection),
+        lookUp(lookups, connection, 'other@example.com'),
+      ]);
+
+      expect(results.map(([result]) => result?.outcome.status)).toEqual(['empty', 'empty']);
+      expect(rotations).toBe(1);
+      expect(seen).toEqual(['token-2', 'token-2']);
+      expect(await stored(connection.id)).toBe('token-2');
+      expect(await row(connection.id)).toMatchObject({
+        refreshClaim: null,
+        configVersion: connection.configVersion,
+      });
+    });
+
+    it('stores the new token when the look-up that asked for it gave up', async () => {
+      const connection = await lapsed();
+
+      const [result] = await lookUp(service([], 50), connection);
+
+      expect(result?.outcome).toEqual({ status: 'error', code: 'timeout' });
+      await expect.poll(() => stored(connection.id)).toBe('token-2');
+      expect((await row(connection.id))?.refreshClaim).toBeNull();
+    });
+
+    it('drops a late token when the Admin replaced the secret meanwhile', async () => {
+      const connection = await lapsed();
+      const replaced = 'r'.repeat(32);
+      vendor = async () => {
+        await patch(connection.id, { secret: replaced });
+      };
+
+      await lookUp(service([]), connection);
+
+      expect(await stored(connection.id)).toBe(replaced);
+    });
+
+    it('asks for the connection again when the vendor refuses, and recovers after', async () => {
+      const connection = await lapsed();
+      vendor = async () => {
+        await pause(300);
+        throw new ConnectionError('auth_failed');
+      };
+      const lookups = service([]);
+
+      const results = await Promise.all([
+        lookUp(lookups, connection),
+        lookUp(lookups, connection, 'other@example.com'),
+      ]);
+
+      expect(results.map(([result]) => result?.outcome)).toEqual([
+        { status: 'error', code: 'auth_failed' },
+        { status: 'error', code: 'auth_failed' },
+      ]);
+      expect(rotations).toBe(1);
+      expect(await row(connection.id)).toMatchObject({
+        status: 'needs_auth',
+        lastErrorCode: 'auth_failed',
+        refreshClaim: null,
+      });
+    });
+
+    it('lets a status be cleared after a refresh, which is not an Admin’s change', async () => {
+      const connection = await lapsed();
+      await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .update(externalConnections)
+          .set({ status: 'needs_auth' })
+          .where(eq(externalConnections.id, connection.id)),
+      );
+      vendor = () => Promise.resolve();
+      await lookUp(service([]), connection);
+
+      await withSystem(runtime.db, seeded.brandId, (tx) =>
+        new ConnectionsRepository().recordOutcome(tx, connection, {
+          status: 'connected',
+          lastErrorCode: null,
+        }),
+      );
+
+      expect((await row(connection.id))?.status).toBe('connected');
     });
   });
 
@@ -427,7 +801,7 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       reply = { status: 401, records: [] };
       whileAsked = () => patch(id, { confirm: true });
 
-      await call('POST', `${base()}/connections/${id}/test`, ada, { email: EMAIL });
+      await call('POST', `${base()}/connections/${id}/test`, ada, { kind: 'email', value: EMAIL });
 
       expect((await row(id))?.status).toBe('connected');
     });
@@ -574,18 +948,6 @@ describe.skipIf(!hasDocker)('connected systems', () => {
 
       expect((await call('DELETE', `${base()}/connections/${id}`, ada)).status).toBe(204);
       expect(await redis.keys('conn:*')).toEqual([]);
-    });
-
-    it('stops asking a system after sixty uncached look-ups in a minute', async () => {
-      await connected();
-
-      for (let number = 0; number < 60; number += 1) {
-        await recordsOf(supportTicket, ada, `?number=${String(number)}`);
-      }
-      const over = await recordsOf(supportTicket, ada, '?number=60');
-
-      expect(over.body.results[0]).toMatchObject({ status: 'error', code: 'rate_limited' });
-      expect(asked).toHaveLength(60);
     });
   });
 });

@@ -4,6 +4,7 @@ import {
   ConnectionError,
   type ConnectionTransport,
   type Connector,
+  type CredentialStore,
   createConnector,
   LOOKUP_TIMEOUT_MS,
   type LookupQuery,
@@ -89,8 +90,12 @@ export interface ConnectionLookupServiceDeps {
   readonly keyring: Keyring;
   readonly limiter: Pick<RateLimiter, 'consume'>;
   readonly log: Logger;
+  /** A connection's credentials; rotating ones are refreshed through it. */
+  readonly credentials: (brandId: string, connection: ExternalConnectionRow) => CredentialStore;
   readonly transport?: ConnectionTransport;
   readonly timeoutMs?: number;
+  /** The connector registry, which suites replace. */
+  readonly createConnector?: typeof createConnector;
 }
 
 export class ConnectionLookupService {
@@ -144,12 +149,14 @@ export class ConnectionLookupService {
   ): Promise<ConnectionLookup> {
     const started = performance.now();
     let reachedSystem = false;
+    let fromCache = false;
     let outcome: LookupOutcome;
     try {
-      const { connector, kind } = this.#connector(connection);
+      const { connector, kind } = this.#connector(brandId, connection);
       const narrowed = queryFor(connector, connection, query);
       const key = cacheKey(brandId, connection.id, this.#queryHash(connection, kind, narrowed));
       let records = cached ? await this.#cached(key) : undefined;
+      fromCache = records !== undefined;
       if (records === undefined) {
         await this.#spend(brandId, connection.id);
         reachedSystem = true;
@@ -166,7 +173,7 @@ export class ConnectionLookupService {
         brandId,
         connectionId: connection.id,
         outcome: outcome.status === 'error' ? outcome.code : outcome.status,
-        cached: !reachedSystem,
+        cached: fromCache,
         durationMs: Math.round(performance.now() - started),
       },
       'connected system look-up',
@@ -174,14 +181,18 @@ export class ConnectionLookupService {
     return { connection, outcome, reachedSystem };
   }
 
-  #connector(connection: ExternalConnectionRow): { connector: Connector; kind: ConnectionKind } {
+  #connector(
+    brandId: string,
+    connection: ExternalConnectionRow,
+  ): { connector: Connector; kind: ConnectionKind } {
     const kind = connectionKindSchema.parse(connection.kind);
     if (connection.secretEncrypted === null) {
       throw new ConnectionError('auth_failed');
     }
-    const connector = createConnector(kind, {
+    const create = this.#deps.createConnector ?? createConnector;
+    const connector = create(kind, {
       baseUrl: connection.baseUrl,
-      secret: decryptSecret(connection.secretEncrypted, this.#deps.keyring),
+      credentials: this.#deps.credentials(brandId, connection),
       transport: this.#deps.transport ?? {},
     });
     if (connector === undefined) {

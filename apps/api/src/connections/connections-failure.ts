@@ -14,6 +14,7 @@ const MESSAGE_BY_REASON: Readonly<Record<ConnectionsRefusal, string>> = {
     'That address is private, loopback or link-local; Helpdock only reaches public addresses',
   'connection-secret-required': 'A new address needs the secret again',
   'connection-department-unknown': 'One of those departments is not in this brand',
+  'connection-contact-anonymised': 'This contact was anonymised; records cannot be looked up',
 };
 
 export class ConnectionsFailure extends HttpException {

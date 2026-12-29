@@ -9,6 +9,7 @@ import { createConnectionDestinationCheck } from './connection-destination.js';
 import { ConnectionsController } from './connections.controller.js';
 import { ConnectionsRepository } from './connections.repository.js';
 import { ConnectionsService } from './connections.service.js';
+import { createCredentialStore } from './credential-store.js';
 import { ConnectionLookupService } from './lookup.service.js';
 import { CustomerRecordsController } from './records.controller.js';
 import { CustomerRecordsService } from './records.service.js';
@@ -44,6 +45,8 @@ export class ConnectionsModule {
       keyring,
       limiter: new RateLimiter(redis),
       log: logger,
+      credentials: (brandId, connection) =>
+        createCredentialStore({ db, keyring, repository, brandId, connection }),
       transport: {
         ...transport,
         policy: {
@@ -76,7 +79,12 @@ export class ConnectionsModule {
         },
         {
           provide: CustomerRecordsService,
-          useValue: new CustomerRecordsService(db, repository, lookups),
+          useValue: new CustomerRecordsService({
+            db,
+            repository,
+            lookups,
+            limiter: new RateLimiter(redis),
+          }),
         },
       ],
       exports: [ConnectionLookupService],

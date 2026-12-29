@@ -16,6 +16,9 @@ CREATE TABLE "external_connections" (
 	"show_to_agents" boolean DEFAULT true NOT NULL,
 	"use_in_auto_reply" boolean DEFAULT false NOT NULL,
 	"department_ids" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+	"config_version" integer DEFAULT 1 NOT NULL,
+	"refresh_claim" uuid,
+	"refresh_claimed_until" timestamp with time zone,
 	"created_by" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL

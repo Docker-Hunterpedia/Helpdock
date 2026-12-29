@@ -1,5 +1,5 @@
 {
-  "id": "884999a2-e6da-4206-90b2-046e296ebf3a",
+  "id": "f4ac7476-bf9c-4c5f-b63e-bf3cfb51073a",
   "prevId": "e58fb9a0-db66-4318-bca7-5821ccd00061",
   "version": "7",
   "dialect": "postgresql",
@@ -4670,6 +4670,25 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::uuid[]"
+        },
+        "config_version": {
+          "name": "config_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "refresh_claim": {
+          "name": "refresh_claim",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_claimed_until": {
+          "name": "refresh_claimed_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_by": {
           "name": "created_by",

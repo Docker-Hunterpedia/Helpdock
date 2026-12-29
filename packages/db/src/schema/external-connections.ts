@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { boolean, index, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
 import { uuidv7 } from '../uuid.js';
 import { brands } from './brands.js';
 import { users } from './users.js';
@@ -39,6 +48,11 @@ export const externalConnections = pgTable(
     showToAgents: boolean('show_to_agents').notNull().default(true),
     useInAutoReply: boolean('use_in_auto_reply').notNull().default(false),
     departmentIds: uuid('department_ids').array().notNull().default(sql`'{}'::uuid[]`),
+    /** Bumped by every change an admin makes; a token refresh leaves it. */
+    configVersion: integer('config_version').notNull().default(1),
+    /** The lease of the one token refresh under way, and when it lapses. */
+    refreshClaim: uuid('refresh_claim'),
+    refreshClaimedUntil: timestamp('refresh_claimed_until', { withTimezone: true }),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

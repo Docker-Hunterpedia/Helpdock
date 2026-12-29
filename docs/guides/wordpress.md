@@ -14,12 +14,12 @@ what is sent, where and when).
 
 ## Install
 
-1. Get `helpdock-<version>.zip`. It is not published anywhere yet. Build it from
-   a checkout with `integrations/wordpress/bin/build-zip.sh`, which writes it to
-   `integrations/wordpress/dist/`; or, with a GitHub account, download the
-   `helpdock-wordpress-plugin` artifact of a CI run that changed the plugin (the
-   run's summary page; kept for 14 days, and the download is a zip holding the
-   plugin's zip).
+1. Download `helpdock-<plugin version>.zip` from the assets of a
+   [Helpdock release](https://github.com/Docker-Hunterpedia/Helpdock/releases),
+   1.10.0 or later. The plugin has its own version, and is not in the WordPress
+   plugin directory. To build it instead, run
+   `integrations/wordpress/bin/build-zip.sh` in a checkout: it writes the zip to
+   `integrations/wordpress/dist/`.
 2. In WordPress, **Plugins › Add New › Upload Plugin**, then activate it.
 3. In Helpdock, open **Settings › Channels › Chat widget** of a brand that no
    other website signs for:

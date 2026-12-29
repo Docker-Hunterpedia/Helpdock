@@ -102,6 +102,10 @@ commit, once: if the tag already exists it does nothing. The `release` job then
 calls `release.yml` with that tag. It calls it directly because a tag pushed
 with the workflow's own `GITHUB_TOKEN` starts no other workflow.
 
+The same happens with any pull request that already holds the version bump and
+leaves no changeset behind: **merging it publishes the release**. Agree to the
+release before merging one.
+
 ## Tagging by hand
 
 A pushed `v*` tag still releases on its own, for a re-release or a pre-release.
@@ -193,6 +197,10 @@ the next patch ([security scanning](security-scanning.md)).
   machine that is not signed in.
 - Resolve that tag's digest and verify its Cosign signature as above.
 - Check the System page of a fresh install reports that version and that commit.
+- Attach the WordPress plugin, which the workflow does not do: from a checkout of
+  the tag, run `integrations/wordpress/bin/build-zip.sh`, then
+  `gh release upload v<version> integrations/wordpress/dist/helpdock-<plugin version>.zip`.
+  [The WordPress guide](wordpress.md#install) sends people to the release for it.
 - Upgrade, backup and restore procedures for operators are in
   [the operations guide](operations.md) and
   [DOMAIN-RULES §10](../planning/DOMAIN-RULES.md).

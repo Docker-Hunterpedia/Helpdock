@@ -12,9 +12,10 @@ import {
 
 /**
  * A stand-in shop that answers as WooCommerce 11.4 was seen to: `search` is a
- * loose substring match, `include` and lists leave trashed orders out, and
- * `customer=0` is every guest. The same connector runs against a real shop in
- * `scripts/woocommerce/shop.test.ts`.
+ * loose substring match, `include` and lists leave trashed orders out,
+ * `customer=0` is every guest, and `customers` finds only the role `customer`
+ * unless asked for every role. The same connector runs against a real shop in
+ * `scripts/woocommerce/shop.live.ts`.
  */
 
 const BASE = 'https://shop.example.com/store';
@@ -46,7 +47,7 @@ const order = (o: StubOrder) => ({
   currency: o.currency ?? 'USD',
   total: o.total ?? '49.00',
   line_items: o.items ?? [{ name: 'Canvas backpack', quantity: 1 }],
-  refunds: (o.refunds ?? []).map((total) => ({ total })),
+  refunds: (o.refunds ?? []).map((total) => ({ total, reason: 'PRIVATE refund reason' })),
   meta_data: o.meta ?? [],
 });
 
@@ -92,10 +93,9 @@ const shop = (orders: StubOrder[] = ORDERS, { statuses = true } = {}) => {
       return answer(href, { name: 'Sara&#039;s &amp; Co' });
     }
     if (path === 'wc/v3/customers') {
-      return answer(
-        href,
-        params.get('email')?.toLowerCase() === EMAIL ? [{ id: 2, email: EMAIL }] : [],
-      );
+      // The address belongs to an account that is not of the role `customer`.
+      const found = params.get('email')?.toLowerCase() === EMAIL && params.get('role') === 'all';
+      return answer(href, found ? [{ id: 2, email: EMAIL }] : []);
     }
     if (path === 'wc/v3/orders/statuses') {
       return statuses
@@ -164,7 +164,16 @@ describe('finding a customer’s orders', () => {
     async (value) => {
       const stand = shop();
 
-      expect(await lookUp({ externalId: { value, verified: true } }, {}, stand)).toEqual([]);
+      await expect(
+        lookUp({ externalId: { value, verified: true } }, {}, stand),
+      ).rejects.toMatchObject({ code: 'no_identifier' });
+      await expect(
+        lookUp(
+          { externalId: { value, verified: true } },
+          { purpose: 'assistant', recordNumber: '10' },
+          stand,
+        ),
+      ).rejects.toMatchObject({ code: 'no_identifier' });
       expect(stand.sent).toEqual([]);
     },
   );
@@ -226,6 +235,22 @@ describe('finding an order by its shown number', () => {
   });
 });
 
+describe('finding guest orders', () => {
+  it('is not crowded out by a full page of account orders billed to the address', async () => {
+    const accounts = Array.from({ length: 101 }, (_, i) => ({
+      id: 100 + i,
+      date: '2026-12-20T10:00:00',
+      customer_id: 9,
+      email: EMAIL,
+    }));
+    const stand = shop([...accounts, { id: 7, date: '2026-12-01T10:00:00', email: EMAIL }]);
+
+    const records = await lookUp(byEmail, {}, stand);
+
+    expect(records.map((record) => record.id)).toEqual(['7']);
+  });
+});
+
 describe('what a record says', () => {
   const one = async (o: Partial<StubOrder>, purpose: 'agent' | 'assistant' = 'agent') => {
     const [record] = await lookUp(
@@ -271,13 +296,52 @@ describe('what a record says', () => {
     });
     expect(record?.fields).toEqual(
       [
-        ['Items', 'حقيبة قماشية × 2, Mug × 1'],
-        ['Total', 'USD 49.00'],
-        ['Aramex', '3401772590'],
-        ['Local post', 'LP1'],
-        ['Tracking link', 'https://post.example.com/LP1'],
-      ].map(([label, value]) => ({ label, value, audience: 'customer' })),
+        { key: 'items', label: 'Items', value: 'حقيبة قماشية × 2, Mug × 1' },
+        { key: 'total', label: 'Total', value: 'USD 49.00' },
+        { label: 'Aramex', value: '3401772590' },
+        { label: 'Local post', value: 'LP1' },
+        { key: 'trackingLink', label: 'Tracking link', value: 'https://post.example.com/LP1' },
+      ].map((expected) => ({ ...expected, audience: 'customer' })),
     );
+  });
+
+  it('names a tracking number with no carrier so the card can translate it', async () => {
+    const record = await one({
+      meta: [{ key: '_wc_shipment_tracking_items', value: [{ tracking_number: 'LP2' }] }],
+    });
+
+    expect(record?.fields).toContainEqual(
+      expect.objectContaining({ key: 'tracking', value: 'LP2' }),
+    );
+  });
+
+  it('lets nothing but the tracking entry of what else arrives leave the connector', async () => {
+    const stand = shop([
+      {
+        id: 5,
+        date: '2026-12-21T09:30:00',
+        email: EMAIL,
+        refunds: ['-1.00'],
+        items: [
+          {
+            name: 'Ring',
+            quantity: 1,
+            meta_data: [{ key: 'engraving', value: 'PRIVATE engraving' }],
+          } as { name: string; quantity: number },
+        ],
+        meta: [
+          { key: '_billing_phone', value: 'PRIVATE phone' },
+          { key: '_wc_shipment_tracking_items', value: [{ tracking_number: 'LP3' }] },
+        ],
+      },
+    ]);
+
+    const records = await lookUp(byEmail, {}, stand);
+
+    expect(JSON.stringify(records)).toContain('LP3');
+    expect(JSON.stringify(records)).not.toContain('PRIVATE');
+    const details = stand.sent.find((s) => s.url.searchParams.has('include'));
+    expect(details?.url.searchParams.get('include_meta')).toBe('_wc_shipment_tracking_items');
   });
 
   it('gives the assistant no link into the shop’s admin', async () => {
@@ -291,18 +355,16 @@ describe('what a record says', () => {
   ])('writes a total in %s in that currency’s way', async (currency, total, written) => {
     const record = await one({ currency, total });
 
-    expect(record?.fields).toContainEqual({ label: 'Total', value: written, audience: 'customer' });
+    expect(record?.fields).toContainEqual(expect.objectContaining({ value: written }));
   });
 
   it('says what was refunded', async () => {
     const record = await one({ status: 'refunded', refunds: ['-40.00', '-9.00'] });
 
     expect(record?.status).toBe('Refunded');
-    expect(record?.fields).toContainEqual({
-      label: 'Refunded',
-      value: 'USD 49.00',
-      audience: 'customer',
-    });
+    expect(record?.fields).toContainEqual(
+      expect.objectContaining({ key: 'refunded', value: 'USD 49.00' }),
+    );
   });
 
   it('uses the shop’s own label for a status it added', async () => {

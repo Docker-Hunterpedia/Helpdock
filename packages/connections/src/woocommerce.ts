@@ -1,4 +1,9 @@
-import { type CustomerRecord, normaliseEmail, type RecordField } from '@helpdock/schemas';
+import {
+  type CustomerRecord,
+  normaliseEmail,
+  type RecordField,
+  type RecordFieldKey,
+} from '@helpdock/schemas';
 import { z } from 'zod';
 import type {
   Connector,
@@ -20,7 +25,13 @@ import { LOOKUP_TIMEOUT_MS } from './lookup.js';
  *
  * Only `GET` requests exist here, the key travels in the `Authorization` header
  * alone, and every answer is asked for with `_fields`, so a customer's address,
- * phone, payment details and notes are not even received.
+ * phone, payment details and order notes are not asked for.
+ *
+ * The API cannot narrow inside two lists, though: whole line items (with their
+ * own meta, which can hold what a customer typed about a product) and refunds
+ * (with their reason) arrive, and are discarded as they are read. Order meta is
+ * narrowed to the tracking entry with `include_meta`; a shop too old to know it
+ * sends the rest, which is discarded too.
  */
 
 export const WOOCOMMERCE_SEARCHES_BY = ['externalId', 'email'] as const;
@@ -185,10 +196,11 @@ const accountOf = async (get: Get, email: string): Promise<ResolvedIdentifier[]>
  * Guest orders billed to exactly this address. The shop's `search` is a
  * substring match over names, addresses and item names, so everything else it
  * returns is dropped here. An order placed from an account belongs to that
- * account, whatever address it was billed to.
+ * account, whatever address it was billed to; `customer=0` keeps those from
+ * filling the page before a guest order is reached.
  */
 const guestOrders = async (get: Get, email: string): Promise<Summary[]> =>
-  (await summaries(get, { search: email, per_page: String(PAGE) })).filter(
+  (await summaries(get, { search: email, customer: '0', per_page: String(PAGE) })).filter(
     (order) => order.customer_id === 0 && sameEmail(order.billing?.email ?? '', email),
   );
 
@@ -283,7 +295,8 @@ const money = (amount: string, currency: string): string => {
   }
 };
 
-const field = (label: string, value: string): RecordField => ({
+const field = (label: string, value: string, key?: RecordFieldKey): RecordField => ({
+  ...(key === undefined ? {} : { key }),
   label: clip(label, 60),
   value: clip(value, 500),
   audience: 'customer',
@@ -302,8 +315,11 @@ const trackingFields = (order: Order): RecordField[] => {
     );
     const link = shipment.custom_tracking_link?.trim() ?? '';
     return [
-      ...(number === '' ? [] : [field(carrier || 'Tracking number', number)]),
-      ...(/^https?:\/\//i.test(link) ? [field('Tracking link', link)] : []),
+      // With a carrier, its name is the label: that is the shop's word, not ours.
+      ...(number === ''
+        ? []
+        : [carrier === '' ? field('Tracking number', number, 'tracking') : field(carrier, number)]),
+      ...(/^https?:\/\//i.test(link) ? [field('Tracking link', link, 'trackingLink')] : []),
     ];
   });
 };
@@ -312,9 +328,11 @@ const recordFields = (order: Order): RecordField[] => {
   const items = order.line_items.map(({ name, quantity }) => `${name} × ${quantity}`).join(', ');
   const refunded = order.refunds.reduce((sum, refund) => sum + Math.abs(Number(refund.total)), 0);
   return [
-    ...(items === '' ? [] : [field('Items', items)]),
-    field('Total', money(order.total, order.currency)),
-    ...(refunded > 0 ? [field('Refunded', money(String(refunded), order.currency))] : []),
+    ...(items === '' ? [] : [field('Items', items, 'items')]),
+    field('Total', money(order.total, order.currency), 'total'),
+    ...(refunded > 0
+      ? [field('Refunded', money(String(refunded), order.currency), 'refunded')]
+      : []),
     ...trackingFields(order),
   ];
 };
@@ -361,6 +379,16 @@ export const createWooCommerceConnector = (options: WooCommerceOptions): Connect
   searchesBy: WOOCOMMERCE_SEARCHES_BY,
   attributesRecords: true,
   async find(query, signal) {
+    const { email, externalId } = query.customer;
+    // A customer id that is not one of this shop's numbers searches nothing,
+    // which is not the same as finding nothing. Staff may still open a number.
+    if (
+      !(query.purpose === 'agent' && query.recordNumber !== null) &&
+      email === undefined &&
+      !isAccountId(externalId?.value ?? '')
+    ) {
+      throw new ConnectionError('no_identifier');
+    }
     const get = await client(options, signal);
     const own = await ownOrders(get, query);
     const matches =
@@ -373,6 +401,7 @@ export const createWooCommerceConnector = (options: WooCommerceOptions): Connect
     }
     const [details, labels] = await Promise.all([
       orders(get, orderSchema, ORDER_FIELDS, {
+        include_meta: TRACKING_META,
         include: ids.join(','),
         per_page: String(ids.length),
       }),

@@ -53,6 +53,7 @@ describe('the schema', () => {
       'email_deliveries',
       'email_outbound_settings',
       'embedding_space',
+      'external_connections',
       'hc_article_feedback',
       'hc_article_versions',
       'hc_article_views',

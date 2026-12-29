@@ -81,6 +81,7 @@ import {
   telegramPollJob,
   telegramSendJob,
   webhookDeliverJob,
+  widgetCodeEmailJob,
 } from '@helpdock/jobs';
 import type { BlockedEvent } from '@helpdock/net';
 import { Queue, UnrecoverableError, Worker } from 'bullmq';
@@ -255,6 +256,11 @@ import { createWebhookDeliverProcessor } from '../webhooks/webhook-deliver.job.j
 import { registerWebhookEventHandlers } from '../webhooks/webhook-events.js';
 import { WebhooksRepository } from '../webhooks/webhooks.repository.js';
 import { AgentCards } from '../widget/agent-cards.js';
+import {
+  createCodeEmailEventHandler,
+  createCodeEmailProcessor,
+  WIDGET_CODE_EVENT,
+} from '../widget/email-code-email.js';
 import { registerWidgetEventHandlers } from '../widget/widget-events.js';
 import { RedisWidgetBroadcast } from '../widget/widget-relay.js';
 
@@ -837,6 +843,19 @@ export const workerDependencies: WorkerDependencies = {
         add: async (jobId, payload) => {
           await notify.add(portalSignInEmailJob.name, payload, {
             ...portalSignInEmailJob.options,
+            jobId,
+          });
+        },
+      }),
+    );
+
+    // M24-13: a chat's one-time code, one `widget.code_email` job per row.
+    registerEventHandler(
+      WIDGET_CODE_EVENT,
+      createCodeEmailEventHandler({
+        add: async (jobId, payload) => {
+          await notify.add(widgetCodeEmailJob.name, payload, {
+            ...widgetCodeEmailJob.options,
             jobId,
           });
         },
@@ -1664,6 +1683,15 @@ export const workerDependencies: WorkerDependencies = {
       },
       { db, log },
     );
+    const codeEmail = createCodeEmailProcessor(
+      {
+        repository: new EmailRepository(),
+        keyring,
+        installSmtp: new SettingsInstallSmtp(settings),
+        transports: smtpTransportFactory,
+      },
+      { db, log },
+    );
     const worker = new Worker(
       QUEUE_NAMES.notify,
       (job, token) =>
@@ -1671,7 +1699,9 @@ export const workerDependencies: WorkerDependencies = {
           ? authEmail(job)
           : job.name === portalSignInEmailJob.name
             ? signInEmail(job)
-            : notify(job, token),
+            : job.name === widgetCodeEmailJob.name
+              ? codeEmail(job)
+              : notify(job, token),
       { connection: redis },
     );
     worker.on('failed', (job, error) =>

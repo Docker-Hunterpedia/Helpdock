@@ -19,6 +19,9 @@ import {
   widgetConversationSettingsSchema,
   widgetCsatRequestSchema,
   widgetCsatResponseSchema,
+  widgetEmailCodeConfirmSchema,
+  widgetEmailCodeRequestSchema,
+  widgetEmailCodeResultSchema,
   widgetFeedbackRequestSchema,
   widgetIdentityVerifyRequestSchema,
   widgetIdentityVerifySchema,
@@ -87,6 +90,9 @@ export class WidgetTypingRequestDto extends createZodDto(widgetTypingRequestSche
 export class WidgetMessageParamDto extends createZodDto(widgetMessageParamSchema) {}
 export class WidgetMessageDto extends createZodDto(widgetMessageSchema) {}
 export class WidgetFeedbackRequestDto extends createZodDto(widgetFeedbackRequestSchema) {}
+export class WidgetEmailCodeRequestDto extends createZodDto(widgetEmailCodeRequestSchema) {}
+export class WidgetEmailCodeConfirmDto extends createZodDto(widgetEmailCodeConfirmSchema) {}
+export class WidgetEmailCodeResultDto extends createZodDto(widgetEmailCodeResultSchema) {}
 export class WidgetTranscriptRequestDto extends createZodDto(widgetTranscriptRequestSchema) {}
 export class WidgetQueueDto extends createZodDto(widgetQueueSchema) {}
 export class WidgetCsatResponseDto extends createZodDto(widgetCsatResponseSchema) {}

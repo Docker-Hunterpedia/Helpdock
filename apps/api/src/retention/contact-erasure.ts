@@ -1,4 +1,10 @@
-import { attachments, type DbTransaction, ticketMessages } from '@helpdock/db';
+import {
+  attachments,
+  type DbTransaction,
+  ticketMessages,
+  tickets,
+  widgetEmailCodes,
+} from '@helpdock/db';
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { ContactErasureProvider, ContactErasureResult } from '../contacts/providers.js';
 import { enqueueObjectPurge } from '../media/object-purge.js';
@@ -69,6 +75,24 @@ export class DbContactErasureProvider implements ContactErasureProvider {
             inArray(
               attachments.messageId,
               tx.select({ id: ticketMessages.id }).from(ticketMessages).where(authoredByContact),
+            ),
+          ),
+        ),
+      );
+
+    // M24-13: the codes of their chats, which hold their address sealed. An
+    // answer proven by one stays unreadable to every customer without it.
+    await tx
+      .delete(widgetEmailCodes)
+      .where(
+        and(
+          eq(widgetEmailCodes.brandId, brandId),
+          or(
+            eq(widgetEmailCodes.ticketContactId, contactId),
+            eq(widgetEmailCodes.visitorContactId, contactId),
+            inArray(
+              widgetEmailCodes.ticketId,
+              tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.contactId, contactId)),
             ),
           ),
         ),

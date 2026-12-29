@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { createFakeModel, type FakeModel } from '@helpdock/ai';
-import { createKeyring, type Env, encryptSecret } from '@helpdock/config';
+import { createKeyring, decryptSecret, type Env, encryptSecret } from '@helpdock/config';
 import type { ConnectionFetch } from '@helpdock/connections';
 import {
   contactIdentities,
@@ -16,11 +16,13 @@ import {
   ticketParticipants,
   tickets,
   uuidv7,
+  widgetEmailCodes,
 } from '@helpdock/db';
 import { type AiAutoReplyPayload, createOutboxDispatcher } from '@helpdock/jobs';
 import {
   type BrandAiSettings,
   canonicalIdentityJson,
+  type WidgetEmailCodeResult,
   type WidgetMessage,
   type WidgetMessagePage,
   type WidgetSendResponse,
@@ -31,7 +33,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { threadLines } from '../../assist/thread-lines.js';
 import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../../bootstrap.js';
 import { createInboundEmailService } from '../../channels/inbound/factory.js';
@@ -42,6 +44,8 @@ import { withSystemJob } from '../../tenant/system-job.js';
 import { dockerAvailable } from '../../testing/docker-available.js';
 import { FakeStorage, silentJobLogger } from '../../testing/media.js';
 import { signInForTest } from '../../testing/staff-sign-in.js';
+import { codeDigest } from '../../widget/email-code.js';
+import { createCodeEmailHandler } from '../../widget/email-code-email.js';
 import { createWidgetMessageHandler } from '../../widget/widget-events.js';
 import type { WidgetBroadcast } from '../../widget/widget-relay.js';
 import { createAiRuntime } from '../db-ai-ports.js';
@@ -122,6 +126,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
   );
 
   const asked: Asked[] = [];
+  const logged: string[] = [];
   let answer: { status: number; records: unknown[] } | 'silent' = { status: 200, records: [] };
   const system: ConnectionFetch = (href, init) => {
     asked.push(JSON.parse(String(init.body)) as Asked);
@@ -251,7 +256,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     const rows = await owner.db
       .select()
       .from(outbox)
-      .where(inArray(outbox.event, ['ticket.created', 'ticket.replied']))
+      .where(inArray(outbox.event, ['ticket.created', 'ticket.replied', 'widget.email_confirmed']))
       .orderBy(outbox.id);
     for (const row of rows.filter(({ id }) => !dispatched.has(id))) {
       dispatched.add(row.id);
@@ -379,7 +384,10 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     redis = new Redis(redisContainer.getConnectionUrl(), { maxRetriesPerRequest: null });
     runtime = await createRuntime({
       env: envFor(),
-      logger: createLogger({ env: { APP_ROLE: 'api', NODE_ENV: 'test', LOG_LEVEL: 'silent' } }),
+      logger: createLogger({
+        env: { APP_ROLE: 'api', NODE_ENV: 'test', LOG_LEVEL: 'debug' },
+        destination: { write: (line: string) => void logged.push(line) },
+      }),
     });
     app = await createApiApp({ runtime });
     seeded = await seedDevInstall({ db: runtime.db, env: envFor() });
@@ -585,15 +593,17 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     expect(prompt.turns).toContain('was shipped');
   });
 
-  it('asks nothing for an anonymous visitor, and hands off NEEDS_RECORDS as its own reason', async () => {
+  it('asks nothing for an anonymous visitor, and asks them for their email instead', async () => {
     const visitor = await load(undefined);
     const conversationId = await start(visitor);
 
     const prompt = await answerWith('NEEDS_RECORDS');
 
     expect(prompt.system).toContain('NEEDS_RECORDS');
-    await refused(prompt.system, conversationId);
-    expect((await lastShown(visitor, conversationId)).ai).toMatchObject({ kind: 'handoff' });
+    expect(asked).toEqual([]);
+    expect(prompt.system).not.toContain('] Customer record');
+    expect((await lastShown(visitor, conversationId)).ai).toMatchObject({ kind: 'email_offer' });
+    expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: null });
   });
 
   it('forgets the records for a visitor who signed out, earlier answers included', async () => {
@@ -607,7 +617,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     expect(asked).toEqual([]);
     expect(prompt.system).not.toContain('] Customer record');
     expect(prompt.turns).not.toContain('was shipped');
-    expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: 'needs_records' });
+    expect((await lastShown(visitor, conversationId)).ai).toMatchObject({ kind: 'email_offer' });
   });
 
   it('proves nothing for another person signed in on the same browser', async () => {
@@ -1195,5 +1205,478 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     expect(messages).toHaveLength(2);
     expect(JSON.stringify(messages.at(-1))).not.toContain('shipped');
     expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: 'needs_records' });
+  });
+
+  describe('proving an email in the chat (M24-13)', () => {
+    const ADDRESS = 'mona@example.com';
+
+    const post = (
+      visitor: Visitor,
+      conversationId: string,
+      path: 'email-code' | 'email-code/confirm',
+      payload: Record<string, unknown>,
+    ) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/widget/${seeded.brandId}/conversations/${conversationId}/${path}`,
+        headers: {
+          origin: SHOP,
+          authorization: `Visitor ${visitor.secret}`,
+          'content-type': 'application/json',
+        },
+        payload: JSON.stringify(payload),
+      });
+    const ask = (visitor: Visitor, conversationId: string, email = ADDRESS) =>
+      post(visitor, conversationId, 'email-code', { email, locale: 'en' });
+    const enter = (visitor: Visitor, conversationId: string, code: string) =>
+      post(visitor, conversationId, 'email-code/confirm', { code });
+    const outcomeOf = (response: { statusCode: number; json: () => unknown }) =>
+      response.statusCode === 200
+        ? (response.json() as WidgetEmailCodeResult).outcome
+        : response.statusCode;
+
+    /** A visitor nobody knows, whose question has been met with the offer. */
+    const offered = async (question?: string) => {
+      const visitor = await load(undefined);
+      const conversationId = await start(visitor, question);
+      await answerWith('NEEDS_RECORDS');
+      return { visitor, conversationId };
+    };
+
+    const codeRows = (ticketId: string) =>
+      owner.db
+        .select()
+        .from(widgetEmailCodes)
+        .where(eq(widgetEmailCodes.ticketId, ticketId))
+        .orderBy(asc(widgetEmailCodes.id));
+
+    const mailRows = async () =>
+      owner.db
+        .select()
+        .from(outbox)
+        .where(eq(outbox.event, 'widget.email_code_requested'))
+        .orderBy(asc(outbox.id));
+
+    /** What the newest queued email says, opened as the worker opens it. */
+    const sentCode = async (): Promise<{ to: string; code: string }> => {
+      const row = (await mailRows()).at(-1);
+      const { sealed } = (row?.payload ?? {}) as { sealed: string };
+      return JSON.parse(decryptSecret(sealed, createKeyring(envFor())));
+    };
+
+    const askForCode = async (visitor: Visitor, conversationId: string, email = ADDRESS) => {
+      expect(outcomeOf(await ask(visitor, conversationId, email))).toBe('sent');
+      return (await sentCode()).code;
+    };
+    const wrong = (code: string): string => (code === '000000' ? '111111' : '000000');
+
+    const proven = async (question?: string) => {
+      const conversation = await offered(question);
+      const code = await askForCode(conversation.visitor, conversation.conversationId);
+      expect(outcomeOf(await enter(conversation.visitor, conversation.conversationId, code))).toBe(
+        'confirmed',
+      );
+      return { ...conversation, code };
+    };
+
+    const provenAndAnswered = async () => {
+      const conversation = await proven();
+      await answerWith(SHIPPED);
+      asked.splice(0);
+      return conversation;
+    };
+
+    /** Runs the queued code email through the worker's handler; answers what was sent. */
+    const runMailJob = async () => {
+      const sent: unknown[] = [];
+      const row = (await mailRows()).at(-1);
+      const handler = createCodeEmailHandler({
+        keyring: createKeyring(envFor()),
+        repository: new EmailRepository(),
+        installSmtp: {
+          read: async () => ({
+            server: { host: 'smtp.example.com', port: 587, security: 'starttls', auth: null },
+            from: { name: 'Help', address: MAILBOX },
+          }),
+        } as never,
+        transports: () =>
+          ({
+            send: async (message: unknown) => void sent.push(message),
+            verify: async () => undefined,
+            close: () => undefined,
+          }) as never,
+      });
+      await withSystemJob(runtime.db, seeded.brandId, uuidv7(), (tx) =>
+        handler({
+          payload: {
+            ...(row?.payload as { locale: 'en'; sealed: string }),
+            brandId: seeded.brandId,
+            sourceOutboxId: row?.id ?? '',
+          },
+          brandId: seeded.brandId,
+          tx,
+          log: silentJobLogger,
+        } as never),
+      );
+      return sent;
+    };
+
+    beforeEach(() => {
+      answer = { status: 200, records: [order('2041', { email: ADDRESS })] };
+    });
+
+    it('offers, emails a code, confirms it and answers the waiting question', async () => {
+      logged.splice(0);
+      const responded = vi.fn(deps.responded);
+      const visitor = await load(undefined);
+      const conversationId = await start(visitor);
+      await answerWith('NEEDS_RECORDS', { responded });
+      // The offer is neither an answer nor a first response.
+      expect(responded).not.toHaveBeenCalled();
+      expect((await lastShown(visitor, conversationId)).ai).toMatchObject({ kind: 'email_offer' });
+      expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: null });
+
+      const code = await askForCode(visitor, conversationId);
+      expect(await runMailJob()).toEqual([
+        expect.objectContaining({
+          to: { address: ADDRESS },
+          subject: expect.not.stringContaining(code),
+          text: expect.stringContaining(code),
+        }),
+      ]);
+      expect(outcomeOf(await enter(visitor, conversationId, code))).toBe('confirmed');
+      expect((await lastShown(visitor, conversationId)) as { event?: string }).toMatchObject({
+        event: 'email_confirmed',
+      });
+
+      const job = await takeJob();
+      const [row] = await codeRows(conversationId);
+      expect(job.proofId).toBe(row?.id);
+      fake.reply(SHIPPED);
+      await runAutoReply(deps, job, 'proof-job');
+      // The job again, as a retry would deliver it.
+      fake.reply(SHIPPED);
+      await runAutoReply(deps, job, 'proof-job');
+
+      expect(asked).toEqual([
+        expect.objectContaining({
+          customer: { email: { value: ADDRESS, verified: true } },
+        }),
+      ]);
+      const answers = (await thread(conversationId)).filter(
+        ({ aiMeta }) => (aiMeta as { kind: string }).kind === 'answer',
+      );
+      expect(answers).toHaveLength(1);
+      expect((await answerOf(visitor, conversationId)).text).toBe('Your order #2041 was shipped.');
+      expect(await deliveries(conversationId)).toEqual([]);
+
+      // Neither the code nor the address is written anywhere in clear.
+      const everywhere = await Promise.all(
+        ['ticket_messages', 'ai_calls', 'ticket_activity', 'audit_log', 'outbox'].map(
+          async (table) =>
+            JSON.stringify(
+              await owner.db.execute(sql.raw(`SELECT to_jsonb(t) AS row FROM ${table} t`)),
+            ),
+        ),
+      );
+      const codePattern = new RegExp(`(?<![0-9a-f-])${code}(?![0-9a-f-])`);
+      for (const text of [...everywhere, logged.join('')]) {
+        expect(text).not.toContain(ADDRESS);
+      }
+      for (const text of [...everywhere, logged.join('')]) {
+        expect(text).not.toMatch(codePattern);
+      }
+      expect(JSON.stringify(await codeRows(conversationId))).not.toContain(ADDRESS);
+    });
+
+    it('answers the same for a known, an unknown, a blocked and a throttled address', async () => {
+      // Somebody the brand knows: they have written in by email.
+      await mail({ from: 'known@example.com' });
+      queued.splice(0);
+      await takeJob();
+      await staff('POST', `/api/brands/${seeded.brandId}/blocked-senders`, {
+        kind: 'email',
+        value: 'blocked@example.com',
+      });
+      const addresses = ['known@example.com', 'nobody@example.net', 'blocked@example.com'];
+      const answers: unknown[] = [];
+      for (const email of addresses) {
+        const { visitor, conversationId } = await offered();
+        const response = await ask(visitor, conversationId, email);
+        const body = response.json() as WidgetEmailCodeResult;
+        answers.push({
+          status: response.statusCode,
+          outcome: body.outcome,
+          emailCode: { ...body.conversation.emailCode, email: '', expiresAt: '' },
+        });
+      }
+      expect(answers).toEqual(Array(addresses.length).fill(answers[0]));
+      expect(await runMailJob()).toEqual([]);
+
+      // Past five an hour for one address: the same answer, and nothing queued.
+      for (let sent = 0; sent < 5; sent += 1) {
+        const { visitor, conversationId } = await offered();
+        await askForCode(visitor, conversationId, 'often@example.com');
+        await redis.del(...(await redis.keys('*widget-code-visitor*')));
+      }
+      const before = (await mailRows()).length;
+      const { visitor, conversationId } = await offered();
+      expect(outcomeOf(await ask(visitor, conversationId, 'often@example.com'))).toBe('sent');
+      expect(await mailRows()).toHaveLength(before);
+      // What that row holds cannot be guessed: no six digits match it.
+      const [row] = await codeRows(conversationId);
+      const binding = {
+        id: row?.id ?? '',
+        brandId: seeded.brandId,
+        ticketId: conversationId,
+        visitorId: visitor.id,
+      };
+      const keyring = createKeyring(envFor());
+      const matching = Array.from({ length: 1_000_000 }, (_, n) => String(n).padStart(6, '0')).some(
+        (code) => codeDigest(keyring, binding, code) === row?.codeDigest,
+      );
+      expect(matching).toBe(false);
+    }, 60_000);
+
+    it('takes a code once, for ten minutes, and only the newest one', async () => {
+      const { visitor, conversationId } = await offered();
+      const first = await askForCode(visitor, conversationId);
+      const second = await askForCode(visitor, conversationId);
+      if (first !== second) {
+        expect(outcomeOf(await enter(visitor, conversationId, first))).toBe('wrong');
+      }
+
+      await owner.db
+        .update(widgetEmailCodes)
+        .set({ expiresAt: new Date(Date.now() - 1_000) })
+        .where(eq(widgetEmailCodes.ticketId, conversationId));
+      expect(outcomeOf(await enter(visitor, conversationId, second))).toBe('expired');
+
+      const third = await askForCode(visitor, conversationId);
+      expect(outcomeOf(await enter(visitor, conversationId, third))).toBe('confirmed');
+      expect(outcomeOf(await enter(visitor, conversationId, third))).toBe(409);
+    });
+
+    it('cannot be given more guesses than five by guessing in parallel', async () => {
+      const { visitor, conversationId } = await offered();
+      const code = await askForCode(visitor, conversationId);
+
+      const outcomes = await Promise.all(
+        Array.from({ length: 12 }, async () =>
+          outcomeOf(await enter(visitor, conversationId, wrong(code))),
+        ),
+      );
+
+      expect(outcomes.filter((outcome) => outcome === 'wrong')).toHaveLength(4);
+      expect(outcomes.filter((outcome) => outcome === 'exhausted')).toHaveLength(1);
+      expect(outcomes.filter((outcome) => outcome === 'expired')).toHaveLength(7);
+      expect((await codeRows(conversationId))[0]?.wrongAttempts).toBe(5);
+      expect(outcomeOf(await enter(visitor, conversationId, code))).toBe('expired');
+    });
+
+    it('hands off after ten wrong entries, however many codes they were spread over', async () => {
+      const { visitor, conversationId } = await offered();
+      const outcomes: unknown[] = [];
+      for (let asking = 0; asking < 2; asking += 1) {
+        const code = await askForCode(visitor, conversationId);
+        for (let guess = 0; guess < 5; guess += 1) {
+          outcomes.push(outcomeOf(await enter(visitor, conversationId, wrong(code))));
+        }
+      }
+
+      expect(outcomes.slice(-1)).toEqual(['handed_off']);
+      expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: 'needs_records' });
+      expect(outcomeOf(await ask(visitor, conversationId))).toBe(409);
+    });
+
+    it('sends five codes in a conversation and then hands it off', async () => {
+      const { visitor, conversationId } = await offered();
+      for (let sent = 0; sent < 5; sent += 1) {
+        await askForCode(visitor, conversationId);
+      }
+      await redis.del(...(await redis.keys('*rate*')));
+      const before = (await mailRows()).length;
+
+      expect(outcomeOf(await ask(visitor, conversationId))).toBe('handed_off');
+
+      expect(await mailRows()).toHaveLength(before);
+      expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: 'needs_records' });
+    });
+
+    it('gives the code and the proof to nobody else and to no other conversation', async () => {
+      const { visitor, conversationId } = await offered();
+      const code = await askForCode(visitor, conversationId);
+      const other = await offered();
+      await askForCode(other.visitor, other.conversationId, 'other@example.com');
+
+      expect((await enter(other.visitor, conversationId, code)).statusCode).toBe(404);
+      const theirs = outcomeOf(await enter(other.visitor, other.conversationId, code));
+      expect(theirs).toBe('wrong');
+      expect(outcomeOf(await enter(visitor, conversationId, code))).toBe('confirmed');
+      await answerWith(SHIPPED);
+      asked.splice(0);
+
+      const elsewhere = await start(visitor, 'And where is my other order?');
+      const prompt = await answerWith('NEEDS_RECORDS');
+
+      expect(asked).toEqual([]);
+      expect(prompt.system).not.toContain('2041');
+      expect((await lastShown(visitor, elsewhere)).ai).toMatchObject({ kind: 'email_offer' });
+    });
+
+    const HIDDEN_UNTIL_CONFIRMED = { ...HIDDEN, ai: { ...HIDDEN.ai, confirmEmail: true } };
+
+    it('hides the answer once the proof runs out, and a code for that address shows it', async () => {
+      const { visitor, conversationId } = await provenAndAnswered();
+      await owner.db
+        .update(widgetEmailCodes)
+        .set({ proofExpiresAt: new Date(Date.now() - 1_000) })
+        .where(eq(widgetEmailCodes.ticketId, conversationId));
+
+      expect(await answerOf(visitor, conversationId)).toMatchObject(HIDDEN_UNTIL_CONFIRMED);
+
+      const another = await askForCode(visitor, conversationId, 'someone@example.com');
+      await enter(visitor, conversationId, another);
+      expect(await answerOf(visitor, conversationId)).toMatchObject(HIDDEN_UNTIL_CONFIRMED);
+
+      const again = await askForCode(visitor, conversationId);
+      await enter(visitor, conversationId, again);
+      expect((await answerOf(visitor, conversationId)).text).toBe('Your order #2041 was shipped.');
+      // Showing it again asks the question of nobody.
+      expect(queued).toEqual([]);
+    });
+
+    it.each([
+      ['signs in', async (visitor: Visitor) => void (await load(visitor, 'u_55'))],
+      [
+        'signs in and out again',
+        async (visitor: Visitor) => {
+          await load(visitor, 'u_56');
+          await load(visitor);
+        },
+      ],
+      [
+        'has their contact merged',
+        async (_: Visitor, conversationId: string) => {
+          const into = await contactOf(
+            await start(await load(undefined, `u_keeper_${uuidv7()}`), 'Hello'),
+          );
+          await mergeContacts(into, await contactOf(conversationId));
+        },
+      ],
+    ])('ends the proof for good when the visitor %s', async (_, change) => {
+      const { visitor, conversationId } = await provenAndAnswered();
+
+      await change(visitor, conversationId);
+
+      const rows = await codeRows(conversationId);
+      expect(
+        rows.map(({ endedAt, addressEncrypted }) => [endedAt === null, addressEncrypted]),
+      ).toEqual([[false, null]]);
+      expect(await answerOf(visitor, conversationId)).toMatchObject(HIDDEN);
+    });
+
+    it('drops the answer when the proof runs out while it is written', async () => {
+      const { conversationId } = await proven();
+
+      await answerWhile(() =>
+        owner.db
+          .update(widgetEmailCodes)
+          .set({ proofExpiresAt: new Date(Date.now() - 1_000) })
+          .where(eq(widgetEmailCodes.ticketId, conversationId)),
+      );
+
+      await expectDropped(conversationId);
+    });
+
+    const holders = () =>
+      owner.db
+        .select({ contactId: contactIdentities.contactId, source: contactIdentities.source })
+        .from(contactIdentities)
+        .where(and(eq(contactIdentities.kind, 'email'), eq(contactIdentities.value, ADDRESS)));
+
+    it('records the address on a chat’s own new contact, and moves it to nobody', async () => {
+      await owner.db.delete(contactIdentities).where(eq(contactIdentities.value, ADDRESS));
+      const first = await proven();
+      const firstContact = await contactOf(first.conversationId);
+      expect(await holders()).toEqual([{ contactId: firstContact, source: 'widget.email_code' }]);
+      queued.splice(0);
+
+      // Another visitor proves the same address: it stays where it is.
+      const second = await proven();
+      expect(await holders()).toEqual([{ contactId: firstContact, source: 'widget.email_code' }]);
+      expect(await contactOf(second.conversationId)).not.toBe(firstContact);
+      await answerWith(SHIPPED);
+      expect((await answerOf(second.visitor, second.conversationId)).text).toBe(
+        'Your order #2041 was shipped.',
+      );
+
+      // A contact that has proven an address takes no second one.
+      await owner.db
+        .update(widgetEmailCodes)
+        .set({ proofExpiresAt: new Date(Date.now() - 1_000) })
+        .where(eq(widgetEmailCodes.ticketId, first.conversationId));
+      const code = await askForCode(
+        first.visitor,
+        first.conversationId,
+        'a-second-address@example.org',
+      );
+      await enter(first.visitor, first.conversationId, code);
+      expect(
+        await owner.db
+          .select()
+          .from(contactIdentities)
+          .where(eq(contactIdentities.value, 'a-second-address@example.org')),
+      ).toEqual([]);
+    });
+
+    it('records no address on a contact that has another conversation', async () => {
+      await owner.db.delete(contactIdentities).where(eq(contactIdentities.value, ADDRESS));
+      // A shared browser: somebody else's earlier chat is on the same contact.
+      const visitor = await load(undefined);
+      const earlier = await start(visitor, 'Hello');
+      await answerWith(SHIPPED);
+      const conversationId = await start(visitor);
+      await answerWith('NEEDS_RECORDS');
+      expect(await contactOf(conversationId)).toBe(await contactOf(earlier));
+
+      const code = await askForCode(visitor, conversationId);
+      expect(outcomeOf(await enter(visitor, conversationId, code))).toBe('confirmed');
+
+      expect(await holders()).toEqual([]);
+    });
+
+    it('says no records were found, and takes another email', async () => {
+      answer = { status: 200, records: [] };
+      const { visitor, conversationId } = await proven();
+
+      await answerWith('NEEDS_RECORDS');
+
+      const shown = await lastShown(visitor, conversationId);
+      expect(shown.ai).toMatchObject({ kind: 'email_no_records' });
+      expect(shown.text).toBe('I found no records for this email.');
+      expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: null });
+      expect(outcomeOf(await ask(visitor, conversationId, 'other@example.com'))).toBe('sent');
+    });
+
+    it('hands off, and offers nothing, when no email can be sent', async () => {
+      const visitor = await load(undefined);
+      const conversationId = await start(visitor);
+
+      await answerWith('NEEDS_RECORDS', { canEmail: async () => false });
+
+      expect((await lastShown(visitor, conversationId)).ai).toMatchObject({ kind: 'handoff' });
+      expect(outcomeOf(await ask(visitor, conversationId))).toBe(409);
+    });
+
+    it('hands off rather than asking again when the model still needs records', async () => {
+      const { visitor, conversationId } = await proven();
+      answer = { status: 200, records: [order('2041', { email: ADDRESS })] };
+
+      await answerWith('NEEDS_RECORDS');
+
+      expect((await lastShown(visitor, conversationId)).ai).toMatchObject({ kind: 'handoff' });
+      expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: 'needs_records' });
+    });
   });
 });

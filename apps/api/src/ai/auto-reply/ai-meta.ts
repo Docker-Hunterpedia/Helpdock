@@ -52,9 +52,39 @@ export const isRecordCitation = (citation: StoredCitation): citation is RecordCi
 export const isShopOrder = ({ record }: RecordCitation): boolean =>
   record.connectionKind !== 'custom' && record.type === 'Order';
 
+/** Whose records, when a signed identity or an email's sender proved it: a contact identity. */
+export const identityOwnerSchema = z.object({ contactId: z.uuid(), identityId: z.uuid() });
+
+/**
+ * M24-13: whose records, when an emailed code proved it: the conversation and
+ * the visitor it was entered in, and the address as a keyed digest.
+ */
+export const codeOwnerSchema = z.object({
+  ticketId: z.uuid(),
+  visitorId: z.uuid(),
+  addressDigest: z.string().min(1),
+});
+
+export type RecordOwner = z.infer<typeof identityOwnerSchema> | z.infer<typeof codeOwnerSchema>;
+
+export const isCodeOwner = (owner: RecordOwner): owner is z.infer<typeof codeOwnerSchema> =>
+  'addressDigest' in owner;
+
 export const storedAiMetaSchema = z.object({
   feature: z.literal('auto_reply'),
-  kind: z.enum(['answer', 'handoff', 'paused', 'resumed']),
+  /**
+   * M24-13: `email_offer` asks for the visitor's address, `email_no_records`
+   * says no record was found for it, `email_confirmed` is the system line.
+   */
+  kind: z.enum([
+    'answer',
+    'handoff',
+    'paused',
+    'resumed',
+    'email_offer',
+    'email_no_records',
+    'email_confirmed',
+  ]),
   /**
    * The answer alone, without the sources the body lists under it for email
    * and Telegram. The widget and the admin draw their own CitationList.
@@ -72,7 +102,7 @@ export const storedAiMetaSchema = z.object({
    * an earlier such answer, in the prompt: only the same customer's next
    * question may show it to the model again.
    */
-  recordsFor: z.object({ contactId: z.uuid(), identityId: z.uuid() }).optional(),
+  recordsFor: z.union([identityOwnerSchema, codeOwnerSchema]).optional(),
 });
 export type StoredAiMeta = z.infer<typeof storedAiMetaSchema>;
 
@@ -144,7 +174,12 @@ export const toTicketMessageAi = (value: unknown): TicketMessageAi | undefined =
  */
 export const toWidgetMessageAi = (value: unknown): WidgetMessage['ai'] => {
   const meta = readAiMeta(value);
-  if (meta === undefined || (meta.kind !== 'answer' && meta.kind !== 'handoff')) {
+  if (
+    meta === undefined ||
+    meta.kind === 'paused' ||
+    meta.kind === 'resumed' ||
+    meta.kind === 'email_confirmed'
+  ) {
     return undefined;
   }
   return {

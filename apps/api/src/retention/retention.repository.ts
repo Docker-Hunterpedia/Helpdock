@@ -17,6 +17,7 @@ import {
   ticketStatuses,
   tickets,
   webhookDeliveries,
+  widgetEmailCodes,
   widgetVisitors,
 } from '@helpdock/db';
 import type { RetentionCounts } from '@helpdock/schemas';
@@ -232,6 +233,40 @@ export class RetentionRepository {
       .delete(customerSessions)
       .where(inArray(customerSessions.id, batch))
       .returning({ id: customerSessions.id });
+
+    return deleted.length;
+  }
+
+  /**
+   * M24-13: a chat's codes. An address is emptied from a row once its code and
+   * proof have run out, and the row itself goes with the sign-in links.
+   */
+  async purgeEmailCodesBatch(
+    tx: DbTransaction,
+    brandId: string,
+    cutoff: Date,
+    now: Date,
+    limit: number,
+  ): Promise<number> {
+    await tx
+      .update(widgetEmailCodes)
+      .set({ addressEncrypted: null })
+      .where(
+        and(
+          eq(widgetEmailCodes.brandId, brandId),
+          isNotNull(widgetEmailCodes.addressEncrypted),
+          sql`coalesce(${widgetEmailCodes.proofExpiresAt}, ${widgetEmailCodes.expiresAt}) < ${now.toISOString()}::timestamptz`,
+        ),
+      );
+    const batch = tx
+      .select({ id: widgetEmailCodes.id })
+      .from(widgetEmailCodes)
+      .where(and(eq(widgetEmailCodes.brandId, brandId), lt(widgetEmailCodes.createdAt, cutoff)))
+      .limit(limit);
+    const deleted = await tx
+      .delete(widgetEmailCodes)
+      .where(inArray(widgetEmailCodes.id, batch))
+      .returning({ id: widgetEmailCodes.id });
 
     return deleted.length;
   }

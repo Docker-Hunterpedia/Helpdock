@@ -35,6 +35,7 @@ import {
   uuidv7,
   webhookDeliveries,
   webhooks,
+  widgetEmailCodes,
   widgetVisitors,
   withSystem,
 } from '@helpdock/db';
@@ -458,6 +459,41 @@ describe.skipIf(!hasDocker)('data retention', () => {
 
   // ----------------------------------------------------------------- the purge
 
+  /** M24-13: a chat's one-time code, as the widget routes write it. */
+  const seedEmailCode = async (createdDaysAgo: number, contactId?: string): Promise<string> => {
+    const id = uuidv7();
+    const visitorId = uuidv7();
+    const ticket = await seedTicket(brandA, {
+      status: 'open',
+      ...(contactId === undefined ? {} : { contactId }),
+    });
+    await withSystem(db(), brandA.id, async (tx) => {
+      await tx
+        .insert(widgetVisitors)
+        .values({ id: visitorId, brandId: brandA.id, secretHash: `code-${visitorId}` });
+      await tx.insert(widgetEmailCodes).values({
+        id,
+        brandId: brandA.id,
+        ticketId: ticket.id,
+        visitorId,
+        ticketContactId: contactId ?? null,
+        codeDigest: 'digest',
+        addressEncrypted: 'sealed-address',
+        addressDigest: 'address-digest',
+        expiresAt: daysAgo(createdDaysAgo),
+        createdAt: daysAgo(createdDaysAgo),
+      });
+    });
+    return id;
+  };
+
+  const emailCodes = () =>
+    withSystem(db(), brandA.id, (tx) =>
+      tx
+        .select({ id: widgetEmailCodes.id, address: widgetEmailCodes.addressEncrypted })
+        .from(widgetEmailCodes),
+    );
+
   describe('the nightly purge', () => {
     it('purges only inactive visitors with no conversation, within the running brand', async () => {
       const expired = uuidv7();
@@ -524,6 +560,17 @@ describe.skipIf(!hasDocker)('data retention', () => {
         (await runBrandRetention({ db: db(), brandId: brandA.id, jobId: 'job-visitors-again' }))
           .visitorSessions,
       ).toBe(0);
+    });
+
+    it('empties the address of an expired chat code, and deletes the row after a month', async () => {
+      const old = await seedEmailCode(31);
+      const expired = await seedEmailCode(1);
+
+      await runBrandRetention({ db: db(), brandId: brandA.id, jobId: 'job-codes', batchSize: 1 });
+
+      const rows = await emailCodes();
+      expect(rows.map((row) => row.id)).not.toContain(old);
+      expect(rows).toContainEqual({ id: expired, address: null });
     });
 
     it('purges notifications older than the panel window in bounded brand-scoped batches', async () => {
@@ -1201,6 +1248,26 @@ describe.skipIf(!hasDocker)('data retention', () => {
   // ------------------------------------------------------------------ erasure
 
   describe('contact erasure', () => {
+    it('deletes the chat codes of the contact’s conversations', async () => {
+      const contactId = uuidv7();
+      await withSystem(db(), brandA.id, (tx) =>
+        tx.insert(contacts).values({ id: contactId, brandId: brandA.id, name: 'Mona Khalil' }),
+      );
+      const theirs = await seedEmailCode(0, contactId);
+      const somebodyElses = await seedEmailCode(0);
+
+      const erased = await call(
+        'POST',
+        `/api/brands/${brandA.id}/contacts/${contactId}/anonymise`,
+        adminToken,
+      );
+
+      expect(erased.status).toBe(201);
+      const ids = (await emailCodes()).map((row) => row.id);
+      expect(ids).not.toContain(theirs);
+      expect(ids).toContain(somebodyElses);
+    });
+
     it('deletes the files the person sent, clears their channel ids and keeps the bodies', async () => {
       const contactId = uuidv7();
       await withSystem(db(), brandA.id, async (tx) => {

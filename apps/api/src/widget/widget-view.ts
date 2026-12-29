@@ -6,7 +6,7 @@ import type {
   WidgetMessage,
 } from '@helpdock/schemas';
 import { readAiMeta, toWidgetMessageAi } from '../ai/auto-reply/ai-meta.js';
-import { mayShowMessage } from '../ai/auto-reply/record-visibility.js';
+import { confirmableByCode, mayShowMessage } from '../ai/auto-reply/record-visibility.js';
 import type { AgentCard } from './agent-cards.js';
 import type { TicketWithStatus } from './widget.repository.js';
 
@@ -39,12 +39,14 @@ export interface MessageViewOptions {
   readonly showAgentIdentity: boolean;
   /** M24-09: `visibleRecordAnswers` for this viewer. Left out, none of them is shown. */
   readonly visibleRecordAnswers?: ReadonlySet<string>;
+  /** M24-13: who is reading, to offer a new code for an answer it would show. */
+  readonly visitorId?: string;
 }
 
 export const toWidgetMessage = (
   row: TicketMessageRow,
   files: readonly AttachmentRow[],
-  { agents, showAgentIdentity, visibleRecordAnswers = new Set() }: MessageViewOptions,
+  { agents, showAgentIdentity, visibleRecordAnswers = new Set(), visitorId }: MessageViewOptions,
 ): WidgetMessage => {
   const author = AUTHOR[row.authorType];
   const card =
@@ -64,18 +66,32 @@ export const toWidgetMessage = (
     html: author === 'visitor' || answerOf(row) !== undefined ? null : row.bodyHtml,
     attachments: files.map(toWidgetAttachment),
     ...aiOf(row),
+    ...(isEmailConfirmed(row) ? { event: 'email_confirmed' as const, html: null } : {}),
     createdAt: row.createdAt.toISOString(),
   };
-  return mayShowMessage(row, visibleRecordAnswers) ? view : withheld(view);
+  if (mayShowMessage(row, visibleRecordAnswers)) {
+    return view;
+  }
+  const owner = readAiMeta(row.aiMeta)?.recordsFor;
+  return withheld(view, visitorId !== undefined && confirmableByCode(row, owner, visitorId));
 };
 
+const isEmailConfirmed = (row: TicketMessageRow): boolean =>
+  row.authorType === 'system' && readAiMeta(row.aiMeta)?.kind === 'email_confirmed';
+
 /** M24-09: somebody else's record answer, as this viewer gets it: that there is one. */
-const withheld = (view: WidgetMessage): WidgetMessage => ({
+const withheld = (view: WidgetMessage, confirmEmail: boolean): WidgetMessage => ({
   ...view,
   text: '',
   html: null,
   attachments: [],
-  ai: { kind: view.ai?.kind ?? 'answer', citations: [], feedback: null, hidden: true },
+  ai: {
+    kind: view.ai?.kind ?? 'answer',
+    citations: [],
+    feedback: null,
+    hidden: true,
+    ...(confirmEmail ? { confirmEmail: true } : {}),
+  },
 });
 
 /** M7-06: an assistant answer's text without the sources list, which the widget draws itself. */
@@ -93,6 +109,7 @@ export const toWidgetConversation = (
   lastSeq: number,
   continuedById: string | null,
   hours: WidgetConversationHours,
+  emailCode?: WidgetConversation['emailCode'],
 ): WidgetConversation => ({
   id: ticket.id,
   reference: `${ticket.prefix}-${String(ticket.number)}`,
@@ -103,6 +120,7 @@ export const toWidgetConversation = (
   continuedById,
   aiHandedOff: ticket.aiEligibleAt !== null && ticket.aiPausedAt !== null,
   hours,
+  ...(emailCode === undefined ? {} : { emailCode }),
   createdAt: ticket.createdAt.toISOString(),
   updatedAt: ticket.updatedAt.toISOString(),
 });

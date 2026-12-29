@@ -1,3 +1,4 @@
+import type { Keyring } from '@helpdock/config';
 import type { LookupQuery } from '@helpdock/connections';
 import {
   contactIdentities,
@@ -15,6 +16,8 @@ import {
 import { emailMessageMetaSchema, normaliseEmail } from '@helpdock/schemas';
 import { and, eq, sql } from 'drizzle-orm';
 import { EmailRepository } from '../../email/email.repository.js';
+import { isCodeOwner, type RecordOwner } from './ai-meta.js';
+import { type LiveCodeProof, liveCodeProof } from './record-code-proof.js';
 
 /**
  * Who a conversation proves is asking, for the assistant's record look-up
@@ -27,13 +30,27 @@ import { EmailRepository } from '../../email/email.repository.js';
  * contact's, is not used here. Every doubt answers `null`.
  */
 
-export interface CustomerProof {
+interface Proven {
   readonly contactId: string;
-  /** The `contact_identities` row, which says "the same customer" without storing who. */
-  readonly identityId: string;
   readonly kind: 'externalId' | 'email';
   readonly value: string;
 }
+
+/** Proven by a signed identity or an email's sender. */
+interface IdentityProof extends Proven {
+  /** The `contact_identities` row, which says "the same customer" without storing who. */
+  readonly identityId: string;
+  readonly code?: never;
+}
+
+/** M24-13: proven by a code emailed to the address and entered in this chat. */
+interface CodeProof extends Proven {
+  readonly kind: 'email';
+  readonly identityId?: never;
+  readonly code: Pick<LiveCodeProof, 'id' | 'ticketId' | 'visitorId' | 'addressDigests'>;
+}
+
+export type CustomerProof = IdentityProof | CodeProof;
 
 export interface Asking {
   readonly ticket: Pick<
@@ -77,18 +94,44 @@ export interface ProofFacts {
   readonly contactAnonymised: boolean;
   readonly visitor?: VisitorFacts;
   readonly email?: EmailFacts;
+  /** M24-13: the writer's live proof by emailed code in this conversation. */
+  readonly code?: LiveCodeProof | null;
 }
 
 const emails = new EmailRepository();
 
-export const sameCustomer = (
-  left: Pick<CustomerProof, 'contactId' | 'identityId'> | null | undefined,
-  right: Pick<CustomerProof, 'contactId' | 'identityId'> | null | undefined,
-): boolean =>
-  left != null &&
-  right != null &&
-  left.contactId === right.contactId &&
-  left.identityId === right.identityId;
+/** What an answer written with this proof's records remembers of its owner. */
+export const ownerOf = (proof: CustomerProof): RecordOwner =>
+  proof.code === undefined
+    ? { contactId: proof.contactId, identityId: proof.identityId }
+    : {
+        ticketId: proof.code.ticketId,
+        visitorId: proof.code.visitorId,
+        addressDigest: proof.code.addressDigests[0],
+      };
+
+/** Whether the customer proven now is the one an earlier answer's records belong to. */
+export const ownsRecords = (
+  proof: CustomerProof | null,
+  owner: RecordOwner | undefined,
+): boolean => {
+  if (proof === null || owner === undefined) {
+    return false;
+  }
+  if (isCodeOwner(owner)) {
+    return (
+      proof.code !== undefined &&
+      proof.code.ticketId === owner.ticketId &&
+      proof.code.visitorId === owner.visitorId &&
+      proof.code.addressDigests.includes(owner.addressDigest)
+    );
+  }
+  return (
+    proof.code === undefined &&
+    proof.contactId === owner.contactId &&
+    proof.identityId === owner.identityId
+  );
+};
 
 /** The assistant's only query: the proven identifier and nothing else about the customer. */
 export const assistantQuery = (
@@ -120,7 +163,7 @@ const normalised = (address: string): string | null => {
  */
 export const proofFrom = (
   { ticket, message }: Asking,
-  { contactAnonymised, visitor, email }: ProofFacts,
+  { contactAnonymised, visitor, email, code }: ProofFacts,
 ): CustomerProof | null => {
   const { contactId } = ticket;
   if (
@@ -135,7 +178,8 @@ export const proofFrom = (
     return null;
   }
   if (ticket.channel === 'chat') {
-    return visitor === undefined ? null : visitorProof(contactId, visitor);
+    const signed = visitor === undefined ? null : visitorProof(contactId, visitor);
+    return signed ?? codeProof(contactId, ticket.id, code);
   }
   if (ticket.channel !== 'email' || email === undefined) {
     return null;
@@ -152,6 +196,25 @@ const visitorProof = (contactId: string, facts: VisitorFacts): CustomerProof | n
     ? null
     : { contactId, identityId: identity.id, kind: 'externalId', value: identity.value };
 };
+
+const codeProof = (
+  contactId: string,
+  ticketId: string,
+  code: LiveCodeProof | null | undefined,
+): CustomerProof | null =>
+  code == null || code.ticketId !== ticketId
+    ? null
+    : {
+        contactId,
+        kind: 'email',
+        value: code.address,
+        code: {
+          id: code.id,
+          ticketId,
+          visitorId: code.visitorId,
+          addressDigests: code.addressDigests,
+        },
+      };
 
 /** The sender of the message being answered, when the server's report supports it. */
 const alignedSender = (meta: unknown): string | null => {
@@ -207,7 +270,10 @@ const senderProof = (contactId: string, meta: unknown, facts: EmailFacts): Custo
  * The visitor who wrote the message. The activity written with it names them;
  * a conversation's first message has none, and is its starter's.
  */
-const writerOf = async (tx: DbTransaction, { ticket, message }: Asking): Promise<string | null> => {
+export const writerOf = async (
+  tx: DbTransaction,
+  { ticket, message }: Asking,
+): Promise<string | null> => {
   const [written] = await tx
     .select({ actorType: ticketActivity.actorType, actorId: ticketActivity.actorId })
     .from(ticketActivity)
@@ -231,8 +297,8 @@ const visitorFacts = async (
   tx: DbTransaction,
   asking: Asking,
   contactId: string,
+  writer: string | null,
 ): Promise<VisitorFacts> => {
-  const writer = await writerOf(tx, asking);
   const [visitor] =
     writer === null
       ? []
@@ -313,9 +379,16 @@ const emailFacts = async (
   };
 };
 
+/** M24-13: what reading a proof by emailed code needs. */
+export interface ProofContext {
+  readonly keyring: Keyring;
+  readonly now: Date;
+}
+
 export const proveCustomer = async (
   tx: DbTransaction,
   asking: Asking,
+  context: ProofContext,
 ): Promise<CustomerProof | null> => {
   const { ticket } = asking;
   if (ticket.contactId === null || (ticket.channel !== 'chat' && ticket.channel !== 'email')) {
@@ -326,10 +399,20 @@ export const proveCustomer = async (
     .from(contacts)
     .where(eq(contacts.id, ticket.contactId))
     .limit(1);
+  const contactAnonymised = contact === undefined || contact.anonymisedAt !== null;
+  if (ticket.channel === 'email') {
+    return proofFrom(asking, {
+      contactAnonymised,
+      email: await emailFacts(tx, asking, ticket.contactId),
+    });
+  }
+  const writer = await writerOf(tx, asking);
   return proofFrom(asking, {
-    contactAnonymised: contact === undefined || contact.anonymisedAt !== null,
-    ...(ticket.channel === 'chat'
-      ? { visitor: await visitorFacts(tx, asking, ticket.contactId) }
-      : { email: await emailFacts(tx, asking, ticket.contactId) }),
+    contactAnonymised,
+    visitor: await visitorFacts(tx, asking, ticket.contactId, writer),
+    code:
+      writer === null
+        ? null
+        : await liveCodeProof(tx, { ticketId: ticket.id, visitorId: writer, ...context }),
   });
 };

@@ -3,9 +3,10 @@ import {
   type Asking,
   assistantQuery,
   type EmailFacts,
+  ownerOf,
+  ownsRecords,
   type ProofFacts,
   proofFrom,
-  sameCustomer,
   type VisitorFacts,
 } from './record-proof.js';
 
@@ -216,14 +217,72 @@ describe('the assistant’s query', () => {
   });
 });
 
-describe('sameCustomer', () => {
-  const one = { contactId: CONTACT, identityId: 'i' };
+describe('who owns an answer’s records', () => {
+  const signed = proofFrom(asking('chat'), visitor());
 
   it('takes the same contact and identity only', () => {
-    expect(sameCustomer(one, { ...one })).toBe(true);
-    expect(sameCustomer(one, { ...one, identityId: 'j' })).toBe(false);
-    expect(sameCustomer(one, { ...one, contactId: OTHER })).toBe(false);
-    expect(sameCustomer(one, null)).toBe(false);
-    expect(sameCustomer(null, null)).toBe(false);
+    const owner = { contactId: CONTACT, identityId: 'i-ext' };
+
+    expect(ownsRecords(signed, owner)).toBe(true);
+    expect(ownsRecords(signed, { ...owner, identityId: 'j' })).toBe(false);
+    expect(ownsRecords(signed, { ...owner, contactId: OTHER })).toBe(false);
+    expect(ownsRecords(null, owner)).toBe(false);
+    expect(ownsRecords(signed, undefined)).toBe(false);
+  });
+});
+
+describe('a proof by emailed code (M24-13)', () => {
+  const code = {
+    id: 'code',
+    ticketId: 't1',
+    visitorId: 'v1',
+    address: SENDER,
+    addressDigests: ['new', 'old'],
+  } as const;
+  const anonymous = (over: Partial<ProofFacts> = {}): ProofFacts => ({
+    ...visitor({ writerVerifiedContactId: null, signedIds: [] }),
+    code,
+    ...over,
+  });
+  const proof = proofFrom(asking('chat'), anonymous());
+
+  it('proves the address the visitor entered a code for, in this conversation', () => {
+    expect(proof).toMatchObject({ kind: 'email', value: SENDER, code: { id: 'code' } });
+  });
+
+  it.each([
+    ['there is no live proof', anonymous({ code: null })],
+    ['the proof is another conversation’s', anonymous({ code: { ...code, ticketId: 't2' } })],
+    ['the contact was anonymised', anonymous({ contactAnonymised: true })],
+  ])('proves nothing when %s', (_, facts) => {
+    expect(proofFrom(asking('chat'), facts)).toBeNull();
+  });
+
+  it('proves nothing for an email conversation', () => {
+    expect(proofFrom(asking('email'), { ...email({ senderIdentityId: null }), code })).toBeNull();
+  });
+
+  it('yields to a signed identity', () => {
+    expect(proofFrom(asking('chat'), { ...visitor(), code })).toMatchObject({
+      kind: 'externalId',
+    });
+  });
+
+  it('owns the answers of the same address, visitor and conversation only', () => {
+    expect(proof).not.toBeNull();
+    const owner = ownerOf(proof as NonNullable<typeof proof>);
+
+    expect(owner).toEqual({ ticketId: 't1', visitorId: 'v1', addressDigest: 'new' });
+    expect(ownsRecords(proof, owner)).toBe(true);
+    // Written before a key rotation.
+    expect(ownsRecords(proof, { ...owner, addressDigest: 'old' } as typeof owner)).toBe(true);
+    for (const other of [
+      { ...owner, addressDigest: 'else' },
+      { ...owner, visitorId: 'v2' },
+      { ...owner, ticketId: 't2' },
+      { contactId: CONTACT, identityId: 'i-ext' },
+    ]) {
+      expect(ownsRecords(proof, other as typeof owner)).toBe(false);
+    }
   });
 });

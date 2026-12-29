@@ -1,6 +1,10 @@
+import type { Keyring } from '@helpdock/config';
 import { contactIdentities, type DbTransaction } from '@helpdock/db';
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
+import { addressDigests } from '../../widget/email-code.js';
+import { codeOwnerSchema, identityOwnerSchema, isCodeOwner, type RecordOwner } from './ai-meta.js';
+import { liveCodeProof } from './record-code-proof.js';
 
 /**
  * M24-09, DOMAIN-RULES §22: who may read an answer written with a customer's
@@ -10,11 +14,32 @@ import { z } from 'zod';
  * and a read that was given no set of visible answers shows none of them.
  */
 
-const ownerSchema = z.object({ recordsFor: z.object({ identityId: z.uuid() }) });
+const ownerSchema = z.object({
+  recordsFor: z.union([identityOwnerSchema.pick({ identityId: true }), codeOwnerSchema]),
+});
 
 export interface StoredAnswer {
   readonly id: string;
+  /** Needed to show an answer proven by an emailed code, which is one conversation's. */
+  readonly ticketId?: string;
   readonly aiMeta?: unknown;
+}
+
+/**
+ * Who is reading. In the widget the signed identity's contact, and the visitor
+ * for M24-13's emailed codes; in the portal the signed-in contact.
+ */
+export type RecordViewer =
+  | {
+      readonly surface: 'widget';
+      readonly signedContactId: string | null;
+      readonly visitorId: string;
+    }
+  | { readonly surface: 'portal'; readonly contactId: string };
+
+export interface VisibilityContext {
+  readonly keyring?: Keyring | undefined;
+  readonly now?: Date | undefined;
 }
 
 export const isRecordAnswer = (aiMeta: unknown): boolean =>
@@ -24,23 +49,56 @@ export const isRecordAnswer = (aiMeta: unknown): boolean =>
 export const mayShowMessage = (row: StoredAnswer, visible: ReadonlySet<string>): boolean =>
   !isRecordAnswer(row.aiMeta) || visible.has(row.id);
 
+type Owned = {
+  readonly id: string;
+  readonly ticketId: string | undefined;
+  readonly owner: z.infer<typeof ownerSchema>['recordsFor'];
+};
+
 /**
- * The record answers among `rows` that belong to the viewer: the contact that
- * holds the answer's identity **now** is the viewer's. Asked through the
- * identity rather than the stored contact id, so a merge in either direction
- * moves the answers with the person, and a removed identity hides them.
+ * The record answers among `rows` that belong to the viewer.
+ *
+ * One proven by a signed identity or a sender: the contact that holds the
+ * answer's identity **now** is the viewer's. Asked through the identity rather
+ * than the stored contact id, so a merge in either direction moves the answers
+ * with the person, and a removed identity hides them.
+ *
+ * One proven by an emailed code: in the widget, only the same visitor, in that
+ * conversation, while they hold a live proof of the same address; in the portal,
+ * only a viewer whose contact holds the address verified.
  */
 export const visibleRecordAnswers = async (
   tx: DbTransaction,
   rows: readonly StoredAnswer[],
-  viewerContactId: string | null,
+  viewer: RecordViewer,
+  context: VisibilityContext = {},
 ): Promise<ReadonlySet<string>> => {
-  const owned = rows.flatMap((row) => {
-    const owner = ownerSchema.safeParse(row.aiMeta);
-    return owner.success ? [{ id: row.id, identityId: owner.data.recordsFor.identityId }] : [];
+  const owned: Owned[] = rows.flatMap((row) => {
+    const parsed = ownerSchema.safeParse(row.aiMeta);
+    return parsed.success
+      ? [{ id: row.id, ticketId: row.ticketId, owner: parsed.data.recordsFor }]
+      : [];
   });
-  if (viewerContactId === null || owned.length === 0) {
+  if (owned.length === 0) {
     return new Set();
+  }
+  return new Set([
+    ...(await byIdentity(tx, owned, viewer)),
+    ...(await byCode(tx, owned, viewer, context)),
+  ]);
+};
+
+const byIdentity = async (
+  tx: DbTransaction,
+  owned: readonly Owned[],
+  viewer: RecordViewer,
+): Promise<readonly string[]> => {
+  const viewerContactId = viewer.surface === 'widget' ? viewer.signedContactId : viewer.contactId;
+  const mine = owned.flatMap(({ id, owner }) =>
+    'identityId' in owner ? [{ id, identityId: owner.identityId }] : [],
+  );
+  if (viewerContactId === null || mine.length === 0) {
+    return [];
   }
   const identities = await tx
     .select({ id: contactIdentities.id, contactId: contactIdentities.contactId })
@@ -48,11 +106,75 @@ export const visibleRecordAnswers = async (
     .where(
       inArray(
         contactIdentities.id,
-        owned.map(({ identityId }) => identityId),
+        mine.map(({ identityId }) => identityId),
       ),
     );
   const viewers = new Set(
     identities.filter((row) => row.contactId === viewerContactId).map((row) => row.id),
   );
-  return new Set(owned.filter(({ identityId }) => viewers.has(identityId)).map(({ id }) => id));
+  return mine.filter(({ identityId }) => viewers.has(identityId)).map(({ id }) => id);
 };
+
+const byCode = async (
+  tx: DbTransaction,
+  owned: readonly Owned[],
+  viewer: RecordViewer,
+  { keyring, now = new Date() }: VisibilityContext,
+): Promise<readonly string[]> => {
+  const coded = owned.flatMap(({ id, ticketId, owner }) =>
+    'addressDigest' in owner ? [{ id, ticketId, owner }] : [],
+  );
+  if (keyring === undefined || coded.length === 0) {
+    return [];
+  }
+  if (viewer.surface === 'portal') {
+    const held = await verifiedAddressDigests(tx, viewer.contactId, keyring);
+    return coded.filter(({ owner }) => held.has(owner.addressDigest)).map(({ id }) => id);
+  }
+  // A copy of the answer on another ticket, by a split, is not this conversation's.
+  const here = coded.filter(
+    ({ ticketId, owner }) => owner.ticketId === ticketId && owner.visitorId === viewer.visitorId,
+  );
+  const proven = new Map<string, readonly string[]>();
+  for (const ticketId of new Set(here.map(({ owner }) => owner.ticketId))) {
+    const proof = await liveCodeProof(tx, {
+      ticketId,
+      visitorId: viewer.visitorId,
+      keyring,
+      now,
+    });
+    proven.set(ticketId, proof?.addressDigests ?? []);
+  }
+  return here
+    .filter(({ owner }) => proven.get(owner.ticketId)?.includes(owner.addressDigest) === true)
+    .map(({ id }) => id);
+};
+
+const verifiedAddressDigests = async (
+  tx: DbTransaction,
+  contactId: string,
+  keyring: Keyring,
+): Promise<ReadonlySet<string>> => {
+  const rows = await tx
+    .select({ brandId: contactIdentities.brandId, value: contactIdentities.value })
+    .from(contactIdentities)
+    .where(
+      and(
+        eq(contactIdentities.contactId, contactId),
+        eq(contactIdentities.kind, 'email'),
+        eq(contactIdentities.verified, true),
+      ),
+    );
+  return new Set(rows.flatMap((row) => addressDigests(keyring, row.brandId, row.value)));
+};
+
+/** M24-13: whether a new code, asked for by this visitor here, would show a hidden answer again. */
+export const confirmableByCode = (
+  row: StoredAnswer,
+  owner: RecordOwner | undefined,
+  visitorId: string,
+): boolean =>
+  owner !== undefined &&
+  isCodeOwner(owner) &&
+  owner.visitorId === visitorId &&
+  owner.ticketId === row.ticketId;

@@ -1,10 +1,12 @@
 import {
   type Ai,
   AUTO_REPLY_HISTORY_TURNS,
+  asksForHuman,
   detectLocale,
   type KnowledgeLocale,
   withoutMarkers,
 } from '@helpdock/ai';
+import type { Keyring } from '@helpdock/config';
 import {
   type Db,
   type DbTransaction,
@@ -41,14 +43,22 @@ import { answerBody } from './answer-body.js';
 import { AutoReplyRepository, type ConversationRow } from './auto-reply.repository.js';
 import { type Generated, generateAutoReply } from './auto-reply-generate.js';
 import type { AutoReplySettings, AutoReplySettingsReader } from './auto-reply-settings.js';
+import { codesSpent, conversationCodeTotals, isSignedIn, searchesByEmail } from './email-step.js';
 import {
+  type AssistantRecords,
   assistantConnections,
   connectionsSearchableBy,
   type FoundForAssistant,
   lookUpForAssistant,
   type RecordLookups,
 } from './record-lookup.js';
-import { type CustomerProof, proveCustomer, sameCustomer } from './record-proof.js';
+import {
+  type CustomerProof,
+  ownerOf,
+  ownsRecords,
+  proveCustomer,
+  writerOf,
+} from './record-proof.js';
 import { isRecordAnswer } from './record-visibility.js';
 
 /**
@@ -74,6 +84,10 @@ import { isRecordAnswer } from './record-visibility.js';
  * handoff, an agent's reply or a newer message — sends nothing (DOMAIN-RULES
  * §9: "checked immediately before every send").
  *
+ * M24-13: in a chat with no proof, `NEEDS_RECORDS` asks for the visitor's email
+ * instead of handing off. Confirming the emailed code runs the job again with
+ * `proofId`; that run looks the records up first and says so when there are none.
+ *
  * M24-09 reads the proof of who is asking twice too (`record-proof.ts`): an
  * answer that had records, or earlier answers from records, in its prompt is
  * dropped when the proof under the lock is gone or is somebody else's.
@@ -87,6 +101,10 @@ export interface AutoReplyDeps {
   readonly retriever: Retriever;
   /** M24-09: the connected systems. */
   readonly lookups: RecordLookups;
+  /** M24-13: opens the address a chat proof holds. */
+  readonly keyring: Keyring;
+  /** M24-13: whether the brand or the install can send a code at all. */
+  readonly canEmail: (tx: DbTransaction, brandId: string) => Promise<boolean>;
   readonly settings: AutoReplySettingsReader;
   /** Email and Telegram carry the message, exactly as they carry an agent's reply. */
   readonly delivery: Pick<ReplyDeliveryHook, 'onStaffPublicReply'>;
@@ -143,11 +161,12 @@ export const runAutoReply = async (
   }
 
   const { connections, proof } = prepared;
+  let looked: Promise<AssistantRecords> | undefined;
   const lookUp =
     proof === null
       ? null
-      : () =>
-          lookUpForAssistant({
+      : () => {
+          looked ??= lookUpForAssistant({
             db: deps.db,
             lookups: deps.lookups,
             brandId: payload.brandId,
@@ -156,6 +175,22 @@ export const runAutoReply = async (
             proof,
             text: prepared.text,
           });
+          return looked;
+        };
+  // Just proven by a code and nothing found: that is the answer, with no model asked.
+  if (
+    payload.proofId !== undefined &&
+    lookUp !== null &&
+    proof !== null &&
+    !asksForHuman(prepared.text) &&
+    connectionsSearchableBy(connections, proof).length > 0
+  ) {
+    const records = await lookUp();
+    if (records.lookup === 'complete' && records.found.length === 0) {
+      await sendNoRecords(deps, { payload, jobId, prepared, proof, now });
+      return;
+    }
+  }
   const generated = await generateAutoReply(deps, {
     brandId: payload.brandId,
     ticketId: payload.ticketId,
@@ -169,6 +204,30 @@ export const runAutoReply = async (
     return;
   }
 
+  await underTicketLock(deps, { payload, jobId, prepared, now }, (tx, conversation, at) =>
+    send(tx, deps, { payload, prepared, generated, conversation, at }),
+  );
+};
+
+/**
+ * The second half of a run: once, with the ticket locked, and only if nothing
+ * since the first half took the conversation away.
+ */
+const underTicketLock = async (
+  deps: AutoReplyDeps,
+  {
+    payload,
+    jobId,
+    prepared,
+    now,
+  }: {
+    readonly payload: AiAutoReplyPayload;
+    readonly jobId: string;
+    readonly prepared: Prepared;
+    readonly now: () => Date;
+  },
+  write: (tx: DbTransaction, conversation: ConversationRow, at: Date) => Promise<void>,
+): Promise<void> => {
   await withSystemJob(deps.db, payload.brandId, jobId, async (tx) => {
     if (!(await claimReceipt(tx, idempotencyKeyFor(aiAutoReplyJob, payload, jobId)))) {
       return;
@@ -188,7 +247,50 @@ export const runAutoReply = async (
       return;
     }
     await repository.markEligible(tx, payload.ticketId, at);
-    await send(tx, deps, { payload, prepared, generated, conversation: current, at });
+    await write(tx, current, at);
+  });
+};
+
+/**
+ * "I found no orders for this email." It is from the records of that address, so
+ * only its owner reads it, and it is neither an answer nor a first response.
+ */
+const sendNoRecords = async (
+  deps: AutoReplyDeps,
+  {
+    payload,
+    jobId,
+    prepared,
+    proof,
+    now,
+  }: {
+    readonly payload: AiAutoReplyPayload;
+    readonly jobId: string;
+    readonly prepared: Prepared;
+    readonly proof: CustomerProof;
+    readonly now: () => Date;
+  },
+): Promise<void> => {
+  const searched = connectionsSearchableBy(prepared.connections, proof);
+  const key = searched.every((connection) => connection.kind !== 'custom')
+    ? 'system.aiNoOrdersForEmail'
+    : 'system.aiNoRecordsForEmail';
+  const wording = createI18n({ lng: prepared.locale }).getFixedT(prepared.locale, 'ticket')(key);
+
+  await underTicketLock(deps, { payload, jobId, prepared, now }, async (tx, conversation) => {
+    if (!(await stillProven(tx, deps, conversation, payload.messageId, prepared, now()))) {
+      return;
+    }
+    const body = answerBody(wording, [], prepared.locale);
+    await writeAiMessage(tx, deps, conversation, {
+      html: body.html,
+      text: body.text,
+      meta: aiMeta('email_no_records', { answer: wording, recordsFor: ownerOf(proof) }),
+    });
+    await enqueueTicketEvent(tx, payload.brandId, TICKET_EVENTS.updated, {
+      ticketId: conversation.ticket.id,
+      departmentId: conversation.ticket.departmentId,
+    });
   });
 };
 
@@ -226,9 +328,19 @@ const prepare = async (
   const turns = await repository.turns(tx, payload.ticketId, message.seq, AUTO_REPLY_HISTORY_TURNS);
   const { ticket } = conversation;
   const connections = await assistantConnections(tx, ticket.departmentId);
-  const proof = connections.length === 0 ? null : await proveCustomer(tx, { ticket, message });
-  // An answer from records is shown to the model again only to the same customer.
-  const shown = turns.filter((turn) => mayShow(turn, proof));
+  const proof =
+    connections.length === 0
+      ? null
+      : await proveCustomer(tx, { ticket, message }, { keyring: deps.keyring, now: at });
+  // The run for a confirmed code answers under that proof or not at all.
+  if (payload.proofId !== undefined && proof?.code?.id !== payload.proofId) {
+    return null;
+  }
+  // An answer from records is shown to the model again only to the same customer,
+  // and the request for an email is the widget's business, not the model's.
+  const shown = turns.filter(
+    (turn) => mayShow(turn, proof) && readAiMeta(turn.aiMeta)?.kind !== 'email_offer',
+  );
   return {
     conversation,
     messageSeq: message.seq,
@@ -247,7 +359,7 @@ const prepare = async (
 
 const mayShow = (turn: TicketMessageRow, proof: CustomerProof | null): boolean => {
   const owner = readAiMeta(turn.aiMeta)?.recordsFor;
-  return !isRecordAnswer(turn.aiMeta) || (owner !== undefined && sameCustomer(owner, proof));
+  return !isRecordAnswer(turn.aiMeta) || ownsRecords(proof, owner);
 };
 
 /**
@@ -256,16 +368,18 @@ const mayShow = (turn: TicketMessageRow, proof: CustomerProof | null): boolean =
  */
 const stillProven = async (
   tx: DbTransaction,
+  { keyring }: AutoReplyDeps,
   conversation: ConversationRow,
   messageId: string,
   { proof }: Prepared,
+  at: Date,
 ): Promise<boolean> => {
   const message = await repository.message(tx, messageId);
   const now =
     message === undefined
       ? null
-      : await proveCustomer(tx, { ticket: conversation.ticket, message });
-  return sameCustomer(now, proof) && now?.value === proof?.value;
+      : await proveCustomer(tx, { ticket: conversation.ticket, message }, { keyring, now: at });
+  return proof !== null && ownsRecords(now, ownerOf(proof)) && now?.value === proof.value;
 };
 
 /**
@@ -319,7 +433,8 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
   // Not sent, and nothing of it kept in the thread.
   const unproven =
     outcome.kind === 'answer' &&
-    ((fromRecords && !(await stillProven(tx, conversation, payload.messageId, prepared))) ||
+    ((fromRecords &&
+      !(await stillProven(tx, deps, conversation, payload.messageId, prepared, at))) ||
       !(await stillServing(tx, conversation, prepared, generated)));
 
   if (outcome.kind === 'answer' && !unproven) {
@@ -337,14 +452,7 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
         answer,
         confidence: outcome.decision.confidence,
         citations,
-        ...(fromRecords && prepared.proof !== null
-          ? {
-              recordsFor: {
-                contactId: prepared.proof.contactId,
-                identityId: prepared.proof.identityId,
-              },
-            }
-          : {}),
+        ...(fromRecords && prepared.proof !== null ? { recordsFor: ownerOf(prepared.proof) } : {}),
       }),
     });
     await repository.markAnswered(tx, payload.ticketId, at);
@@ -362,6 +470,17 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
     outcome.kind === 'handoff'
       ? outcome
       : { reason: 'needs_records', confidence: null, withMessage: true };
+  // Only the model's own "I need the records" offers the step, and never to
+  // somebody already proven, so a proof that finds it again hands off.
+  if (
+    outcome.kind === 'handoff' &&
+    outcome.reason === 'needs_records' &&
+    prepared.proof === null &&
+    (await mayOfferEmail(tx, deps, conversation, payload, prepared))
+  ) {
+    await offerEmail(tx, deps, conversation, prepared, common);
+    return;
+  }
   if (handoff.withMessage) {
     const wording =
       handoff.reason === 'records_unavailable'
@@ -393,6 +512,51 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
       : { confidence: handoff.confidence, threshold: prepared.settings.threshold }),
   });
   await enqueueTicketEvent(tx, payload.brandId, TICKET_EVENTS.updated, {
+    ticketId: conversation.ticket.id,
+    departmentId: conversation.ticket.departmentId,
+  });
+};
+
+/**
+ * A chat whose writer is not signed in, a connection that can be asked about an
+ * address, somewhere to send a code from, and codes left in this conversation.
+ */
+const mayOfferEmail = async (
+  tx: DbTransaction,
+  deps: AutoReplyDeps,
+  { ticket }: ConversationRow,
+  payload: AiAutoReplyPayload,
+  { connections }: Prepared,
+): Promise<boolean> => {
+  if (ticket.channel !== 'chat' || ticket.contactId === null || !searchesByEmail(connections)) {
+    return false;
+  }
+  const message = await repository.message(tx, payload.messageId);
+  const writer = message === undefined ? null : await writerOf(tx, { ticket, message });
+  return (
+    writer !== null &&
+    !(await isSignedIn(tx, writer)) &&
+    !codesSpent(await conversationCodeTotals(tx, ticket.id)) &&
+    (await deps.canEmail(tx, payload.brandId))
+  );
+};
+
+/** Asks for the address. It does not pause the assistant and answers nothing yet. */
+const offerEmail = async (
+  tx: DbTransaction,
+  deps: AutoReplyDeps,
+  conversation: ConversationRow,
+  { locale }: Prepared,
+  call: Pick<StoredAiMeta, 'callId' | 'model' | 'threshold'>,
+): Promise<void> => {
+  const wording = createI18n({ lng: locale }).getFixedT(locale, 'ticket')('system.aiEmailOffer');
+  const body = answerBody(wording, [], locale);
+  await writeAiMessage(tx, deps, conversation, {
+    html: body.html,
+    text: body.text,
+    meta: aiMeta('email_offer', { ...call, answer: wording }),
+  });
+  await enqueueTicketEvent(tx, conversation.ticket.brandId, TICKET_EVENTS.updated, {
     ticketId: conversation.ticket.id,
     departmentId: conversation.ticket.departmentId,
   });

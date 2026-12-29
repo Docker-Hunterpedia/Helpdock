@@ -10,6 +10,9 @@ const row = { id: 'm1', aiMeta: { recordsFor: { identityId: IDENTITY } } };
 const identities = (rows: { id: string; contactId: string }[]): DbTransaction =>
   ({ select: () => ({ from: () => ({ where: async () => rows }) }) }) as never;
 
+const widget = (signedContactId: string | null) =>
+  ({ surface: 'widget', signedContactId, visitorId: 'v1' }) as const;
+
 describe('who may read a record answer (DOMAIN-RULES §22)', () => {
   it.each([
     ['has no owner at all', { kind: 'answer' }],
@@ -29,7 +32,25 @@ describe('who may read a record answer (DOMAIN-RULES §22)', () => {
   it('shows it to the contact holding the identity now', async () => {
     const tx = identities([{ id: IDENTITY, contactId: VIEWER }]);
 
-    expect(await visibleRecordAnswers(tx, [row], VIEWER)).toEqual(new Set(['m1']));
+    expect(await visibleRecordAnswers(tx, [row], widget(VIEWER))).toEqual(new Set(['m1']));
+  });
+
+  it('shows the portal customer the answer their contact holds the identity of', async () => {
+    const tx = identities([{ id: IDENTITY, contactId: VIEWER }]);
+
+    expect(await visibleRecordAnswers(tx, [row], { surface: 'portal', contactId: VIEWER })).toEqual(
+      new Set(['m1']),
+    );
+  });
+
+  it('shows an answer proven by a code to nobody without the key', async () => {
+    const coded = {
+      id: 'm2',
+      ticketId: 't1',
+      aiMeta: { recordsFor: { ticketId: VIEWER, visitorId: VIEWER, addressDigest: 'd' } },
+    };
+
+    expect(await visibleRecordAnswers(identities([]), [coded], widget(VIEWER))).toEqual(new Set());
   });
 
   it.each([
@@ -37,6 +58,6 @@ describe('who may read a record answer (DOMAIN-RULES §22)', () => {
     ['the identity is gone', [], VIEWER],
     ['nobody is proven', [{ id: IDENTITY, contactId: VIEWER }], null],
   ])('shows it to nobody when %s', async (_, rows, viewer) => {
-    expect(await visibleRecordAnswers(identities(rows), [row], viewer)).toEqual(new Set());
+    expect(await visibleRecordAnswers(identities(rows), [row], widget(viewer))).toEqual(new Set());
   });
 });

@@ -22,13 +22,9 @@ import { fontFallbacks } from '@helpdock/ui/resolve';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { brandSender } from '../email/can-send.js';
 import type { EmailRepository } from '../email/email.repository.js';
-import { resolveSender } from '../email/outgoing-settings.js';
-import {
-  brandSmtpServer,
-  type InstallSmtp,
-  type SmtpTransportFactory,
-} from '../email/transport.js';
+import type { InstallSmtp, SmtpTransportFactory } from '../email/transport.js';
 import { translator } from '../help-center/site/render/text.js';
 
 /**
@@ -161,14 +157,12 @@ export const createSignInEmailHandler =
       return;
     }
 
-    const settings = await repository.settings(tx, brandId);
-    const install = await installSmtp.read();
-    const server = brandSmtpServer(settings, keyring) ?? install?.server;
     // A sign-in link has no department; the brand's default sender, then the install's.
-    const sender = resolveSender(settings, { departmentId: '' }, install?.from);
-    if (server === undefined || sender === undefined) {
+    const through = await brandSender(tx, brandId, { repository, keyring, installSmtp });
+    if (through === undefined) {
       throw new NoPortalSenderError();
     }
+    const { server, sender } = through;
 
     const message = renderSignInEmail({
       locale: payload.locale,

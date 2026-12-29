@@ -40,6 +40,7 @@ import { TicketLifecycleRepository } from '../tickets/lifecycle/lifecycle.reposi
 import { TicketLifecycleService } from '../tickets/lifecycle/lifecycle.service.js';
 import { TicketRepository } from '../tickets/tickets.repository.js';
 import { AgentCards } from './agent-cards.js';
+import { WidgetEmailCodeService } from './email-code.service.js';
 import { OnlineAgents } from './online-agents.js';
 import { WidgetController } from './widget.controller.js';
 import { WidgetGateway } from './widget.gateway.js';
@@ -253,6 +254,7 @@ export class WidgetModule {
           inject: [WidgetGate, PowCaptcha],
           useFactory: (gate: WidgetGate, pow: PowCaptcha) =>
             new WidgetConversationsService({
+              keyring,
               gate,
               widget,
               agents,
@@ -288,6 +290,17 @@ export class WidgetModule {
                 new SettingsInstallSmtp(settings),
               ),
               lifecycleReads,
+              limiter: new RateLimiter(redis),
+            }),
+        },
+        {
+          provide: WidgetEmailCodeService,
+          inject: [WidgetGate, WidgetConversationsService, REDIS],
+          useFactory: (gate: WidgetGate, conversations: WidgetConversationsService, redis: Redis) =>
+            new WidgetEmailCodeService({
+              gate,
+              conversations,
+              keyring,
               limiter: new RateLimiter(redis),
             }),
         },

@@ -67,7 +67,7 @@ export const pauseAi = async (
     return undefined;
   }
   if (paused.aiEligibleAt !== null) {
-    await writeEvent(tx, input.brandId, paused, input.actorId, {
+    await writeSystemEvent(tx, input.brandId, paused, input.actorId, {
       meta: aiMeta('paused', {
         reason: input.reason,
         confidence: input.confidence ?? null,
@@ -96,7 +96,7 @@ export const resumeAi = async (
   if (resumed === undefined) {
     return undefined;
   }
-  await writeEvent(tx, input.brandId, resumed, input.actorId, {
+  await writeSystemEvent(tx, input.brandId, resumed, input.actorId, {
     meta: aiMeta('resumed'),
     key: 'aiResumed',
     values: {},
@@ -105,11 +105,11 @@ export const resumeAi = async (
 };
 
 /**
- * The System event in the staff thread. The admin draws it from `ai_meta` in
+ * A System event in the staff thread. The admin draws it from `ai_meta` in
  * the reader's language; the body, in the brand's, is for every other reader
  * of the thread (the API, an export).
  */
-const writeEvent = async (
+export const writeSystemEvent = async (
   tx: DbTransaction,
   brandId: string,
   ticket: TicketRow,

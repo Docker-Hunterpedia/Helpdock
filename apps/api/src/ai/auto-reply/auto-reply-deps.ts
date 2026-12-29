@@ -1,9 +1,11 @@
 import type { Ai } from '@helpdock/ai';
+import { createKeyring } from '@helpdock/config';
 import type { ConnectionTransport } from '@helpdock/connections';
 import type { Db } from '@helpdock/db';
 import type { JobLogger } from '@helpdock/jobs';
 import type { Redis } from 'ioredis';
 import { createConnectionLookups } from '../../connections/connection-lookups.js';
+import { brandSender } from '../../email/can-send.js';
 import { EmailRepository } from '../../email/email.repository.js';
 import { EmailReplyHook } from '../../email/email-reply.hook.js';
 import { OutboundEmailService } from '../../email/outbound-email.service.js';
@@ -50,9 +52,14 @@ export const createAutoReplyDeps = ({
     new TicketLifecycleRepository(),
     new SlaService(new SlaRepository()),
   );
+  const keyring = createKeyring(env);
+  const emails = new EmailRepository();
   return {
     db,
     ai,
+    keyring,
+    canEmail: async (tx, brandId) =>
+      (await brandSender(tx, brandId, { repository: emails, keyring, installSmtp })) !== undefined,
     lookups: createConnectionLookups({ env, db, redis, log, transport }).lookups,
     retriever: createRetriever({
       db,

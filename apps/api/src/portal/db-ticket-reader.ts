@@ -1,3 +1,4 @@
+import type { Keyring } from '@helpdock/config';
 import {
   attachments,
   contactIdentities,
@@ -653,7 +654,12 @@ export const readTicket = async (
   db: Db,
   scope: CustomerScope,
   reference: TicketReference,
-  options: { readonly locale: Locale; readonly now?: Date } = { locale: 'en' },
+  options: {
+    readonly locale: Locale;
+    readonly now?: Date;
+    /** M24-13: without it an answer proven by an emailed code is not shown. */
+    readonly keyring?: Keyring;
+  } = { locale: 'en' },
 ): Promise<TicketLookup> => {
   const own = await withTenant(db, customerTenantContext(scope), async (tx) => {
     const [ticket] = await tx
@@ -784,7 +790,12 @@ export const readTicket = async (
   // M24-09: a company-wide view or a CC lets somebody read the ticket, not another customer's records.
   const visible = thread.some((row) => isRecordAnswer(row.aiMeta))
     ? await asProjection(db, scope.brandId, (tx) =>
-        visibleRecordAnswers(tx, thread, scope.contactId),
+        visibleRecordAnswers(
+          tx,
+          thread,
+          { surface: 'portal', contactId: scope.contactId },
+          { keyring: options.keyring },
+        ),
       )
     : new Set<string>();
   const messages: PortalMessage[] = thread.map((row) => {

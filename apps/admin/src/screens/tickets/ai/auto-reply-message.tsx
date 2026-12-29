@@ -91,7 +91,13 @@ export function AutoReplyMessage({
   const tokens = useSemanticTokens();
   const idPrefix = `ai-${message.id}`;
   const meta = t(
-    ai.kind === 'handoff' ? 'tickets:autoReply.handoffMeta' : 'tickets:autoReply.answerMeta',
+    ai.kind === 'handoff'
+      ? 'tickets:autoReply.handoffMeta'
+      : ai.kind === 'email_offer'
+        ? 'tickets:autoReply.emailOfferMeta'
+        : ai.kind === 'email_no_records'
+          ? 'tickets:autoReply.noRecordsMeta'
+          : 'tickets:autoReply.answerMeta',
   );
 
   return (

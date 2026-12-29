@@ -7,6 +7,7 @@ import type {
   WidgetConfig,
   WidgetConversation,
   WidgetConversationList,
+  WidgetEmailCodeResult,
   WidgetIdentityVerify,
   WidgetMessage,
   WidgetMessagePage,
@@ -44,6 +45,9 @@ import {
   WidgetConversationParamDto,
   WidgetDownloadDto,
   WidgetDownloadQueryDto,
+  WidgetEmailCodeConfirmDto,
+  WidgetEmailCodeRequestDto,
+  WidgetEmailCodeResultDto,
   WidgetFeedbackRequestDto,
   WidgetIdentityVerifyDto,
   WidgetIdentityVerifyRequestDto,
@@ -64,6 +68,7 @@ import {
   WidgetUploadRequestDto,
   WidgetUploadResponseDto,
 } from './dto.js';
+import { WidgetEmailCodeService } from './email-code.service.js';
 import { WidgetActivityService } from './widget-activity.service.js';
 import { WidgetConfigService } from './widget-config.service.js';
 import { WidgetConversationsService } from './widget-conversations.service.js';
@@ -95,6 +100,7 @@ export class WidgetController {
   readonly #conversations: WidgetConversationsService;
   readonly #activity: WidgetActivityService;
   readonly #uploads: WidgetUploadsService;
+  readonly #emailCodes: WidgetEmailCodeService;
 
   constructor(
     @Inject(WidgetConfigService) config: WidgetConfigService,
@@ -102,7 +108,9 @@ export class WidgetController {
     @Inject(WidgetConversationsService) conversations: WidgetConversationsService,
     @Inject(WidgetActivityService) activity: WidgetActivityService,
     @Inject(WidgetUploadsService) uploads: WidgetUploadsService,
+    @Inject(WidgetEmailCodeService) emailCodes: WidgetEmailCodeService,
   ) {
+    this.#emailCodes = emailCodes;
     this.#config = config;
     this.#session = session;
     this.#conversations = conversations;
@@ -263,6 +271,37 @@ export class WidgetController {
     @Req() request: FastifyRequest,
   ): Promise<WidgetConversation> {
     return this.#conversations.handoff(brandId, factsOf(request), conversationId);
+  }
+
+  /**
+   * M24-13: emails a one-time code to the address typed. The answer is the same
+   * whatever the address.
+   */
+  @Post('conversations/:conversationId/email-code')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(WidgetEmailCodeResultDto)
+  requestEmailCode(
+    @Param(new ZodValidationPipe(WidgetConversationParamDto))
+    { brandId, conversationId }: WidgetConversationParamDto,
+    @Body(new ZodValidationPipe(WidgetEmailCodeRequestDto)) body: WidgetEmailCodeRequestDto,
+    @Req() request: FastifyRequest,
+  ): Promise<WidgetEmailCodeResult> {
+    return this.#emailCodes.request(brandId, factsOf(request), conversationId, body);
+  }
+
+  /** M24-13: the code the visitor received, which proves the address for this conversation. */
+  @Post('conversations/:conversationId/email-code/confirm')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(WidgetEmailCodeResultDto)
+  confirmEmailCode(
+    @Param(new ZodValidationPipe(WidgetConversationParamDto))
+    { brandId, conversationId }: WidgetConversationParamDto,
+    @Body(new ZodValidationPipe(WidgetEmailCodeConfirmDto)) body: WidgetEmailCodeConfirmDto,
+    @Req() request: FastifyRequest,
+  ): Promise<WidgetEmailCodeResult> {
+    return this.#emailCodes.confirm(brandId, factsOf(request), conversationId, body);
   }
 
   /** M7-06: "Was this helpful?" on an assistant answer. */

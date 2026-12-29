@@ -41,6 +41,7 @@ export const ALLOWED_TAGS = [
   's',
   'sub',
   'sup',
+  'bdi',
   'code',
   'pre',
   'blockquote',
@@ -78,6 +79,8 @@ export const ALLOWED_TAGS = [
 const ALLOWED_ATTRIBUTES: Record<string, string[]> = {
   a: ['href', 'title', 'rel', 'target'],
   img: ['src', 'alt', 'title', 'width', 'height'],
+  // So a left-to-right number keeps its order inside an Arabic message.
+  bdi: ['dir'],
   td: ['colspan', 'rowspan'],
   th: ['colspan', 'rowspan', 'scope'],
   blockquote: ['cite'],

@@ -208,6 +208,33 @@ describe('auto-reply in the ticket view (M7-06, Admin/Ticket-AI)', () => {
     expect(within(sources).queryByRole('link')).toBeNull();
   });
 
+  it('keeps a spaced tracking number together, left to right', async () => {
+    class Tracked extends AssistedTickets {
+      override async ticket(brandId: string, ticketId: string): Promise<TicketDetail> {
+        const detail = await super.ticket(brandId, ticketId);
+        return {
+          ...detail,
+          messages: {
+            ...detail.messages,
+            messages: detail.messages.messages.map((message) =>
+              message.id === answer.id && message.ai !== undefined
+                ? { ...message, ai: { ...message.ai, answer: 'رقم التتبع 3401 7725 90 [1].' } }
+                : message,
+            ),
+          },
+        };
+      }
+    }
+    await open(new Tracked());
+
+    const number = within(screen.getByRole('list', { name: 'Conversation' })).getByText(
+      '3401 7725 90',
+    );
+
+    expect(number.tagName).toBe('BDI');
+    expect(number).toHaveAttribute('dir', 'ltr');
+  });
+
   it('says why the assistant handed off as a System event', async () => {
     await open(new AssistedTickets());
     const thread = screen.getByRole('list', { name: 'Conversation' });

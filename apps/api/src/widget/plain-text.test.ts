@@ -1,5 +1,6 @@
+import { sanitizeMessageBody } from '@helpdock/channels';
 import { describe, expect, it } from 'vitest';
-import { plainTextToHtml, SUBJECT_MAX, subjectFrom } from './plain-text.js';
+import { isolateDigitGroups, plainTextToHtml, SUBJECT_MAX, subjectFrom } from './plain-text.js';
 
 describe('plainTextToHtml', () => {
   it('escapes what a visitor typed and keeps their paragraphs and lines', () => {
@@ -26,5 +27,22 @@ describe('subjectFrom', () => {
 
   it('cuts a line with no space where the limit falls', () => {
     expect(subjectFrom('x'.repeat(200), 'en')).toBe(`${'x'.repeat(SUBJECT_MAX)}…`);
+  });
+});
+
+describe('isolateDigitGroups', () => {
+  it('isolates a spaced number left to right, through the sanitiser, without touching the text', () => {
+    const body = sanitizeMessageBody(
+      isolateDigitGroups(plainTextToHtml('رقم التتبع 3401 7725 90 الآن')),
+    );
+
+    expect(body.html).toBe('<p>رقم التتبع <bdi dir="ltr">3401 7725 90</bdi> الآن</p>');
+    expect(body.text).toBe('رقم التتبع 3401 7725 90 الآن');
+  });
+
+  it('isolates Arabic-Indic digits too, and leaves a single number and markup alone', () => {
+    expect(isolateDigitGroups('<p>٣٤٠١ ٧٧٢٥ and 2041, 5 &#39;</p>')).toBe(
+      '<p><bdi dir="ltr">٣٤٠١ ٧٧٢٥</bdi> and 2041, 5 &#39;</p>',
+    );
   });
 });

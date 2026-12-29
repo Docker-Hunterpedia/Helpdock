@@ -1,6 +1,6 @@
 import { escapeHtml, type SanitizedBody, sanitizeMessageBody } from '@helpdock/channels';
 import { createI18n, type Locale } from '@helpdock/i18n';
-import { plainTextToHtml } from '../../widget/plain-text.js';
+import { isolateDigitGroups, plainTextToHtml } from '../../widget/plain-text.js';
 import {
   type ArticleCitation,
   isRecordCitation,
@@ -27,8 +27,9 @@ export const answerBody = (
       !isRecordCitation(citation) && citation.visibility === 'public',
   );
   const records = citations.filter(isRecordCitation);
+  const answerHtml = isolateDigitGroups(plainTextToHtml(answer));
   if (articles.length === 0 && records.length === 0) {
-    return sanitizeMessageBody(plainTextToHtml(answer));
+    return sanitizeMessageBody(answerHtml);
   }
   const t = createI18n({ lng: locale }).getFixedT(locale, 'ticket');
   const sources = articles.map(({ marker, title, url }) => {
@@ -44,7 +45,5 @@ export const answerBody = (
     return `<p>${escapeHtml(line)}</p>`;
   });
   const heading = sources.length === 0 ? '' : `<p>${escapeHtml(t('system.aiSources'))}</p>`;
-  return sanitizeMessageBody(
-    `${plainTextToHtml(answer)}${basedOn.join('')}${heading}${sources.join('')}`,
-  );
+  return sanitizeMessageBody(`${answerHtml}${basedOn.join('')}${heading}${sources.join('')}`);
 };

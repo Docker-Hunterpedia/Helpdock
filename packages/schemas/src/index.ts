@@ -15,6 +15,7 @@ export * from './contact-merge.js';
 export * from './countries.js';
 export * from './csat.js';
 export * from './custom-fields.js';
+export * from './digit-groups.js';
 export * from './domain-check.js';
 export * from './domains.js';
 export * from './email.js';

@@ -64,6 +64,7 @@ export function classifyChanges(
   let full = files.length === 0 || files.length !== expectedCount;
   let imports = false;
   let wordpress = false;
+  let woocommerce = false;
   for (const file of files) {
     if (versionBumpOnly(file)) continue;
     for (const path of [file.filename, file.previous_filename].filter(Boolean) as string[]) {
@@ -81,6 +82,11 @@ export function classifyChanges(
         wordpress = true;
         if (path.startsWith('integrations/wordpress/tests/vectors/')) affected.add('@helpdock/api');
         if (path === 'integrations/wordpress/assets/loader.js') affected.add('@helpdock/widget');
+        continue;
+      }
+      // The connector's suite against a real shop; nothing else reads these files.
+      if (path.startsWith('scripts/woocommerce/')) {
+        woocommerce = true;
         continue;
       }
       if (IMPORT_PATHS.some((pattern) => pattern.test(path))) imports = true;
@@ -119,6 +125,7 @@ export function classifyChanges(
     run_image: code,
     run_semgrep: code,
     run_wordpress: full || wordpress,
+    run_woocommerce: woocommerce || has('connections'),
     typecheck_filters: JSON.stringify(
       workspaces.filter((item) => full || affected.has(item.name)).map((item) => item.name),
     ),

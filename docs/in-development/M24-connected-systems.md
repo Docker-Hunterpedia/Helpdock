@@ -279,7 +279,7 @@ requires a GPL-compatible licence
 
 - [x] M24-01 Rules and foundation
 - [x] M24-02 Own system
-- [x] M24-03 WooCommerce (the CI job for its real-shop suite is still to be added)
+- [x] M24-03 WooCommerce
 - [x] M24-07 Settings › Connected systems
 - [x] M24-08 Customer records card
 - [x] M24-10 WordPress plugin

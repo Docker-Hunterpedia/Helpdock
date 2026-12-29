@@ -64,6 +64,18 @@ describe('CI workspace selection', () => {
       run_unit: true,
     });
   });
+  it('runs the real-shop suite for its own files and for what the connector is built from', () => {
+    expect(scope('scripts/woocommerce/shop.live.ts')).toMatchObject({
+      run_woocommerce: true,
+      run_full: false,
+      run_api: false,
+    });
+    expect(scope('packages/connections/src/woocommerce.ts')).toMatchObject({
+      run_woocommerce: true,
+      run_api: true,
+    });
+    expect(scope('apps/admin/src/main.tsx')).toMatchObject({ run_woocommerce: false });
+  });
   it('does not start heavy jobs for documentation', () => {
     expect(scope('docs/design/artboards/AdminImport.dc.html')).toMatchObject({
       run_full: false,

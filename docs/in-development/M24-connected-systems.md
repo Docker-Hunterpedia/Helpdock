@@ -282,8 +282,9 @@ requires a GPL-compatible licence
 - [x] M24-03 WooCommerce
 - [x] M24-07 Settings › Connected systems
 - [x] M24-08 Customer records card
+- [x] M24-09 Assistant answers
 - [x] M24-10 WordPress plugin
-- [ ] M24-04 to M24-06, M24-09, M24-11 to M24-13
+- [ ] M24-04 to M24-06, M24-11 to M24-13
 
 Settled while building 01 and 02, beyond the text above:
 
@@ -347,6 +348,26 @@ Settled while building 07:
 - Editing, the department picker, the confirmation before disconnecting and the
   test from a row have no artboard and use the standard dialog, fields and table
   of DESIGN §6.
+
+Settled while building 09:
+
+- Proof is stricter than the table above: the sender must be alone on the whole
+  ticket (every customer message, To and Cc), the reply must be delivered to
+  that address, and a widget contact with two signed ids is not looked up. The
+  rows are DOMAIN-RULES §22.
+- The sender check was not stored before. It is now kept in the message's email
+  metadata (no migration), so mail stored earlier proves nothing.
+- The history filter is by the answer's stored customer, not by which turn cites
+  a record: every answer written with records in the prompt is left out for
+  anyone else.
+- The injection screen applies to records whatever the brand's filter toggle.
+- A brand with a connection serving the assistant calls the model even when no
+  knowledge was found. Any other brand's prompt is unchanged.
+- `NEEDS_RECORDS` hands off with the reason `needs_records`; M24-13 offers the
+  emailed code there. A failed look-up uses board 6's wording and the reason
+  `records_unavailable`.
+- A record's "Order" type is translated for Helpdock's own connectors; an own
+  system's type is shown as written.
 
 Settled while building 03:
 

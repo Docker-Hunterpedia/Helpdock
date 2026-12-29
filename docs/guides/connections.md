@@ -5,8 +5,10 @@ brand's own system and show them to agents beside the ticket. It only reads; it
 changes nothing in the connected system, and it stores no record.
 
 This release has **your own system** and **[WooCommerce](#woocommerce)**, the
-settings screen and the customer records card. Assistant answers and the
-Shopify, Zid and Salla connectors come later in [M24](../in-development/M24-connected-systems.md).
+settings screen, the customer records card and
+[assistant answers](#what-the-assistant-answers). The code emailed to a chat
+visitor and the Shopify, Zid and Salla connectors come later in
+[M24](../in-development/M24-connected-systems.md).
 The rules are in [DOMAIN-RULES §22](../planning/DOMAIN-RULES.md#22-connected-systems).
 
 ## Setting up your own system
@@ -35,7 +37,7 @@ deletes the stored secret. A shop's address and key cannot be edited.
 | Setting (**Edit**) | Default | Meaning |
 |---|---|---|
 | Show records to agents (`showToAgents`) | On | Agents see the records |
-| Let the assistant use records (`useInAutoReply`) | Off | For the assistant, which does not read records yet (M24-09) |
+| Let the assistant use records (`useInAutoReply`) | Off | [Auto-reply](#what-the-assistant-answers) may answer a proven customer from their records |
 | The signed customer id is this system's customer id (`externalIdIsCustomerId`) | Off | The `user_id` your site signs is your system's customer id, so send it |
 | Departments whose tickets use it (`departmentIds`) | Every department | The contact page uses only systems open to every department |
 
@@ -249,6 +251,51 @@ from your clock, and compare in constant time. The scheme is the
   Put it behind HTTPS.
 - [`signature-vectors.json`](../../packages/connections/fixtures/signature-vectors.json)
   holds a secret, timestamps, bodies and the header each must produce.
+
+## What the assistant answers
+
+With **Let the assistant use records** on, and auto-reply on for the channel,
+the assistant can answer a question such as "where is my order?" from the
+customer's own records. It never uses them unless the conversation itself proves
+who is asking.
+
+| Conversation | Records used | Looked up by |
+|---|---|---|
+| Widget, the visitor signed in by your site's [signed identity](../planning/DOMAIN-RULES.md#4-identity-and-conversation-ownership) | Yes, when the system says **the signed customer id is its customer id** | That `user_id`. Never the signed email |
+| Email, from an `aligned` sender who is the requester, with nobody else on the conversation | Yes | The sender's address |
+| Email with anyone in Cc or To, a participant, another sender earlier on the ticket, a reply that would go to another address, or a sender check of `unknown` or `misaligned` | No | — |
+| Widget without a signed identity, Telegram and every other channel | No | — |
+
+A contact who has two signed ids, after a merge, is not looked up. An email
+that reached you through a forwarding address which is not one of the brand's
+mailbox addresses counts as written to somebody else, so it is not looked up.
+The sender check reads the receiving mail server's `Authentication-Results`; a
+message stored before this release has none and is not looked up.
+
+- **When it looks.** Each time it answers, it asks every eligible system for the
+  customer's 5 newest records, and for up to 2 numbers the message names. These
+  count toward the [look-up limits](#failures).
+- **What it says.** The answer names what it is based on ("Based on your order
+  #2041"), with no link: in the widget under the answer, in email as a line
+  below it. Staff see the system and the number under **Sources**.
+- **When it cannot answer.** A question about the customer's own order, payment
+  or account that the sources do not answer is handed off. If a system was down
+  or too slow, the customer is told their order could not be checked, never that
+  there is none.
+- **What is sent to the AI provider.** For each record used: its type, number,
+  status, date and the fields marked `customer`. Never the link into your
+  system, `agent` fields, or the identifier searched by. A value that reads as
+  an instruction to the model is replaced with `(removed)`. The same PII
+  redaction as for messages applies, so a number that looks like a phone or card
+  number is replaced on the way out and restored in the answer.
+- **What is kept.** The answer stays in the ticket like any message, so staff,
+  the customer portal (including a company's account managers), webhooks and
+  exports show it as they show other messages. The redacted prompt, records
+  included, is kept in the AI log under its retention. An answer based on
+  records is never used to draft a help center article.
+- **In a shared browser.** Signing out on your site stops further look-ups, and
+  earlier record answers are no longer shown to the model. They stay in that
+  browser's chat history, as the rest of the conversation does.
 
 ## For agents: the card
 

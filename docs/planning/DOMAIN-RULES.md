@@ -524,6 +524,7 @@ M21-02, [ADR 0059](../decisions/0059-customer-sessions-by-emailed-link.md). Appl
 
 - Every article version and every knowledge source has `visibility: 'public' | 'internal'`. A help center in internal-only mode forces all its articles to `internal`. Uploaded files, crawls, Notion and Drive sources default to `internal` and must be explicitly marked `public` to be used for visitor-facing answers.
 - Retrieval takes an `audience`: `visitor` or `staff`. For `visitor`, the SQL for both vector and full-text search filters `visibility = 'public' AND status = 'published'` **before** ranking. There is no post-filter path; a test asserts the filter is present in the generated SQL.
+- Customer records from a connected system (§22) are not knowledge: they are never chunked, indexed or retrieved. They join the prompt of one answer for one proven customer.
 - After generation, citations are validated: any citation whose chunk id was not in the retrieved set is dropped. If the answer depended on a dropped citation (the model cited it), the reply is replaced by the handoff message. This defends against the model echoing training data as a citation.
 - When an article is unpublished, deleted, or switched to `internal`, or a source is removed or re-scoped, the `knowledge.sync` job removes or re-labels its chunks within 60 seconds, invalidates the help center cache for affected pages, and removes them from the sitemap and search index. Auto-reply may not use stale chunks in the meantime because the visibility filter joins the live article row, not the chunk's copy of the flag.
 - Help center HTTP caching: public pages `Cache-Control: public, s-maxage=300, stale-while-revalidate=60`; internal pages and any page rendered for a logged-in staff member `Cache-Control: private, no-store`. The Redis render cache key includes `audience`; internal pages are never stored in it.
@@ -586,6 +587,7 @@ A mocked provider proves orchestration; it cannot prove grounding. Release also 
 | Citations that resolve to a retrieved chunk | 100 % |
 | Arabic answers written in Arabic when asked in Arabic | ≥ 98 % |
 
+- Order questions against a connected system are evaluated in M24-11, with zero tolerance for a record used without proof, another customer's record, an invented status or date, and an instruction inside a record followed.
 - Handoff persistence: `conversations.ai_paused_until` is set (null = forever) when the model hands off, the visitor asks for a human, or a staff member replies. Auto-reply jobs check the flag immediately before sending and abort if set. It clears only when a staff member clicks "return to assistant" or the ticket closes and a new conversation starts.
 
 ---
@@ -758,6 +760,18 @@ M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md); the c
 7. A record is `verified` only when a verified identifier matched it, or, for an own system's record without an owner, when every identifier sent was verified.
 8. **Never "no records" for a failure.** An answer is records, empty, or a fixed error code; `no_identifier` is an error. The system's own words are not stored, shown or logged.
 
+**The assistant's proof (M24-09).** Read from the conversation, and read again under the ticket's lock before the answer is sent; if it no longer holds, the answer is dropped and the ticket handed off without the record text. The latest message must be the ticket contact's own, on the ticket's channel, and the contact not anonymised.
+
+| Channel | All of | Looked up by |
+|---|---|---|
+| Widget | The visitor who wrote the message holds, now, a signed identity for the ticket's contact; signed identity is on; the contact has exactly one signed external id | That id, only where the connection says it is the system's customer id |
+| Email | Sender check `aligned` and no authentication failure; the sender is a verified address of the requester; no participant; every customer message came from that sender alone, to the brand's mailboxes only, with no Cc; the reply is delivered to that same address | That address |
+| Anything else | — | Nothing |
+
+9. An earlier answer written with records is shown to the model again only when the current message proves the same contact and identity. It is left out of article drafting.
+10. Records are data in the prompt: one line of JSON each, screened by the ingest injection filter whatever the brand's filter setting. A cited record counts as full retrieval support. A failed look-up is told to the model as "could not be checked", never as empty.
+11. A question about the customer's own order, payment or account that the sources do not answer is handed off with its own reason (`needs_records`, or `records_unavailable` when a look-up failed).
+
 **Refreshing a token.** A connection's rotating credentials are replaced by one refresh at a time: the refresher takes a lease on the row in a short transaction, asks the vendor with no transaction open and under its own 10-second timeout (the look-up's budget does not cancel it), and stores the answer only while the lease is its own. An admin who replaces the secret or the address ends the lease. A refused refresh marks the connection `needs_auth`.
 
 **Connecting a WooCommerce shop (M24-03).** The connection is `pending` from its creation until an Admin confirms it.
@@ -817,3 +831,4 @@ M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md); the c
 | 2026-12-24 | The new §21 Contact fields: option renames, hidden fields in contact search and required contact fields (M23). |
 | 2026-12-29 | The new §22 Connected systems (M24-01, M24-02, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md)). |
 | 2026-12-29 | §22: connecting a WooCommerce shop and how it is looked up (M24-03). |
+| 2026-12-29 | §22: the assistant's proof and use of records; §5 and §9 (M24-09). |

@@ -1,0 +1,253 @@
+import { createHmac } from 'node:crypto';
+import { decryptSecret, encryptSecret, type Keyring } from '@helpdock/config';
+import {
+  ConnectionError,
+  type ConnectionTransport,
+  type Connector,
+  createConnector,
+  LOOKUP_TIMEOUT_MS,
+  type LookupQuery,
+  lookUpRecords,
+  queryFor,
+} from '@helpdock/connections';
+import type { ExternalConnectionRow } from '@helpdock/db';
+import {
+  type ConnectionErrorCode,
+  type ConnectionKind,
+  connectionKindSchema,
+  type LookedUpRecord,
+  lookedUpRecordSchema,
+} from '@helpdock/schemas';
+import type { Redis } from 'ioredis';
+import { z } from 'zod';
+import type { RateLimiter, RateLimitRule } from '../auth/rate-limit.js';
+import type { Logger } from '../logging/logger.js';
+
+/**
+ * Looking a customer up in a brand's connected systems (M24-01): every
+ * connection in parallel within one time budget, through the second filter,
+ * with a short encrypted cache and rate limits.
+ *
+ * **No database here.** A caller reads the connections and the customer in a
+ * transaction, closes it, and calls this (ADR 0024). The staff routes use it
+ * and so does the assistant, which passes only what the conversation proves.
+ *
+ * Nothing about a customer reaches a log line or a Redis key: keys carry an
+ * HMAC of the query, cached records are sealed, and the log has the
+ * connection, the outcome and the duration.
+ */
+
+export const CACHE_TTL_SECONDS = 120;
+const LAST_LOOKUP_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+/** Uncached look-ups per connection and per brand, so a shop's own limits are never spent. */
+export const CONNECTION_LOOKUP_RULE: RateLimitRule = {
+  bucket: 'connection-lookup',
+  limit: 60,
+  windowSeconds: 60,
+};
+export const BRAND_LOOKUP_RULE: RateLimitRule = {
+  bucket: 'connection-lookup-brand',
+  limit: 200,
+  windowSeconds: 60,
+};
+
+export type LookupOutcome =
+  | { readonly status: 'records'; readonly records: LookedUpRecord[] }
+  | { readonly status: 'empty' }
+  | { readonly status: 'error'; readonly code: ConnectionErrorCode };
+
+export interface ConnectionLookup {
+  readonly connection: ExternalConnectionRow;
+  readonly outcome: LookupOutcome;
+  /** False for a cached answer or one refused before any request. */
+  readonly reachedSystem: boolean;
+}
+
+const cacheKey = (brandId: string, connectionId: string, queryHash: string): string =>
+  `conn:records:${brandId}:${connectionId}:${queryHash}`;
+const cacheIndexKey = (brandId: string, connectionId: string): string =>
+  `conn:keys:${brandId}:${connectionId}`;
+const lastLookupKey = (brandId: string, connectionId: string): string =>
+  `conn:last:${brandId}:${connectionId}`;
+
+const cachedRecordsSchema = z.array(lookedUpRecordSchema);
+
+/** Rejects when the shared budget ends, so a connector that ignores it cannot outlive it. */
+const within = <T>(work: Promise<T>, signal: AbortSignal): Promise<T> =>
+  new Promise((resolve, reject) => {
+    const onAbort = () => reject(new ConnectionError('timeout'));
+    if (signal.aborted) {
+      onAbort();
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+
+export interface ConnectionLookupServiceDeps {
+  readonly redis: Redis;
+  readonly keyring: Keyring;
+  readonly limiter: Pick<RateLimiter, 'consume'>;
+  readonly log: Logger;
+  readonly transport?: ConnectionTransport;
+  readonly timeoutMs?: number;
+}
+
+export class ConnectionLookupService {
+  readonly #deps: ConnectionLookupServiceDeps;
+
+  constructor(deps: ConnectionLookupServiceDeps) {
+    this.#deps = deps;
+  }
+
+  /** One result per connection given; which to give is `eligibleConnections`' job. */
+  async lookUp(
+    brandId: string,
+    connections: readonly ExternalConnectionRow[],
+    query: LookupQuery,
+  ): Promise<ConnectionLookup[]> {
+    const signal = AbortSignal.timeout(this.#deps.timeoutMs ?? LOOKUP_TIMEOUT_MS);
+    return Promise.all(
+      connections.map((connection) =>
+        this.#one(brandId, connection, query, signal, { cached: true }),
+      ),
+    );
+  }
+
+  /** "Test": the system itself is asked, whatever was cached. */
+  async probe(
+    brandId: string,
+    connection: ExternalConnectionRow,
+    query: LookupQuery,
+  ): Promise<ConnectionLookup> {
+    const signal = AbortSignal.timeout(this.#deps.timeoutMs ?? LOOKUP_TIMEOUT_MS);
+    return this.#one(brandId, connection, query, signal, { cached: false });
+  }
+
+  /** Drops what was cached for a connection that changed or is gone. */
+  async forget(brandId: string, connectionId: string): Promise<void> {
+    const index = cacheIndexKey(brandId, connectionId);
+    const keys = await this.#deps.redis.smembers(index);
+    await this.#deps.redis.del(...keys, index, lastLookupKey(brandId, connectionId));
+  }
+
+  async lastLookupAt(brandId: string, connectionId: string): Promise<string | null> {
+    return this.#deps.redis.get(lastLookupKey(brandId, connectionId));
+  }
+
+  async #one(
+    brandId: string,
+    connection: ExternalConnectionRow,
+    query: LookupQuery,
+    signal: AbortSignal,
+    { cached }: { readonly cached: boolean },
+  ): Promise<ConnectionLookup> {
+    const started = performance.now();
+    let reachedSystem = false;
+    let outcome: LookupOutcome;
+    try {
+      const { connector, kind } = this.#connector(connection);
+      const narrowed = queryFor(connector, connection, query);
+      const key = cacheKey(brandId, connection.id, this.#queryHash(connection, kind, narrowed));
+      let records = cached ? await this.#cached(key) : undefined;
+      if (records === undefined) {
+        await this.#spend(brandId, connection.id);
+        reachedSystem = true;
+        records = await within(lookUpRecords(connector, narrowed, signal), signal);
+        await this.#remember(brandId, connection.id, key, records);
+      }
+      outcome = records.length === 0 ? { status: 'empty' } : { status: 'records', records };
+    } catch (error) {
+      outcome = { status: 'error', code: this.#codeFor(connection.id, error) };
+    }
+
+    this.#deps.log.info(
+      {
+        brandId,
+        connectionId: connection.id,
+        outcome: outcome.status === 'error' ? outcome.code : outcome.status,
+        cached: !reachedSystem,
+        durationMs: Math.round(performance.now() - started),
+      },
+      'connected system look-up',
+    );
+    return { connection, outcome, reachedSystem };
+  }
+
+  #connector(connection: ExternalConnectionRow): { connector: Connector; kind: ConnectionKind } {
+    const kind = connectionKindSchema.parse(connection.kind);
+    if (connection.secretEncrypted === null) {
+      throw new ConnectionError('auth_failed');
+    }
+    const connector = createConnector(kind, {
+      baseUrl: connection.baseUrl,
+      secret: decryptSecret(connection.secretEncrypted, this.#deps.keyring),
+      transport: this.#deps.transport ?? {},
+    });
+    if (connector === undefined) {
+      throw new ConnectionError('unsupported');
+    }
+    return { connector, kind };
+  }
+
+  /**
+   * An HMAC, so Redis holds nothing a list of addresses could be tried against.
+   * The address and secret are in it: a changed connection never reads an
+   * answer the old one gave.
+   */
+  #queryHash(connection: ExternalConnectionRow, kind: ConnectionKind, query: LookupQuery): string {
+    return createHmac('sha256', this.#deps.keyring.current.key)
+      .update(JSON.stringify([kind, connection.baseUrl, connection.secretEncrypted, query]))
+      .digest('hex');
+  }
+
+  async #cached(key: string): Promise<LookedUpRecord[] | undefined> {
+    const sealed = await this.#deps.redis.get(key);
+    if (sealed === null) {
+      return undefined;
+    }
+    return cachedRecordsSchema.parse(JSON.parse(decryptSecret(sealed, this.#deps.keyring)));
+  }
+
+  async #remember(
+    brandId: string,
+    connectionId: string,
+    key: string,
+    records: readonly LookedUpRecord[],
+  ): Promise<void> {
+    const index = cacheIndexKey(brandId, connectionId);
+    await this.#deps.redis
+      .multi()
+      .set(key, encryptSecret(JSON.stringify(records), this.#deps.keyring), 'EX', CACHE_TTL_SECONDS)
+      .sadd(index, key)
+      .expire(index, CACHE_TTL_SECONDS)
+      .set(
+        lastLookupKey(brandId, connectionId),
+        new Date().toISOString(),
+        'EX',
+        LAST_LOOKUP_TTL_SECONDS,
+      )
+      .exec();
+  }
+
+  async #spend(brandId: string, connectionId: string): Promise<void> {
+    const allowed =
+      (await this.#deps.limiter.consume(CONNECTION_LOOKUP_RULE, connectionId)) &&
+      (await this.#deps.limiter.consume(BRAND_LOOKUP_RULE, brandId));
+    if (!allowed) {
+      throw new ConnectionError('rate_limited');
+    }
+  }
+
+  #codeFor(connectionId: string, error: unknown): ConnectionErrorCode {
+    if (error instanceof ConnectionError) {
+      return error.code;
+    }
+    // The name alone: a message could quote an address or a record.
+    this.#deps.log.error(
+      { connectionId, errorName: error instanceof Error ? error.name : typeof error },
+      'connected system look-up broke',
+    );
+    return 'server_error';
+  }
+}

@@ -25,6 +25,10 @@ import { BrandAvailability } from './brands/brand-availability.js';
 import { BrandGoneGuard } from './brands/brand-gone.guard.js';
 import { BrandsModule } from './brands/brands.module.js';
 import { ChannelsModule, type ChannelsModuleOverrides } from './channels/channels.module.js';
+import {
+  ConnectionsModule,
+  type ConnectionsModuleOptions,
+} from './connections/connections.module.js';
 import { ContactsModule } from './contacts/contacts.module.js';
 import type { BrandResolver } from './context/brand-resolver.js';
 import { RequestContextMiddleware } from './context/request-context.middleware.js';
@@ -137,6 +141,8 @@ export interface AppModuleOptions {
   /** M10: the Graph client and the inbound services, which suites replace. */
   readonly meta?: MetaModuleOverrides;
   readonly imports?: ImportsModuleOverrides;
+  /** M24: the request to a connected system, which suites replace. */
+  readonly connections?: Pick<ConnectionsModuleOptions, 'transport'>;
   /** M4: the siteverify call and the SSE timings, which suites replace. */
   readonly widget?: Pick<WidgetModuleOptions, 'captchaTransport' | 'streamTimings'>;
   /** M4-09: the siteverify call, which suites replace. */
@@ -356,6 +362,14 @@ export class AppModule implements NestModule {
         // M8-01: Settings › API keys. M8-02: `/api/v1` and `/api/docs`.
         // M8-03: Settings › Webhooks; delivering runs in the worker.
         ApiKeysModule.forRoot(),
+        // M24: Settings › Connected systems and the customer records card.
+        ConnectionsModule.forRoot({
+          env: options.env,
+          db: options.db,
+          redis: options.redis,
+          logger: options.logger,
+          ...options.connections,
+        }),
         webhooks,
         ApiV1Module.forRoot({ tickets, contacts, helpCenter, webhooks }),
         // Last, so its catch-all route is registered after every declared one.

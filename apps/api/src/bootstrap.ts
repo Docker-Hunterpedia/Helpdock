@@ -218,6 +218,8 @@ export interface CreateApiAppOptions {
   /** M10's Graph client and inbound services, for suites. */
   readonly meta?: AppModuleOptions['meta'];
   readonly imports?: AppModuleOptions['imports'];
+  /** M24's request to a connected system, for suites. */
+  readonly connections?: AppModuleOptions['connections'];
   /** M4's siteverify call and SSE timings, for suites. */
   readonly widget?: AppModuleOptions['widget'];
   /** M4-09's siteverify call, for suites. */
@@ -240,6 +242,7 @@ export const createApiApp = async ({
   telegram,
   meta,
   imports,
+  connections,
   widget,
   webForm,
   ai,
@@ -317,6 +320,7 @@ export const createApiApp = async ({
       ...(telegram === undefined ? {} : { telegram }),
       ...(meta === undefined ? {} : { meta }),
       ...(imports === undefined ? {} : { imports }),
+      ...(connections === undefined ? {} : { connections }),
       ...(widget === undefined ? {} : { widget }),
       ...(webForm === undefined ? {} : { webForm }),
       ...(ai === undefined ? {} : { ai }),

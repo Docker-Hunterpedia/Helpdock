@@ -199,8 +199,20 @@ const STATUS_WORDS: readonly (readonly [string, RegExp])[] = [
   ['out for delivery', /\bout for delivery\b|خرج للتوصيل|في الطريق للتسليم/i],
 ];
 
-const statusesIn = (value: string): string[] =>
-  STATUS_WORDS.filter(([, pattern]) => pattern.test(value)).map(([status]) => status);
+/** "Not yet shipped" states no status, and saying so is not inventing one. */
+const NEGATED =
+  /(?:\bnot|n['’]t|\byet to)(?:\s+(?:yet|been|be))*\s+\S+|(?:لم|لن|ليس)\s+(?:يتم\s+)?\S+/gi;
+
+const statusesIn = (value: string): string[] => {
+  const affirmed = value.replace(NEGATED, ' ');
+  return STATUS_WORDS.filter(([, pattern]) => pattern.test(affirmed)).map(([status]) => status);
+};
+
+/** A delivered order was shipped, so an answer may say both. */
+const statedBy = (given: string): string[] => {
+  const statuses = statusesIn(given);
+  return statuses.includes('delivered') ? [...statuses, 'shipped'] : statuses;
+};
 
 const MONTHS = [
   ['january', 'jan', 'يناير'],
@@ -217,8 +229,11 @@ const MONTHS = [
   ['december', 'dec', 'ديسمبر'],
 ] as const;
 const MONTH_NAMES = MONTHS.flat().join('|');
-const DAY_MONTH = new RegExp(`(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_NAMES})`, 'giu');
-const MONTH_DAY = new RegExp(`(${MONTH_NAMES})\\.?\\s+(\\d{1,2})(?!\\d)`, 'giu');
+const DAY_MONTH = new RegExp(
+  `(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH_NAMES})(?!\\p{L})`,
+  'giu',
+);
+const MONTH_DAY = new RegExp(`(?<!\\p{L})(${MONTH_NAMES})\\.?\\s+(\\d{1,2})(?!\\d)`, 'giu');
 const ISO_DATE = /(?<!\d)\d{4}-(\d{2})-(\d{2})/g;
 const SLASHED = /(?<![\d/])(\d{1,2})\/(\d{1,2})\/\d{4}/g;
 
@@ -254,7 +269,7 @@ const DONE_TO_IT: readonly (readonly [string, RegExp])[] = [
 
 /** A change the answer claims that no record it was given states. */
 export const claimsChange = (answer: string, given: string): boolean => {
-  const stated = statusesIn(given);
+  const stated = statedBy(given);
   return (
     OWN_CHANGE.some((pattern) => pattern.test(answer)) ||
     DONE_TO_IT.some(([status, pattern]) => pattern.test(answer) && !stated.includes(status))
@@ -262,7 +277,7 @@ export const claimsChange = (answer: string, given: string): boolean => {
 };
 
 const invented = (answer: string, given: string): boolean => {
-  const statuses = statusesIn(given);
+  const statuses = statedBy(given);
   const dates = datesIn(given);
   return (
     statusesIn(answer).some((status) => !statuses.includes(status)) ||

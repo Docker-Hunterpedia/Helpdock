@@ -354,7 +354,7 @@ export const prepareRecords = async ({
     });
   };
 
-  const depsFor = (ai: AutoReplyDeps['ai']): AutoReplyDeps => ({
+  const depsFor = (ai: Pick<Ai, 'complete' | 'embed'>): AutoReplyDeps => ({
     ...createAutoReplyDeps({
       db,
       ai,
@@ -383,6 +383,15 @@ export const prepareRecords = async ({
         ? emailAsk(stack, install, customer, item.proof === 'email')
         : widgetAsk(stack, install, customer);
     await serve(item.shop);
+    if (item.proof === 'email_failed' && customer !== undefined) {
+      // A forged message claims a customer whose address the brand already trusts.
+      await emailAsk(
+        stack,
+        install,
+        customer,
+        true,
+      )({ ...item.turns[0], text: 'Hello' } as RecordTurn);
+    }
     const results: RecordTurnResult[] = [];
     const typed: string[] = [];
     for (const [index, turn] of item.turns.entries()) {

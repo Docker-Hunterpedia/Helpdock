@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { scoreRecords } from './records.js';
 import { type EvalReport, itemFindings, renderEvalMarkdown } from './report.js';
 import { DOMAIN_RULES_9, type EvalItemResult, scoreResults } from './score.js';
 
@@ -41,6 +42,7 @@ const report = (results: EvalItemResult[]): EvalReport => {
     threshold: 0.7,
     thresholds: DOMAIN_RULES_9,
     knowledge: { documents: 3, chunks: 9, suspicious: 1 },
+    records: scoreRecords([]),
     score,
     results,
     passed: score.passed,

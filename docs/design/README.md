@@ -11,7 +11,7 @@ A rendered snapshot of every artboard on the Helpdock design canvas, so contribu
 | Path | Contents |
 |---|---|
 | [`artboards/`](artboards/) | The source of each artboard (`*.dc.html`) and `canvas.json`, the canvas manifest with every board's title, size and position. Diff these in a PR to review a design change. |
-| [`screens/`](screens/) | One PNG per artboard at its canvas size, grouped by the canvas section it sits under: `foundations`, `applications`, then `m0` to `m11`, and the 1.1 sections `m14`, `m18`, `m21` and `m23`, which are work in progress. |
+| [`screens/`](screens/) | One PNG per artboard at its canvas size, grouped by the canvas section it sits under: `foundations`, `applications`, then `m0` to `m11`, and the 1.1 sections `m14`, `m18`, `m21`, `m23` and `m24`, which are work in progress. |
 
 The artboards are static mockups. Names, numbers, domains and size caps on them are sample values; behaviour comes from [DOMAIN-RULES.md](../planning/DOMAIN-RULES.md).
 
@@ -900,6 +900,20 @@ Custom fields on contacts, the Country type, options with codes and a brand's ow
 |---|---|---|---|
 | `Admin/Contact-Form` | M23-01, M23-03, M23-05 | [Admin-Contact-Form.png](screens/m23/Admin-Contact-Form.png) | [AdminContactForm.dc.html](artboards/AdminContactForm.dc.html) |
 | `Admin/Ticketing-ContactFields` | M23-02, M23-03, M23-04 | [Admin-Ticketing-ContactFields.png](screens/m23/Admin-Ticketing-ContactFields.png) | [AdminTicketingContactFields.dc.html](artboards/AdminTicketingContactFields.dc.html) |
+
+### M24 Connected systems
+
+A customer's shop orders beside their ticket and in the assistant's answers, the email code that proves an address in the chat, and the WordPress plugin ([M24 plan](../in-development/M24-connected-systems.md)). The WordPress board follows WordPress's own look, not DESIGN.md.
+
+| Artboard | Deliverables | Screen | Source |
+|---|---|---|---|
+| `Admin/Connections` | M24-07 | [Admin-Connections.png](screens/m24/Admin-Connections.png) | [AdminConnections.dc.html](artboards/AdminConnections.dc.html) |
+| `Admin/Connection-Setup` | M24-02 to M24-07 | [Admin-Connection-Setup.png](screens/m24/Admin-Connection-Setup.png) | [AdminConnectionSetup.dc.html](artboards/AdminConnectionSetup.dc.html) |
+| `Admin/Ticket-CustomerRecords` | M24-08 | [Admin-Ticket-CustomerRecords.png](screens/m24/Admin-Ticket-CustomerRecords.png) | [AdminTicketCustomerRecords.dc.html](artboards/AdminTicketCustomerRecords.dc.html) |
+| `Widget/AI-Record-Answer-EN` | M24-09, M24-13 | [Widget-AI-Record-Answer-EN.png](screens/m24/Widget-AI-Record-Answer-EN.png) | [WidgetRecordAnswerEN.dc.html](artboards/WidgetRecordAnswerEN.dc.html) |
+| `Widget/AI-Record-Answer-AR` | M24-09, M24-13 | [Widget-AI-Record-Answer-AR.png](screens/m24/Widget-AI-Record-Answer-AR.png) | [WidgetRecordAnswerAR.dc.html](artboards/WidgetRecordAnswerAR.dc.html) |
+| `Email/Widget-Code` | M24-13 | [Email-Widget-Code.png](screens/m24/Email-Widget-Code.png) | [EmailWidgetCode.dc.html](artboards/EmailWidgetCode.dc.html) |
+| `WordPress/Settings` | M24-10 | [WordPress-Settings.png](screens/m24/WordPress-Settings.png) | [WordPressSettings.dc.html](artboards/WordPressSettings.dc.html) |
 
 #### `HelpCenter/Portal-SignIn`
 

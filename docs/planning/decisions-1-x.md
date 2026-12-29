@@ -150,6 +150,23 @@ Plan: [M21-customer-portal.md](../completed/M21-customer-portal.md).
 | D-66 | Is the restricted knowledge base (articles for signed-in customers only) part of M21? | No; it needs a third visibility and retrieval audience. Keep it on the backlog. | REQUIREMENTS backlog | Not now; it stays on the backlog. (2026-11-24) |
 | D-67 | How long does a customer stay signed in? | 30 days, sliding, with "Sign out everywhere". | ADR 0059 | Accepted with the plan. (2026-11-24) |
 
+## M24 Connected systems
+
+Plan: [M24-connected-systems.md](../in-development/M24-connected-systems.md).
+
+| Id | Question | Recommendation | Source | Answer |
+|---|---|---|---|---|
+| D-68 | Which systems does the first version connect to? | WooCommerce and the brand's own system first. | M24 | WooCommerce, the brand's own system, Shopify, and Salla or Zid. (2026-12-29) |
+| D-69 | Who uses the records first: agents, or agents and the assistant? | Agents first, the assistant in the next release. | M24 | Agents and the assistant together. (2026-12-29) |
+| D-70 | Is a WordPress plugin part of it? Reading WooCommerce orders does not need one. | Later. | ADR 0062 | In the first version. (2026-12-29) |
+| D-71 | Its own milestone, or inside M13? | Its own small milestone, ahead of M12 and M13. | M24 | Its own milestone, as recommended. (2026-12-29) |
+| D-72 | One release for the whole milestone, or two? | Two: first the foundation, own system, WooCommerce, card, assistant and plugin; then Shopify, Zid and Salla, which each need a real store. | M24 | One release for everything. (2026-12-29) |
+| D-73 | May a customer prove their email in the chat with a one-time code? Without it the assistant cannot answer order questions in chat on Shopify, or for anyone not signed in. | Yes, as an added deliverable after M24-09. | M24 | Yes, as M24-13. (2026-12-29) |
+| D-74 | Both Salla and Zid, or one first? | Both: with one release (D-72) nothing is gained by splitting them, and Salla's documentation is now readable. | D-68 | Both, as recommended. (2026-12-29) |
+| D-75 | List the plugin in the WordPress directory, or only offer a download? | Download first, the directory after one stable release. | ADR 0062 | Download first, as recommended. (2026-12-29) |
+| D-76 | May agents see records found through an address the customer has not proved? | Yes, with a clear "unverified" warning; the assistant never does. | M24 | Yes, with the warning, as recommended. (2026-12-29) |
+| D-77 | Is the assistant's use of records on by default for a new connection? | Off: it sends order data to the brand's model provider. | ADR 0061 | Off, as recommended. (2026-12-29) |
+
 ## Prior-art gap check
 
 On 2026-10-20 the plans were checked against a full walk through another open-source helpdesk's admin and agent screens (OpenDesk, Apache-2.0): every settings tab, every "New…" form and the ticket screen. Each item was checked against Helpdock 1.0 (code and guides) and the plans above. Items Helpdock already has or already plans need no answer; the additions were made in the plans named; the declined items are listed with the reason, and the owner may overrule any of them.

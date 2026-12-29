@@ -170,7 +170,7 @@ Next steps: the [install guide](docs/guides/install.md) explains every step, cus
 | Connect channels | [Channels](docs/guides/channels.md), [email](docs/guides/email.md), [outbound email](docs/guides/outbound-email.md), [Telegram](docs/guides/telegram.md), [Meta channels](docs/guides/meta-channels.md), [web form](docs/guides/web-form.md), [widget protocol](docs/guides/widget-protocol.md) |
 | Publish knowledge and turn on AI | [Help center](docs/guides/help-center.md), [AI](docs/guides/ai.md) |
 | Handle customer data | [Contacts](docs/guides/contacts.md), [attachments](docs/guides/attachments.md), [data retention](docs/guides/data-retention.md) |
-| Integrate | [API](docs/guides/api.md), [webhooks](docs/guides/webhooks.md), [reports](docs/guides/reports.md) |
+| Integrate | [API](docs/guides/api.md), [webhooks](docs/guides/webhooks.md), [connected systems](docs/guides/connections.md), [reports](docs/guides/reports.md) |
 | Move from another help desk | [Importing](docs/guides/importing.md) |
 | Review security | [Security](docs/guides/security.md), [security scanning](docs/guides/security-scanning.md), [ASVS L2 walk-through](docs/completed/asvs-l2.md) |
 | Work on the code | [Development](docs/guides/development.md), [realtime](docs/guides/realtime.md), [release](docs/guides/release.md), [website](docs/guides/website.md), [DESIGN.md](DESIGN.md), [docs/design/](docs/design/README.md) |

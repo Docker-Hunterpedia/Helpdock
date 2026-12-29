@@ -734,6 +734,35 @@ M23; the screens and endpoints are in the [contacts](../guides/contacts.md#custo
 2. **A field hidden from Agents is not searchable by them.** Contact search looks only at the fields the reader sees: Admins and Team Leaders all of them, everyone else (API keys included) those visible to Agents. This is what keeps a search from confirming a hidden value; it is still not a security boundary for someone who opens the contact.
 3. **Required contact fields** are asked of a create request that sends `custom`, and of no other: a request without it, and a contact made from a channel or an import, is accepted. A required field hidden from Agents is not asked of an Agent. A value that is sent or imported is validated either way. Imports still enforce required ticket and account fields.
 
+## 22. Connected systems
+
+M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md); the contract and the endpoints are in the [connections guide](../guides/connections.md). Helpdock reads a customer's records in a brand's shop or own system. It writes nothing there and stores no record.
+
+**Who may see what**
+
+| Reader | May look in a connection when | Looks up by |
+|---|---|---|
+| Staff, on a ticket | The ticket is readable to them (§1.2), the connection shows to agents, and it lists the ticket's department or none | The requester's identifiers, one of each kind, a verified one first |
+| Staff, on a contact | The connection shows to agents and lists no department | The same |
+| The assistant (M24-09) | The connection allows it, by the same department rule | Only what the conversation proves |
+
+1. A `pending` connection is never looked in.
+2. The external id is sent only when the connection says it is the system's customer id. `contacts.external_id` alone is unverified, since staff, imports and the API can write it; a signed `external` identity is verified (§4.4).
+3. An anonymised contact has no identifiers.
+4. **The second filter.** Every connector's results pass it: a record is kept only when its owner, as the system reports it, has exactly one of the identifiers asked for (email compared without case, phone as E.164, external id exactly). A shop's record with no owner is dropped. An own system may omit the owner and is then trusted, except for an assistant look-up by number.
+5. **By number.** An agent may open a record that belongs to another address; it is marked unverified. The assistant gets it only if it is the customer's.
+6. **Allow-list.** The assistant receives a record's id, type, title, status, date and the fields marked `customer`; never the link into the shop's admin or any other field.
+7. A record is `verified` only when a verified identifier matched it.
+8. **Never "no records" for a failure.** An answer is records, empty, or a fixed error code; `no_identifier` is an error. The system's own words are not stored, shown or logged.
+
+**Outbound and limits.** Look-ups go through §13's client, `https` only (`OUTBOUND_ALLOW_CIDRS` does not allow `http` here), following no redirect. All connections are asked in parallel within 5 seconds, with no database transaction open ([ADR 0024](../decisions/0024-step-transactions-for-model-calls.md)). An own system's answer is capped at 64 KB and 20 records. Uncached look-ups are limited to 60 a minute per connection and 200 per brand.
+
+**Secrets and data.** A connection's secret is sealed under `APP_MASTER_KEY`, re-encrypted by key rotation and never returned after it is created; a new address needs the secret again. Successful answers are cached in Redis for 2 minutes, sealed, under an HMAC of the query. Logs carry the connection, outcome and duration. At most 5 connections per brand. Creating, changing, deleting and testing one is audited.
+
+**Lifecycle.** A brand purge deletes `external_connections` with its other tables. Retention and contact erasure have nothing to delete: no record is stored, and a cached answer expires within 2 minutes. Contact and brand exports do not include connections.
+
+---
+
 ## 16. Change log
 
 | Date | Change |
@@ -772,3 +801,4 @@ M23; the screens and endpoints are in the [contacts](../guides/contacts.md#custo
 | 2026-12-22 | Portal lifecycle (M21-08): §4.4 the company manager mark is reset when the account changes; §4.9(6) what ends sessions and links, by trigger; §11 the nightly sweep. |
 | 2026-12-22 | §4.9 item 11: the portal link in customer emails (M21-07). |
 | 2026-12-24 | The new §21 Contact fields: option renames, hidden fields in contact search and required contact fields (M23). |
+| 2026-12-29 | The new §22 Connected systems (M24-01, M24-02, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md)). |

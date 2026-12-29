@@ -115,7 +115,7 @@ Update this table in the same PR that changes a milestone's status.
 | 5 1.x | M20 Native clients and SDKs | M4, M15-01, M17 | 9–11 | planned | | |
 | 5 1.x | M21 Customer portal | M1, M2, M5, M18-10 | 8 | shipped (all ten deliverables, 1.6.0 to 1.8.0; tracking [#466](https://github.com/Docker-Hunterpedia/Helpdock/issues/466)); the manual screen-reader run is carried | 2026-11-24 | 2026-12-22 |
 | 5 1.x | M23 Contact fields | M1 | — | shipped ([#499](https://github.com/Docker-Hunterpedia/Helpdock/issues/499)) | 2026-12-24 | 2026-12-24 |
-| 5 1.x | M24 Connected systems | M1, M2, M4, M7, M8 | — | planned | | |
+| 5 1.x | M24 Connected systems | M1, M2, M4, M7, M8 | — | in development ([#503](https://github.com/Docker-Hunterpedia/Helpdock/issues/503), [#504](https://github.com/Docker-Hunterpedia/Helpdock/issues/504)) | 2026-12-29 | |
 | | **Total, phase 5 (M12–M19)** | | **102–110** (about 533 person-days; M20 adds 45–57) | | | |
 
 Effort assumes one full-time maintainer working with AI coding agents, including tests and docs per the Definition of done. Phase 5 figures are the plans' person-day estimates divided by five; milestones from M0 to M11 were built far faster than estimated, but review, the owner's verification and real-provider runs do not shrink the same way, so they stay the planning number. M2 and M3 can overlap, as can M4 and M5, so calendar time is shorter than the sum. Re-estimate at the start of each milestone and record the actual in the milestone doc.

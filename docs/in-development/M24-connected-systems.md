@@ -1,6 +1,6 @@
 # M24 Connected systems
 
-Status: planned; screens approved by the owner on 2026-12-29; not started
+Status: in progress; screens approved by the owner on 2026-12-29
 Owner: @Docker-Hunterpedia
 Phase: 5 — 1.x, ahead of M12 and M13 (owner decision D-71)
 Depends on: M1 (contacts, tickets), M2 (email sender check), M4 (widget, signed identity), M7 (auto-reply), M8 (webhook signing). Not on M12 or M13.
@@ -273,6 +273,25 @@ requires a GPL-compatible licence
   escapes slashes and non-Latin letters by default. Both sides test against one
   shared file of vectors, Arabic names included.
 - English and Arabic.
+
+## Progress
+
+- [x] M24-01 Rules and foundation
+- [x] M24-02 Own system
+- [ ] M24-03 to M24-13
+
+Settled while building 01 and 02, beyond the text above:
+
+- A record in an own system's answer may carry `customer`, who it belongs to.
+  The second filter needs it; without it the answer is trusted, except for an
+  assistant look-up by number, which then returns nothing.
+- "Find by order number" is `?number=` on both records routes. For an agent it
+  shows a record of another address as unverified.
+- The assistant never receives `url`, the link into the shop's admin. A tracking
+  link is a `customer` field.
+- A connection is `pending` until `PATCH` with `confirm: true`; a new address
+  returns it to `pending`.
+- "Last look-up" is kept in Redis for 30 days, not in the table.
 
 ## Design artboards
 

@@ -64,7 +64,7 @@ These are non-negotiable and come from the security section of the requirements.
 - **Uploads.** Sniff MIME by magic bytes, re-encode images with sharp, cap sizes, serve through short-lived presigned URLs issued only after authorization on the parent ticket.
 - **Outbound HTTP.** Any fetch of a user-supplied URL goes through the SSRF-safe client (DOMAIN-RULES §13). Never call `fetch` on user input directly.
 - **Knowledge.** Retrieval always takes an `audience`; visitor-facing paths filter visibility in SQL before ranking.
-- **AI.** No tool calls or actions in v1. The model reads knowledge and writes text. PII redaction runs before any LLM call. Every call is logged to `ai_calls` with cost.
+- **AI.** No tool calls or actions in v1. The model reads knowledge and the records Helpdock looked up for the proven customer (ADR 0061), and writes text. PII redaction runs before any LLM call. Every call is logged to `ai_calls` with cost.
 - **UI.** Build only from the tokens and components in DESIGN.md. No new colors, font sizes, radii or spacing values outside its scales; no new component without adding it to DESIGN.md §6 in the same PR. Logical CSS properties only (no `left`/`right`), Lucide icons only, no emoji. Every UI PR ticks the accessibility checklist in DESIGN.md §10.
 - **i18n.** Every user-facing string goes through i18next with `en` and `ar` catalogs. Layouts must work in RTL.
 - **Tests.** Unit tests with Vitest. Integration tests use Testcontainers with real Postgres and Redis. RLS isolation must be covered by a test that proves brand A cannot read brand B.

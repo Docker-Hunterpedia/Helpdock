@@ -64,6 +64,7 @@ helpdock/
 │   ├── i18n/           # en/, ar/ catalogs for all apps + email templates
 │   ├── config/         # Config loader: .env + DB settings, Zod-validated, typed
 │   ├── net/            # SSRF-safe outbound HTTP client and URL policy
+│   ├── connections/    # Read-only look-ups in connected systems: record shape, connectors, filters (M24)
 │   └── jobs/           # Queue names, job schemas, outbox relay, idempotent consumers
 ├── docker/
 │   ├── Dockerfile      # single image (api + worker + built admin/helpcenter/widget)
@@ -158,6 +159,8 @@ meta_deliveries(brand_id, department_id /*denormalised for RLS*/, ticket_id, tic
                 sent_at, delivered_at, read_at, failed_at)
 api_keys(brand_id, hash, scopes[], rate_limit, last_used_at, expires_at)
 webhooks, webhook_deliveries
+external_connections(brand_id, kind: woocommerce|shopify|zid|salla|custom, name, base_url, secret_encrypted, token_expires_at, status: pending|connected|needs_auth|error,
+                     last_error_code, external_id_is_customer_id, show_to_agents, use_in_auto_reply, department_ids[])   -- M24-01, DOMAIN-RULES §22; no record is stored
 hc_categories, hc_sections, hc_articles, hc_article_versions(locale, title, body, status, visibility, import_embedding_deferred), hc_settings, hc_media
 hc_search_documents(version_id, locale, title, body_text, search tsvector, title_normalized), hc_search_log, hc_article_views, hc_article_feedback
 knowledge_sources(kind: article|file|crawl|notion|gdrive, config_encrypted, sync_status)

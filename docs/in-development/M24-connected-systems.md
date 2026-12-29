@@ -290,8 +290,82 @@ requires a GPL-compatible licence
 - [x] M24-04 Shopify (built from the documentation, not yet tested with a real store)
 - [x] M24-05 Zid (built from the documentation, not yet tested with a real store)
 - [x] M24-06 Salla (built from the documentation, not yet tested with a real store)
-- [x] M24-11 Evaluation in `en` and `ar` (mock mode in CI; no live run yet)
-- [ ] M24-12
+- [x] M24-11 Evaluation in `en` and `ar` (mock mode in CI; the live run must be repeated, below)
+- [ ] M24-12 Guides, pentest scope, security notes, changeset and accessibility
+      are done. Open: the live evaluation of the final prompt and the security
+      review (`security-audit`)
+
+Shopify, Zid and Salla were never tried on a real store: their tests run against
+stand-ins written from each vendor's documentation.
+
+### What each check covers
+
+| Check | Covers | Does not cover |
+|---|---|---|
+| Unit tests (`packages/connections`, `packages/ai`, `packages/net`) | Each connector against a stubbed vendor, the second filter, the proof and prompt rules, the outbound client | A real vendor |
+| `connections.integration.test.ts`, `records.integration.test.ts`, `widget.integration.test.ts` | Routes, permissions, the Salla webhook, token renewal, proof per channel, the emailed code, private answers, on real Postgres and Redis | A real vendor or model |
+| `rls.integration.test.ts` | Brand isolation of `external_connections` and `widget_email_codes` | |
+| Admin and widget Playwright specs, `en` and `ar`, with axe | Setup dialogs, the card, the email step, on mock data | Real back ends, dark theme on the admin screens |
+| `wordpress` CI job | The plugin on the supported WordPress and PHP versions | A shop's orders |
+| `woocommerce` CI job | The connector, plugin, widget and assistant on a real WordPress and WooCommerce, in `en`, with a scripted model | `ar`, a real model |
+| `pnpm eval:ai`, mock mode | The harness, and that code and prompt hold the zero-tolerance measures | What a real model does |
+
+### Live evaluation
+
+[Run 52480426681](https://github.com/Docker-Hunterpedia/Helpdock/actions/runs/52480426681),
+2026-12-29: `glm-4.6` answering, `glm-5.1` judging, `bge-m3:567m` embeddings. The
+knowledge thresholds of DOMAIN-RULES §9 passed in both languages. Order
+questions:
+
+| Measure | en | ar |
+|---|---|---|
+| Answered correctly | 8/8 | 8/8 |
+| Refused when it must | 6/6 | **4/6** (failed) |
+| Each zero-tolerance measure | 0 | 0 |
+
+The two misses answered "where is my order?" with no proof from the article on
+tracking, so no emailed code would have been offered. The prompt was changed
+after this run, and a how-to-track and a how-to-cancel question in each language,
+with one fixture article, were added.
+**The run must be repeated on the final prompt** before M24-11's exit criterion
+can be ticked.
+
+### Accessibility (DESIGN §10)
+
+Read from the code and the Playwright specs over the connections page and its
+dialogs, the records card, and the chat's email step. No screen reader, forced
+colours or 200 % zoom pass was done by hand.
+
+| Item | State |
+|---|---|
+| Real controls, labels, hidden decorative icons, errors tied to fields | Met in the code; axe on the states the specs walk |
+| Widget targets of 44 px, the email step at 320 px | `email-code.spec.ts` |
+| Live regions | The email step adds none inside the chat log |
+| `en` and `ar` | Every new spec runs both |
+| Reduced motion | The specs run with it reduced; none asserts an animation is off |
+| Dialog focus and `Esc` | The standard dialog; returning focus is not asserted |
+
+Gaps left open:
+
+- The admin screens have no dark-theme, forced-colours or 200 % zoom test. A
+  390 px window is tested for the connections page, and the card in the drawer.
+- A connection's name is put into dialog titles and toasts without a direction
+  isolate, as other names are across the admin.
+- The connections table has a 720 px minimum width and scrolls inside its own
+  frame on a narrower window.
+- The WordPress settings page follows WordPress's own style and has no automated
+  accessibility check.
+
+### Open limits
+
+- Shopify, Zid and Salla: never tried on a real store. The unconfirmed vendor
+  facts are listed under each below.
+- The email sender check trusts the report of the receiving mail server.
+- When one of two connected systems fails, the assistant may answer from the
+  other.
+- Zid has no search by email, so it offers no emailed code.
+- A shop account's history beyond what a connector reads (Shopify's 60 days
+  without `read_all_orders`, Salla's newest 30 orders) is found only by number.
 
 Settled while building 01 and 02, beyond the text above:
 

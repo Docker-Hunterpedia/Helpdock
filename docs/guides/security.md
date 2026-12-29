@@ -18,6 +18,7 @@ describes: GitHub's private vulnerability reporting, never a public issue.
 | Someone with a stolen database dump | Credentials stored in it | Secrets encrypted under a key that is not in the database; password hashes they cannot test without it |
 | A brand Admin configuring a URL | The install's internal network | The SSRF-safe client, below |
 | A customer sending a file | Code run in an agent's browser, or malware passed on | Magic-byte sniffing, re-encoding, a private bucket, optional ClamAV, below |
+| Somebody asking the desk about another customer's order | That order's details | Proof of identity per conversation, a second check of who each returned record belongs to, and answers shown only to the customer they were written for, below |
 | Whoever reaches a new install first | The install administrator's account | `HD_SETUP_TOKEN` ([install](install.md#the-setup-key)) |
 
 Out of scope, as SECURITY.md says: services you connect (LLM providers, SMTP,
@@ -52,7 +53,7 @@ Brand isolation is enforced by Postgres, not only by the api
 - Stored secrets (SMTP, IMAP and inbound-parse credentials, Telegram tokens,
   the Meta app secrets, the Meta webhook verify token and each Meta account's
   access token, webhook and widget signing secrets, CAPTCHA secrets, knowledge connector
-  credentials, AI provider keys, staff authenticator secrets, the token signing
+  credentials, AI provider keys, connected-system keys and tokens, staff authenticator secrets, the token signing
   key) are encrypted with AES-256-GCM under `APP_MASTER_KEY`
   (`packages/config/src/crypto.ts`). Each value names the key that wrote it,
   and the version and key id are authenticated with it.
@@ -107,6 +108,28 @@ a body up to 3 MiB. A signed body that is not a Meta envelope is `400`. The
 webhook itself never calls Meta. A Messenger or Instagram file names a CDN URL
 in the body, and a job fetches it later, through the client above: a URL on any
 host outside the allow-list is refused, whatever the body says.
+
+## Connected systems
+
+A brand may connect a shop or its own system, which Helpdock only reads
+([connections](connections.md),
+[DOMAIN-RULES §22](../planning/DOMAIN-RULES.md#22-connected-systems)).
+
+- Look-ups go through the outbound client above, over `https` only, following no
+  redirect. `OUTBOUND_ALLOW_CIDRS` does not allow `http` here.
+- The assistant gets a record only when the conversation proves who is asking: a
+  signed widget identity, an email that passes the sender check, or a 6-digit
+  code emailed from the chat. The model still has no tools, and a record is data
+  in its prompt, screened by the injection filter.
+- Among customers, such an answer is shown only to the one it was written for,
+  and an emailed transcript leaves it out. Staff, webhooks and exports see it as
+  any other message.
+- Two public addresses accept a shop's credentials. WooCommerce's takes a
+  single-use state that expires in 15 minutes, and the connection stays pending
+  until an Admin confirms the shop's name. Salla's checks its signature before it
+  reads the body.
+- No order is written to the database. A look-up is cached, encrypted, in Redis
+  for 2 minutes. An answer's text stays in the ticket and the AI log.
 
 ## Uploads
 

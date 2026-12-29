@@ -621,7 +621,10 @@ message stored before this release has none and is not looked up.
   contact. A transcript sent by email never includes it. The email
   that delivers the answer to the customer's proven address carries it in full.
   What is already on screen stays until the page is loaded again or the
-  identity changes.
+  identity changes. One thing is not hidden: when a customer replies by email
+  and their mail program's quote is not recognised (Outlook on the desktop
+  quotes under a `From:` block), the quoted answer is part of their own message,
+  and everybody who can read the ticket sees it.
 
 ### Proving an email in the chat
 

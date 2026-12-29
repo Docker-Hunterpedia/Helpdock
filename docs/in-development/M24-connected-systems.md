@@ -305,7 +305,7 @@ stand-ins written from each vendor's documentation.
 | Unit tests (`packages/connections`, `packages/ai`, `packages/net`) | Each connector against a stubbed vendor, the second filter, the proof and prompt rules, the outbound client | A real vendor |
 | `connections.integration.test.ts`, `records.integration.test.ts`, `widget.integration.test.ts` | Routes, permissions, the Salla webhook, token renewal, proof per channel, the emailed code, private answers, on real Postgres and Redis | A real vendor or model |
 | `rls.integration.test.ts` | Brand isolation of `external_connections` and `widget_email_codes` | |
-| Admin and widget Playwright specs, `en` and `ar`, with axe | Setup dialogs, the card, the email step, on mock data | Real back ends, dark theme on the admin screens |
+| Admin and widget Playwright specs, `en` and `ar`, with axe | Setup dialogs, the card, the email step, on mock data; the list, one setup dialog and the card in dark theme and at 200 % zoom width (`connections-appearance.spec.ts`) | Real back ends, forced colours |
 | `wordpress` CI job | The plugin on the supported WordPress and PHP versions | A shop's orders |
 | `woocommerce` CI job | The connector, plugin, widget and assistant on a real WordPress and WooCommerce, in `en`, with a scripted model | `ar`, a real model |
 | `pnpm eval:ai`, mock mode | The harness, and that code and prompt hold the zero-tolerance measures | What a real model does |
@@ -333,8 +333,8 @@ can be ticked.
 ### Accessibility (DESIGN §10)
 
 Read from the code and the Playwright specs over the connections page and its
-dialogs, the records card, and the chat's email step. No screen reader, forced
-colours or 200 % zoom pass was done by hand.
+dialogs, the records card, and the chat's email step. No screen reader or forced
+colours pass was done, and nothing was checked by hand.
 
 | Item | State |
 |---|---|
@@ -347,10 +347,13 @@ colours or 200 % zoom pass was done by hand.
 
 Gaps left open:
 
-- The admin screens have no dark-theme, forced-colours or 200 % zoom test. A
-  390 px window is tested for the connections page, and the card in the drawer.
-- A connection's name is put into dialog titles and toasts without a direction
-  isolate, as other names are across the admin.
+- The admin screens have no forced-colours test. Dark theme and 200 % zoom
+  (728 px, half the artboard's width) are tested for the connections list, the
+  own system's setup dialog and the card, and 390 px for the list and the card.
+  The other setup dialogs are not.
+- In the dark theme axe reports low contrast on the composer's assist buttons
+  and their caption, outside the card; this milestone does not change them, so
+  the card is scanned alone.
 - The connections table has a 720 px minimum width and scrolls inside its own
   frame on a narrower window.
 - The WordPress settings page follows WordPress's own style and has no automated
@@ -364,6 +367,13 @@ Gaps left open:
 - When one of two connected systems fails, the assistant may answer from the
   other.
 - Zid has no search by email, so it offers no emailed code.
+- A customer's own email reply can quote a private answer. When their mail
+  program's quote is not recognised (Outlook desktop's `From:` block), the
+  quote is stored as ordinary message text, which everybody who can read the
+  ticket sees.
+- In the portal, an address on the wrong contact is trusted once something other
+  than a portal sign-in has verified it, such as an email from that address that
+  passed the sender check before anybody signed in with it.
 - A shop account's history beyond what a connector reads (Shopify's 60 days
   without `read_all_orders`, Salla's newest 30 orders) is found only by number.
 
@@ -458,6 +468,14 @@ Settled in the review of 09:
 - M24-13 proves a customer by an emailed code rather than a sign-in. It must
   define who may read the answers it produces under that rule; as built, a
   visitor who has not signed in would not see them.
+
+Settled in the final review:
+
+- A portal sign-in verifies the address it uses, so "verified" does not show an
+  address is the customer's. A session signed in with an address that only
+  portal sign-ins verified reads no record answer unless that identity proved it
+  (DOMAIN-RULES §22). A signed widget customer whose email is otherwise unproven
+  therefore sees "Only the customer who asked can see this answer." there.
 
 Accepted limits:
 

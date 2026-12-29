@@ -913,6 +913,7 @@ Chat answers are never emailed, so a record answer reaches no typed address.
 | 2026-12-29 | §22: connecting a WooCommerce shop and how it is looked up (M24-03). |
 | 2026-12-29 | §22: the assistant's proof and use of records; §5 and §9 (M24-09). |
 | 2026-12-29 | §4.1, §4.9 and §22: who reads a record answer; an earlier failed sender check and a changed connection refuse (M24-09 review). |
+| 2026-12-29 | §11 and §22: contact erasure clears the AI log's prompts and answers; which portal sessions read a record answer; what a `date` means and which records the assistant may answer from (M24 final review). |
 | 2026-12-29 | §4.1, §4.4, §9, §11 and §22: proving an email in the chat with a one-time code (M24-13). |
 | 2026-12-29 | §22: connecting a Zid store, with single-use refresh tokens and no search by email (M24-05). |
 | 2026-12-29 | §22: connecting a Salla store by signed webhook (M24-06); scheduled renewal for Zid and Salla, and a refused refresh that stays refused. |

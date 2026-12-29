@@ -351,9 +351,9 @@ Gaps left open:
   (728 px, half the artboard's width) are tested for the connections list, the
   own system's setup dialog and the card, and 390 px for the list and the card.
   The other setup dialogs are not.
-- In the dark theme axe reports low contrast on the composer's assist buttons
-  and their caption, outside the card; this milestone does not change them, so
-  the card is scanned alone.
+- In the dark theme axe reports low contrast on two pieces of the composer's
+  assist row, outside the card. This milestone does not change them, so the card
+  is scanned alone.
 - The connections table has a 720 px minimum width and scrolls inside its own
   frame on a narrower window.
 - The WordPress settings page follows WordPress's own style and has no automated

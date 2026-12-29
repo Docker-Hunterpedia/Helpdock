@@ -41,6 +41,7 @@ import {
 } from './map.js';
 import { EVENTS, NAMESPACE, PAGE_MAX, SOCKET_PATH } from './protocol.js';
 import type { SseFrame } from './sse.js';
+import { sseRetryUrl } from './sse-retry-url.js';
 import type {
   Attachment,
   AttachmentKind,
@@ -114,21 +115,6 @@ const FINAL_HANDSHAKE_CODES = new Set(['origin_not_allowed', 'unauthenticated', 
 
 /** How long before a failed download of the SSE fallback is tried again. */
 const SSE_IMPORT_RETRY_MS = 3_000;
-
-/**
- * Where to fetch the SSE chunk from after a failed download. Chromium keeps the
- * failure for that URL and answers every later `import()` with it, so the next
- * attempt needs another one; its error message is the only place the built
- * URL is told. Null when the error names none: WebKit does not, and asks again
- * by itself.
- */
-export const sseRetryUrl = (error: unknown, attempt: number): string | null => {
-  const url =
-    error instanceof Error
-      ? /https?:\/\/[^\s'"?]+\.js(?![a-z])/.exec(error.message)?.[0]
-      : undefined;
-  return url === undefined ? null : `${url}?retry=${attempt}`;
-};
 
 const memoryStore = (): KeyValueStore => {
   const values = new Map<string, string>();
@@ -396,6 +382,7 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
       return;
     }
     const conversationId = current.id;
+    const later = options.setTimeout ?? setTimeout;
     let last = 0;
     let stop: (() => void) | null = null;
     let cancelled = false;
@@ -405,9 +392,10 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
     };
     // The fallback is its own chunk: a visitor whose socket connects never reads it.
     // A failed download is tried again; nothing else would.
-    const load = (url: string | null, attempt: number): void => {
-      const chunk: Promise<typeof import('./sse.js')> =
-        url === null ? import('./sse.js') : import(/* @vite-ignore */ url);
+    const load = (url?: string): void => {
+      const chunk: Promise<typeof import('./sse.js')> = url
+        ? import(/* @vite-ignore */ url)
+        : import('./sse.js');
       chunk.then(
         ({ openSseStream }) => {
           if (!cancelled) {
@@ -421,23 +409,19 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
               },
               onOpen: () => report('online'),
               onError: () => report('reconnecting'),
-              ...(options.setTimeout === undefined ? {} : { setTimeout: options.setTimeout }),
+              setTimeout: later,
             });
           }
         },
         (error: unknown) => {
           if (!cancelled) {
             report('reconnecting');
-            (options.setTimeout ?? setTimeout)(() => {
-              if (!cancelled) {
-                load(sseRetryUrl(error, attempt) ?? url, attempt + 1);
-              }
-            }, SSE_IMPORT_RETRY_MS);
+            later(() => load(sseRetryUrl(error)), SSE_IMPORT_RETRY_MS);
           }
         },
       );
     };
-    load(null, 1);
+    load();
   };
 
   const fallBackToSse = (): void => {

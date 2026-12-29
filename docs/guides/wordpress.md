@@ -121,6 +121,12 @@ With WooCommerce the page also links to **Settings › Connected systems**
 (`/settings/brand/connections` on the Helpdock address), where a shop's orders are
 connected.
 
+For the assistant to answer a signed-in customer about their orders, connect
+[WooCommerce](connections.md#woocommerce) with **Let the assistant use orders**
+on, then **Edit** it and turn on **The signed customer id is this system's
+customer id**: the plugin signs the WordPress user id, which is WooCommerce's
+customer id. Without the second switch those questions are handed to the team.
+
 ## Signed identity and page caches
 
 A page carries the Helpdock address and widget key and nothing about the
@@ -160,6 +166,7 @@ node --test integrations/wordpress/tests/js/loader.test.mjs
 integrations/wordpress/bin/test.sh     # PHPUnit on WordPress and WooCommerce
 integrations/wordpress/bin/e2e.sh      # the identity route over real HTTP
 integrations/wordpress/bin/build-zip.sh
+scripts/woocommerce/e2e.sh             # plugin, widget and orders in a browser
 ```
 
 `WP_VERSION`, `PHP_VERSION` and `WOOCOMMERCE_VERSION` select versions; another

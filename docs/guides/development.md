@@ -326,6 +326,22 @@ Postgres is needed, and without Docker the suites skip themselves.
 started. It needs Docker, `openssl`, and ports 8443 and 18999. It is not part of
 `pnpm test`.
 
+`scripts/woocommerce/e2e.sh` tests the [WordPress plugin](wordpress.md) with
+those orders, in a browser. On the same shop, with the built plugin installed, it
+starts a built Helpdock api and worker with a scripted model, and runs
+`apps/admin/e2e/shop/`:
+
+1. the shop's owner approves the key on the shop and saves the plugin's settings;
+2. a signed-in customer asks about their order in the widget and is answered from it;
+3. after sign-out the browser shows none of it, and the next customer sees only their own;
+4. a signed-out visitor is offered the emailed code;
+5. an agent opens the first ticket and sees the same order on the card.
+
+It needs what `run.sh` needs, port 8444, `zip`, a built workspace (`pnpm build`)
+and `pnpm --filter @helpdock/admin exec playwright install chromium`. The
+browser resolves no name outside this machine, and once installed the shop's
+WordPress is blocked from outside hosts. CI runs both scripts in the `woocommerce` job.
+
 ## Jobs and outbox
 
 Queues, job schemas, the outbox relay and the consumer wrapper live in

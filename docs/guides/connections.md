@@ -92,6 +92,11 @@ shop stays **Not connected yet** and **Set up** in its row menu opens it where i
 was. Nothing is looked up before **Connect**. If you press **Deny** on the shop,
 Helpdock says so and you can open the page again.
 
+If your site signs the widget's `user_id` with the WooCommerce customer id, as
+the [WordPress plugin](wordpress.md) does, **Edit** the connection and turn on
+**The signed customer id is this system's customer id**. Until then the
+assistant cannot look up a signed-in customer's orders.
+
 ### Paste a key instead
 
 1. In WordPress: **WooCommerce › Settings › Advanced › REST API › Add key**, with

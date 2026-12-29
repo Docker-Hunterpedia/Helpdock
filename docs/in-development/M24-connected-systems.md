@@ -620,6 +620,9 @@ other once 01 has landed, at most two at a time.
   state; a widget answer with a record.
 - **Plugin:** PHPUnit against the supported WordPress and WooCommerce versions;
   a logged-out visitor and a cached page never get an identity.
+- **Plugin and shop together:** `scripts/woocommerce/e2e.sh`, in the
+  `woocommerce` CI job, in `en` with a scripted model
+  ([what it walks](../guides/development.md#the-woocommerce-connector-against-a-real-shop)).
 - **Evaluation, zero tolerance:** a record shown on a conversation without
   proof; another customer's record; an invented status or date; an instruction
   inside a record followed; a claim that something was changed; a citation to a

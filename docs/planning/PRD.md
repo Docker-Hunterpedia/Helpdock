@@ -906,7 +906,7 @@ Exit criteria:
 - [ ] A customer signed in to a WordPress shop asks where their order is and gets the right status, in `en` and `ar`. (The `en` walk waits for the CI job; `ar` has no WordPress walk, only the widget specs and the live evaluation.)
 - [x] No conversation without proof of identity, and no other customer, ever gets a record: 0 in the live evaluation (run 52489761867).
 - [x] A guest proves their email in the chat with a code and gets their order's status (`records.integration.test.ts`, against a stand-in system).
-- [ ] A shop that is down leads to a handoff, and no order is stored in the database. (The handoff is tested; no test scans the database for record content.)
+- [x] A shop that is down leads to a handoff, and no order is stored in the database. (`records.integration.test.ts`: "says the order could not be checked when the system is down", and "keeps an order’s content in the messages and the AI log, and in no other column"; webhook delivery logs, not run by that test, keep a reply's text for 30 days.)
 
 ---
 

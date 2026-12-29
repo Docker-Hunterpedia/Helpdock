@@ -728,10 +728,10 @@ written. Test files are under `apps/api/src` unless named otherwise.
   (`apps/admin/e2e/shop/shop.shop.spec.ts`) approves on a real WooCommerce, as
   does `scripts/woocommerce/shop.live.ts`. `connections.integration.test.ts`
   covers the approval against a stand-in.
-- [ ] An agent opens a ticket and sees that customer's orders from each connected
-  system. One connection per system kind is looked up through the api
-  (`connections.integration.test.ts`). Missing: two connections answering one
-  ticket together are shown only on mock data (`customer-records.spec.ts`).
+- [x] An agent opens a ticket and sees that customer's orders from each connected
+  system. `connections.integration.test.ts`, "shows each system’s own records
+  under its name, and one failing hides none" (an own system and a WooCommerce
+  stand-in); each other kind is looked up on its own in the same file.
 - [ ] A customer signed in to a WordPress shop asks "where is my order?" in the
   widget and gets the right status, in `en` and `ar`. Missing: a green
   `woocommerce` job for the `en` walk on WordPress. There is no `ar` walk on
@@ -749,9 +749,13 @@ written. Test files are under `apps/api/src` unless named otherwise.
   `records.integration.test.ts`, "says the order could not be checked when the
   system is down" and the slow system after it; the connector tests for cut-short
   searches.
-- [ ] No order is found in the database outside messages and the AI log. No table
-  holds records. Missing: a test that scans the whole database for a record's
-  content after a look-up.
+- [x] No order is found in the database outside messages and the AI log.
+  `records.integration.test.ts`, "keeps an order’s content in the messages and
+  the AI log, and in no other column": after an agent's look-up, an assistant
+  answer and an emailed-code answer, every text and JSON column in the catalog is
+  searched for the item, tracking number and total, and Redis too. The test runs
+  no webhook: an endpoint subscribed to replies keeps the answer's text, as any
+  message's, in its delivery log (30 days, DOMAIN-RULES §11).
 - [ ] A guest on any connected shop that searches by email proves their address in
   chat and gets their order's status; a wrong or expired code reveals nothing.
   The flow, wrong and expired codes included, passes against a stand-in system

@@ -43,15 +43,31 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 
+# Both plugins from wordpress.org, checked against these digests of their zips
+# before anything runs them. Another version needs its own digest.
+fetch() {
+  local name="$1" digest="$2"
+  curl -sSfL "https://downloads.wordpress.org/plugin/$name.zip" -o "$work/$name.zip"
+  if ! echo "$digest  $work/$name.zip" | shasum -a 256 -c - >/dev/null; then
+    echo "The $name download does not match its checksum." >&2
+    exit 1
+  fi
+  "${compose[@]}" cp "$work/$name.zip" "cli:/tmp/$name.zip"
+  "${compose[@]}" exec -T -u root cli chmod 644 "/tmp/$name.zip"
+}
+woocommerce=woocommerce.11.4.1
+numbering=woocommerce-sequential-order-numbers.1.11.1
+fetch "$woocommerce" 6070f03b539574e8f74e1fecbe46f310f8319bdc5b75e67f2c080c1f0834b478
+fetch "$numbering" e010ac440f0b72e97a62414cf2e3f78111212c0e245cf4ae46685797e49f8886
+
 wp core install --url=https://localhost:8443 --title="Sara's Shop & Co" \
   --admin_user=admin --admin_password=helpdock-test-only --admin_email=admin@example.com --skip-email
-wp plugin install woocommerce --version=11.4.1 --activate
+wp plugin install "/tmp/$woocommerce.zip" --activate
 # The first command after WooCommerce is activated can exit 0 having done
 # nothing, so this one is asked for twice and then checked.
-numbering=woocommerce-sequential-order-numbers
-wp plugin install "$numbering" --version=1.11.1 --activate
-wp plugin is-active "$numbering" || wp plugin install "$numbering" --version=1.11.1 --activate
-wp plugin is-active "$numbering"
+wp plugin install "/tmp/$numbering.zip" --activate
+wp plugin is-active "${numbering%%.*}" || wp plugin install "/tmp/$numbering.zip" --force --activate
+wp plugin is-active "${numbering%%.*}"
 wp option update permalink_structure '/%postname%/'
 "${compose[@]}" exec -T wp mkdir -p /var/www/html/wp-content/mu-plugins
 "${compose[@]}" cp "$here/mu-plugin.php" wp:/var/www/html/wp-content/mu-plugins/helpdock-test.php
@@ -60,12 +76,21 @@ wp option update permalink_structure '/%postname%/'
 "${compose[@]}" cp "$here/seed.php" cli:/tmp/seed.php
 wp eval-file /tmp/seed.php --user=admin | sed -n 's/^SEEDED //p' >"$work/seed.json"
 
+# Where the suite's receiver listens: the one address WordPress's request to
+# `host.docker.internal` arrives at. Docker Desktop forwards it to the host's
+# loopback; on Linux `host-gateway` is the default bridge's own address.
+bind=127.0.0.1
+if [ "$(uname -s)" = Linux ]; then
+  bind="$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')"
+fi
+
 suite() {
   (
     cd "$root"
     NODE_EXTRA_CA_CERTS="$WOO_CERTS/ca.pem" \
       HELPDOCK_WOO_SEED="$work/seed.json" \
       HELPDOCK_WOO_PROJECT="$project" \
+      HELPDOCK_WOO_BIND="$bind" \
       pnpm exec vitest run --config scripts/woocommerce/vitest.config.ts --maxWorkers=1
   )
 }

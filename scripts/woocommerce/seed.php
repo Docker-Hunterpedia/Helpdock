@@ -14,6 +14,9 @@ function helpdock_order($args) {
 	if (isset($args['currency'])) {
 		$order->set_currency($args['currency']);
 	}
+	if (isset($args['age'])) {
+		$order->set_date_created(time() - $args['age']);
+	}
 	$order->calculate_totals();
 	$order->set_status($args['status'] ?? 'processing');
 	$order->save();
@@ -24,6 +27,13 @@ function helpdock_order($args) {
 }
 $sara = wc_create_new_customer('sara@example.com', 'sara', wp_generate_password());
 $omar = wc_create_new_customer('omar@example.com', 'omar', wp_generate_password());
+// More orders of another account billed to one address than a page of the
+// shop's search holds, all newer than that address's one guest order. Seeded
+// first, so they stay older than everything below.
+$busyGuest = helpdock_order(['email' => 'busy@example.com', 'age' => 7200]);
+for ($i = 0; $i < 101; $i++) {
+	helpdock_order(['customer' => $omar, 'email' => 'busy@example.com', 'age' => 3600]);
+}
 $orders = [
 	'account' => ['customer' => $sara, 'email' => 'sara@example.com', 'item' => 'حقيبة قماشية', 'quantity' => 2],
 	'accountOtherBilling' => ['customer' => $sara, 'email' => 'gift@example.com'],
@@ -39,6 +49,7 @@ $orders = [
 	'trashed' => ['email' => 'trash@example.com'],
 ];
 $seeded = ['customer' => $sara, 'orders' => []];
+$seeded['orders']['busyGuest'] = ['id' => $busyGuest->get_id(), 'number' => (string) $busyGuest->get_order_number()];
 foreach ($orders as $name => $args) {
 	$order = helpdock_order($args);
 	if ($name === 'refunded') {

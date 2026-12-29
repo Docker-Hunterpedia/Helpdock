@@ -151,8 +151,9 @@ beforeAll(async () => {
       response.end('{}');
     });
   });
-  // All interfaces: the request arrives from the Docker network.
-  await new Promise<void>((resolve) => receiver.listen(18999, '0.0.0.0', resolve));
+  await new Promise<void>((resolve) =>
+    receiver.listen(18999, process.env.HELPDOCK_WOO_BIND ?? '127.0.0.1', resolve),
+  );
 
   admin = await signedIn();
   const approvals = new WooCommerceApprovals(memory(), HELPDOCK);
@@ -235,6 +236,10 @@ describe('looking a customer up', () => {
     expect(result.resolved).toMatchObject([{ kind: 'externalId', value: String(seed.customer) }]);
   });
 
+  it('reaches a guest order behind more account orders than a page holds', async () => {
+    expect(await found(email('busy@example.com'))).toEqual(numbers('busyGuest'));
+  });
+
   it('finds by the customer id that account’s orders only', async () => {
     const id = { externalId: { value: String(seed.customer), verified: true } };
 
@@ -252,6 +257,18 @@ describe('looking a customer up', () => {
     );
   });
 
+  it('receives no order meta but the tracking entry', async () => {
+    const response = await fetch(
+      `${SHOP}/wp-json/wc/v3/orders?include=${order('tracked').id}&_fields=meta_data&include_meta=_wc_shipment_tracking_items`,
+      {
+        headers: { authorization: `Basic ${btoa(`${keys.consumer_key}:${keys.consumer_secret}`)}` },
+      },
+    );
+    const [found] = (await response.json()) as { meta_data: { key: string }[] }[];
+
+    expect(found?.meta_data.map((entry) => entry.key)).toEqual(['_wc_shipment_tracking_items']);
+  });
+
   it('gives items, total, the shop’s status words and nothing private', async () => {
     const record = await recordOf('sara@example.com', 'account');
 
@@ -262,7 +279,7 @@ describe('looking a customer up', () => {
   });
 
   it.each([
-    ['a custom status', 'sara@example.com', 'customStatus', 'status', 'Awaiting pickup'],
+    ['a custom status', 'sara@example.com', 'customStatus', 'status', 'Ready at the counter'],
     ['a zero-decimal currency', 'yen@example.com', 'yen', 'Total', 'JPY 4,900'],
     ['a refund', 'refund@example.com', 'refunded', 'Refunded', 'USD 49.00'],
     ['a tracking number', 'track@example.com', 'tracked', 'Aramex', '3401772590'],

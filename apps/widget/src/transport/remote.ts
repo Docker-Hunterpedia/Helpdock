@@ -115,6 +115,21 @@ const FINAL_HANDSHAKE_CODES = new Set(['origin_not_allowed', 'unauthenticated', 
 /** How long before a failed download of the SSE fallback is tried again. */
 const SSE_IMPORT_RETRY_MS = 3_000;
 
+/**
+ * Where to fetch the SSE chunk from after a failed download. Chromium keeps the
+ * failure for that URL and answers every later `import()` with it, so the next
+ * attempt needs another one; its error message is the only place the built
+ * URL is told. Null when the error names none: WebKit does not, and asks again
+ * by itself.
+ */
+export const sseRetryUrl = (error: unknown, attempt: number): string | null => {
+  const url =
+    error instanceof Error
+      ? /https?:\/\/[^\s'"?]+\.js(?![a-z])/.exec(error.message)?.[0]
+      : undefined;
+  return url === undefined ? null : `${url}?retry=${attempt}`;
+};
+
 const memoryStore = (): KeyValueStore => {
   const values = new Map<string, string>();
   return {
@@ -390,8 +405,10 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
     };
     // The fallback is its own chunk: a visitor whose socket connects never reads it.
     // A failed download is tried again; nothing else would.
-    const load = (): void => {
-      import('./sse.js').then(
+    const load = (url: string | null, attempt: number): void => {
+      const chunk: Promise<typeof import('./sse.js')> =
+        url === null ? import('./sse.js') : import(/* @vite-ignore */ url);
+      chunk.then(
         ({ openSseStream }) => {
           if (!cancelled) {
             stop = openSseStream({
@@ -408,19 +425,19 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
             });
           }
         },
-        () => {
+        (error: unknown) => {
           if (!cancelled) {
             report('reconnecting');
             (options.setTimeout ?? setTimeout)(() => {
               if (!cancelled) {
-                load();
+                load(sseRetryUrl(error, attempt) ?? url, attempt + 1);
               }
             }, SSE_IMPORT_RETRY_MS);
           }
         },
       );
     };
-    load();
+    load(null, 1);
   };
 
   const fallBackToSse = (): void => {

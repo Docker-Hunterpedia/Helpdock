@@ -491,6 +491,11 @@ export class WidgetController {
             this.#state.conversation.email_code !== undefined
               ? { email_code: this.#state.conversation.email_code }
               : {}),
+            // No later frame says the codes ran out, and they do not come back.
+            ...(this.#state.conversation?.id === event.conversation.id &&
+            this.#state.conversation.email_codes_spent === true
+              ? { email_codes_spent: true }
+              : {}),
             ...event.conversation,
             // A handoff is for good: a frame that predates it does not undo it.
             ai_handed_off:

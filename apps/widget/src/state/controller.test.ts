@@ -437,3 +437,27 @@ describe('the satisfaction card (M8-06)', () => {
     expect(controller.state.csat).toBeNull();
   });
 });
+
+describe('the codes a conversation has had', () => {
+  it('are still spent after a later frame about the conversation', async () => {
+    const { controller, mock } = await setup();
+    mock.emit({
+      type: 'conversation',
+      conversation: {
+        id: 'conversation-1',
+        status: 'active',
+        agent: null,
+        department: null,
+        visitor_email: null,
+        read_seq: 0,
+        email_codes_spent: true,
+      },
+    });
+    const later = controller.state.conversation as ConversationSummary;
+    const { email_codes_spent: _, ...frame } = later;
+
+    mock.emit({ type: 'conversation', conversation: frame });
+
+    expect(controller.state.conversation?.email_codes_spent).toBe(true);
+  });
+});

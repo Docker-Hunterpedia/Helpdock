@@ -3,7 +3,7 @@ import type {
   WidgetMessage as WireMessage,
 } from '@helpdock/schemas';
 import { describe, expect, it, vi } from 'vitest';
-import { createRemoteTransport, type LiveSocket, secretKeyFor } from './remote.js';
+import { createRemoteTransport, type LiveSocket, secretKeyFor, sseRetryUrl } from './remote.js';
 import type { ConnectionState, WidgetEvent } from './types.js';
 
 const BRAND = '0192c3f0-1a2b-7c3d-8e4f-0000000000b1';
@@ -1077,4 +1077,19 @@ describe('a pushed record answer (M24-09)', () => {
       { timeout: 6_000 },
     );
   }, 10_000);
+});
+
+describe('the address an SSE chunk is fetched from again', () => {
+  const chunk = 'https://help.example.com/widget/chunks/sse-AbC123.js';
+
+  it.each([
+    ['its first failure', `Failed to fetch dynamically imported module: ${chunk}`],
+    ['a later one', `Failed to fetch dynamically imported module: ${chunk}?retry=1`],
+  ])('is a new one after %s', (_, text) => {
+    expect(sseRetryUrl(new TypeError(text), 2)).toBe(`${chunk}?retry=2`);
+  });
+
+  it('is unknown when the error names none, as WebKit words it', () => {
+    expect(sseRetryUrl(new TypeError('Importing a module script failed.'), 1)).toBeNull();
+  });
 });

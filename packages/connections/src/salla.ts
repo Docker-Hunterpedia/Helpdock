@@ -319,8 +319,15 @@ type Order = z.infer<typeof orderSchema>;
 
 /** Both documented ways of saying a list goes on. */
 const pagingShape = {
-  pagination: z.object({ currentPage: z.number(), totalPages: z.number() }).nullish(),
-  cursor: z.object({ next: z.union([z.number(), z.string()]).nullish() }).nullish(),
+  // Written another way, the full-page rule of `goesOn` decides.
+  pagination: z
+    .object({ currentPage: z.number(), totalPages: z.number() })
+    .nullish()
+    .catch(undefined),
+  cursor: z
+    .object({ next: z.union([z.number(), z.string()]).nullish() })
+    .nullish()
+    .catch(undefined),
 };
 const customersSchema = z.object({ data: z.array(contactSchema), ...pagingShape });
 const ordersSchema = z.object({ data: z.array(orderSchema), ...pagingShape });

@@ -302,6 +302,20 @@ describe('a customer with more orders than one page', () => {
     });
   });
 
+  it.each([
+    ['`pagination`', { pagination: { current_page: 1 } }],
+    ['`cursor`', { cursor: [] }],
+  ])('goes by the page size when %s is written another way', async (_name, paging) => {
+    const stub = stubStore({
+      api: (url) =>
+        url.pathname.endsWith('/orders')
+          ? { status: 200, body: { data: [order(100, sara)], ...paging } }
+          : undefined,
+    });
+
+    expect(await found(stub, query(byEmail))).toEqual(['100']);
+  });
+
   it('follows the customer search past similar addresses on the first page', async () => {
     const stub = stubStore({
       api: (url) => {

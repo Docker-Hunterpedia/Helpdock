@@ -14,6 +14,56 @@ is the procedure.
 Versions follow [semantic versioning](https://semver.org). Before 1.0 a minor
 bump may change behaviour; upgrade notes call it out when it does.
 
+## 1.10.0 — 2026-12-29
+
+Helpdock can now look up a customer's orders in your shop or your own system,
+show them to agents beside the ticket, and let the assistant answer "where is my
+order?". It only reads, and changes nothing there. Nothing happens until an
+Admin adds a connection under **Settings › Brand › Connected systems**.
+
+- **Upgrade note.** Four migrations run on start. `0084_external_connections`
+  adds the table of connections; `0085_widget_signing_site` adds a column for
+  the website that signs your widget's identities;
+  `0086_widget_email_codes` adds the table of chat email codes and the triggers
+  that end a code when its conversation changes hands;
+  `0087_connection_refresh_refused` adds a column to the connections. None
+  rewrites stored data. There is no new setting in `.env`. Take a database dump
+  first, as always.
+- **What connects.** WooCommerce (approve on your own site, or paste a
+  read-only key; no plugin needed), Shopify, Zid, Salla, and your own system
+  through one signed `https` address. Up to five a brand. The worker must be
+  running for Zid and Salla token renewal and for the code emails. Approving on
+  WooCommerce, and Salla, need Helpdock reachable over `https` at `APP_URL`.
+- **For agents.** The customer's records appear on the ticket and on the
+  contact, with a search by order number.
+- **For the assistant.** Off per connection until you turn it on. It answers
+  from a customer's records only when the conversation proves who they are: your
+  site signed their identity, their email passed the sender check, or they
+  entered a 6-digit code emailed to them from the chat. Mail received before this
+  upgrade carries no stored sender check, so it proves nothing. Records it uses
+  are sent to your AI provider.
+- **If your site signs customers in to a WooCommerce shop,** turn on **The signed
+  customer id is this system's customer id** under **Edit** on that connection.
+  Without it the assistant cannot look up a signed-in customer's orders.
+- **WordPress plugin.** It adds the chat widget and signs the logged-in
+  customer's identity; it needs this release or later, and is built from the
+  repository ([guide](docs/guides/wordpress.md)), not yet published to the
+  WordPress directory. A brand is kept to the first website that signs for it.
+- **Private answers.** An answer written from a customer's records is shown to
+  that customer only, not to a coworker or company manager who can read the
+  ticket. In the customer portal it is also hidden from somebody signed in with
+  an address that only portal sign-ins have verified, because such an address may
+  have been typed onto the wrong contact.
+- **Erasure.** Anonymising a contact now also clears the prompt and answer of the
+  AI calls on their tickets. Before, only the redaction map was cleared.
+- **Limits.** **Shopify, Zid and Salla are built from their documentation and
+  have not been tried on a real store.** If you run one, please report what works
+  and what does not in an issue. Zid has no search by email, so it offers no
+  emailed code. Shopify shows 60 days of orders without the `read_all_orders`
+  scope. A customer's own email reply can quote a private answer if their mail
+  program's quote is not recognised. The
+  [guide](docs/guides/connections.md) lists what each system can and cannot see.
+
 ## 1.9.0 — 2026-12-24
 
 Contacts can hold the facts your business needs, in fields you name and set up

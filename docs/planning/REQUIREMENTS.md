@@ -282,6 +282,7 @@ Embeddings: separate configurable OpenAI-compatible endpoint (OpenAI, Voyage, lo
 - Backup/restore tooling, and Coolify and cloud-init deploy paths: PRD M15
 - More UI locales: PRD M17
 - React Native + Flutter widget SDKs: PRD M20
+- Read-only look-ups in connected shops and systems (WooCommerce, Shopify, Zid, Salla, the brand's own), and a WordPress plugin: PRD M24
 
 **Backlog** (not scheduled):
 

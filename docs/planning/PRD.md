@@ -115,6 +115,7 @@ Update this table in the same PR that changes a milestone's status.
 | 5 1.x | M20 Native clients and SDKs | M4, M15-01, M17 | 9–11 | planned | | |
 | 5 1.x | M21 Customer portal | M1, M2, M5, M18-10 | 8 | shipped (all ten deliverables, 1.6.0 to 1.8.0; tracking [#466](https://github.com/Docker-Hunterpedia/Helpdock/issues/466)); the manual screen-reader run is carried | 2026-11-24 | 2026-12-22 |
 | 5 1.x | M23 Contact fields | M1 | — | shipped ([#499](https://github.com/Docker-Hunterpedia/Helpdock/issues/499)) | 2026-12-24 | 2026-12-24 |
+| 5 1.x | M24 Connected systems | M1, M2, M4, M7, M8 | — | planned | | |
 | | **Total, phase 5 (M12–M19)** | | **102–110** (about 533 person-days; M20 adds 45–57) | | | |
 
 Effort assumes one full-time maintainer working with AI coding agents, including tests and docs per the Definition of done. Phase 5 figures are the plans' person-day estimates divided by five; milestones from M0 to M11 were built far faster than estimated, but review, the owner's verification and real-provider runs do not shrink the same way, so they stay the planning number. M2 and M3 can overlap, as can M4 and M5, so calendar time is shorter than the sum. Re-estimate at the start of each milestone and record the actual in the milestone doc.
@@ -146,6 +147,7 @@ Effort assumes one full-time maintainer working with AI coding agents, including
 | M17-08 | An iOS device (16.4 or later) and an Android device for the push matrix | @Docker-Hunterpedia | not started |
 | M20-01, M20-02 | An npm organisation `@helpdock` with two-factor authentication | @Docker-Hunterpedia | not started |
 | M20-04 | An Apple Developer ID and Windows code signing (Azure Trusted Signing) for the desktop app (D-59) | @Docker-Hunterpedia | not started |
+| M24-04 to M24-06 | A Shopify, a Zid and a Salla store with a few test orders | @Docker-Hunterpedia | not available (owner, 2026-12-29); not a blocker: stand-ins, and a "not yet tested with a real store" label. WooCommerce runs in a container |
 
 ---
 
@@ -876,6 +878,36 @@ Exit criteria:
 - [x] Renaming an option keeps it on every contact that had it.
 - [x] An Agent does not see a hidden field's value in the form, on the page or through search.
 
+#### M24 Connected systems
+
+Depends on: M1, M2, M4, M7, M8; not on M12 or M13. Planned on 2026-12-29 and placed ahead of both by the owner (D-71). Design: ADRs [0061](../decisions/0061-read-only-look-ups-without-ai-tools.md), [0062](../decisions/0062-wordpress-plugin-in-the-repository.md). Plan: [M24-connected-systems.md](../in-development/M24-connected-systems.md). Decisions: D-68 to D-77.
+
+Helpdock looks up a customer's orders in the brand's own shop or system, shows them beside the ticket, and lets the assistant answer from them when the conversation proves who the customer is. It only reads, and the model still gets no tools.
+
+| Id | Deliverable | Spec |
+|---|---|---|
+| M24-01 | Rules and foundation: the record shape, connector interface, connections table with `FORCE`d RLS, secrets, cache and limits | ADR 0061; D §4, §13 |
+| M24-02 | The brand's own system through one signed web address | M8 signing |
+| M24-03 | WooCommerce: one-press read-only approval and look-up | ADR 0061 |
+| M24-04 | Shopify: the owner's own app and look-up | ADR 0061 |
+| M24-05 | Zid: private-app tokens and look-up | ADR 0061 |
+| M24-06 | Salla: private app and look-up | ADR 0061 |
+| M24-07 | Admin: connect, test and switch off a system | R §4.10 |
+| M24-08 | Customer records card on the ticket and contact page | DESIGN §6 |
+| M24-09 | Assistant answers from records, with proof of identity per conversation | R §4.7; D §4, §9 |
+| M24-10 | WordPress plugin: the widget and signed identity | ADR 0062 |
+| M24-11 | Evaluation of record answers in `en` and `ar` | D §9 |
+| M24-12 | Docs, security review and accessibility run | AGENTS.md DoD |
+| M24-13 | Proving an email in the chat with a one-time code | D §4.1, §4.4 |
+
+Exit criteria:
+
+- [ ] A WooCommerce shop is connected without a plugin, and an agent sees the customer's orders beside the ticket.
+- [ ] A customer signed in to a WordPress shop asks where their order is and gets the right status, in `en` and `ar`.
+- [ ] No conversation without proof of identity, and no other customer, ever gets a record: 0 in the live evaluation.
+- [ ] A guest proves their email in the chat with a code and gets their order's status.
+- [ ] A shop that is down leads to a handoff, and no order is stored in the database.
+
 ---
 
 ## 5. Post-1.0 backlog (v1.1+)
@@ -985,3 +1017,4 @@ Not scheduled. Each item needs its own PRD section before work starts.
 | 2026-10-20 | **1.2: Phase 5 — 1.x planned (M12 to M20).** Nine milestones added to §4 with status board rows, each with a plan document in `docs/in-development/` (`Status: planned`): M12 AI workspace, M13 AI actions and integrations, M14 Inbox productivity, M15 Self-host operations, M16 More importers and undo, M17 Apps and languages, M18 Sign-in options, M19 Customer surfaces polish and M20 Native clients and SDKs; about 533 person-days for M12 to M19 and 45–57 for M20. A proposed release mapping for the owner: 1.0.1 (security and UX patch, in flight), 1.1 (M12, M14, M18 and M13-09 to M13-11), 1.2 (the rest of M13, M15, M16, M19), 1.3 (M17), M20 later. M11-19 to M11-23 move to M16-04 to M16-08 with issues #201 to #205. The apps and languages work is split into M17 and M20 so ids keep the `M<n>-<nn>` form. Thirty proposed ADRs, 0028 to 0057; 61 owner decisions gathered in [decisions-1-x.md](decisions-1-x.md) with the plans' recommendations, and a prior-art gap check that added about 20 days of deliverables. Group B of the [1.0 UX review](../completed/ux-review-1-0.md) is folded into M14 and group C into M19. §1 gains non-goals for 1.x; §5 moves six backlog items into Phase 5 and drops the Cloudflare, Vercel and Railway deploy paths, with reasons; §6 gains fifteen risks, including the total effort on a solo maintainer; eight external dependencies are added. DOMAIN-RULES and ARCHITECTURE change with each milestone, not now. |
 | 2026-10-20 | M14 Inbox productivity and M18 Sign-in options started in parallel, for 1.1. GitHub milestones M14 and M18 with issues [#275](https://github.com/Docker-Hunterpedia/Helpdock/issues/275)–[#316](https://github.com/Docker-Hunterpedia/Helpdock/issues/316); 34 artboards on the design canvas, approved by the owner. |
 | 2026-11-01 | **M14 Inbox productivity shipped for 1.1.** All 29 deliverables merged (M14-01 to M14-29, issues [#288](https://github.com/Docker-Hunterpedia/Helpdock/issues/288)–[#316](https://github.com/Docker-Hunterpedia/Helpdock/issues/316)); the last pull request, M14-22 ([#441](https://github.com/Docker-Hunterpedia/Helpdock/pull/441)), was in review when this was written. Thirteen of fourteen exit criteria are met by named tests and ticked; the fourteenth, the manual NVDA and VoiceOver run, is carried. ADR 0038 is accepted (0035 to 0037 were accepted with their deliverables). The plan moved to [docs/completed/M14-inbox-productivity.md](../completed/M14-inbox-productivity.md) with a close-out of the evidence and the gaps left open; guides, DESIGN.md (1.66) and DOMAIN-RULES (§1.2, §3.1) were checked against the code, and the guides' paths to Settings follow the M14-21 groups. |
+| 2026-12-29 | **M24 Connected systems planned.** Read-only look-ups in WooCommerce, Shopify, Zid, Salla and a brand's own system, for agents and the assistant, with a WordPress plugin; the owner placed it ahead of M12 and M13 (D-68 to D-71). M22 stays unused. The owner approved the screens and D-72 to D-77 the same day. |

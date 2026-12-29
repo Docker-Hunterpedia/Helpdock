@@ -1058,6 +1058,55 @@
    "w": 1900,
    "x": 2180,
    "y": 109380
+  },
+  "AdminConnections.dc.html": {
+   "h": 2012,
+   "title": "Admin/Connections",
+   "w": 2200,
+   "x": 0,
+   "y": 113260
+  },
+  "AdminConnectionSetup.dc.html": {
+   "h": 1820,
+   "title": "Admin/Connection-Setup",
+   "w": 2080,
+   "x": 2280,
+   "y": 113260
+  },
+  "AdminTicketCustomerRecords.dc.html": {
+   "h": 2320,
+   "title": "Admin/Ticket-CustomerRecords",
+   "w": 2040,
+   "x": 4440,
+   "y": 113260
+  },
+  "WidgetRecordAnswerEN.dc.html": {
+   "h": 1560,
+   "title": "Widget/AI-Record-Answer-EN",
+   "w": 1680,
+   "x": 0,
+   "y": 115700
+  },
+  "WidgetRecordAnswerAR.dc.html": {
+   "h": 1560,
+   "title": "Widget/AI-Record-Answer-AR",
+   "w": 1680,
+   "x": 1760,
+   "y": 115700
+  },
+  "EmailWidgetCode.dc.html": {
+   "h": 620,
+   "title": "Email/Widget-Code",
+   "w": 1760,
+   "x": 3520,
+   "y": 115700
+  },
+  "WordPressSettings.dc.html": {
+   "h": 1332,
+   "title": "WordPress/Settings",
+   "w": 2340,
+   "x": 5360,
+   "y": 115700
   }
  },
  "createdOnFiles": {
@@ -1286,6 +1335,14 @@
    "w": 240,
    "x": 0,
    "y": 109080
+  },
+  "m24": {
+   "kind": "title1",
+   "maxW": 6400,
+   "text": "M24 Connected systems — shop orders on tickets and in the assistant's answers, WordPress plugin",
+   "w": 240,
+   "x": 0,
+   "y": 112960
   }
  },
  "order": [
@@ -1439,7 +1496,14 @@
   "HelpCenterPortalTicket.dc.html",
   "AdminPortalSettings.dc.html",
   "AdminContactForm.dc.html",
-  "AdminTicketingContactFields.dc.html"
+  "AdminTicketingContactFields.dc.html",
+  "AdminConnections.dc.html",
+  "AdminConnectionSetup.dc.html",
+  "AdminTicketCustomerRecords.dc.html",
+  "WidgetRecordAnswerEN.dc.html",
+  "WidgetRecordAnswerAR.dc.html",
+  "EmailWidgetCode.dc.html",
+  "WordPressSettings.dc.html"
  ],
  "pages": [],
  "title": "Helpdock Design System"

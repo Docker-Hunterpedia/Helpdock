@@ -57,6 +57,13 @@ describe('CI workspace selection', () => {
       run_api: true,
     });
   });
+  it('also runs the widget suite when the WordPress loader changes', () => {
+    expect(scope('integrations/wordpress/assets/loader.js')).toMatchObject({
+      run_wordpress: true,
+      run_widget: true,
+      run_unit: true,
+    });
+  });
   it('does not start heavy jobs for documentation', () => {
     expect(scope('docs/design/artboards/AdminImport.dc.html')).toMatchObject({
       run_full: false,

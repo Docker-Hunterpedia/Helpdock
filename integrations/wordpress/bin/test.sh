@@ -10,8 +10,15 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -e COMPOSER_HOME=/tmp "${H
 fetch_woocommerce
 start_database
 
-docker run --rm --network "$RUN_ID" \
-  -v "$PWD:/plugin:ro" \
-  -v "$WOOCOMMERCE:/usr/src/wordpress/wp-content/plugins/woocommerce:ro" \
-  -e WOOCOMMERCE_DIR=/usr/src/wordpress/wp-content/plugins/woocommerce \
-  -w /plugin "$IMAGE" php vendor/bin/phpunit "$@"
+phpunit() {
+  docker run --rm --network "$RUN_ID" \
+    -v "$PWD:/plugin:ro" \
+    -v "$WOOCOMMERCE:/usr/src/wordpress/wp-content/plugins/woocommerce:ro" \
+    -e WOOCOMMERCE_DIR=/usr/src/wordpress/wp-content/plugins/woocommerce \
+    -e WP_MULTISITE="$multisite" \
+    -w /plugin "$IMAGE" php vendor/bin/phpunit "$@"
+}
+
+multisite=0 phpunit "$@"
+# What differs on a network. It reinstalls the throwaway database as one.
+multisite=1 phpunit --filter MultisiteTest

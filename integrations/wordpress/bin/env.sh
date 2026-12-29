@@ -4,6 +4,8 @@
 WP_VERSION=${WP_VERSION:-7.2}
 PHP_VERSION=${PHP_VERSION:-8.5}
 WOOCOMMERCE_VERSION=${WOOCOMMERCE_VERSION:-11.4.1}
+# Of the zip on downloads.wordpress.org. Another version needs its own.
+WOOCOMMERCE_SHA256=${WOOCOMMERCE_SHA256:-6070f03b539574e8f74e1fecbe46f310f8319bdc5b75e67f2c080c1f0834b478}
 # CI without a Docker Hub account sets `mirror.gcr.io/library/`.
 HUB=${HUB_PREFIX:-}
 IMAGE="${HUB}wordpress:${WP_VERSION}-php${PHP_VERSION}-apache"
@@ -21,6 +23,10 @@ fetch_woocommerce() {
   mkdir -p "$CACHE/woocommerce-$WOOCOMMERCE_VERSION"
   curl -sSfL "https://downloads.wordpress.org/plugin/woocommerce.$WOOCOMMERCE_VERSION.zip" \
     -o "$CACHE/woocommerce-$WOOCOMMERCE_VERSION.zip"
+  if ! echo "$WOOCOMMERCE_SHA256  $CACHE/woocommerce-$WOOCOMMERCE_VERSION.zip" | shasum -a 256 -c - >/dev/null; then
+    echo "The WooCommerce $WOOCOMMERCE_VERSION download does not match its checksum." >&2
+    exit 1
+  fi
   unzip -q -o "$CACHE/woocommerce-$WOOCOMMERCE_VERSION.zip" -d "$CACHE/woocommerce-$WOOCOMMERCE_VERSION"
 }
 

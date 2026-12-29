@@ -40,7 +40,7 @@ final class Helpdock_Admin {
 	 *
 	 * @param array<string,mixed> $input Unslashed form fields.
 	 */
-	public static function save( array $input ): void {
+	public static function save( #[\SensitiveParameter] array $input ): void {
 		$input = array_filter( $input, 'is_scalar' );
 		$error = Helpdock_Settings::save( $input );
 		if ( null !== $error ) {
@@ -82,6 +82,7 @@ final class Helpdock_Admin {
 		$status = is_array( $failed ) ? $failed['code'] : (string) get_option( Helpdock_Settings::STATUS_OPTION, '' );
 		$notice = self::notice( $status, $settings['everywhere'] );
 		$saved  = '' !== Helpdock_Settings::secret();
+		$locked = ! Helpdock_Settings::may_change_connection();
 		?>
 		<div class="wrap">
 			<h1>Helpdock</h1>
@@ -97,22 +98,33 @@ final class Helpdock_Admin {
 					<tr>
 						<th scope="row"><label for="helpdock-address"><?php esc_html_e( 'Helpdock address', 'helpdock' ); ?></label></th>
 						<td>
-							<input type="url" id="helpdock-address" name="helpdock[address]" class="regular-text" dir="ltr" value="<?php echo esc_attr( $settings['address'] ); ?>" aria-describedby="helpdock-address-help">
-							<p class="description" id="helpdock-address-help"><?php esc_html_e( 'Nothing is sent or loaded until you save this.', 'helpdock' ); ?></p>
+							<input type="url" id="helpdock-address" name="helpdock[address]" class="regular-text" dir="ltr" value="<?php echo esc_attr( $settings['address'] ); ?>" aria-describedby="helpdock-address-help" <?php wp_readonly( $locked ); ?>>
+							<p class="description" id="helpdock-address-help">
+								<?php
+								if ( $locked ) {
+									esc_html_e( 'Only a network administrator can change the address and the widget key.', 'helpdock' );
+								} else {
+									esc_html_e( 'Nothing is sent or loaded until you save this.', 'helpdock' );
+								}
+								?>
+							</p>
 						</td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="helpdock-key"><?php esc_html_e( 'Widget key', 'helpdock' ); ?></label></th>
 						<td>
-							<input type="text" id="helpdock-key" name="helpdock[widget_key]" class="regular-text" dir="ltr" autocomplete="off" spellcheck="false" value="<?php echo esc_attr( $settings['widget_key'] ); ?>" aria-describedby="helpdock-key-help">
-							<p class="description" id="helpdock-key-help"><?php esc_html_e( 'In Helpdock: Settings › Channels › Widget. It is the data-brand value in the embed code.', 'helpdock' ); ?></p>
+							<input type="text" id="helpdock-key" name="helpdock[widget_key]" class="regular-text" dir="ltr" autocomplete="off" spellcheck="false" value="<?php echo esc_attr( $settings['widget_key'] ); ?>" aria-describedby="helpdock-key-help" <?php wp_readonly( $locked ); ?>>
+							<p class="description" id="helpdock-key-help"><?php esc_html_e( 'In Helpdock: Settings › Channels › Chat widget. It is the data-brand value in the embed code.', 'helpdock' ); ?></p>
 						</td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="helpdock-secret"><?php esc_html_e( 'Signing secret', 'helpdock' ); ?></label></th>
 						<td>
 							<input type="password" id="helpdock-secret" name="helpdock[secret]" class="regular-text" dir="ltr" autocomplete="new-password" value="" placeholder="<?php echo $saved ? '••••••••••••' : ''; ?>" aria-describedby="helpdock-secret-help">
-							<p class="description" id="helpdock-secret-help"><?php esc_html_e( 'Tells Helpdock which customer is signed in. Never shown again after saving.', 'helpdock' ); ?></p>
+							<p class="description" id="helpdock-secret-help"><?php esc_html_e( 'Tells Helpdock which user is signed in. Never shown again after saving.', 'helpdock' ); ?></p>
+							<?php if ( $saved ) : ?>
+								<label><input type="checkbox" name="helpdock[remove_secret]" value="1"> <?php esc_html_e( 'Remove the saved secret', 'helpdock' ); ?></label>
+							<?php endif; ?>
 						</td>
 					</tr>
 					<tr>
@@ -128,10 +140,10 @@ final class Helpdock_Admin {
 				</table>
 				<?php submit_button( __( 'Save changes', 'helpdock' ) ); ?>
 			</form>
-			<p class="description"><?php esc_html_e( 'For signed-in customers, Helpdock receives their WordPress user ID, name and email when a page with the chat loads.', 'helpdock' ); ?></p>
+			<p class="description"><?php esc_html_e( 'For signed-in users, Helpdock receives their WordPress user ID, name and email, and this site’s address, when a page with the chat loads.', 'helpdock' ); ?></p>
 			<?php if ( class_exists( 'WooCommerce' ) && Helpdock_Settings::is_configured() ) : ?>
 				<p class="description">
-					<a href="<?php echo esc_url( $settings['address'] ); ?>" rel="noopener"><?php esc_html_e( 'Orders are connected in Helpdock, not here.', 'helpdock' ); ?></a>
+					<a href="<?php echo esc_url( $settings['address'] . '/settings/brand/connections' ); ?>" rel="noopener"><?php esc_html_e( 'Orders are connected in Helpdock, under Settings › Connected systems, not here.', 'helpdock' ); ?></a>
 				</p>
 			<?php endif; ?>
 		</div>
@@ -149,19 +161,21 @@ final class Helpdock_Admin {
 						: __( 'Connected to Helpdock. The chat is switched off.', 'helpdock' ),
 				);
 			case 'no_secret':
-				return array( 'warning', __( 'Helpdock answered. Add the signing secret so that it knows which customer is signed in.', 'helpdock' ) );
-			case 'identity_off':
-				return array( 'warning', __( 'Signed identity is off for this brand. Turn it on in Helpdock › Settings › Channels › Widget.', 'helpdock' ) );
+				return array( 'warning', __( 'Helpdock answered. Add the signing secret so that it knows which user is signed in.', 'helpdock' ) );
+			case 'disabled':
+				return array( 'warning', __( 'Helpdock accepts no signed identity for this brand. In Helpdock › Settings › Channels › Chat widget, turn on Signed identity, press Replace and paste the new secret here.', 'helpdock' ) );
 			case 'wrong_secret':
-				return array( 'error', __( 'The signing secret is not right. Copy it again from Helpdock › Settings › Channels › Widget.', 'helpdock' ) );
-			case 'clock_skew':
-				return array( 'error', __( 'The clock of this server is more than five minutes away from Helpdock’s, so signed-in customers cannot be recognised.', 'helpdock' ) );
+				return array( 'error', __( 'The signing secret is not right. In Helpdock › Settings › Channels › Chat widget, press Replace and paste the new secret here. The old one then stops working everywhere it is used.', 'helpdock' ) );
+			case 'expired':
+				return array( 'error', __( 'The clock of this server is more than five minutes away from Helpdock’s, so signed-in users cannot be recognised.', 'helpdock' ) );
+			case 'other_site':
+				return array( 'error', __( 'Another website already signs for this brand, so signed-in users are not recognised here. To move it to this website, press Replace in Helpdock › Settings › Channels › Chat widget and paste the new secret here.', 'helpdock' ) );
 			case 'origin':
 				return array(
 					'error',
 					sprintf(
 						/* translators: %s: the address of this site, such as https://shop.example.com */
-						__( 'Helpdock refused this site. Add %s to the allowed origins in Helpdock › Settings › Channels › Widget.', 'helpdock' ),
+						__( 'Helpdock refused this site. Add %s to the allowed origins in Helpdock › Settings › Channels › Chat widget.', 'helpdock' ),
 						"\u{2066}" . Helpdock_Connection::site_origin() . "\u{2069}"
 					),
 				);
@@ -177,6 +191,8 @@ final class Helpdock_Admin {
 				return array( 'error', __( 'Nothing was saved. The widget key is the data-brand value in the embed code.', 'helpdock' ) );
 			case 'invalid_secret':
 				return array( 'error', __( 'Nothing was saved. The signing secret cannot contain spaces.', 'helpdock' ) );
+			case 'not_allowed':
+				return array( 'error', __( 'Nothing was saved. Only a network administrator can change the Helpdock address or the widget key.', 'helpdock' ) );
 			default:
 				return null;
 		}

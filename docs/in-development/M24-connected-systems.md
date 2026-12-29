@@ -282,7 +282,8 @@ requires a GPL-compatible licence
 - [x] M24-02 Own system
 - [x] M24-07 Settings › Connected systems
 - [x] M24-08 Customer records card
-- [ ] M24-03 to M24-06, M24-09 to M24-13
+- [x] M24-10 WordPress plugin
+- [ ] M24-03 to M24-06, M24-09, M24-11 to M24-13
 
 Settled while building 01 and 02, beyond the text above:
 
@@ -325,6 +326,10 @@ Settled while building 10:
   for the signing site.
 - `POST /api/widget/:brandId/identity/verify` checks a signature and writes
   nothing. The plugin's save-time check uses it and nothing else.
+- On a multisite network, changing the Helpdock address or widget key needs
+  `unfiltered_html` or super admin; changing either forgets the stored secret.
+- The settings page is the only screen; it follows `WordPress/Settings` with the
+  "Remove the saved secret" box and the read-only state added.
 
 Settled while building 07:
 

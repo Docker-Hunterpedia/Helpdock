@@ -29,21 +29,20 @@ abstract class Helpdock_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Answers the two widget routes.
+	 * Answers every outgoing request.
 	 *
-	 * @param array<string,mixed>|WP_Error      $config  Answer to `config`.
-	 * @param array<string,mixed>|WP_Error|null $session Answer to `session`.
+	 * @param array<string,mixed>|WP_Error $response Helpdock's answer.
 	 */
-	protected function stand_in( $config, $session = null ): void {
+	protected function stand_in( $response ): void {
 		add_filter(
 			'pre_http_request',
-			function ( $pre, $args, $url ) use ( $config, $session ) {
+			function ( $pre, $args, $url ) use ( $response ) {
 				$this->requests[] = array(
 					'url'  => $url,
 					'args' => $args,
 				);
 
-				return str_ends_with( $url, '/session' ) ? $session : $config;
+				return $response;
 			},
 			10,
 			3
@@ -51,10 +50,10 @@ abstract class Helpdock_Test_Case extends WP_UnitTestCase {
 	}
 
 	/** @return array<string,mixed> */
-	protected static function answer( int $status, array $body, ?int $server_time = null ): array {
+	protected static function answer( int $status, array $body ): array {
 		return array(
 			'response' => array( 'code' => $status ),
-			'headers'  => array( 'date' => gmdate( 'D, d M Y H:i:s', $server_time ?? time() ) . ' GMT' ),
+			'headers'  => array(),
 			'body'     => wp_json_encode( $body ),
 			'cookies'  => array(),
 		);

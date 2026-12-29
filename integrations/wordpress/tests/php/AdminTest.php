@@ -28,7 +28,7 @@ class AdminTest extends Helpdock_Test_Case {
 
 	public function test_saves_the_origin_and_keeps_the_secret_out_of_autoload(): void {
 		global $wpdb;
-		$this->stand_in( self::answer( 200, array( 'signedIdentity' => true ) ), self::answer( 201, array( 'verified' => true ) ) );
+		$this->stand_in( self::answer( 200, array( 'result' => 'valid' ) ) );
 
 		Helpdock_Admin::save( self::INPUT );
 
@@ -40,7 +40,7 @@ class AdminTest extends Helpdock_Test_Case {
 	}
 
 	public function test_keeps_the_saved_secret_when_the_field_is_left_blank_and_never_prints_it(): void {
-		$this->stand_in( self::answer( 200, array( 'signedIdentity' => true ) ), self::answer( 201, array( 'verified' => true ) ) );
+		$this->stand_in( self::answer( 200, array( 'result' => 'valid' ) ) );
 		Helpdock_Admin::save( self::INPUT );
 
 		Helpdock_Admin::save( array( 'secret' => '' ) + self::INPUT );
@@ -113,6 +113,88 @@ class AdminTest extends Helpdock_Test_Case {
 
 		$this->expectException( WPDieException::class );
 		Helpdock_Admin::handle_save();
+	}
+
+	/** @return array<string,array{array<string,string>}> */
+	public function other_connections(): array {
+		return array(
+			'another address' => array( array( 'address' => 'https://other.example.com' ) ),
+			'another key'     => array( array( 'widget_key' => '0192c3f0-7a2b-7c11-9d0e-0123456789ac' ) ),
+		);
+	}
+
+	/** @dataProvider other_connections */
+	public function test_drops_the_secret_when_the_connection_changes( array $change ): void {
+		$this->configure();
+		$this->stand_in( self::answer( 200, array( 'result' => 'bad_signature' ) ) );
+
+		Helpdock_Admin::save( $change + array( 'secret' => '' ) + self::INPUT );
+
+		$this->assertSame( '', Helpdock_Settings::secret() );
+		$this->assertSame( 'no_secret', get_option( Helpdock_Settings::STATUS_OPTION ) );
+		// Nothing signed with the old secret went to the new place.
+		$identity = json_decode( $this->requests[0]['args']['body'], true )['identity'];
+		$this->assertNotSame( Helpdock_Identity::sign( $identity['payload'], self::SECRET ), $identity['signature'] );
+	}
+
+	public function test_keeps_a_secret_submitted_with_the_new_connection(): void {
+		$this->configure();
+
+		Helpdock_Settings::save( array( 'address' => 'https://other.example.com', 'secret' => 'hdws_the-new-one' ) + self::INPUT );
+
+		$this->assertSame( 'hdws_the-new-one', Helpdock_Settings::secret() );
+	}
+
+	public function test_removes_the_secret_when_asked(): void {
+		$this->configure();
+		$this->assertStringContainsString( 'name="helpdock[remove_secret]"', $this->page() );
+
+		Helpdock_Settings::save( array( 'secret' => '', 'remove_secret' => '1' ) + self::INPUT );
+
+		$this->assertSame( '', Helpdock_Settings::secret() );
+		$this->assertStringNotContainsString( 'helpdock[remove_secret]', $this->page() );
+	}
+
+	/** @return array<string,array{string,string}> */
+	public function typed_fields(): array {
+		return array(
+			'address' => array( 'address', 'helpdock-address' ),
+			'key'     => array( 'widget_key', 'helpdock-key' ),
+		);
+	}
+
+	/** @dataProvider typed_fields */
+	public function test_escapes_a_typed_value_it_shows_again( string $field, string $id ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		Helpdock_Admin::save( array( $field => '"><script>alert(1)</script>' ) + self::INPUT );
+		$html = get_echo( array( Helpdock_Admin::class, 'render' ) );
+
+		$this->assertStringNotContainsString( '"><script', $html );
+		// sanitize_text_field takes the tag; the quote and bracket must not end the attribute.
+		$this->assertMatchesRegularExpression( '/id="' . $id . '"[^>]*value="&quot;&gt;"/', $html );
+	}
+
+	public function test_escapes_a_stored_value(): void {
+		$this->configure( self::SECRET, array( 'address' => '"><script>alert(1)</script>', 'widget_key' => '"><script>alert(2)</script>' ) );
+
+		$html = $this->page();
+
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertStringContainsString( '&quot;&gt;&lt;script&gt;alert(1)', $html );
+		$this->assertStringContainsString( '&quot;&gt;&lt;script&gt;alert(2)', $html );
+	}
+
+	public function test_takes_an_internationalised_address_in_the_form_a_browser_sends(): void {
+		$this->assertSame( 'https://xn--bcher-kva.example:8443', Helpdock_Settings::clean_address( 'https://Bücher.example:8443/path' ) );
+		$this->assertSame( 'https://xn--mgbh0fb.xn--kgbechtv', Helpdock_Settings::clean_address( 'https://مثال.إختبار' ) );
+		$this->assertNull( Helpdock_Settings::clean_address( 'http://bücher.example' ) );
+	}
+
+	public function test_links_orders_to_the_connected_systems_screen(): void {
+		$this->configure();
+
+		$this->assertStringContainsString( 'href="' . self::ADDRESS . '/settings/brand/connections"', $this->page() );
 	}
 
 	public function test_shows_the_wrong_secret_notice(): void {

@@ -1,5 +1,5 @@
 /**
- * Loads the Helpdock widget and, for a signed-in customer, hands it a freshly
+ * Loads the Helpdock widget and, for a signed-in user, hands it a freshly
  * signed identity. It runs from a page that may be cached, so everything about
  * the person is read now: who is signed in from a cookie, the nonce and the
  * identity from the server.

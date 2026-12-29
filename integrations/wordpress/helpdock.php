@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Helpdock
  * Plugin URI:        https://github.com/Docker-Hunterpedia/Helpdock
- * Description:       Adds your Helpdock chat to your site and tells it, securely, which customer is signed in.
+ * Description:       Adds your Helpdock chat to your site and tells it, securely, which user is signed in.
  * Version:           0.1.0
  * Requires at least: 7.1
  * Requires PHP:      8.2

@@ -94,6 +94,7 @@ $answer     = $sara->identity( $sara_nonce );
 $data       = json_decode( $answer['body'], true );
 check( 200 === $answer['status'] && 'sara@example.com' === ( $data['payload']['email'] ?? '' ), 'the current customer gets her own identity' );
 check( 'سارة عبد الله' === ( $data['payload']['name'] ?? '' ), 'with the Arabic name intact' );
+check( 'localhost' === ( $data['payload']['site'] ?? '' ), 'and names this site' );
 check( ( $data['marker'] ?? '' ) === $sara_marker, 'the answer names the same marker as the cookie' );
 check(
 	hash_hmac( 'sha256', json_encode( $data['payload'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ), 'hdws_end-to-end-secret' ) === $data['signature'],

@@ -2,10 +2,9 @@
 /**
  * What the settings page can truthfully say about the saved values.
  *
- * Helpdock has no "test my secret" route. The public widget routes do answer
- * it: `config` says whether the brand accepts signed identities, and `session`
- * answers `verified` for a signed one. A right secret leaves one contact named
- * "WordPress connection check" in the brand, reused by later checks.
+ * One request, to the widget's `identity/verify` route, which answers whether
+ * Helpdock would believe this site's signature and writes nothing: no contact
+ * and no visitor.
  *
  * @package Helpdock
  */
@@ -14,107 +13,69 @@ defined( 'ABSPATH' ) || exit;
 
 final class Helpdock_Connection {
 
+	/** A placeholder: never the person who pressed Save. */
 	public const CHECK_USER_ID = 'wordpress-connection-check';
-	public const CHECK_NAME    = 'WordPress connection check';
 
-	/** How far Helpdock lets a signature's time be from its own. */
-	private const WINDOW_SECONDS = 300;
+	/** Signs the check when no secret is saved, so that the address, key and origin are still tried. */
+	private const NO_SECRET = 'no-secret-saved';
 
-	/**
-	 * @return string One of `connected`, `no_secret`, `identity_off`, `wrong_secret`,
-	 *                `clock_skew`, `origin`, `unknown_key`, `rate_limited`, `unreachable`.
-	 */
-	public static function check( string $address, string $widget_key, string $secret ): string {
-		$base    = $address . '/api/widget/' . rawurlencode( $widget_key );
-		$headers = array( 'Origin' => self::site_origin() );
-
-		$config = wp_safe_remote_get(
-			$base . '/config?locale=en',
-			array(
-				'headers'     => $headers,
-				'timeout'     => 5,
-				'redirection' => 0,
-			)
-		);
-		$body   = self::body( $config );
-		if ( null === $body || ! isset( $body['signedIdentity'] ) ) {
-			return self::refusal( $config );
-		}
-		if ( '' === $secret ) {
-			return 'no_secret';
-		}
-		if ( true !== $body['signedIdentity'] ) {
-			return 'identity_off';
-		}
-
-		return self::check_secret( $base, $headers, $secret );
-	}
+	private const MAX_RESPONSE_BYTES = 16384;
 
 	/**
-	 * Signs the placeholder identity and asks whether Helpdock believes it.
-	 *
-	 * @param array<string,string> $headers Sent with the request.
+	 * @return string One of `connected`, `no_secret`, `disabled`, `wrong_secret`, `expired`,
+	 *                `other_site`, `origin`, `unknown_key`, `rate_limited`, `unreachable`.
 	 */
-	private static function check_secret( string $base, array $headers, string $secret ): string {
-		$payload = Helpdock_Identity::payload( self::CHECK_USER_ID, '', self::CHECK_NAME, time() );
-		$session = wp_safe_remote_post(
-			$base . '/session',
+	public static function check( string $address, string $widget_key, #[\SensitiveParameter] string $secret ): string {
+		$payload  = Helpdock_Identity::payload( self::CHECK_USER_ID, '', '', time(), Helpdock_Identity::site() );
+		$response = wp_safe_remote_post(
+			$address . '/api/widget/' . rawurlencode( $widget_key ) . '/identity/verify',
 			array(
-				'headers'     => $headers + array( 'Content-Type' => 'application/json' ),
-				'body'        => wp_json_encode(
+				'headers'             => array(
+					'Origin'       => self::site_origin(),
+					'Content-Type' => 'application/json',
+				),
+				'body'                => wp_json_encode(
 					array(
 						'identity' => array(
 							'payload'   => $payload,
-							'signature' => Helpdock_Identity::sign( $payload, $secret ),
+							'signature' => Helpdock_Identity::sign( $payload, '' === $secret ? self::NO_SECRET : $secret ),
 						),
 					)
 				),
-				'timeout'     => 5,
-				'redirection' => 0,
+				'timeout'             => 5,
+				'redirection'         => 0,
+				'limit_response_size' => self::MAX_RESPONSE_BYTES,
 			)
 		);
-		$body    = self::body( $session );
-		if ( null === $body || ! isset( $body['verified'] ) ) {
-			return self::refusal( $session );
-		}
-		if ( true === $body['verified'] ) {
-			return 'connected';
+		$status   = (int) wp_remote_retrieve_response_code( $response );
+		$body     = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( $status < 200 || $status > 299 ) {
+			return self::refusal( $body );
 		}
 
-		// A refused signature and a stale one look the same, so rule the clock out.
-		$server_time = strtotime( (string) wp_remote_retrieve_header( $session, 'date' ) );
+		$results = array(
+			'valid'         => 'connected',
+			'bad_signature' => 'wrong_secret',
+			'expired'       => 'expired',
+			'other_site'    => 'other_site',
+			'disabled'      => 'disabled',
+		);
+		$result  = $results[ (string) ( $body['result'] ?? '' ) ] ?? 'unreachable';
 
-		return false !== $server_time && abs( time() - $server_time ) > self::WINDOW_SECONDS
-			? 'clock_skew'
-			: 'wrong_secret';
+		return '' === $secret && 'unreachable' !== $result ? 'no_secret' : $result;
 	}
 
 	/** The origin a browser sends from this site, which Helpdock must allow. */
 	public static function site_origin(): string {
 		$parts = wp_parse_url( home_url() );
 		$port  = isset( $parts['port'] ) ? ':' . $parts['port'] : '';
+		$host  = Helpdock_Settings::ascii_host( $parts['host'] ) ?? strtolower( $parts['host'] );
 
-		return strtolower( $parts['scheme'] . '://' . $parts['host'] ) . $port;
+		return strtolower( $parts['scheme'] ) . '://' . $host . $port;
 	}
 
-	/**
-	 * @param array<string,mixed>|WP_Error $response From the HTTP API.
-	 * @return array<string,mixed>|null The JSON of a 2xx answer.
-	 */
-	private static function body( $response ): ?array {
-		$status = (int) wp_remote_retrieve_response_code( $response );
-		if ( $status < 200 || $status > 299 ) {
-			return null;
-		}
-		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-
-		return is_array( $body ) ? $body : null;
-	}
-
-	/** @param array<string,mixed>|WP_Error $response From the HTTP API. */
-	private static function refusal( $response ): string {
-		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-
+	/** @param mixed $body The decoded JSON of an answer that was not 2xx. */
+	private static function refusal( $body ): string {
 		switch ( $body['error']['widget']['reason'] ?? '' ) {
 			case 'origin_not_allowed':
 				return 'origin';

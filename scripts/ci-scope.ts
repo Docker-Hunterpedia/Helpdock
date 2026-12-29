@@ -75,10 +75,12 @@ export function classifyChanges(
       // Documentation and the website (`site/`, built, tested and deployed by pages.yml) do
       // not alter runtime contracts; unknown paths fail closed.
       if (path.startsWith('docs/') || path.startsWith('site/') || path.endsWith('.md')) continue;
-      // The PHP plugin has its own job. Its identity vectors are also read by an api test.
+      // The PHP plugin has its own job. Its identity vectors are also read by an api test,
+      // and its loader by a widget test.
       if (path.startsWith('integrations/wordpress/')) {
         wordpress = true;
         if (path.startsWith('integrations/wordpress/tests/vectors/')) affected.add('@helpdock/api');
+        if (path === 'integrations/wordpress/assets/loader.js') affected.add('@helpdock/widget');
         continue;
       }
       if (IMPORT_PATHS.some((pattern) => pattern.test(path))) imports = true;

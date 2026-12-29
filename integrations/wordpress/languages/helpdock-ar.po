@@ -7,8 +7,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Domain: helpdock\n"
 
-msgid "Adds your Helpdock chat to your site and tells it, securely, which customer is signed in."
-msgstr "يضيف محادثة Helpdock إلى موقعك ويخبرها، بشكل آمن، بالعميل الذي سجّل الدخول."
+msgid "Adds your Helpdock chat to your site and tells it, securely, which user is signed in."
+msgstr "يضيف محادثة Helpdock إلى موقعك ويخبرها، بشكل آمن، بالمستخدم الذي سجّل الدخول."
 
 msgid "You are not allowed to change these settings."
 msgstr "لا تملك صلاحية تغيير هذه الإعدادات."
@@ -19,17 +19,23 @@ msgstr "عنوان Helpdock"
 msgid "Nothing is sent or loaded until you save this."
 msgstr "لا يُرسل أو يُحمّل شيء قبل حفظ هذا العنوان."
 
+msgid "Only a network administrator can change the address and the widget key."
+msgstr "لا يغيّر العنوان ومفتاح الأداة إلا مدير الشبكة."
+
 msgid "Widget key"
 msgstr "مفتاح الأداة"
 
-msgid "In Helpdock: Settings › Channels › Widget. It is the data-brand value in the embed code."
-msgstr "في Helpdock: الإعدادات › القنوات › الأداة. وهو قيمة data-brand في رمز التضمين."
+msgid "In Helpdock: Settings › Channels › Chat widget. It is the data-brand value in the embed code."
+msgstr "في Helpdock: الإعدادات › القنوات › أداة المحادثة. وهو قيمة data-brand في رمز التضمين."
 
 msgid "Signing secret"
 msgstr "سر التوقيع"
 
-msgid "Tells Helpdock which customer is signed in. Never shown again after saving."
-msgstr "يخبر Helpdock بالعميل الذي سجّل الدخول. لا يُعرض بعد الحفظ."
+msgid "Tells Helpdock which user is signed in. Never shown again after saving."
+msgstr "يخبر Helpdock بالمستخدم الذي سجّل الدخول. لا يُعرض بعد الحفظ."
+
+msgid "Remove the saved secret"
+msgstr "إزالة السر المحفوظ"
 
 msgid "Show the chat"
 msgstr "إظهار المحادثة"
@@ -43,11 +49,11 @@ msgstr "إخفاؤها عند الدفع"
 msgid "Save changes"
 msgstr "حفظ التغييرات"
 
-msgid "For signed-in customers, Helpdock receives their WordPress user ID, name and email when a page with the chat loads."
-msgstr "عند تحميل صفحة فيها المحادثة، يتلقى Helpdock معرّف المستخدم في WordPress والاسم والبريد للعملاء الذين سجّلوا الدخول."
+msgid "For signed-in users, Helpdock receives their WordPress user ID, name and email, and this site’s address, when a page with the chat loads."
+msgstr "عند تحميل صفحة فيها المحادثة، يتلقى Helpdock معرّف المستخدم في WordPress واسمه وبريده، وعنوان هذا الموقع، للمستخدمين الذين سجّلوا الدخول."
 
-msgid "Orders are connected in Helpdock, not here."
-msgstr "تُربط الطلبات من Helpdock، وليس من هنا."
+msgid "Orders are connected in Helpdock, under Settings › Connected systems, not here."
+msgstr "تُربط الطلبات من Helpdock، من الإعدادات › الأنظمة المتصلة، وليس من هنا."
 
 msgid "Connected to Helpdock. The chat is on your site."
 msgstr "تم الاتصال بـ Helpdock. المحادثة ظاهرة في موقعك."
@@ -55,20 +61,23 @@ msgstr "تم الاتصال بـ Helpdock. المحادثة ظاهرة في مو
 msgid "Connected to Helpdock. The chat is switched off."
 msgstr "تم الاتصال بـ Helpdock. المحادثة متوقفة."
 
-msgid "Helpdock answered. Add the signing secret so that it knows which customer is signed in."
-msgstr "استجاب Helpdock. أضف سر التوقيع ليعرف من هو العميل الذي سجّل الدخول."
+msgid "Helpdock answered. Add the signing secret so that it knows which user is signed in."
+msgstr "استجاب Helpdock. أضف سر التوقيع ليعرف من هو المستخدم الذي سجّل الدخول."
 
-msgid "Signed identity is off for this brand. Turn it on in Helpdock › Settings › Channels › Widget."
-msgstr "الهوية الموقّعة متوقفة لهذه العلامة. فعّلها من Helpdock › الإعدادات › القنوات › الأداة."
+msgid "Helpdock accepts no signed identity for this brand. In Helpdock › Settings › Channels › Chat widget, turn on Signed identity, press Replace and paste the new secret here."
+msgstr "لا يقبل Helpdock هوية موقّعة لهذه العلامة. من Helpdock › الإعدادات › القنوات › أداة المحادثة، فعّل «الهوية الموقّعة» واضغط «استبدال» والصق السر الجديد هنا."
 
-msgid "The signing secret is not right. Copy it again from Helpdock › Settings › Channels › Widget."
-msgstr "سر التوقيع غير صحيح. انسخه من جديد من Helpdock › الإعدادات › القنوات › الأداة."
+msgid "The signing secret is not right. In Helpdock › Settings › Channels › Chat widget, press Replace and paste the new secret here. The old one then stops working everywhere it is used."
+msgstr "سر التوقيع غير صحيح. من Helpdock › الإعدادات › القنوات › أداة المحادثة، اضغط «استبدال» والصق السر الجديد هنا. يتوقف السر القديم عندها في كل مكان يُستخدم فيه."
 
-msgid "The clock of this server is more than five minutes away from Helpdock’s, so signed-in customers cannot be recognised."
-msgstr "ساعة هذا الخادم تختلف عن ساعة Helpdock بأكثر من خمس دقائق، لذلك لا يمكن التعرف على العملاء الذين سجّلوا الدخول."
+msgid "The clock of this server is more than five minutes away from Helpdock’s, so signed-in users cannot be recognised."
+msgstr "ساعة هذا الخادم تختلف عن ساعة Helpdock بأكثر من خمس دقائق، لذلك لا يمكن التعرف على المستخدمين الذين سجّلوا الدخول."
 
-msgid "Helpdock refused this site. Add %s to the allowed origins in Helpdock › Settings › Channels › Widget."
-msgstr "رفض Helpdock هذا الموقع. أضف %s إلى المصادر المسموح بها في Helpdock › الإعدادات › القنوات › الأداة."
+msgid "Another website already signs for this brand, so signed-in users are not recognised here. To move it to this website, press Replace in Helpdock › Settings › Channels › Chat widget and paste the new secret here."
+msgstr "هناك موقع آخر يوقّع لهذه العلامة بالفعل، لذلك لا يُتعرّف هنا على المستخدمين الذين سجّلوا الدخول. لنقل التوقيع إلى هذا الموقع، اضغط «استبدال» في Helpdock › الإعدادات › القنوات › أداة المحادثة والصق السر الجديد هنا."
+
+msgid "Helpdock refused this site. Add %s to the allowed origins in Helpdock › Settings › Channels › Chat widget."
+msgstr "رفض Helpdock هذا الموقع. أضف %s إلى المصادر المسموح بها في Helpdock › الإعدادات › القنوات › أداة المحادثة."
 
 msgid "Helpdock does not know this widget key. Copy the data-brand value from the embed code again."
 msgstr "لا يعرف Helpdock مفتاح الأداة هذا. انسخ قيمة data-brand من رمز التضمين من جديد."
@@ -87,3 +96,6 @@ msgstr "لم يُحفظ شيء. مفتاح الأداة هو قيمة data-brand
 
 msgid "Nothing was saved. The signing secret cannot contain spaces."
 msgstr "لم يُحفظ شيء. لا يمكن أن يحتوي سر التوقيع على مسافات."
+
+msgid "Nothing was saved. Only a network administrator can change the Helpdock address or the widget key."
+msgstr "لم يُحفظ شيء. لا يغيّر عنوان Helpdock أو مفتاح الأداة إلا مدير الشبكة."

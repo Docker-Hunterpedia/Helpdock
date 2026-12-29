@@ -849,6 +849,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # From the clean checkout, and set aside where the test containers, which
+      # run third-party code over a mounted plugin folder, cannot write.
+      - name: Build the release zip
+        run: |
+          integrations/wordpress/bin/build-zip.sh
+          mkdir "$RUNNER_TEMP/release"
+          cp integrations/wordpress/dist/*.zip "$RUNNER_TEMP/release/"
       - name: Log in to Docker Hub
         if: env.DOCKERHUB_CONFIGURED == 'true'
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
@@ -865,14 +872,12 @@ jobs:
         run: integrations/wordpress/bin/test.sh
       - name: Identity route over HTTP
         run: integrations/wordpress/bin/e2e.sh
-      - name: Build the release zip
-        run: integrations/wordpress/bin/build-zip.sh
       - name: Keep the release zip
         if: matrix.php == '8.5'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: helpdock-wordpress-plugin
-          path: integrations/wordpress/dist/*.zip
+          path: ${{ runner.temp }}/release/*.zip
           if-no-files-found: error
           retention-days: 14
 

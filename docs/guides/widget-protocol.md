@@ -161,7 +161,9 @@ The response is `widgetSessionSchema`:
   present **only in the response that issued it**. The api stores only a hash
   of it, so a lost secret cannot be recovered.
 - Store the secret per brand. The bundled widget uses `localStorage` key
-  `helpdock:<brandId>:visitor`; a native app uses its keychain. Send it on
+  `helpdock:<brandId>:visitor` (the [WordPress plugin](wordpress.md) removes that
+  key when the site's user signs out or changes, so renaming it is a change to the
+  plugin too); a native app uses its keychain. Send it on
   every later request as `Authorization: Visitor <secret>`.
 - Call `session` on every launch, with the header when you hold a secret. A
   secret the brand recognises returns `visitorSecret: null`. A secret it does

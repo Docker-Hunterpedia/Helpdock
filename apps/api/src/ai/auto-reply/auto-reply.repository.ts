@@ -17,6 +17,11 @@ export interface ConversationRow {
   readonly status: TicketStatusRow;
 }
 
+/** The `ai_meta` kinds that reply to a message. Asking for an email is not one. */
+const ANSWERS = ['answer', 'handoff'] as const;
+/** "No records" replies too, except to the run for another proven address. */
+const REPLIES = [...ANSWERS, 'email_no_records'] as const;
+
 export class AutoReplyRepository {
   async conversation(tx: DbTransaction, ticketId: string): Promise<ConversationRow | undefined> {
     const [row] = await tx
@@ -75,10 +80,7 @@ export class AutoReplyRepository {
         and(
           eq(ticketMessages.ticketId, ticketId),
           sql`${ticketMessages.aiMeta} ->> 'answers' = ${messageId}`,
-          inArray(
-            sql`${ticketMessages.aiMeta} ->> 'kind'`,
-            afresh ? ['answer', 'handoff'] : ['answer', 'handoff', 'email_no_records'],
-          ),
+          inArray(sql`${ticketMessages.aiMeta} ->> 'kind'`, afresh ? [...ANSWERS] : [...REPLIES]),
         ),
       )
       .limit(1);
@@ -146,7 +148,10 @@ export class AutoReplyRepository {
                   select 1 from ${ticketMessages} as reply
                   where reply.ticket_id = ${ticketMessages.ticketId}
                     and reply.ai_meta ->> 'answers' = ${ticketMessages.id}::text
-                    and reply.ai_meta ->> 'kind' in ('answer', 'handoff', 'email_no_records')
+                    and reply.ai_meta ->> 'kind' in (${sql.join(
+                      REPLIES.map((kind) => sql`${kind}`),
+                      sql`, `,
+                    )})
                 )`,
               )
             : undefined,

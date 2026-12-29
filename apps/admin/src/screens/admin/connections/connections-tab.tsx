@@ -14,6 +14,7 @@ import { AlertBanner } from '../../../ui/alert-banner.tsx';
 import { ConfirmDialog } from '../../../ui/confirm-dialog.tsx';
 import { LoadingSkeleton } from '../../../ui/loading-skeleton.tsx';
 import { useToast } from '../../../ui/toasts.tsx';
+import { isolate } from '../../tickets/format.js';
 import { ChooseSystemDialog } from './choose-dialog.tsx';
 import { ConnectionsTable } from './connections-table.tsx';
 import { EditConnectionDialog } from './edit-dialog.tsx';
@@ -76,7 +77,7 @@ export function ConnectionsTab(): ReactNode {
       await queryClient.invalidateQueries({ queryKey: connectionsKey(brand.id) });
       toast({
         tone: 'success',
-        message: t('connections:settings.toast.removed', { name: connection.name }),
+        message: t('connections:settings.toast.removed', { name: isolate(connection.name) }),
       });
     },
     onError: () => toast({ tone: 'danger', message: t('connections:settings.failed') }),
@@ -162,7 +163,7 @@ export function ConnectionsTab(): ReactNode {
       <ConfirmDialog
         open={open?.kind === 'disconnect'}
         title={t('connections:settings.remove.title', {
-          name: open?.kind === 'disconnect' ? open.connection.name : '',
+          name: open?.kind === 'disconnect' ? isolate(open.connection.name) : '',
         })}
         body={t('connections:settings.remove.body')}
         confirmLabel={t('connections:settings.remove.confirm')}

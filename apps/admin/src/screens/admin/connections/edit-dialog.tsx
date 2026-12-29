@@ -28,6 +28,7 @@ import { departmentsKey } from '../../../ticketing/use-departments.js';
 import { AlertBanner } from '../../../ui/alert-banner.tsx';
 import { LoadingSkeleton } from '../../../ui/loading-skeleton.tsx';
 import { useToast } from '../../../ui/toasts.tsx';
+import { isolate } from '../../tickets/format.js';
 import {
   type DepartmentChoice,
   departmentChoice,
@@ -101,7 +102,7 @@ export function EditConnectionDialog({
       await queryClient.invalidateQueries({ queryKey: connectionsKey(brand.id) });
       toast({
         tone: 'success',
-        message: t('connections:settings.toast.saved', { name: saved.name }),
+        message: t('connections:settings.toast.saved', { name: isolate(saved.name) }),
       });
       if (moved) {
         onMoved(saved);
@@ -187,7 +188,7 @@ export function EditConnectionDialog({
     >
       <Box component="form" noValidate onSubmit={submit} sx={{ display: 'contents' }}>
         <DialogTitle id={titleId} sx={{ fontSize: 16, fontWeight: 600 }}>
-          {t('connections:settings.edit.title', { name: connection.name })}
+          {t('connections:settings.edit.title', { name: isolate(connection.name) })}
         </DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {refused === null ? null : <AlertBanner tone="danger">{refused}</AlertBanner>}

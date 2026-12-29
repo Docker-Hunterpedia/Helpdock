@@ -2,6 +2,7 @@ import type { Connection } from '@helpdock/schemas';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { type ReactNode, useId, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
+import { isolate } from '../../tickets/format.js';
 import { TryIt } from './try-it.tsx';
 
 /** The row menu's "Test": the setup form's "Try it", on a connection that exists. */
@@ -26,7 +27,7 @@ export function TestDialog({
       slotProps={{ paper: { sx: { maxWidth: 480, borderRadius: '10px' } } }}
     >
       <DialogTitle id={titleId} sx={{ fontSize: 16, fontWeight: 600 }}>
-        {t('connections:settings.test.title', { name: connection.name })}
+        {t('connections:settings.test.title', { name: isolate(connection.name) })}
       </DialogTitle>
       <DialogContent>
         <TryIt connection={connection} formId={formId} onBusyChange={setBusy} />

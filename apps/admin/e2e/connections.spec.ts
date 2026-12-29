@@ -3,6 +3,7 @@ import type { Locale } from '@helpdock/i18n';
 import type { Page } from '@playwright/test';
 import { MOCK_ROLE_STORAGE } from '../src/auth/mock-api.js';
 import { MOCK_CONNECTIONS_STORAGE, MOCK_UNANSWERED_EMAIL } from '../src/connections/mock-api.js';
+import { isolate } from '../src/screens/tickets/format.js';
 import { expect, test } from './fixtures.js';
 import { goInApp, submitPassword, submitTotp } from './flows.js';
 import { strings } from './strings.js';
@@ -140,7 +141,7 @@ test('lists the systems, edits one and disconnects it', async ({ page, appLocale
   await page.getByRole('button', { name: actions }).click();
   await page.getByRole('menuitem', { name: t('connections:settings.menu.disconnect') }).click();
   const confirm = page.getByRole('dialog', {
-    name: t('connections:settings.remove.title', { name: 'Booking system' }),
+    name: t('connections:settings.remove.title', { name: isolate('Booking system') }),
   });
   expect(await violations(page)).toEqual([]);
   await confirm.getByRole('button', { name: t('connections:settings.remove.confirm') }).click();

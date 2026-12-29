@@ -16,6 +16,7 @@ import { currentBrand, useSession } from '../../../auth/session.tsx';
 import { useConnectionsApi } from '../../../connections/context.tsx';
 import { AlertBanner } from '../../../ui/alert-banner.tsx';
 import { useToast } from '../../../ui/toasts.tsx';
+import { isolate } from '../../tickets/format.js';
 import { SecretInput, SwitchRow, TextInput } from './fields.tsx';
 import { type AddressErrors, useFieldMessages } from './forms.js';
 import type { SetupProps } from './kinds.tsx';
@@ -192,7 +193,7 @@ function Try({
       await queryClient.invalidateQueries({ queryKey: connectionsKey(brand.id) });
       toast({
         tone: 'success',
-        message: t('connections:settings.toast.connected', { name: connection.name }),
+        message: t('connections:settings.toast.connected', { name: isolate(connection.name) }),
       });
       onClose();
     },

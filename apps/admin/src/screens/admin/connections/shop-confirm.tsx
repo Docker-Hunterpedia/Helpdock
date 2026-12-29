@@ -15,6 +15,7 @@ import { useConnectionsApi } from '../../../connections/context.tsx';
 import { AlertBanner } from '../../../ui/alert-banner.tsx';
 import { LoadingSkeleton } from '../../../ui/loading-skeleton.tsx';
 import { useToast } from '../../../ui/toasts.tsx';
+import { isolate } from '../../tickets/format.js';
 import { SwitchRow, TextInput } from './fields.tsx';
 import { useFieldMessages } from './forms.js';
 import { problemKey } from './problem-key.js';
@@ -259,7 +260,7 @@ function ConfirmForm({
       await queryClient.invalidateQueries({ queryKey: connectionsKey(brand.id), exact: true });
       toast({
         tone: 'success',
-        message: t('connections:settings.toast.connected', { name: saved.name }),
+        message: t('connections:settings.toast.connected', { name: isolate(saved.name) }),
       });
       onClose();
     },

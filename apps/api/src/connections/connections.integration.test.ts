@@ -1424,6 +1424,23 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       expect((await call('POST', `${theirs}/${first.id}/approval`, ola)).status).toBe(404);
     });
 
+    it.each(['deleting', 'deleted'] as const)(
+      'refuses a callback for a brand that is %s',
+      async (status) => {
+        const { id, state } = await waitingShop();
+        await runtime.db.update(brands).set({ status }).where(eq(brands.id, seeded.brandId));
+        try {
+          expect((await post(state, id)).status).toBe(400);
+        } finally {
+          await runtime.db
+            .update(brands)
+            .set({ status: 'active' })
+            .where(eq(brands.id, seeded.brandId));
+        }
+        expect(await secretOf(id)).toBeNull();
+      },
+    );
+
     it('takes one of two callbacks that arrive at once', async () => {
       const { id, state } = await waitingShop();
 
@@ -2124,6 +2141,67 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       expect(after?.refreshRefusedAt).not.toBeNull();
       expect(lateTokens).toBe('needs_auth');
       expect((await row(id))?.status).toBe('connected');
+    });
+
+    it('keeps neither token of a store that removed the app, and asks Salla nothing', async () => {
+      const { id, url } = await connectedSalla();
+      await deliver(url, event({ name: 'app.uninstalled', createdAt: later(5) }));
+      sallaAsked.length = 0;
+
+      await recordsOf(supportTicket);
+
+      const held = await openedSecret(id);
+      expect([held.accessToken, held.refreshToken]).toEqual([undefined, undefined]);
+      expect(held).toMatchObject({ merchantId: MERCHANT });
+      expect(held.eventAt).toBeDefined();
+      expect(sallaAsked).toEqual([]);
+    });
+
+    /** The same instant as `later`, written in Riyadh time with its offset. */
+    const zoned = (minutes: number, suffix = ' +03:00') => `${later(minutes + 180)}${suffix}`;
+
+    it.each([' +03:00', ' +0300', ' GMT+0300'])(
+      'reads a delivery whose time ends with “%s”',
+      async (suffix) => {
+        const { id, url } = await addSalla();
+
+        const taken = await deliver(url, event({ createdAt: zoned(0, suffix) }));
+
+        expect(taken.status).toBe(200);
+        expect(await stateOf(id)).toBe('received');
+      },
+    );
+
+    it('orders two times that both carry an offset by the instant they name', async () => {
+      const { id, url } = await addSalla();
+      await deliver(url, event({ createdAt: zoned(0) }));
+
+      await deliver(url, event({ createdAt: zoned(-1), access: 'salla-access-0' }));
+
+      expect(await openedSecret(id)).toMatchObject({ accessToken: 'salla-access-1' });
+    });
+
+    it.each([
+      ['with an offset after one without', later(0), zoned(-60)],
+      ['without an offset after one with', zoned(0), later(-60)],
+    ])('takes an install %s, whatever their order looks like', async (_name, first, second) => {
+      const { id, url } = await addSalla();
+      await deliver(url, event({ createdAt: first }));
+
+      await deliver(url, event({ createdAt: second, access: 'salla-access-2' }));
+
+      expect(await openedSecret(id)).toMatchObject({ accessToken: 'salla-access-2' });
+    });
+
+    it.each([
+      ['applies', 'an hour older', -60, 'needs_auth'],
+      ['ignores', 'two days older', -2 * 24 * 60, 'connected'],
+    ])('%s a removal written the other way that looks %s', async (_verb, _age, minutes, status) => {
+      const { id, url } = await connectedSalla();
+
+      await deliver(url, event({ name: 'app.uninstalled', createdAt: zoned(minutes) }));
+
+      expect((await row(id))?.status).toBe(status);
     });
 
     it('will not confirm a pending store that removed the app, until it installs it again', async () => {

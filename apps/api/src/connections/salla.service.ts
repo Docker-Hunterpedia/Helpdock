@@ -67,9 +67,45 @@ const jsonOf = (raw: Buffer): unknown => {
   }
 };
 
-/** Salla's timestamps, compared only with each other. `NaN` when unreadable. */
-const instantOf = (createdAt: string): number =>
-  Date.parse(/^\d{4}-\d\d-\d\d \d/.test(createdAt) ? `${createdAt.replace(' ', 'T')}Z` : createdAt);
+/** A date and time, and the offset it may name: `+03:00`, `+0300`, `GMT+0300` or `Z`. */
+const STAMP =
+  /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(?:\.\d+)?(?: ?(?:GMT|UTC)? ?(Z|[+-]\d\d:?\d\d))?$/;
+/** The furthest a time without an offset can be from the instant it names. */
+const WIDEST_OFFSET_MS = 14 * 60 * 60 * 1000;
+
+interface Stamp {
+  /** Read as UTC when no offset was named. */
+  readonly at: number;
+  readonly zoned: boolean;
+}
+
+/** One of Salla's timestamps; `undefined` when unreadable. */
+const stampOf = (createdAt: string): Stamp | undefined => {
+  const [, date, time, offset] = STAMP.exec(createdAt.trim()) ?? [];
+  const zone = offset?.replace(/^([+-]\d\d)(\d\d)$/, '$1:$2') ?? 'Z';
+  const at = Date.parse(`${date ?? ''}T${time ?? ''}${zone}`);
+  return Number.isNaN(at) ? undefined : { at, zoned: offset !== undefined };
+};
+
+/**
+ * Whether an install is no newer than what is held. A time with an offset and
+ * one without cannot be ordered, and then the install is taken.
+ */
+const isStaleInstall = (incoming: Stamp, held: Stamp | undefined): boolean =>
+  held !== undefined && incoming.zoned === held.zoned && incoming.at <= held.at;
+
+/**
+ * Whether a removal came after what is held. Where only one of the two names an
+ * offset, only a removal that is clearly older is ignored.
+ */
+const isLaterRemoval = (removal: Stamp | undefined, held: Stamp | undefined): boolean => {
+  if (removal === undefined || held === undefined) {
+    return false;
+  }
+  return removal.zoned === held.zoned
+    ? removal.at > held.at
+    : removal.at > held.at - WIDEST_OFFSET_MS;
+};
 
 interface Delivery {
   readonly connectionId: string;
@@ -196,15 +232,15 @@ export class SallaService {
     { merchantId }: SallaSecret,
     event: SallaAuthorizeEvent,
   ): boolean {
-    if (Number.isNaN(instantOf(event.created_at))) {
+    if (stampOf(event.created_at) === undefined) {
       return false;
     }
     return merchantId === undefined ? row.status === 'pending' : merchantId === event.merchant;
   }
 
   /**
-   * The store removed the app. Kept like a refused refresh, so that an access
-   * token answering a little longer does not clear it; a reinstall does.
+   * The store removed the app. Both tokens are deleted, since one may answer a
+   * little longer, and the refusal is kept until a reinstall.
    */
   async #remove(
     tx: DbTransaction,
@@ -214,12 +250,13 @@ export class SallaService {
     { created_at: createdAt = '' }: SallaEvent,
   ): Promise<void> {
     // Older than the tokens held, or a repeat: a later install stands.
-    if (!(instantOf(createdAt) > instantOf(held.eventAt ?? ''))) {
+    if (!isLaterRemoval(stampOf(createdAt), stampOf(held.eventAt ?? ''))) {
       return;
     }
+    const { accessToken: _access, refreshToken: _refresh, ...kept } = held;
     await this.#deps.repository.update(tx, row.id, {
       secretEncrypted: encryptSecret(
-        sallaSecret({ ...held, eventAt: createdAt }),
+        sallaSecret({ ...kept, eventAt: createdAt }),
         this.#deps.keyring,
       ),
       refreshClaim: null,
@@ -240,8 +277,10 @@ export class SallaService {
     { merchant, created_at: createdAt, data }: SallaAuthorizeEvent,
   ): Promise<void> {
     const expiresAt = sallaExpiry(data.expires);
+    const incoming = stampOf(createdAt);
     const stale =
-      (held.eventAt !== undefined && instantOf(createdAt) <= instantOf(held.eventAt)) ||
+      incoming === undefined ||
+      isStaleInstall(incoming, stampOf(held.eventAt ?? '')) ||
       expiresAt.getTime() <= Date.now();
     if (stale) {
       return;

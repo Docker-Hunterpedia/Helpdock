@@ -13,7 +13,20 @@ export type {
   RecordAudience,
   RecordField,
 } from '@helpdock/schemas';
-export type { Connector, FoundRecord, LookupQuery, RecordOwner } from './connector.js';
+export type {
+  Connector,
+  FoundRecord,
+  LookupQuery,
+  LookupResult,
+  RecordOwner,
+  ResolvedIdentifier,
+} from './connector.js';
+export {
+  type CredentialStore,
+  type Credentials,
+  REFRESH_TIMEOUT_MS,
+  type Rotate,
+} from './credentials.js';
 export { type EligibilityFacts, eligibleConnections } from './eligibility.js';
 export { ConnectionError } from './errors.js';
 export type { ConnectionFetch, ConnectionTransport } from './http.js';

@@ -1,5 +1,6 @@
 import type { ConnectionKind, IdentifierKind } from '@helpdock/schemas';
 import type { Connector } from './connector.js';
+import type { CredentialStore } from './credentials.js';
 import type { ConnectionTransport } from './http.js';
 import { createOwnSystemConnector, OWN_SYSTEM_SEARCHES_BY } from './own-system.js';
 
@@ -10,8 +11,7 @@ import { createOwnSystemConnector, OWN_SYSTEM_SEARCHES_BY } from './own-system.j
 
 export interface ConnectorConfig {
   readonly baseUrl: string;
-  /** The stored secret, decrypted. */
-  readonly secret: string;
+  readonly credentials: CredentialStore;
   readonly transport: ConnectionTransport;
 }
 
@@ -23,8 +23,8 @@ interface ConnectorKind {
 const CONNECTORS: Readonly<Partial<Record<ConnectionKind, ConnectorKind>>> = {
   custom: {
     searchesBy: OWN_SYSTEM_SEARCHES_BY,
-    create: ({ baseUrl, secret, transport }) =>
-      createOwnSystemConnector({ url: baseUrl, secret, transport }),
+    create: ({ baseUrl, credentials, transport }) =>
+      createOwnSystemConnector({ url: baseUrl, credentials, transport }),
   },
 };
 

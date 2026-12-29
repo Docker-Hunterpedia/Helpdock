@@ -24,6 +24,13 @@ const query = (changes: Partial<LookupQuery> = {}): LookupQuery => ({
   ...changes,
 });
 
+/** What a connector returned, with nothing resolved. */
+const accept = (
+  records: readonly FoundRecord[],
+  asked: LookupQuery,
+  connector: { attributesRecords: boolean },
+) => acceptedRecords({ records }, asked, connector);
+
 const attributed = { attributesRecords: true };
 const trusted = { attributesRecords: false };
 
@@ -34,7 +41,7 @@ const found = (owner: FoundRecord['owner'], id = '1'): FoundRecord => ({
 
 describe('the second filter', () => {
   it('keeps a record owned by the identifier asked for, ignoring email case', () => {
-    const kept = acceptedRecords([found({ email: 'Sara@Example.com' })], query(), attributed);
+    const kept = accept([found({ email: 'Sara@Example.com' })], query(), attributed);
 
     expect(kept).toMatchObject([{ id: '1', verified: true }]);
   });
@@ -45,13 +52,13 @@ describe('the second filter', () => {
     ['an identifier of a kind not asked for', { externalId: 'sara@example.com' }],
     ['no owner', null],
   ])('drops a record with %s', (_name, owner) => {
-    expect(acceptedRecords([found(owner)], query(), attributed)).toEqual([]);
+    expect(accept([found(owner)], query(), attributed)).toEqual([]);
   });
 
   it('matches phones as E.164 and drops a national number', () => {
     const byPhone = query({ customer: { phone: { value: '+966501234567', verified: false } } });
 
-    const kept = acceptedRecords(
+    const kept = accept(
       [found({ phone: '00966 50 123 4567' }, '1'), found({ phone: '0501234567' }, '2')],
       byPhone,
       attributed,
@@ -63,7 +70,7 @@ describe('the second filter', () => {
   it('matches an external id exactly, case included', () => {
     const byId = query({ customer: { externalId: { value: 'u_42', verified: true } } });
 
-    const kept = acceptedRecords(
+    const kept = accept(
       [found({ externalId: 'u_42' }, '1'), found({ externalId: 'U_42' }, '2')],
       byId,
       attributed,
@@ -80,9 +87,9 @@ describe('the second filter', () => {
       },
     });
 
-    expect(
-      acceptedRecords([found({ email: 'sara@example.com' })], mixed, attributed),
-    ).toMatchObject([{ verified: false }]);
+    expect(accept([found({ email: 'sara@example.com' })], mixed, attributed)).toMatchObject([
+      { verified: false },
+    ]);
   });
 
   it('trusts an own system that names no owner, as proof only if everything sent was proven', () => {
@@ -93,12 +100,12 @@ describe('the second filter', () => {
       },
     });
 
-    expect(acceptedRecords([found(null)], query(), trusted)).toMatchObject([{ verified: true }]);
-    expect(acceptedRecords([found(null)], mixed, trusted)).toMatchObject([{ verified: false }]);
+    expect(accept([found(null)], query(), trusted)).toMatchObject([{ verified: true }]);
+    expect(accept([found(null)], mixed, trusted)).toMatchObject([{ verified: false }]);
   });
 
   it('drops a record an own system says is somebody else’s', () => {
-    expect(acceptedRecords([found({ email: 'other@example.com' })], query(), trusted)).toEqual([]);
+    expect(accept([found({ email: 'other@example.com' })], query(), trusted)).toEqual([]);
   });
 });
 
@@ -106,7 +113,7 @@ describe('a look-up by number', () => {
   const byNumber = (purpose: 'agent' | 'assistant') => query({ purpose, recordNumber: '#2041' });
 
   it('returns that record only', () => {
-    const kept = acceptedRecords(
+    const kept = accept(
       [found({ email: 'sara@example.com' }, '2041'), found({ email: 'sara@example.com' }, '7')],
       byNumber('agent'),
       attributed,
@@ -118,15 +125,13 @@ describe('a look-up by number', () => {
   it('shows an agent another address’s record as unproved, and the assistant nothing', () => {
     const other = [found({ email: 'other@example.com' }, '2041')];
 
-    expect(acceptedRecords(other, byNumber('agent'), attributed)).toMatchObject([
-      { verified: false },
-    ]);
-    expect(acceptedRecords(other, byNumber('assistant'), attributed)).toEqual([]);
+    expect(accept(other, byNumber('agent'), attributed)).toMatchObject([{ verified: false }]);
+    expect(accept(other, byNumber('assistant'), attributed)).toEqual([]);
   });
 
   it('gives the assistant nothing from an own system that does not name the owner', () => {
-    expect(acceptedRecords([found(null, '2041')], byNumber('assistant'), trusted)).toEqual([]);
-    expect(acceptedRecords([found(null, '2041')], byNumber('agent'), trusted)).toMatchObject([
+    expect(accept([found(null, '2041')], byNumber('assistant'), trusted)).toEqual([]);
+    expect(accept([found(null, '2041')], byNumber('agent'), trusted)).toMatchObject([
       { verified: false },
     ]);
   });
@@ -139,7 +144,7 @@ describe('order and limit', () => {
       owner: { email: 'sara@example.com' },
     }));
 
-    const kept = acceptedRecords(entries, query({ limit: 2 }), attributed);
+    const kept = accept(entries, query({ limit: 2 }), attributed);
 
     expect(kept.map((entry) => entry.id)).toEqual(['1', '2']);
   });
@@ -161,7 +166,7 @@ describe('the audience allow-list', () => {
   });
 
   it('is applied to what a look-up returns', () => {
-    const [kept] = acceptedRecords(
+    const [kept] = accept(
       [found({ email: 'sara@example.com' })],
       query({ purpose: 'assistant' }),
       attributed,
@@ -169,5 +174,72 @@ describe('the audience allow-list', () => {
 
     expect(kept?.url).toBeNull();
     expect(kept?.fields).toHaveLength(1);
+  });
+});
+
+describe('matched', () => {
+  const byNumber = query({ recordNumber: '2041' });
+
+  it('is false only for a record opened by number that is not the customer’s', () => {
+    const theirs = accept([found({ email: 'sara@example.com' }, '2041')], byNumber, attributed);
+    const other = accept([found({ email: 'other@example.com' }, '2041')], byNumber, attributed);
+    const unnamed = accept([found(null, '2041')], byNumber, trusted);
+
+    expect([theirs[0]?.matched, other[0]?.matched, unnamed[0]?.matched]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(accept([found(null)], query(), trusted)).toMatchObject([{ matched: true }]);
+  });
+});
+
+describe('an identifier the system resolved', () => {
+  const asked = (verified: boolean) =>
+    query({ customer: { email: { value: 'sara@example.com', verified } } });
+  const resolved = (email: string) => [
+    {
+      kind: 'externalId' as const,
+      value: '42',
+      from: 'email' as const,
+      customer: { email, externalId: '42' },
+    },
+  ];
+  const shopRecords = [found({ externalId: '42' })];
+  const lookedUp = (email: string, verified = true) =>
+    acceptedRecords(
+      { records: shopRecords, resolved: resolved(email) },
+      asked(verified),
+      attributed,
+    );
+
+  it('recognises a record when the system’s customer has the asked address exactly', () => {
+    expect(lookedUp('SARA@example.com')).toMatchObject([{ matched: true, verified: true }]);
+  });
+
+  it('is never proved more than the identifier it came from', () => {
+    expect(lookedUp('sara@example.com', false)).toMatchObject([{ verified: false }]);
+  });
+
+  it.each([['xsara@example.com'], ['sara@example.co']])(
+    'is ignored when the system’s customer is %s',
+    (email) => {
+      expect(lookedUp(email)).toEqual([]);
+    },
+  );
+
+  it('is ignored when it came from an identifier that was not asked for', () => {
+    const fromPhone = [
+      {
+        kind: 'externalId' as const,
+        value: '42',
+        from: 'phone' as const,
+        customer: { phone: '+966501234567' },
+      },
+    ];
+
+    expect(
+      acceptedRecords({ records: shopRecords, resolved: fromPhone }, asked(true), attributed),
+    ).toEqual([]);
   });
 });

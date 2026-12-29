@@ -66,10 +66,13 @@ export const requestJson = async (
     transport: { policy = {}, fetch = safeFetch },
     maxBodyBytes,
     signal,
+    timeoutMs = LOOKUP_TIMEOUT_MS,
   }: {
     readonly transport: ConnectionTransport;
     readonly maxBodyBytes: number;
     readonly signal: AbortSignal;
+    /** A token refresh has longer than a look-up (`REFRESH_TIMEOUT_MS`). */
+    readonly timeoutMs?: number;
   },
 ): Promise<unknown> => {
   if (URL.parse(url)?.protocol !== 'https:') {
@@ -81,7 +84,7 @@ export const requestJson = async (
     response = await fetch(
       url,
       { ...init, signal },
-      { ...policy, maxRedirects: 0, maxBodyBytes, totalTimeoutMs: LOOKUP_TIMEOUT_MS },
+      { ...policy, maxRedirects: 0, maxBodyBytes, totalTimeoutMs: timeoutMs },
     );
   } catch (error) {
     throw failureFor(error, signal);

@@ -37,6 +37,26 @@ export interface FoundRecord {
   readonly owner: RecordOwner | null;
 }
 
+/**
+ * An identifier the system gave for one that was asked (a shop's customer id
+ * for an email), to check ownership against. It counts only if the system's own
+ * customer record has the asked identifier exactly, and is proved no more than
+ * that identifier is. The shared filter applies both rules.
+ */
+export interface ResolvedIdentifier {
+  readonly kind: IdentifierKind;
+  readonly value: string;
+  /** The kind of the asked identifier it was found by. */
+  readonly from: IdentifierKind;
+  /** The identifiers of the system's customer record that matched. */
+  readonly customer: RecordOwner;
+}
+
+export interface LookupResult {
+  readonly records: readonly FoundRecord[];
+  readonly resolved?: readonly ResolvedIdentifier[];
+}
+
 export interface Connector {
   readonly searchesBy: readonly IdentifierKind[];
   /**
@@ -46,5 +66,5 @@ export interface Connector {
    */
   readonly attributesRecords: boolean;
   /** @throws {ConnectionError} */
-  find(query: LookupQuery, signal: AbortSignal): Promise<FoundRecord[]>;
+  find(query: LookupQuery, signal: AbortSignal): Promise<LookupResult>;
 }

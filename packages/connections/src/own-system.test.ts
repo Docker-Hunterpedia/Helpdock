@@ -10,6 +10,7 @@ import { createOwnSystemConnector, OWN_SYSTEM_MAX_BYTES } from './own-system.js'
 
 const URL_ = 'https://shop.example.com/helpdock';
 const SECRET = 'whsec_test_secret_of_enough_length_0000';
+const signedWith = (secret: string) => ({ read: async () => ({ secret, expiresAt: null }) });
 
 const query = (changes: Partial<LookupQuery> = {}): LookupQuery => ({
   purpose: 'agent',
@@ -38,7 +39,10 @@ const answering =
   });
 
 const find = (fetch: ConnectionFetch, url = URL_, signal = AbortSignal.timeout(1000)) =>
-  createOwnSystemConnector({ url, secret: SECRET, transport: { fetch } }).find(query(), signal);
+  createOwnSystemConnector({ url, credentials: signedWith(SECRET), transport: { fetch } }).find(
+    query(),
+    signal,
+  );
 
 describe('the signature test vectors', () => {
   const { secret, vectors } = JSON.parse(
@@ -61,7 +65,7 @@ describe('the own-system request', () => {
     const sent: Parameters<ConnectionFetch>[] = [];
     const connector = createOwnSystemConnector({
       url: URL_,
-      secret: SECRET,
+      credentials: signedWith(SECRET),
       now: () => new Date('2027-01-01T00:00:00Z'),
       transport: {
         fetch: (...request) => {
@@ -106,12 +110,12 @@ describe('the own-system answer', () => {
             customer: { email: 'sara@example.com' },
             secretNote: 'dropped',
           },
-          { ...wire, id: '7', customer: {} },
+          { ...wire, id: '7' },
         ],
       }),
     );
 
-    expect(found).toEqual([
+    expect(found.records).toEqual([
       {
         record: {
           ...wire,
@@ -136,6 +140,17 @@ describe('the own-system answer', () => {
     ],
   ])('is refused as a whole for %s', async (_name, body) => {
     await expect(find(answering(body))).rejects.toMatchObject({ code: 'invalid_response' });
+  });
+
+  it.each([
+    ['a misspelt owner key', { Email: 'sara@example.com' }],
+    ['an owner naming nobody', {}],
+    ['an owner with nothing that was sent', { externalId: 'u_42' }],
+    ['a national phone number', { email: 'sara@example.com', phone: '0501234567' }],
+  ])('is an error, never "no records", for %s', async (_name, customer) => {
+    await expect(find(answering({ records: [{ ...wire, customer }] }))).rejects.toMatchObject({
+      code: 'invalid_response',
+    });
   });
 
   it.each([
@@ -208,7 +223,11 @@ describe('the example server', () => {
 
   const ask = (changes: Partial<LookupQuery>, secret = SECRET) =>
     lookUpRecords(
-      createOwnSystemConnector({ url: URL_, secret, transport: { fetch: proxied } }),
+      createOwnSystemConnector({
+        url: URL_,
+        credentials: signedWith(secret),
+        transport: { fetch: proxied },
+      }),
       query(changes),
       AbortSignal.timeout(2000),
     );

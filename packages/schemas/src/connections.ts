@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalisePhone } from './contact.js';
 
 /**
  * Connected systems (M24, DOMAIN-RULES §22): the one record shape every
@@ -71,8 +72,15 @@ export const customerRecordSchema = z.object({
 });
 export type CustomerRecord = z.infer<typeof customerRecordSchema>;
 
-/** A record as the card gets it: whether it was found by a proven identifier. */
-export const lookedUpRecordSchema = customerRecordSchema.extend({ verified: z.boolean() });
+/**
+ * A record as the card gets it. `matched`: it is this customer's, as far as the
+ * system says; false only for one a member of staff opened by number.
+ * `verified`: it was matched by a proven identifier.
+ */
+export const lookedUpRecordSchema = customerRecordSchema.extend({
+  matched: z.boolean(),
+  verified: z.boolean(),
+});
 export type LookedUpRecord = z.infer<typeof lookedUpRecordSchema>;
 
 const connectionNameSchema = z.string().trim().min(1).max(CONNECTION_NAME_MAX);
@@ -83,7 +91,9 @@ const connectionUrlSchema = z
   .refine((value) => {
     const url = URL.parse(value);
     return url !== null && url.username === '' && url.password === '';
-  }, 'No user name or password in the address');
+  }, 'No user name or password in the address')
+  // The address is shown and audited, so it must not be where a token is put.
+  .refine((value) => !/[?#]/.test(value), 'No query string or fragment in the address');
 const departmentIdsSchema = z.array(z.uuid()).max(100);
 
 export const connectionSchema = z.object({
@@ -144,12 +154,32 @@ export const connectionUpdateRequestSchema = z.strictObject({
 });
 export type ConnectionUpdateRequest = z.infer<typeof connectionUpdateRequestSchema>;
 
-export const connectionTestRequestSchema = z.strictObject({ email: z.email().max(320) });
+const TEST_VALUE_PROBLEM: Readonly<Record<IdentifierKind, string>> = {
+  email: 'Give an email address',
+  phone: 'Give the number with its country code',
+  externalId: 'Give the customer id',
+};
+
+const isValueOf = (kind: IdentifierKind, value: string): boolean => {
+  if (kind === 'externalId') {
+    return value !== '';
+  }
+  return kind === 'email' ? z.email().safeParse(value).success : normalisePhone(value).ok;
+};
+
+/** One identifier to look up, of a kind the connection searches by. */
+export const connectionTestRequestSchema = z
+  .strictObject({ kind: identifierKindSchema, value: z.string().trim().max(320) })
+  .superRefine(({ kind, value }, context) => {
+    if (!isValueOf(kind, value)) {
+      context.addIssue({ code: 'custom', path: ['value'], message: TEST_VALUE_PROBLEM[kind] });
+    }
+  });
 export type ConnectionTestRequest = z.infer<typeof connectionTestRequestSchema>;
 
 export const connectionTestResultSchema = z.object({
   outcome: z.enum(['ok', 'error']),
-  /** How many records the address has. 0 when the outcome is `error`. */
+  /** How many records the identifier has. 0 when the outcome is `error`. */
   records: z.number().int(),
   code: connectionErrorCodeSchema.nullable(),
   durationMs: z.number().int(),
@@ -213,5 +243,6 @@ export const connectionsRefusalSchema = z.enum([
   'connection-destination-blocked',
   'connection-secret-required',
   'connection-department-unknown',
+  'connection-contact-anonymised',
 ]);
 export type ConnectionsRefusal = z.infer<typeof connectionsRefusalSchema>;

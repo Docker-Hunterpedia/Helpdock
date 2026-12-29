@@ -3,9 +3,11 @@ import {
   customerRecordSchema,
   type IdentifierKind,
   MAX_RECORDS_PER_LOOKUP,
+  normalisePhone,
 } from '@helpdock/schemas';
 import { z } from 'zod';
 import type { Connector, LookupQuery, RecordOwner } from './connector.js';
+import type { CredentialStore } from './credentials.js';
 import { ConnectionError } from './errors.js';
 import { type ConnectionTransport, requestJson } from './http.js';
 
@@ -18,7 +20,8 @@ export const OWN_SYSTEM_CONTRACT_VERSION = 1;
 export const OWN_SYSTEM_MAX_BYTES = 64 * 1024;
 export const OWN_SYSTEM_SEARCHES_BY: readonly IdentifierKind[] = ['externalId', 'email', 'phone'];
 
-const ownerSchema = z.object({
+/** Strict: a misspelt key would leave a record looking like nobody's. */
+const ownerSchema = z.strictObject({
   externalId: z.string().max(320).optional(),
   email: z.string().max(320).optional(),
   phone: z.string().max(40).optional(),
@@ -34,20 +37,36 @@ const ownSystemResponseSchema = z.object({
 export const ownSystemRequestBody = ({ purpose, customer, recordNumber }: LookupQuery): string =>
   JSON.stringify({ version: OWN_SYSTEM_CONTRACT_VERSION, purpose, customer, recordNumber });
 
-/** An owner naming nobody says nothing, the same as no owner. */
-const ownerOf = (owner: RecordOwner | undefined): RecordOwner | null =>
-  owner !== undefined && Object.values(owner).some(Boolean) ? owner : null;
+/**
+ * An owner that cannot be compared with what was sent is a mistake in the
+ * system's answer, not a record that is somebody else's: it would otherwise
+ * read as "no records".
+ *
+ * @throws {ConnectionError}
+ */
+const ownerOf = (owner: RecordOwner | undefined, query: LookupQuery): RecordOwner | null => {
+  if (owner === undefined) {
+    return null;
+  }
+  const asked = Object.keys(query.customer) as IdentifierKind[];
+  const comparable = asked.length === 0 || asked.some((kind) => owner[kind]);
+  if (!comparable || (owner.phone !== undefined && !normalisePhone(owner.phone).ok)) {
+    throw new ConnectionError('invalid_response');
+  }
+  return owner;
+};
 
 export interface OwnSystemOptions {
   readonly url: string;
-  readonly secret: string;
+  /** The signing secret. */
+  readonly credentials: Pick<CredentialStore, 'read'>;
   readonly transport?: ConnectionTransport;
   readonly now?: () => Date;
 }
 
 export const createOwnSystemConnector = ({
   url,
-  secret,
+  credentials,
   transport = {},
   now = () => new Date(),
 }: OwnSystemOptions): Connector => ({
@@ -55,6 +74,7 @@ export const createOwnSystemConnector = ({
   attributesRecords: false,
   async find(query, signal) {
     const body = ownSystemRequestBody(query);
+    const { secret } = await credentials.read();
     const answer = await requestJson(
       url,
       {
@@ -74,9 +94,11 @@ export const createOwnSystemConnector = ({
     if (!parsed.success) {
       throw new ConnectionError('invalid_response');
     }
-    return parsed.data.records.map(({ customer, ...record }) => ({
-      record,
-      owner: ownerOf(customer),
-    }));
+    return {
+      records: parsed.data.records.map(({ customer, ...record }) => ({
+        record,
+        owner: ownerOf(customer, query),
+      })),
+    };
   },
 });

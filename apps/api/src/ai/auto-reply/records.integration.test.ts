@@ -1950,9 +1950,9 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       expect(await answersTo(conversationId)).toEqual([second, first]);
     });
 
-    /** The whole conversation's pause, and the replies the assistant handed it over with. */
+    /** Why the assistant is paused here, null while it is not. */
     const pausedFor = async (conversationId: string) =>
-      (await ticketOf(conversationId)).aiPauseReason;
+      (await ticketOf(conversationId))?.aiPauseReason;
 
     it('answers the drawing question when the latest was answered and one between never was', async () => {
       const { visitor, conversationId } = await offered();

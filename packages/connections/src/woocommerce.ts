@@ -164,8 +164,13 @@ const sameEmail = (left: string, right: string): boolean => {
   return a.ok && b.ok && a.value === b.value;
 };
 
-interface Own {
-  readonly orders: Summary[];
+interface Found {
+  readonly orders: readonly Summary[];
+  /** A page came back full, so there may be orders that were not read. */
+  readonly truncated: boolean;
+}
+
+interface Own extends Found {
   readonly resolved: ResolvedIdentifier[];
 }
 
@@ -192,10 +197,15 @@ const accountOf = async (get: Get, email: string): Promise<ResolvedIdentifier[]>
  * account, whatever address it was billed to; `customer=0` keeps those from
  * filling the page before a guest order is reached.
  */
-const guestOrders = async (get: Get, email: string): Promise<Summary[]> =>
-  (await summaries(get, { search: email, customer: '0', per_page: String(PAGE) })).filter(
-    (order) => order.customer_id === 0 && sameEmail(order.billing?.email ?? '', email),
-  );
+const guestOrders = async (get: Get, email: string): Promise<Found> => {
+  const page = await summaries(get, { search: email, customer: '0', per_page: String(PAGE) });
+  return {
+    orders: page.filter(
+      (order) => order.customer_id === 0 && sameEmail(order.billing?.email ?? '', email),
+    ),
+    truncated: page.length >= PAGE,
+  };
+};
 
 /** 0 would ask the shop for every guest's orders, so only a real account id is sent. */
 const isAccountId = (value: string): boolean => /^[1-9]\d{0,18}$/.test(value);
@@ -205,7 +215,7 @@ const ownOrders = async (get: Get, query: LookupQuery): Promise<Own> => {
   const perAccount = String(query.recordNumber === null ? Math.min(query.limit, PAGE) : PAGE);
   const [resolved, guest] =
     email === undefined
-      ? [[], []]
+      ? [[], { orders: [], truncated: false }]
       : await Promise.all([accountOf(get, email.value), guestOrders(get, email.value)]);
   const accounts = new Set(
     [externalId?.value, ...resolved.map((account) => account.value)].filter(
@@ -215,7 +225,11 @@ const ownOrders = async (get: Get, query: LookupQuery): Promise<Own> => {
   const owned = await Promise.all(
     [...accounts].map((customer) => summaries(get, { customer, per_page: perAccount })),
   );
-  return { orders: [...owned.flat(), ...guest], resolved };
+  return {
+    orders: [...owned.flat(), ...guest.orders],
+    truncated: guest.truncated || owned.some((page) => page.length >= Number(perAccount)),
+    resolved,
+  };
 };
 
 const comparableNumber = (value: string): string => value.trim().replace(/^#/, '').toLowerCase();
@@ -229,28 +243,31 @@ const comparableNumber = (value: string): string => value.trim().replace(/^#/, '
 const byNumber = async (
   get: Get,
   query: LookupQuery,
-  own: readonly Summary[],
+  own: Found,
   number: string,
-): Promise<Summary[]> => {
+): Promise<Found> => {
   const wanted = comparableNumber(number);
   const named = (list: readonly Summary[]) =>
     list.filter((order) => comparableNumber(order.number) === wanted);
-  const mine = named(own);
+  const mine = named(own.orders);
   if (mine.length > 0 || query.purpose === 'assistant' || wanted === '') {
-    return mine;
+    return { orders: mine, truncated: own.truncated };
   }
   const attempts: Record<string, string>[] = [
     ...(isAccountId(wanted) ? [{ include: wanted }] : []),
     { search: wanted, per_page: String(PAGE) },
     { per_page: String(PAGE) },
   ];
+  let truncated = false;
   for (const params of attempts) {
-    const found = named(await summaries(get, params));
+    const page = await summaries(get, params);
+    const found = named(page);
     if (found.length > 0) {
-      return found;
+      return { orders: found, truncated };
     }
+    truncated ||= page.length >= PAGE;
   }
-  return [];
+  return { orders: [], truncated };
 };
 
 const statusLabels = async (get: Get): Promise<ReadonlyMap<string, string>> => {
@@ -356,10 +373,12 @@ export const createWooCommerceConnector = (options: WooCommerceOptions): Connect
     const get = await client(options, signal);
     const own = await ownOrders(get, query);
     const matches =
-      query.recordNumber === null
-        ? own.orders
-        : await byNumber(get, query, own.orders, query.recordNumber);
-    const ids = newest(matches, Math.min(query.limit, PAGE));
+      query.recordNumber === null ? own : await byNumber(get, query, own, query.recordNumber);
+    if (matches.orders.length === 0 && matches.truncated) {
+      // Not "no orders": there is more than was read.
+      throw new ConnectionError('too_many_to_search');
+    }
+    const ids = newest(matches.orders, Math.min(query.limit, PAGE));
     if (ids.length === 0) {
       return { records: [], resolved: own.resolved };
     }

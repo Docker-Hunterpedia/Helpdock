@@ -251,6 +251,33 @@ describe('finding guest orders', () => {
   });
 });
 
+describe('a search that stops at a full page', () => {
+  const filled = (changes: Partial<StubOrder>): StubOrder[] =>
+    Array.from({ length: 100 }, (_, index) => ({
+      id: 100 + index,
+      date: '2026-12-10T10:00:00',
+      ...changes,
+    }));
+  const unknown = { email: { value: 'sara@example.com', verified: true } };
+
+  it('does not say there are no orders when a page of guest orders matched nobody', async () => {
+    const lookalikes = shop(filled({ email: 'xsara@example.com' }));
+
+    await expect(lookUp(unknown, {}, lookalikes)).rejects.toMatchObject({
+      code: 'too_many_to_search',
+    });
+  });
+
+  it.each([
+    ['the assistant, among the customer’s own', 'assistant', { customer_id: 2 }],
+    ['staff, anywhere in the shop', 'agent', {}],
+  ] as const)('does not say there is no such order to %s', async (_name, purpose, changes) => {
+    await expect(
+      lookUp(unknown, { purpose, recordNumber: '999' }, shop(filled(changes))),
+    ).rejects.toMatchObject({ code: 'too_many_to_search' });
+  });
+});
+
 describe('what a record says', () => {
   const one = async (o: Partial<StubOrder>, purpose: 'agent' | 'assistant' = 'agent') => {
     const [record] = await lookUp(

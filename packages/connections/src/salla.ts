@@ -568,6 +568,10 @@ export const createSallaConnector = (options: SallaOptions): Connector => ({
       query.recordNumber === null
         ? own.orders
         : await byNumber(session, query, own, customerIds, query.recordNumber);
+    if (matches.length === 0 && own.more) {
+      // Not "no orders": there are older ones that were not read.
+      throw new ConnectionError('too_many_to_search');
+    }
     const records = [...new Map(matches.map((order) => [order.id, toFound(order)])).values()]
       .sort((a, b) => b.record.date.localeCompare(a.record.date))
       .slice(0, query.limit);

@@ -283,6 +283,20 @@ describe('a customer with more orders than one page', () => {
   });
 
   it.each([
+    ['the customer’s orders', query(byEmail)],
+    ['a number Salla cannot be asked for', query(byEmail, { recordNumber: 'INV-9' })],
+  ])('never says nothing is there when the newest page held none of %s', async (_name, asked) => {
+    const stub = stubStore({
+      api: (url) =>
+        url.pathname.endsWith('/orders')
+          ? { status: 200, body: page([order(101, other)], { currentPage: 1, totalPages: 3 }) }
+          : undefined,
+    });
+
+    await expect(found(stub, asked)).rejects.toMatchObject({ code: 'too_many_to_search' });
+  });
+
+  it.each([
     ['`pagination`', { pagination: { currentPage: 1, totalPages: 2 } }],
     ['`cursor`', { cursor: { next: 2 } }],
     ['a full page and neither', {}],

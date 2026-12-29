@@ -200,6 +200,14 @@ const credentialStore = (
 
 const byPhone = { phone: { value: PHONE, verified: true } };
 
+/** A full page of another customer's orders. */
+const othersPage: StubOrder[] = Array.from({ length: 100 }, (_, index) => ({
+  id: 200 + index,
+  code: `B${String(index)}`,
+  date: '2026-12-10 10:00:00',
+  customer: { id: 10, mobile: '963501234567' },
+}));
+
 const query = (customer: CustomerIdentifiers, over: Partial<LookupQuery> = {}): LookupQuery => ({
   purpose: 'agent',
   customer,
@@ -215,6 +223,20 @@ const connect = (stub: ReturnType<typeof stubStore>, credentials = credentialSto
 
 const found = async (stub: ReturnType<typeof stubStore>, asked: LookupQuery) =>
   (await lookUpRecords(connect(stub), asked, signal())).map((record) => record.id);
+
+describe('a search that stops at a full page', () => {
+  it.each([
+    ['the customer’s orders', { recordNumber: null }],
+    ['an order by its number, for the assistant', { purpose: 'assistant', recordNumber: 'A7K999' }],
+    ['an order by its number, for staff', { recordNumber: 'A7K999' }],
+  ] as const)('does not say nothing is there when asked for %s', async (_name, over) => {
+    const stub = stubStore({ orders: othersPage });
+
+    await expect(
+      lookUpRecords(connect(stub), query(byPhone, { limit: 100, ...over }), signal()),
+    ).rejects.toMatchObject({ code: 'too_many_to_search' });
+  });
+});
 
 describe('whose order it is', () => {
   it('matches a phone only to the whole E.164 number', async () => {

@@ -376,11 +376,13 @@ const wantedOf = ({ customer }: LookupQuery): Wanted => {
   };
 };
 
-const ownOrders = async (
-  session: Session,
-  query: LookupQuery,
-  wanted: Wanted,
-): Promise<Order[]> => {
+interface Found {
+  readonly orders: readonly Order[];
+  /** A page came back full, so there may be orders that were not read. */
+  readonly truncated: boolean;
+}
+
+const ownOrders = async (session: Session, query: LookupQuery, wanted: Wanted): Promise<Found> => {
   const perPage = String(query.recordNumber === null ? Math.min(query.limit, PAGE) : PAGE);
   const searches = [
     ...(wanted.customerId === undefined ? [] : [{ customer_id: wanted.customerId }]),
@@ -389,13 +391,16 @@ const ownOrders = async (
   const found = await Promise.all(
     searches.map((search) => orders(session, { ...search, per_page: perPage })),
   );
-  return found.flat().filter((order) => {
-    const owner = ownerOf(order);
-    return (
-      (wanted.customerId !== undefined && owner?.externalId === wanted.customerId) ||
-      (wanted.phone !== undefined && owner?.phone === wanted.phone)
-    );
-  });
+  return {
+    orders: found.flat().filter((order) => {
+      const owner = ownerOf(order);
+      return (
+        (wanted.customerId !== undefined && owner?.externalId === wanted.customerId) ||
+        (wanted.phone !== undefined && owner?.phone === wanted.phone)
+      );
+    }),
+    truncated: found.some((page) => page.length >= Number(perPage)),
+  };
 };
 
 /** What a typed order number may look like before it is put in a search. */
@@ -412,16 +417,19 @@ const sameCode = (code: string, typed: string): boolean =>
 const byNumber = async (
   session: Session,
   query: LookupQuery,
-  own: readonly Order[],
+  own: Found,
   number: string,
-): Promise<Order[]> => {
+): Promise<Found> => {
   const wanted = number.trim().replace(/^#/, '');
-  const mine = own.filter((order) => sameCode(order.code, wanted));
+  const mine = own.orders.filter((order) => sameCode(order.code, wanted));
   if (mine.length > 0 || query.purpose === 'assistant' || !ORDER_CODE.test(wanted)) {
-    return mine;
+    return { orders: mine, truncated: own.truncated };
   }
-  const found = await orders(session, { search_term: wanted, per_page: String(PAGE) });
-  return found.filter((order) => sameCode(order.code, wanted));
+  const page = await orders(session, { search_term: wanted, per_page: String(PAGE) });
+  return {
+    orders: page.filter((order) => sameCode(order.code, wanted)),
+    truncated: page.length >= PAGE,
+  };
 };
 
 /** An order whose own page cannot be read is shown without tracking. */
@@ -518,8 +526,12 @@ export const createZidConnector = (options: ZidOptions): Connector => ({
     const own = await ownOrders(session, query, wanted);
     const matches =
       query.recordNumber === null ? own : await byNumber(session, query, own, query.recordNumber);
+    if (matches.orders.length === 0 && matches.truncated) {
+      // Not "no orders": there is more than was read.
+      throw new ConnectionError('too_many_to_search');
+    }
     const records: FoundRecord[] = await Promise.all(
-      newest(matches, Math.min(query.limit, PAGE)).map(async (order, index) => ({
+      newest(matches.orders, Math.min(query.limit, PAGE)).map(async (order, index) => ({
         record: toRecord(
           order,
           index < ZID_TRACKED_ORDERS ? await shippingOf(session, order.id) : undefined,

@@ -1,3 +1,4 @@
+import { createHmac, hkdfSync } from 'node:crypto';
 import { createKeyring, type Env, encryptSecret } from '@helpdock/config';
 import {
   ConnectionError,
@@ -137,6 +138,49 @@ describe('ConnectionLookupService', () => {
   });
 
   const numbered = (number: number) => query({ recordNumber: String(number) });
+
+  it('names a cached answer under a key derived from the master key, not the key itself', async () => {
+    const redis = memoryRedis();
+    const service = new ConnectionLookupService({
+      redis: redis as never,
+      keyring,
+      limiter: countingLimiter(),
+      log: { info: () => {}, error: () => {} },
+      credentials: () => ({}) as never,
+      createConnector: () => ({
+        searchesBy: ['email'],
+        attributesRecords: true,
+        find: async () => ({ records: [] }),
+      }),
+    });
+    const connection = row();
+
+    await service.lookUp('brand-1', [connection], query());
+
+    const [key] = (await redis.smembers('conn:keys:brand-1:connection-1')) as [string];
+    const underMaster = createHmac('sha256', keyring.current.key);
+    const underSubkey = createHmac(
+      'sha256',
+      Buffer.from(
+        hkdfSync(
+          'sha256',
+          keyring.current.key,
+          Buffer.alloc(0),
+          'helpdock:connections:lookup-cache',
+          32,
+        ),
+      ),
+    );
+    const asked = JSON.stringify([
+      'connected-system-cache',
+      'custom',
+      connection.baseUrl,
+      connection.secretEncrypted,
+      query(),
+    ]);
+    expect(key.split(':').at(-1)).toBe(underSubkey.update(asked).digest('hex'));
+    expect(key.split(':').at(-1)).not.toBe(underMaster.update(asked).digest('hex'));
+  });
 
   it('stops asking one connection after sixty look-ups in a minute', async () => {
     const connection = row();

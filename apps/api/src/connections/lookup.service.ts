@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, hkdfSync } from 'node:crypto';
 import { decryptSecret, encryptSecret, type Keyring } from '@helpdock/config';
 import {
   acceptedRecords,
@@ -75,6 +75,18 @@ export interface ConnectionLookup {
   /** False for a cached answer or one refused before any request. */
   readonly reachedSystem: boolean;
 }
+
+/** A subkey, so the master key itself keys nothing but encryption. */
+const cacheHmacKey = (keyring: Keyring): Buffer =>
+  Buffer.from(
+    hkdfSync(
+      'sha256',
+      keyring.current.key,
+      Buffer.alloc(0),
+      'helpdock:connections:lookup-cache',
+      32,
+    ),
+  );
 
 const cacheKey = (brandId: string, connectionId: string, queryHash: string): string =>
   `conn:records:${brandId}:${connectionId}:${queryHash}`;
@@ -232,7 +244,7 @@ export class ConnectionLookupService {
    * answer the old one gave.
    */
   #queryHash(connection: ExternalConnectionRow, kind: ConnectionKind, query: LookupQuery): string {
-    return createHmac('sha256', this.#deps.keyring.current.key)
+    return createHmac('sha256', cacheHmacKey(this.#deps.keyring))
       .update(
         JSON.stringify([
           'connected-system-cache',

@@ -358,9 +358,9 @@ const movedOn = async (
  * "Email confirmed" is never followed by silence: a confirmed run that cannot
  * answer hands the conversation to the team.
  */
-const handToTeam = async (
+export const handToTeam = async (
   tx: DbTransaction,
-  { brandId, ticketId }: AiAutoReplyPayload,
+  { brandId, ticketId }: Pick<AiAutoReplyPayload, 'brandId' | 'ticketId'>,
   at: Date,
 ): Promise<void> => {
   const paused = await pauseAi(tx, {

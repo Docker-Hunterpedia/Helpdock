@@ -9,6 +9,7 @@ import {
 import { z } from 'zod';
 import { TICKET_EVENTS, ticketEventPayloadSchema } from '../../tickets/ticket-events.js';
 import { isAiPaused } from './ai-pause.js';
+import { handToTeam } from './auto-reply.job.js';
 import { AutoReplyRepository } from './auto-reply.repository.js';
 import type { AutoReplySettingsReader } from './auto-reply-settings.js';
 
@@ -72,7 +73,8 @@ export const createAutoReplyEventHandler =
 /**
  * The waiting question, run again under the proof just made: the customer's
  * latest message if nothing has replied to it, else the one that drew the
- * request for an email.
+ * request for an email. With the assistant switched off since the code was
+ * offered, the conversation goes to the team instead.
  */
 export const createEmailConfirmedHandler =
   (queue: AutoReplyQueue, settings: AutoReplySettingsReader): OutboxEventHandler =>
@@ -82,9 +84,12 @@ export const createEmailConfirmedHandler =
     if (
       conversation === undefined ||
       conversation.status.systemState === 'closed' ||
-      isAiPaused(conversation.ticket, new Date()) ||
-      (await settings(tx, brandId, conversation.ticket.channel)) === null
+      isAiPaused(conversation.ticket, new Date())
     ) {
+      return;
+    }
+    if ((await settings(tx, brandId, conversation.ticket.channel)) === null) {
+      await handToTeam(tx, { brandId, ticketId }, new Date());
       return;
     }
     const latest = await repository.latestCustomerMessage(tx, ticketId);

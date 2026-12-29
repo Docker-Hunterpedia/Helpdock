@@ -2050,6 +2050,22 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       expect(await pausedFor(conversationId)).toBe('needs_records');
     });
 
+    it('hands over when auto-reply was switched off before the code was confirmed', async () => {
+      const { conversationId } = await proven();
+      const widgetOn = (enabled: boolean) =>
+        owner.db.execute(sql`
+          UPDATE ai_settings
+             SET modes = jsonb_set(modes, '{autoReply,widget,enabled}', ${String(enabled)}::jsonb)
+           WHERE brand_id = ${seeded.brandId}`);
+      await widgetOn(false);
+      try {
+        expect(await dispatchJobs()).toEqual([]);
+        expect(await pausedFor(conversationId)).toBe('needs_records');
+      } finally {
+        await widgetOn(true);
+      }
+    });
+
     it('leaves a question to the field while its code is waiting to be entered', async () => {
       const { visitor, conversationId } = await offered();
       const code = await askForCode(visitor, conversationId);

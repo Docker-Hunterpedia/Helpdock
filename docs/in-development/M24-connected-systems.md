@@ -285,7 +285,8 @@ requires a GPL-compatible licence
 - [x] M24-09 Assistant answers
 - [x] M24-10 WordPress plugin
 - [x] M24-13 Email code in the chat
-- [ ] M24-04 to M24-06, M24-11, M24-12
+- [x] M24-04 Shopify (built from the documentation, not yet tested with a real store)
+- [ ] M24-05, M24-06, M24-11, M24-12
 
 Settled while building 01 and 02, beyond the text above:
 
@@ -444,6 +445,41 @@ MariaDB 11.8, Sequential Order Numbers 1.11.1 and Advanced Shipment Tracking
 | Guest orders behind account orders | `customer=0` with `search` returns guest orders only | suite (101 account orders, both storages) |
 | Plain permalinks | With Apache's rewrite rules still in place REST answered, but the approval page redirected to a broken address; without them both answer 404 | suite (404), by hand |
 | Trashed, refunded, custom status | Trashed is left out of lists; a refund leaves `total` and adds `refunds`; `orders/statuses` gives custom labels | suite |
+
+## Shopify facts (M24-04)
+
+Read on 2026-12-29. No store was used.
+
+| Fact | Page |
+|---|---|
+| The client credentials grant works only for an app and store in the same organisation; client ID and secret come from the Dev Dashboard | [client-credentials-grant](https://shopify.dev/docs/apps/build/authentication-authorization/client-credentials-grant) |
+| `POST https://{shop}.myshopify.com/admin/oauth/access_token` with `client_id`, `client_secret`, `grant_type=client_credentials`; answer `access_token`, `scope`, `expires_in` 86399; `scope` is what was granted; sent as `X-Shopify-Access-Token`; `401` once revoked | [access-tokens](https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens) |
+| `read_orders` covers orders of the last 60 days; `read_all_orders` extends it; merchant-organisation Dev Dashboard apps need no approval request for it | [access-scopes](https://shopify.dev/docs/api/usage/access-scopes) |
+| `Fulfillment` (tracking) needs `read_orders`; `read_fulfillments` is for fulfilment services. The artboard asks for it; Helpdock does not | [Fulfillment](https://shopify.dev/docs/api/admin-graphql/latest/objects/Fulfillment) |
+| `orders(first, query, reverse)` sorts by `PROCESSED_AT` by default; filters `customer_id:`, `email:`, `name:` | [orders](https://shopify.dev/docs/api/admin-graphql/latest/queries/orders) |
+| Special characters `: \\ ( )` and quotes are escaped with a backslash; an unknown filter is ignored and **all** results are returned | [search-syntax](https://shopify.dev/docs/api/usage/search-syntax) |
+| `customerByIdentifier(identifier: {emailAddress})` finds one customer; needs `read_customers` | [customerByIdentifier](https://shopify.dev/docs/api/admin-graphql/latest/queries/customerByIdentifier) |
+| `Order.name` can carry a prefix or suffix, `Order.number` is the number inside it; `customer` is null for none | [Order](https://shopify.dev/docs/api/admin-graphql/latest/objects/Order) |
+| `nodes(ids:)` returns orders by id | [nodes](https://shopify.dev/docs/api/admin-graphql/latest/queries/nodes) |
+| GraphQL errors arrive with HTTP 200 (`THROTTLED`, `ACCESS_DENIED`, …) | [response-codes](https://shopify.dev/docs/api/usage/response-codes) |
+| Name and email are protected customer data; custom apps are granted it in the Dev Dashboard without review; an unapproved field is null with an error; apps first made in a store admin need a plan that includes level 2 data | [protected-customer-data](https://shopify.dev/docs/apps/launch/protected-customer-data) |
+| `2026-10` is the latest stable version, accessible until 16 October 2027 15:00 UTC | [versioning](https://shopify.dev/docs/api/usage/versioning) |
+| A single query may cost at most 1,000 points; Standard plans restore 100 points a second | [rate-limits](https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits) |
+| The token request is form-encoded | [Shopify's example](https://github.com/Shopify/example-auth--client-credentials-grant) |
+
+Not confirmed, and to check against a first real store:
+
+- The status a wrong secret gets from the token endpoint (`400`, `401` and `403` are all read as refused).
+- The admin address of an order, `https://{shop}/admin/orders/{id}`.
+- That `name:` finds an order typed without its prefix (otherwise the newest 100 are searched).
+- That the plan limit on level 2 data does not apply to apps made in the Dev Dashboard.
+
+Settled while building 04:
+
+- The app asks for `read_customers` and `read_orders` only, not `read_fulfillments` as the artboard says.
+- A key granted any `write_` scope is `key_can_write`; a missing read scope or unapproved protected data is `missing_access`. Both are new error codes and mark the connection `needs_auth`.
+- Without `read_all_orders`, answers carry `recentOnlyDays`, and the card, the assistant and the "no orders" line all say the limit.
+- The check of a shop (`POST …/connections/{id}/shop`) now serves every shop kind (`shop.service.ts`).
 
 ## Design artboards
 

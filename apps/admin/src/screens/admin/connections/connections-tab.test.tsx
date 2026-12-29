@@ -74,7 +74,7 @@ describe('ConnectionsTab', () => {
     await render(api);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Connect a system' }));
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
     await chooseOwnSystem();
     await userEvent.type(screen.getByLabelText('Name in Helpdock'), 'Bookings');
     await userEvent.type(

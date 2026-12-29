@@ -195,7 +195,8 @@ export const runAutoReply = async (
   ) {
     const records = await lookUp();
     if (records.lookup === 'complete' && records.found.length === 0) {
-      await sendNoRecords(deps, { payload, jobId, prepared, proof, now });
+      const { recentOnlyDays } = records;
+      await sendNoRecords(deps, { payload, jobId, prepared, proof, now, recentOnlyDays });
       return;
     }
   }
@@ -260,8 +261,9 @@ const underTicketLock = async (
 };
 
 /**
- * "I found no orders for this email." It is from the records of that address, so
- * only its owner reads it, and it is neither an answer nor a first response.
+ * "I found no orders for this email", or "none from the last 60 days" when a shop
+ * shows no further back. It is from the records of that address, so only its
+ * owner reads it, and it is neither an answer nor a first response.
  */
 const sendNoRecords = async (
   deps: AutoReplyDeps,
@@ -271,19 +273,23 @@ const sendNoRecords = async (
     prepared,
     proof,
     now,
+    recentOnlyDays,
   }: {
     readonly payload: AiAutoReplyPayload;
     readonly jobId: string;
     readonly prepared: Prepared;
     readonly proof: CustomerProof;
     readonly now: () => Date;
+    readonly recentOnlyDays: number | undefined;
   },
 ): Promise<void> => {
   const searched = connectionsSearchableBy(prepared.connections, proof);
-  const key = searched.every((connection) => connection.kind !== 'custom')
-    ? 'system.aiNoOrdersForEmail'
-    : 'system.aiNoRecordsForEmail';
-  const wording = createI18n({ lng: prepared.locale }).getFixedT(prepared.locale, 'ticket')(key);
+  const noun = searched.every((connection) => connection.kind !== 'custom') ? 'Orders' : 'Records';
+  const t = createI18n({ lng: prepared.locale }).getFixedT(prepared.locale, 'ticket');
+  const wording =
+    recentOnlyDays === undefined
+      ? t(`system.aiNo${noun}ForEmail`)
+      : t(`system.aiNoRecent${noun}ForEmail`, { days: recentOnlyDays });
 
   await underTicketLock(deps, { payload, jobId, prepared, now }, async (tx, conversation) => {
     if (!(await stillProven(tx, deps, conversation, payload.messageId, prepared, now()))) {

@@ -119,9 +119,14 @@ export function TryIt({
       />
       {result?.outcome === 'ok' ? (
         <AlertBanner tone="success">
-          {result.records === 0
-            ? t('connections:settings.test.foundNone', { seconds })
-            : t('connections:settings.test.found', { count: result.records, seconds })}
+          {result.records > 0
+            ? t('connections:settings.test.found', { count: result.records, seconds })
+            : result.recentOnlyDays === undefined
+              ? t('connections:settings.test.foundNone', { seconds })
+              : t('connections:settings.test.foundNoneRecent', {
+                  seconds,
+                  days: result.recentOnlyDays,
+                })}
         </AlertBanner>
       ) : null}
       {result?.outcome === 'error' && result.code !== null ? (

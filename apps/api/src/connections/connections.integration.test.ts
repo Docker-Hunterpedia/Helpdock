@@ -187,7 +187,56 @@ describe.skipIf(!hasDocker)('connected systems', () => {
     ]);
   };
 
+  const SHOPIFY_HOST = 'acme.myshopify.com';
+  const APP = { clientId: 'client-id-0123456789', clientSecret: 'shpss_0123456789abcdef' };
+  /** The stand-in Shopify: what it grants, and every request it got. */
+  let granted = 'read_customers,read_orders';
+  let refusing = false;
+  let tokens: string[] = [];
+  const shopifyAsked: { path: string; body: string; token: string }[] = [];
+
+  const shopify: ConnectionFetch = async (href, init) => {
+    const { pathname } = new URL(href);
+    const token = init.headers?.['x-shopify-access-token'] ?? '';
+    shopifyAsked.push({ path: pathname, body: String(init.body), token });
+    const json = (body: unknown, status = 200) => ({
+      status,
+      headers: {},
+      body: Buffer.from(JSON.stringify(body)),
+      url: href,
+      redirects: [],
+    });
+    if (pathname === '/admin/oauth/access_token') {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      if (
+        refusing ||
+        new URLSearchParams(String(init.body)).get('client_secret') !== APP.clientSecret
+      ) {
+        return json({ error: 'invalid_request' }, 400);
+      }
+      tokens.push(`shpat_token-${tokens.length + 1}`);
+      return json({ access_token: tokens.at(-1), scope: granted, expires_in: 86_399 });
+    }
+    if (!tokens.includes(token)) {
+      return json({}, 401);
+    }
+    const operation = (JSON.parse(String(init.body)) as { query: string }).query.split(/[\s(]+/)[1];
+    if (operation === 'Customer') {
+      return json({ data: { customerByIdentifier: null } });
+    }
+    if (operation === 'Check') {
+      return json({ data: { shop: { name: 'Acme Outlet' } } });
+    }
+    if (operation === 'Orders') {
+      return json({ data: { orders: { nodes: [] } } });
+    }
+    return json({ data: { nodes: [] } });
+  };
+
   const system: ConnectionFetch = async (url, init, policy) => {
+    if (new URL(url).hostname === SHOPIFY_HOST) {
+      return shopify(url, init, policy);
+    }
     if (new URL(url).hostname === SHOP_HOST) {
       return shop(url, init, policy);
     }
@@ -407,6 +456,10 @@ describe.skipIf(!hasDocker)('connected systems', () => {
   beforeEach(async () => {
     asked.length = 0;
     shopAsked.length = 0;
+    shopifyAsked.length = 0;
+    granted = 'read_customers,read_orders';
+    refusing = false;
+    tokens = [];
     shopKeys = new Set([basic(shopKey)]);
     reply = { status: 200, records: [order('2041')] };
     await redis?.flushdb();
@@ -1368,6 +1421,173 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       expect(records.body.results).toMatchObject([
         { kind: 'woocommerce', status: 'records', records: [{ title: '#7', verified: false }] },
       ]);
+    });
+  });
+
+  describe('a Shopify shop', () => {
+    const connections = () => `${base()}/connections`;
+    const addShopify = async (body: Record<string, unknown> = {}) => {
+      const created = await call<ConnectionCreated & ErrorResponse>('POST', connections(), ada, {
+        kind: 'shopify',
+        baseUrl: 'Acme.myshopify.com',
+        ...APP,
+        ...body,
+      });
+      expect(created.status).toBe(201);
+      return created.body;
+    };
+    const readShop = async (id: string) =>
+      (await call<ConnectionShop>('POST', `${connections()}/${id}/shop`, ada)).body;
+    const tokenRequests = () =>
+      shopifyAsked.filter(({ path }) => path === '/admin/oauth/access_token').length;
+    const sealed = async (id: string) =>
+      decryptSecret((await row(id))?.secretEncrypted ?? '', createKeyring(envFor()));
+    const connectedShopify = async () => {
+      const { id } = await addShopify();
+      const shown = await readShop(id);
+      expect(shown.outcome).toBe('ok');
+      const revision = shown.outcome === 'ok' ? shown.revision : -1;
+      expect((await patch(id, { confirm: true, revision })).status).toBe(200);
+      return id;
+    };
+    /** As a day later: the held token is over. */
+    const lapse = (id: string) =>
+      withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .update(externalConnections)
+          .set({ tokenExpiresAt: new Date(Date.now() - 1000) })
+          .where(eq(externalConnections.id, id)),
+      );
+
+    it('stores the app’s secret sealed, returns it to nobody and asks nothing yet', async () => {
+      const created = await addShopify();
+
+      expect(created).toMatchObject({
+        status: 'pending',
+        baseUrl: `https://${SHOPIFY_HOST}`,
+        searchesBy: ['externalId', 'email'],
+      });
+      expect(JSON.stringify(created)).not.toContain(APP.clientSecret);
+      expect((await row(created.id))?.secretEncrypted).not.toContain(APP.clientSecret);
+      expect(shopifyAsked).toEqual([]);
+    });
+
+    it.each(['shop.example.com', 'acme.myshopify.com.evil.example', 'http://acme.myshopify.com'])(
+      'refuses the address %s',
+      async (baseUrl) => {
+        const refused = await call('POST', connections(), ada, {
+          kind: 'shopify',
+          baseUrl,
+          ...APP,
+        });
+
+        expect(refused.status).toBe(400);
+      },
+    );
+
+    it('shows the shop’s name and its 60 days, then connects and looks a ticket’s customer up', async () => {
+      const { id } = await addShopify();
+
+      const shown = await readShop(id);
+      expect(shown).toMatchObject({ outcome: 'ok', name: 'Acme Outlet', recentOnlyDays: 60 });
+      expect(JSON.parse(await sealed(id))).toMatchObject({ accessToken: 'shpat_token-1' });
+      expect((await row(id))?.tokenExpiresAt?.getTime()).toBeGreaterThan(Date.now() + 80_000_000);
+
+      const revision = shown.outcome === 'ok' ? shown.revision : -1;
+      expect((await patch(id, { confirm: true, revision })).status).toBe(200);
+      const records = await recordsOf(supportTicket);
+
+      expect(records.body.results).toEqual([
+        {
+          connectionId: id,
+          name: SHOPIFY_HOST,
+          kind: 'shopify',
+          status: 'empty',
+          recentOnlyDays: 60,
+        },
+      ]);
+      // The cached answer says it too.
+      expect((await recordsOf(supportTicket)).body.results).toMatchObject([{ recentOnlyDays: 60 }]);
+      expect(tokenRequests()).toBe(1);
+    });
+
+    it('asks for one new token when two look-ups find it lapsed', async () => {
+      const id = await connectedShopify();
+      await lapse(id);
+      await redis.flushdb();
+      ada.token = await signInForTest(app, { email: seeded.email, password: seeded.password });
+
+      const [first, second] = await Promise.all([
+        recordsOf(supportTicket),
+        recordsOf(billingTicket),
+      ]);
+
+      expect([first, second].map((answer) => answer.body.results[0]?.status)).toEqual([
+        'empty',
+        'empty',
+      ]);
+      expect(tokenRequests()).toBe(2);
+      expect(JSON.parse(await sealed(id))).toMatchObject({ accessToken: 'shpat_token-2' });
+    });
+
+    it('asks the admin to connect again when the secret is refused at a renewal', async () => {
+      const id = await connectedShopify();
+      await lapse(id);
+      refusing = true;
+
+      const records = await recordsOf(supportTicket);
+
+      expect(records.body.results).toMatchObject([{ status: 'error', code: 'auth_failed' }]);
+      expect(await row(id)).toMatchObject({ status: 'needs_auth', lastErrorCode: 'auth_failed' });
+    });
+
+    it.each([
+      ['read_customers,read_orders,write_orders', 'key_can_write'],
+      ['read_customers', 'missing_access'],
+    ])('does not use an app granted %s', async (scope, code) => {
+      granted = scope;
+      const { id } = await addShopify();
+
+      expect(await readShop(id)).toEqual({ outcome: 'error', code });
+      expect((await row(id))?.status).toBe('pending');
+      expect(await sealed(id)).not.toContain('shpat_');
+      expect((await call('DELETE', `${connections()}/${id}`, ada)).status).toBe(204);
+      expect(await row(id)).toBeUndefined();
+    });
+
+    it('marks a connected shop that was given a write scope since', async () => {
+      const id = await connectedShopify();
+      await lapse(id);
+      granted = 'read_customers,read_orders,write_orders';
+
+      const records = await recordsOf(supportTicket);
+
+      expect(records.body.results).toMatchObject([{ status: 'error', code: 'key_can_write' }]);
+      expect(await row(id)).toMatchObject({ status: 'needs_auth', lastErrorCode: 'key_can_write' });
+    });
+
+    it('takes no new address or secret, and only the admin may check it', async () => {
+      const id = await connectedShopify();
+
+      const moved = await patch(id, {
+        baseUrl: 'https://other.myshopify.com',
+        secret: 'x'.repeat(40),
+      });
+      const agent = await call('POST', `${connections()}/${id}/shop`, sam);
+
+      expect(moved.body.error.connections?.reason).toBe('connection-reconnect');
+      expect(agent.status).toBe(403);
+    });
+
+    it('writes neither the secret nor a token to a log line or the audit', async () => {
+      const id = await connectedShopify();
+      await recordsOf(supportTicket);
+
+      const written = logLines.join('') + JSON.stringify(await auditsOf(id));
+
+      expect(written).not.toContain(APP.clientSecret);
+      expect(written).not.toContain('shpat_');
+      expect(written).not.toContain(EMAIL);
     });
   });
 });

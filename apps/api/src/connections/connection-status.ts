@@ -1,3 +1,4 @@
+import { REFUSED_CREDENTIAL_CODES } from '@helpdock/connections';
 import type { ExternalConnectionRow } from '@helpdock/db';
 import type { ConnectionErrorCode } from '@helpdock/schemas';
 import type { LookupOutcome } from './lookup.service.js';
@@ -13,7 +14,7 @@ type StatusChange = Pick<ExternalConnectionRow, 'status' | 'lastErrorCode'>;
 
 /**
  * What an answer from the system does to its connection, or `undefined` for
- * nothing. An answer means it works; a refused key means it needs attention.
+ * nothing. An answer means it works; a refused credential means it needs attention.
  * Any other failure marks it only when the admin asked (`test`): one slow
  * answer on a ticket is not a broken connection. A `pending` connection stays
  * pending until it is confirmed.
@@ -26,12 +27,13 @@ export const statusAfter = (
   if (outcome.status === 'error' && NOT_THE_SYSTEMS_FAULT.has(outcome.code)) {
     return undefined;
   }
-  if (outcome.status === 'error' && outcome.code !== 'auth_failed' && !test) {
+  const refused = outcome.status === 'error' && REFUSED_CREDENTIAL_CODES.has(outcome.code);
+  if (outcome.status === 'error' && !refused && !test) {
     return undefined;
   }
 
   const code = outcome.status === 'error' ? outcome.code : null;
-  const failed = code === 'auth_failed' ? 'needs_auth' : 'error';
+  const failed = refused ? 'needs_auth' : 'error';
   const next = status === 'pending' ? 'pending' : code === null ? 'connected' : failed;
 
   return next === status && code === lastErrorCode

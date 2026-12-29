@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { statusAfter } from './connection-status.js';
 
 const connected = { status: 'connected', lastErrorCode: null };
-const failed = (code: 'auth_failed' | 'timeout' | 'rate_limited' | 'no_identifier') =>
-  ({ status: 'error', code }) as const;
+const failed = (
+  code:
+    | 'auth_failed'
+    | 'key_can_write'
+    | 'missing_access'
+    | 'timeout'
+    | 'rate_limited'
+    | 'no_identifier',
+) => ({ status: 'error', code }) as const;
 const answered = { status: 'empty' } as const;
 
 describe('statusAfter', () => {
@@ -14,6 +21,20 @@ describe('statusAfter', () => {
       failed('auth_failed'),
       false,
       { status: 'needs_auth', lastErrorCode: 'auth_failed' },
+    ],
+    [
+      'a key that was given write access, on a ticket',
+      connected,
+      failed('key_can_write'),
+      false,
+      { status: 'needs_auth', lastErrorCode: 'key_can_write' },
+    ],
+    [
+      'a key that lost the access it needs, on a ticket',
+      connected,
+      failed('missing_access'),
+      false,
+      { status: 'needs_auth', lastErrorCode: 'missing_access' },
     ],
     [
       'an answer after a failure',

@@ -13,6 +13,7 @@ import {
   type CustomerRecords,
   type LookedUpRecord,
   MAX_CONNECTIONS_PER_BRAND,
+  shopifyHost,
   WEBHOOK_SECRET_PREFIX,
 } from '@helpdock/schemas';
 import { AuthError } from '../auth/api.js';
@@ -47,6 +48,9 @@ export const MOCK_APPROVAL_STORAGE = 'helpdock.mock.approval';
 export type MockApproval = ConnectionApprovalState['state'];
 export const MOCK_REFUSED_KEY = `ck_${'0'.repeat(8)}`;
 export const MOCK_SHOP_NAME = 'Helpdock Shop';
+/** A Shopify client secret the mock refuses, and a store it cannot reach. */
+export const MOCK_REFUSED_SECRET = 'refused-client-secret';
+export const MOCK_UNREACHABLE_STORE = 'unreachable.myshopify.com';
 export const MOCK_RECORDS_SCENARIOS = [
   'arabic',
   'ok',
@@ -220,14 +224,19 @@ export class MockConnectionsApi implements ConnectionsApi {
 
   async createConnection(
     _brandId: string,
-    request: ConnectionCreateRequest,
+    typed: ConnectionCreateRequest,
   ): Promise<ConnectionCreated> {
+    // As the api's schema does: a Shopify address may be typed without `https://`.
+    const request =
+      typed.kind === 'shopify'
+        ? { ...typed, baseUrl: `https://${shopifyHost(typed.baseUrl)}` }
+        : typed;
     this.#checkDestination(request.baseUrl);
     if (this.#connections.length >= MAX_CONNECTIONS_PER_BRAND) {
       throw new ConnectionsError('connection-limit');
     }
     this.#sequence += 1;
-    const shop = request.kind === 'woocommerce';
+    const shop = request.kind !== 'custom';
     const connection = mockConnection({
       id: `0192d4e0-4c0a-7000-8000-0000000001${String(this.#sequence).padStart(2, '0')}`,
       kind: request.kind,
@@ -240,6 +249,10 @@ export class MockConnectionsApi implements ConnectionsApi {
       lastLookupAt: null,
     });
     this.#connections.push(connection);
+    if (request.kind === 'shopify') {
+      this.#shops.set(connection.id, { key: request.clientSecret, revision: 1 });
+      return connection;
+    }
     if (request.kind === 'woocommerce') {
       const key = request.consumerKey ?? null;
       this.#shops.set(connection.id, { key, revision: 1 });
@@ -278,8 +291,16 @@ export class MockConnectionsApi implements ConnectionsApi {
   }
 
   async connectionShop(_brandId: string, connectionId: string): Promise<ConnectionShop> {
-    this.#require(connectionId);
+    const { kind, baseUrl } = this.#require(connectionId);
     const { key, revision } = this.#shop(connectionId);
+    if (kind === 'shopify') {
+      if (new URL(baseUrl).host === MOCK_UNREACHABLE_STORE) {
+        return { outcome: 'error', code: 'unreachable' };
+      }
+      return key === MOCK_REFUSED_SECRET
+        ? { outcome: 'error', code: 'auth_failed' }
+        : { outcome: 'ok', name: MOCK_SHOP_NAME, revision, recentOnlyDays: 60 };
+    }
     return key === null || key.startsWith(MOCK_REFUSED_KEY)
       ? { outcome: 'error', code: 'auth_failed' }
       : { outcome: 'ok', name: MOCK_SHOP_NAME, revision };
@@ -309,7 +330,7 @@ export class MockConnectionsApi implements ConnectionsApi {
   ): Promise<Connection> {
     const current = this.#require(connectionId);
     if (
-      current.kind === 'woocommerce' &&
+      (current.kind === 'woocommerce' || current.kind === 'shopify') &&
       confirm === true &&
       revision !== this.#shop(connectionId).revision
     ) {

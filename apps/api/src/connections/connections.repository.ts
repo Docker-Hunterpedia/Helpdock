@@ -8,7 +8,7 @@ import {
   externalConnections,
   tickets,
 } from '@helpdock/db';
-import type { CustomerIdentifiers } from '@helpdock/schemas';
+import type { ConnectionErrorCode, CustomerIdentifiers } from '@helpdock/schemas';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 /**
@@ -130,21 +130,21 @@ export class ConnectionsRepository {
       .where(and(eq(externalConnections.id, id), eq(externalConnections.refreshClaim, claimId)));
   }
 
-  /** Gives the lease up; a refused refresh also asks the admin to connect again. */
+  /** Gives the lease up; a refused credential also asks the admin to connect again. */
   async releaseRefresh(
     tx: DbTransaction,
     id: string,
     claimId: string,
-    { refused }: { readonly refused: boolean },
+    { refused }: { readonly refused: ConnectionErrorCode | null },
   ): Promise<void> {
     await tx
       .update(externalConnections)
       .set({
         refreshClaim: null,
         refreshClaimedUntil: null,
-        ...(refused
+        ...(refused !== null
           ? {
-              lastErrorCode: 'auth_failed',
+              lastErrorCode: refused,
               status: sql`CASE WHEN ${externalConnections.status} = 'pending' THEN 'pending' ELSE 'needs_auth' END`,
             }
           : {}),

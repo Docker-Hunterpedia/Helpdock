@@ -1,9 +1,4 @@
-import {
-  type CustomerRecord,
-  normaliseEmail,
-  type RecordField,
-  type RecordFieldKey,
-} from '@helpdock/schemas';
+import { type CustomerRecord, normaliseEmail, type RecordField } from '@helpdock/schemas';
 import { z } from 'zod';
 import type {
   Connector,
@@ -14,6 +9,7 @@ import type {
 } from './connector.js';
 import type { CredentialStore } from './credentials.js';
 import { ConnectionError } from './errors.js';
+import { clip, field, money, sentenceFrom } from './format.js';
 import { type ConnectionTransport, requestJson } from './http.js';
 import { LOOKUP_TIMEOUT_MS } from './lookup.js';
 
@@ -67,9 +63,6 @@ const decodeEntities = (text: string): string =>
         : Number.parseInt(entity.slice(1), 10);
     return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
   });
-
-const clip = (text: string, max: number): string =>
-  text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 
 const idSchema = z.number().int().positive();
 const summarySchema = z.object({
@@ -273,35 +266,6 @@ const statusLabels = async (get: Get): Promise<ReadonlyMap<string, string>> => {
   }
 };
 
-const fromSlug = (slug: string): string => {
-  const words = slug.replaceAll('-', ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
-
-/** In the currency's own decimals: `JPY 4,900`, `KWD 12.500`. */
-const money = (amount: string, currency: string): string => {
-  const value = Number(amount);
-  try {
-    return new Intl.NumberFormat('en', {
-      style: 'currency',
-      currency,
-      currencyDisplay: 'code',
-    })
-      .format(value)
-      .replace(/\u00a0/g, ' ');
-  } catch {
-    // A shop's own currency code that is not three letters.
-    return `${amount} ${currency}`;
-  }
-};
-
-const field = (label: string, value: string, key?: RecordFieldKey): RecordField => ({
-  ...(key === undefined ? {} : { key }),
-  label: clip(label, 60),
-  value: clip(value, 500),
-  audience: 'customer',
-});
-
 const trackingFields = (order: Order): RecordField[] => {
   const meta = order.meta_data.find(({ key }) => key === TRACKING_META);
   const shipments = trackingSchema.safeParse(meta?.value);
@@ -360,7 +324,7 @@ const toRecord = (
     id: clip(order.number, 100),
     type: 'Order',
     title: clip(`#${order.number}`, 200),
-    status: clip(labels.get(order.status) ?? fromSlug(order.status), 60),
+    status: clip(labels.get(order.status) ?? sentenceFrom(order.status), 60),
     date: utc(order.date_created_gmt),
     url: admin.href,
     fields: recordFields(order),

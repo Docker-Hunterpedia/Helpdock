@@ -67,12 +67,15 @@ export const requestJson = async (
     maxBodyBytes,
     signal,
     timeoutMs = LOOKUP_TIMEOUT_MS,
+    refusalStatuses = [],
   }: {
     readonly transport: ConnectionTransport;
     readonly maxBodyBytes: number;
     readonly signal: AbortSignal;
     /** A token refresh has longer than a look-up (`REFRESH_TIMEOUT_MS`). */
     readonly timeoutMs?: number;
+    /** Statuses that also mean the credential was refused: a token endpoint's 400. */
+    readonly refusalStatuses?: readonly number[];
   },
 ): Promise<unknown> => {
   if (URL.parse(url)?.protocol !== 'https:') {
@@ -91,7 +94,9 @@ export const requestJson = async (
   }
 
   if (response.status < 200 || response.status >= 300) {
-    throw new ConnectionError(errorForStatus(response.status));
+    throw new ConnectionError(
+      refusalStatuses.includes(response.status) ? 'auth_failed' : errorForStatus(response.status),
+    );
   }
   try {
     return JSON.parse(response.body.toString('utf8')) as unknown;

@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { decryptSecret, encryptSecret, type Keyring } from '@helpdock/config';
 import {
+  acceptedRecords,
   ConnectionError,
   type ConnectionTransport,
   type Connector,
@@ -8,7 +9,6 @@ import {
   createConnector,
   LOOKUP_TIMEOUT_MS,
   type LookupQuery,
-  lookUpRecords,
   queryFor,
 } from '@helpdock/connections';
 import type { ExternalConnectionRow } from '@helpdock/db';
@@ -52,10 +52,22 @@ export const BRAND_LOOKUP_RULE: RateLimitRule = {
   windowSeconds: 60,
 };
 
+/** `recentOnlyDays`: the system only showed that far back, so an older record may exist. */
 export type LookupOutcome =
-  | { readonly status: 'records'; readonly records: LookedUpRecord[] }
-  | { readonly status: 'empty' }
+  | {
+      readonly status: 'records';
+      readonly records: LookedUpRecord[];
+      readonly recentOnlyDays?: number;
+    }
+  | { readonly status: 'empty'; readonly recentOnlyDays?: number }
   | { readonly status: 'error'; readonly code: ConnectionErrorCode };
+
+const answered = (records: LookedUpRecord[], recentOnlyDays?: number): LookupOutcome => {
+  const limit = recentOnlyDays === undefined ? {} : { recentOnlyDays };
+  return records.length === 0
+    ? { status: 'empty', ...limit }
+    : { status: 'records', records, ...limit };
+};
 
 export interface ConnectionLookup {
   readonly connection: ExternalConnectionRow;
@@ -71,7 +83,11 @@ const cacheIndexKey = (brandId: string, connectionId: string): string =>
 const lastLookupKey = (brandId: string, connectionId: string): string =>
   `conn:last:${brandId}:${connectionId}`;
 
-const cachedRecordsSchema = z.array(lookedUpRecordSchema);
+const cachedRecordsSchema = z.object({
+  records: z.array(lookedUpRecordSchema),
+  recentOnlyDays: z.number().optional(),
+});
+type CachedRecords = z.infer<typeof cachedRecordsSchema>;
 
 /** Rejects when the shared budget ends, so a connector that ignores it cannot outlive it. */
 const within = <T>(work: Promise<T>, signal: AbortSignal): Promise<T> =>
@@ -160,15 +176,19 @@ export class ConnectionLookupService {
       const { connector, kind } = this.#connector(brandId, connection);
       const narrowed = queryFor(connector, connection, query);
       const key = cacheKey(brandId, connection.id, this.#queryHash(connection, kind, narrowed));
-      let records = cached ? await this.#cached(key) : undefined;
-      fromCache = records !== undefined;
-      if (records === undefined) {
+      let found = cached ? await this.#cached(key) : undefined;
+      fromCache = found !== undefined;
+      if (found === undefined) {
         await this.#spend(brandId, connection.id);
         reachedSystem = true;
-        records = await within(lookUpRecords(connector, narrowed, signal), signal);
-        await this.#remember(brandId, connection.id, key, records);
+        const result = await within(connector.find(narrowed, signal), signal);
+        found = {
+          records: acceptedRecords(result, narrowed, connector),
+          recentOnlyDays: result.windowDays,
+        };
+        await this.#remember(brandId, connection.id, key, found);
       }
-      outcome = records.length === 0 ? { status: 'empty' } : { status: 'records', records };
+      outcome = answered(found.records, found.recentOnlyDays);
     } catch (error) {
       outcome = { status: 'error', code: this.#codeFor(connection.id, error) };
     }
@@ -225,7 +245,7 @@ export class ConnectionLookupService {
       .digest('hex');
   }
 
-  async #cached(key: string): Promise<LookedUpRecord[] | undefined> {
+  async #cached(key: string): Promise<CachedRecords | undefined> {
     const sealed = await this.#deps.redis.get(key);
     if (sealed === null) {
       return undefined;
@@ -237,12 +257,12 @@ export class ConnectionLookupService {
     brandId: string,
     connectionId: string,
     key: string,
-    records: readonly LookedUpRecord[],
+    found: CachedRecords,
   ): Promise<void> {
     const index = cacheIndexKey(brandId, connectionId);
     await this.#deps.redis
       .multi()
-      .set(key, encryptSecret(JSON.stringify(records), this.#deps.keyring), 'EX', CACHE_TTL_SECONDS)
+      .set(key, encryptSecret(JSON.stringify(found), this.#deps.keyring), 'EX', CACHE_TTL_SECONDS)
       .sadd(index, key)
       .expire(index, CACHE_TTL_SECONDS)
       .set(

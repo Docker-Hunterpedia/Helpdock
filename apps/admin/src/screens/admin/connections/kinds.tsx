@@ -2,6 +2,7 @@ import type { Connection, ConnectionKind } from '@helpdock/schemas';
 import { type LucideIcon, Server, Store } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { OwnSystemSetup } from './own-system-setup.tsx';
+import { ShopifySetup } from './shopify-setup.tsx';
 import { WooCommerceSetup } from './woocommerce-setup.tsx';
 
 export interface SetupProps {
@@ -16,6 +17,8 @@ export interface ConnectableKind {
   readonly Setup: (props: SetupProps) => ReactNode;
   /** An admin types this system's address, and may change it with a new secret. */
   readonly editableAddress: boolean;
+  /** Built from the vendor's documentation, and said so to the admin. */
+  readonly notYetTested?: boolean;
 }
 
 /**
@@ -26,6 +29,7 @@ export interface ConnectableKind {
  */
 export const CONNECTABLE_KINDS = {
   woocommerce: { Setup: WooCommerceSetup, editableAddress: false },
+  shopify: { Setup: ShopifySetup, editableAddress: false, notYetTested: true },
   custom: { Setup: OwnSystemSetup, editableAddress: true },
 } satisfies Partial<Record<ConnectionKind, ConnectableKind>>;
 

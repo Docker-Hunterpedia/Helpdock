@@ -30,6 +30,10 @@ export const connectionErrorCodeSchema = z.enum([
   'unreachable',
   'blocked_destination',
   'auth_failed',
+  /** The key works but can also change the shop, so it is not used. */
+  'key_can_write',
+  /** The key works but may not read what a look-up needs. */
+  'missing_access',
   'rate_limited',
   'server_error',
   'invalid_response',
@@ -155,7 +159,31 @@ export const wooCommerceSecretSchema = z
   .trim()
   .regex(/^cs_[0-9a-f]{40}$/);
 
-/** The other shops add their member here with their connector (M24-04 to M24-06). */
+const SHOPIFY_HOST = /^[a-z0-9][a-z0-9-]{0,59}\.myshopify\.com$/;
+
+/** The `*.myshopify.com` host an address names, or `null`. Nothing else is ever called. */
+export const shopifyHost = (address: string): string | null => {
+  const bare = address
+    .trim()
+    .toLowerCase()
+    .replace(/^https:\/\//, '')
+    .replace(/\/$/, '');
+  return SHOPIFY_HOST.test(bare) ? bare : null;
+};
+
+const shopifyAddressSchema = z
+  .string()
+  .max(200)
+  .refine((value) => shopifyHost(value) !== null, 'Use the store’s myshopify.com address')
+  .transform((value) => `https://${shopifyHost(value)}`);
+
+/** A client id or secret of a Shopify app: printable, no spaces. */
+export const shopifyCredentialSchema = z
+  .string()
+  .trim()
+  .regex(/^[\x21-\x7e]{10,200}$/);
+
+/** The other shops add their member here with their connector (M24-05, M24-06). */
 export const connectionCreateRequestSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('custom'),
@@ -179,6 +207,15 @@ export const connectionCreateRequestSchema = z.discriminatedUnion('kind', [
         (consumerKey === undefined) === (consumerSecret === undefined),
       { path: ['consumerSecret'], message: 'Give both the key and the secret' },
     ),
+  z.strictObject({
+    kind: z.literal('shopify'),
+    /** The shop's host, until the admin names it when confirming. */
+    name: connectionNameSchema.optional(),
+    baseUrl: shopifyAddressSchema,
+    clientId: shopifyCredentialSchema,
+    clientSecret: shopifyCredentialSchema,
+    ...connectionSwitches,
+  }),
 ]);
 export type ConnectionCreateRequest = z.infer<typeof connectionCreateRequestSchema>;
 
@@ -211,7 +248,13 @@ export type ConnectionApprovalState = z.infer<typeof connectionApprovalStateSche
  * sends it back.
  */
 export const connectionShopSchema = z.discriminatedUnion('outcome', [
-  z.object({ outcome: z.literal('ok'), name: z.string().max(200), revision: z.number().int() }),
+  z.object({
+    outcome: z.literal('ok'),
+    name: z.string().max(200),
+    revision: z.number().int(),
+    /** Set when the key only reaches orders of the last so many days. */
+    recentOnlyDays: z.number().int().positive().optional(),
+  }),
   z.object({ outcome: z.literal('error'), code: connectionErrorCodeSchema }),
 ]);
 export type ConnectionShop = z.infer<typeof connectionShopSchema>;
@@ -268,6 +311,8 @@ export const connectionTestResultSchema = z.object({
   outcome: z.enum(['ok', 'error']),
   /** How many records the identifier has. 0 when the outcome is `error`. */
   records: z.number().int(),
+  /** Set when only records of the last so many days could be counted. */
+  recentOnlyDays: z.number().int().positive().optional(),
   code: connectionErrorCodeSchema.nullable(),
   durationMs: z.number().int(),
 });
@@ -301,13 +346,17 @@ const connectionResultBase = {
   kind: connectionKindSchema,
 };
 
+/** Set when the system only showed the last so many days: an older record may exist. */
+const recentOnly = { recentOnlyDays: z.number().int().positive().optional() };
+
 export const connectionRecordsSchema = z.discriminatedUnion('status', [
   z.object({
     ...connectionResultBase,
     status: z.literal('records'),
     records: z.array(lookedUpRecordSchema).min(1),
+    ...recentOnly,
   }),
-  z.object({ ...connectionResultBase, status: z.literal('empty') }),
+  z.object({ ...connectionResultBase, status: z.literal('empty'), ...recentOnly }),
   z.object({
     ...connectionResultBase,
     status: z.literal('error'),

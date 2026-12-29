@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { createFakeModel, type FakeModel } from '@helpdock/ai';
 import { createKeyring, decryptSecret, type Env, encryptSecret } from '@helpdock/config';
-import type { ConnectionFetch } from '@helpdock/connections';
+import { type ConnectionFetch, shopifySecret } from '@helpdock/connections';
 import {
   contactIdentities,
   createDb,
@@ -138,7 +138,23 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
   const asked: Asked[] = [];
   const logged: string[] = [];
   let answer: { status: number; records: unknown[] } | 'silent' = { status: 200, records: [] };
-  const system: ConnectionFetch = (href, init) => {
+  /** A Shopify shop with no orders in the days its key reaches. */
+  const emptyShopify: ConnectionFetch = (href, init) => {
+    const data = String(init.body).includes('customerByIdentifier')
+      ? { customerByIdentifier: null }
+      : { orders: { nodes: [] } };
+    return Promise.resolve({
+      status: 200,
+      headers: {},
+      body: Buffer.from(JSON.stringify({ data })),
+      url: href,
+      redirects: [],
+    });
+  };
+  const system: ConnectionFetch = (href, init, policy) => {
+    if (new URL(href).host === 'acme.myshopify.com') {
+      return emptyShopify(href, init, policy);
+    }
     asked.push(JSON.parse(String(init.body)) as Asked);
     const reply = answer;
     if (reply === 'silent') {
@@ -1964,6 +1980,42 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       expect(shown.text).toBe('I found no records for this email.');
       expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: null });
       expect(outcomeOf(await ask(visitor, conversationId, 'other@example.com'))).toBe('sent');
+    });
+
+    it('says only that the last 60 days hold no order when a shop shows no further back', async () => {
+      const [before] = await owner.db
+        .select()
+        .from(externalConnections)
+        .where(eq(externalConnections.id, connectionId));
+      await setConnection({
+        kind: 'shopify',
+        baseUrl: 'https://acme.myshopify.com',
+        secretEncrypted: encryptSecret(
+          shopifySecret({
+            clientId: 'client-id-0123456789',
+            clientSecret: 'shpss_0123456789abcdef',
+            accessToken: 'token',
+          }),
+          createKeyring(envFor()),
+        ),
+        tokenExpiresAt: new Date(Date.now() + 3_600_000),
+      });
+      try {
+        const { visitor, conversationId } = await proven();
+
+        await answerWith('NEEDS_RECORDS');
+
+        expect((await lastShown(visitor, conversationId)).text).toBe(
+          'I found no orders from the last 60 days for this email. I cannot see older ones.',
+        );
+      } finally {
+        await setConnection({
+          kind: before?.kind ?? 'custom',
+          baseUrl: before?.baseUrl ?? '',
+          secretEncrypted: before?.secretEncrypted ?? null,
+          tokenExpiresAt: null,
+        });
+      }
     });
 
     it('hands off, and offers nothing, when no email can be sent', async () => {

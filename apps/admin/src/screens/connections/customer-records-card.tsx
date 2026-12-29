@@ -271,6 +271,12 @@ const summary = (
       count: records.length,
     });
   }
+  const days = results.flatMap((result) =>
+    result.status === 'empty' && result.recentOnlyDays !== undefined ? [result.recentOnlyDays] : [],
+  );
+  if (days.length > 0) {
+    return t('connections:card.recentOnly.none', { days: Math.min(...days) });
+  }
   return results.some((result) => result.status === 'empty')
     ? t(orders ? 'connections:card.noOrders' : 'connections:card.noRecords')
     : '';
@@ -487,6 +493,17 @@ function ResultBody({
 }): ReactNode {
   const t = useT();
 
+  if (result.status === 'empty' && result.recentOnlyDays !== undefined) {
+    const days = result.recentOnlyDays;
+    return (
+      <Typography sx={quietSx}>
+        {number === undefined
+          ? t('connections:card.recentOnly.none', { days })
+          : t('connections:card.recentOnly.noNumber', { days, number: isolate(number) })}
+      </Typography>
+    );
+  }
+
   if (result.status === 'empty') {
     return (
       <Typography sx={quietSx}>
@@ -523,6 +540,11 @@ function ResultBody({
           />
         ))}
       </Box>
+      {result.recentOnlyDays === undefined ? null : (
+        <Typography variant="caption" component="p" sx={{ color: 'text.secondary' }}>
+          {t('connections:card.recentOnly.shown', { days: result.recentOnlyDays })}
+        </Typography>
+      )}
       {records.length > RECORDS_SHOWN ? (
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
           {t('connections:card.more', { shown: RECORDS_SHOWN, total: records.length })}

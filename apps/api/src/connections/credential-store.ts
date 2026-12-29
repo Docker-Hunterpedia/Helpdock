@@ -6,9 +6,11 @@ import {
   type Credentials,
   LOOKUP_TIMEOUT_MS,
   REFRESH_TIMEOUT_MS,
+  REFUSED_CREDENTIAL_CODES,
   type Rotate,
 } from '@helpdock/connections';
 import { type Db, type ExternalConnectionRow, uuidv7, withSystem } from '@helpdock/db';
+import { connectionErrorCodeSchema } from '@helpdock/schemas';
 import type { ConnectionsRepository } from './connections.repository.js';
 
 /**
@@ -82,7 +84,10 @@ export const createCredentialStore = ({
     try {
       next = await rotate(current, AbortSignal.timeout(REFRESH_TIMEOUT_MS));
     } catch (error) {
-      const refused = error instanceof ConnectionError && error.code === 'auth_failed';
+      const refused =
+        error instanceof ConnectionError && REFUSED_CREDENTIAL_CODES.has(error.code)
+          ? error.code
+          : null;
       await withSystem(db, brandId, (tx) =>
         repository.releaseRefresh(tx, connection.id, claimId, { refused }),
       );
@@ -115,7 +120,10 @@ export const createCredentialStore = ({
           }
           if (waited) {
             // The refresh we waited for stored nothing.
-            throw new ConnectionError(row.status === 'needs_auth' ? 'auth_failed' : 'unreachable');
+            const refused = connectionErrorCodeSchema.safeParse(row.lastErrorCode).data;
+            throw new ConnectionError(
+              row.status === 'needs_auth' ? (refused ?? 'auth_failed') : 'unreachable',
+            );
           }
           await repository.claimRefresh(tx, connection.id, claimId, REFRESH_LEASE_MS);
           return { state: 'claimed', credentials: current } as const;

@@ -1,5 +1,10 @@
 import { encryptSecret, type Keyring } from '@helpdock/config';
-import { searchesByKind, wooCommerceSecret } from '@helpdock/connections';
+import {
+  isShopKind,
+  searchesByKind,
+  shopifySecret,
+  wooCommerceSecret,
+} from '@helpdock/connections';
 import type { Db, DbTransaction, ExternalConnectionRow } from '@helpdock/db';
 import {
   CONNECTION_NAME_MAX,
@@ -33,11 +38,23 @@ import type { WooCommerceApprovals } from './woocommerce-approvals.js';
  * A secret is sealed under `APP_MASTER_KEY` and never returned, except an own
  * system's signing secret in the answer that creates it. A new address needs
  * the secret again, so a stored credential is never sent to a host its owner
- * did not give it to. A WooCommerce shop's address and key are never edited.
+ * did not give it to. A shop's address and keys are never edited.
  * Every change is written to `audit_log`.
  */
 
 export type DestinationCheck = (url: string) => Promise<void>;
+
+/** The shop credential the admin typed, in the shape its connector keeps it. */
+const pastedSecret = (request: ConnectionCreateRequest): string | undefined => {
+  if (request.kind === 'shopify') {
+    return shopifySecret({ clientId: request.clientId, clientSecret: request.clientSecret });
+  }
+  return request.kind === 'woocommerce' &&
+    request.consumerKey !== undefined &&
+    request.consumerSecret !== undefined
+    ? wooCommerceSecret(request.consumerKey, request.consumerSecret)
+    : undefined;
+};
 
 export interface ConnectionsServiceDeps {
   readonly db: Db;
@@ -66,19 +83,15 @@ export class ConnectionsService {
 
   /**
    * An own system gets a signing secret, returned once. A WooCommerce shop gets
-   * the address its owner approves at, unless a key was pasted.
+   * the address its owner approves at, unless a key was pasted; a Shopify shop's
+   * app credentials are typed with the address.
    */
   async create(actor: BrandActor, request: ConnectionCreateRequest): Promise<ConnectionCreated> {
     const { tx, brandId } = actor;
     await this.#deps.checkDestination(request.baseUrl);
     const departmentIds = await this.#departments(tx, request.departmentIds);
     const signingSecret = request.kind === 'custom' ? issueWebhookSecret() : undefined;
-    const pasted =
-      request.kind === 'woocommerce' &&
-      request.consumerKey !== undefined &&
-      request.consumerSecret !== undefined
-        ? wooCommerceSecret(request.consumerKey, request.consumerSecret)
-        : undefined;
+    const pasted = pastedSecret(request);
     const approve = request.kind === 'woocommerce' && pasted === undefined;
     if (approve && !this.#deps.approvals.available) {
       throw new ConnectionsFailure('connection-approval-unavailable');
@@ -127,7 +140,7 @@ export class ConnectionsService {
     const { baseUrl, secret, confirm, revision, departmentIds: requested, ...switches } = request;
     const moved = baseUrl !== undefined && baseUrl !== current.baseUrl;
     const confirming = confirm === true && current.status === 'pending';
-    if (current.kind === 'woocommerce') {
+    if (isShopKind(connectionKindSchema.parse(current.kind))) {
       // Its address and key are set by connecting it again, never edited.
       if (moved || secret !== undefined) {
         throw new ConnectionsFailure('connection-reconnect');
@@ -225,6 +238,9 @@ export class ConnectionsService {
     return {
       outcome: code === null ? 'ok' : 'error',
       records: outcome.status === 'records' ? outcome.records.length : 0,
+      ...(outcome.status !== 'error' && outcome.recentOnlyDays !== undefined
+        ? { recentOnlyDays: outcome.recentOnlyDays }
+        : {}),
       code,
       durationMs,
     };

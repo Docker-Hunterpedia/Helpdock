@@ -25,7 +25,9 @@
       "invalid_response": "The system sent an answer Helpdock cannot read.",
       "response_too_large": "The system sent more than Helpdock accepts.",
       "no_identifier": "No email or phone number to search with.",
-      "unsupported": "This system cannot do this look-up."
+      "unsupported": "This system cannot do this look-up.",
+      "key_can_write": "The key can change the shop, so Helpdock does not use it. An admin needs to connect it again with a read-only one.",
+      "missing_access": "The system does not let this key read what a look-up needs. An admin needs to check it in Settings."
     },
     "notNoOrders": "This does not mean there are no orders.",
     "notNoRecords": "This does not mean there are no records.",
@@ -51,6 +53,11 @@
       "refunded": "Refunded",
       "tracking": "Tracking number",
       "trackingLink": "Tracking link"
+    },
+    "recentOnly": {
+      "none": "No orders in the last {{days}} days. Older orders may exist; Helpdock cannot see them.",
+      "noNumber": "No order {{number}} in the last {{days}} days. It may be older; Helpdock cannot see older orders.",
+      "shown": "Only orders from the last {{days}} days are shown."
     }
   },
   "refusals": {
@@ -116,7 +123,8 @@
     },
     "kindHints": {
       "custom": "Your developer adds one address that Helpdock calls.",
-      "woocommerce": "Connects your shop in a few clicks."
+      "woocommerce": "Connects your shop in a few clicks.",
+      "shopify": "Orders and tracking from your Shopify store."
     },
     "setup": {
       "title": "Connect your own system",
@@ -159,7 +167,8 @@
       },
       "found_one": "1 record found in {{seconds}} seconds.",
       "found_other": "{{count}} records found in {{seconds}} seconds.",
-      "foundNone": "The system answered in {{seconds}} seconds and has no records for this."
+      "foundNone": "The system answered in {{seconds}} seconds and has no records for this.",
+      "foundNoneRecent": "The system answered in {{seconds}} seconds with no orders from the last {{days}} days. Older ones are not visible."
     },
     "problem": {
       "timeout": "The system did not answer in 5 seconds.",
@@ -171,7 +180,9 @@
       "invalid_response": "The answer is not in the form Helpdock reads. Check it against the guide.",
       "response_too_large": "The answer is larger than 64 KB.",
       "no_identifier": "There was nothing to search by.",
-      "unsupported": "This system cannot be searched that way."
+      "unsupported": "This system cannot be searched that way.",
+      "key_can_write": "This key can change the shop. Give it read access only.",
+      "missing_access": "This key may not read what a look-up needs."
     },
     "edit": {
       "title": "Edit {{name}}",
@@ -239,13 +250,6 @@
       "expired": "This request expired. Start again.",
       "startAgain": "Start again",
       "denied": "Access was not approved on your site. Open the page again to approve it.",
-      "isYours": "Is this your shop? Helpdock can read its customers and orders. It cannot change them.",
-      "showOrders": "Show orders to agents",
-      "showOrdersHint": "Beside tickets, in every department.",
-      "useOrders": "Let the assistant use orders",
-      "useOrdersHint": "Only for customers who proved who they are. Sends order details to your AI provider.",
-      "notMine": "Not my shop",
-      "changed": "The connection changed. Check the shop again before you connect.",
       "problem": {
         "timeout": "The shop did not answer in 5 seconds.",
         "unreachable": "The shop could not be reached. Check the address.",
@@ -256,13 +260,52 @@
         "invalid_response": "The answer was not from WooCommerce. Check the address.",
         "response_too_large": "The shop’s answer is too large.",
         "no_identifier": "There was nothing to search by.",
-        "unsupported": "This shop cannot be searched that way."
+        "unsupported": "This shop cannot be searched that way.",
+        "key_can_write": "This key can change the shop. Give it read access only.",
+        "missing_access": "This key may not read what a look-up needs."
       },
       "live": {
         "waiting": "Waiting for the shop’s owner to approve.",
         "expired": "The request is no longer valid.",
         "received": "Approved. Reading the shop.",
         "shown": "The shop answered. Check that it is yours, then connect."
+      }
+    },
+    "notTested": "Not yet tested with a real store",
+    "shop": {
+      "notMine": "Not my shop",
+      "changed": "The connection changed. Check the shop again before you connect.",
+      "isYours": "Is this your shop? Helpdock can read its customers and orders. It cannot change them.",
+      "showOrders": "Show orders to agents",
+      "showOrdersHint": "Beside tickets, in every department.",
+      "useOrders": "Let the assistant use orders",
+      "useOrdersHint": "Only for customers who proved who they are. Sends order details to your AI provider.",
+      "recentOnly": "Helpdock sees orders from the last {{days}} days only. Older orders exist but are not shown. The guide says how to allow all orders."
+    },
+    "shopify": {
+      "title": "Connect Shopify",
+      "address": "Store address",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "hint": "In Shopify, give the app read_customers and read_orders, then install it on this store.",
+      "guide": "Step-by-step guide",
+      "check": "Check and connect",
+      "addressInvalid": "Enter the store’s address that ends in .myshopify.com.",
+      "clientIdInvalid": "Paste the client ID from your app’s settings.",
+      "secretInvalid": "Paste the client secret from your app’s settings.",
+      "problem": {
+        "timeout": "Shopify did not answer in 5 seconds.",
+        "unreachable": "The store could not be reached. Check the address.",
+        "blocked_destination": "Helpdock may not connect to this address.",
+        "auth_failed": "Shopify refused this secret. Copy it again from your app’s settings.",
+        "key_can_write": "This app can change your store. Remove every write_ scope from it, release a new version and install that.",
+        "missing_access": "This app may not read customers and orders. Give it read_customers and read_orders, and request access to protected customer data.",
+        "rate_limited": "Too many look-ups just now. Try again in a minute.",
+        "server_error": "Shopify answered with an error. Check the store’s address.",
+        "invalid_response": "Shopify sent an answer Helpdock cannot read.",
+        "response_too_large": "Shopify sent more than Helpdock accepts.",
+        "no_identifier": "There was nothing to search by.",
+        "unsupported": "This store cannot be searched that way."
       }
     }
   }

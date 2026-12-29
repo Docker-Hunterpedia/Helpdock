@@ -28,7 +28,7 @@ export {
   type Rotate,
 } from './credentials.js';
 export { type EligibilityFacts, eligibleConnections } from './eligibility.js';
-export { ConnectionError } from './errors.js';
+export { ConnectionError, REFUSED_CREDENTIAL_CODES } from './errors.js';
 export type { ConnectionFetch, ConnectionTransport } from './http.js';
 export { requestJson } from './http.js';
 export { type ConnectionSettings, LOOKUP_TIMEOUT_MS, lookUpRecords, queryFor } from './lookup.js';
@@ -40,7 +40,22 @@ export {
   ownSystemRequestBody,
 } from './own-system.js';
 export { acceptedRecords, recordForAudience } from './records.js';
-export { type ConnectorConfig, createConnector, searchesByKind } from './registry.js';
+export {
+  type ConnectorConfig,
+  createConnector,
+  isShopKind,
+  readShop,
+  type ShopIdentity,
+  searchesByKind,
+} from './registry.js';
+export {
+  createShopifyConnector,
+  readShopifyShop,
+  SHOPIFY_API_VERSION,
+  SHOPIFY_MAX_BYTES,
+  type ShopifyOptions,
+  shopifySecret,
+} from './shopify.js';
 export {
   createWooCommerceConnector,
   readWooCommerceShop,

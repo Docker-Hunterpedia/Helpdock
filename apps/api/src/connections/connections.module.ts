@@ -13,6 +13,8 @@ import { ConnectionsService } from './connections.service.js';
 import { ConnectionLookupService } from './lookup.service.js';
 import { CustomerRecordsController } from './records.controller.js';
 import { CustomerRecordsService } from './records.service.js';
+import { ShopController } from './shop.controller.js';
+import { ShopService } from './shop.service.js';
 import { WooCommerceController } from './woocommerce.controller.js';
 import { WooCommerceService } from './woocommerce.service.js';
 import { WooCommerceApprovals } from './woocommerce-approvals.js';
@@ -46,7 +48,7 @@ export class ConnectionsModule {
     const keyring = createKeyring(env);
     const repository = new ConnectionsRepository();
     const approvals = new WooCommerceApprovals(redis, env.APP_URL);
-    const { lookups, outbound } = createConnectionLookups({
+    const { lookups, outbound, credentials } = createConnectionLookups({
       env,
       db,
       redis,
@@ -64,6 +66,7 @@ export class ConnectionsModule {
         CustomerRecordsController,
         WooCommerceController,
         WooCommerceCallbackController,
+        ShopController,
       ],
       providers: [
         { provide: ConnectionLookupService, useValue: lookups },
@@ -80,12 +83,15 @@ export class ConnectionsModule {
         },
         {
           provide: WooCommerceService,
-          useValue: new WooCommerceService({
+          useValue: new WooCommerceService({ db, repository, keyring, approvals }),
+        },
+        {
+          provide: ShopService,
+          useValue: new ShopService({
             db,
             repository,
-            keyring,
             lookups,
-            approvals,
+            credentials,
             transport: outbound,
           }),
         },

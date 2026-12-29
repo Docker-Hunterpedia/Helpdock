@@ -24,6 +24,8 @@
     "emailConfirmed": "تم تأكيد البريد",
     "aiNoOrdersForEmail": "لم أجد طلبات لهذا البريد.",
     "aiNoRecordsForEmail": "لم أجد سجلات لهذا البريد.",
+    "aiNoRecentOrdersForEmail": "لم أجد طلبات لهذا البريد خلال آخر {{days}} يومًا، ولا يمكنني رؤية الطلبات الأقدم.",
+    "aiNoRecentRecordsForEmail": "لم أجد سجلات لهذا البريد خلال آخر {{days}} يومًا، ولا يمكنني رؤية السجلات الأقدم.",
     "aiBasedOnOrder": "استنادًا إلى طلبك {{number}}",
     "aiBasedOnRecord": "استنادًا إلى سجلّك: {{type}} {{number}}",
     "aiRecordsUnavailable": "تعذّر التحقق من طلبك الآن. سيرد عليك موظف هنا."

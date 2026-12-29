@@ -55,6 +55,11 @@ export interface ResolvedIdentifier {
 export interface LookupResult {
   readonly records: readonly FoundRecord[];
   readonly resolved?: readonly ResolvedIdentifier[];
+  /**
+   * Set when the system only showed records of the last so many days: an older
+   * one may exist. Finding nothing then does not mean there is nothing.
+   */
+  readonly windowDays?: number | undefined;
 }
 
 export interface Connector {

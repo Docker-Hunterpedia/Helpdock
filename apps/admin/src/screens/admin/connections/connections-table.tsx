@@ -155,7 +155,7 @@ function Row({
     },
     // A shop not yet confirmed has nothing a test could ask.
     ...(connection.searchesBy.length > 0 &&
-    !(connection.kind === 'woocommerce' && connection.status === 'pending')
+    !(connectable(connection.kind)?.editableAddress === false && connection.status === 'pending')
       ? [
           {
             id: 'test',
@@ -203,6 +203,11 @@ function Row({
               {' · '}
               <bdi dir="ltr">{host}</bdi>
             </Typography>
+            {connectable(connection.kind)?.notYetTested === true ? (
+              <Typography variant="caption" component="p" sx={{ color: 'text.secondary' }}>
+                {t('connections:settings.notTested')}
+              </Typography>
+            ) : null}
           </Box>
         </Box>
       </TableCell>

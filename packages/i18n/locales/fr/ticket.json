@@ -24,6 +24,8 @@
     "emailConfirmed": "Adresse e-mail confirmée",
     "aiNoOrdersForEmail": "Je n'ai trouvé aucune commande pour cette adresse.",
     "aiNoRecordsForEmail": "Je n'ai trouvé aucun enregistrement pour cette adresse.",
+    "aiNoRecentOrdersForEmail": "Je n'ai trouvé aucune commande des {{days}} derniers jours pour cette adresse. Je ne peux pas voir les plus anciennes.",
+    "aiNoRecentRecordsForEmail": "Je n'ai trouvé aucun enregistrement des {{days}} derniers jours pour cette adresse. Je ne peux pas voir les plus anciens.",
     "aiBasedOnOrder": "D’après votre commande {{number}}",
     "aiBasedOnRecord": "D’après vos données : {{type}} {{number}}",
     "aiRecordsUnavailable": "Nous n’avons pas pu vérifier votre commande pour le moment. Une personne vous répondra ici."

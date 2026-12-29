@@ -37,6 +37,8 @@ export interface FoundForAssistant {
 export interface AssistantRecords {
   readonly found: readonly FoundForAssistant[];
   readonly lookup: CustomerRecordsPrompt['lookup'];
+  /** Set when a system only showed that far back: an older record may exist. */
+  readonly recentOnlyDays?: number;
 }
 
 export const NOT_LOOKED_UP: AssistantRecords = { found: [], lookup: 'not_run' };
@@ -113,9 +115,15 @@ export const lookUpForAssistant = async (
       }
     }
   }
+  const windows = results.flatMap(({ outcome }) =>
+    outcome.status !== 'error' && outcome.recentOnlyDays !== undefined
+      ? [outcome.recentOnlyDays]
+      : [],
+  );
   return {
     found: [...found.values()],
     lookup: results.some(({ outcome }) => outcome.status === 'error') ? 'incomplete' : 'complete',
+    ...(windows.length === 0 ? {} : { recentOnlyDays: Math.min(...windows) }),
   };
 };
 

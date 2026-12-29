@@ -1,5 +1,4 @@
 import {
-  CONNECTION_NAME_MAX,
   type Connection,
   type ConnectionApprovalLink,
   type ConnectionShop,
@@ -19,21 +18,20 @@ import {
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
 import { currentBrand, useSession } from '../../../auth/session.tsx';
-import { isConnectionsError } from '../../../connections/api.js';
 import { useConnectionsApi } from '../../../connections/context.tsx';
 import { AlertBanner } from '../../../ui/alert-banner.tsx';
 import { LoadingSkeleton } from '../../../ui/loading-skeleton.tsx';
 import { StepTrail } from '../../../ui/step-trail.tsx';
-import { useToast } from '../../../ui/toasts.tsx';
 import { visuallyHidden } from '../../../ui/visually-hidden.js';
-import { SwitchRow, TextInput } from './fields.tsx';
+import { TextInput } from './fields.tsx';
 import { useFieldMessages } from './forms.js';
 import type { SetupProps } from './kinds.tsx';
 import { problemKey } from './problem-key.js';
 import { connectionsKey } from './queries.js';
+import { actionsSx, contentSx, dialogPaper, ShopConfirm, shopKey } from './shop-confirm.tsx';
 
 /**
  * "Connect WooCommerce" (M24-03, `Admin/Connection-Setup`): the shop's address,
@@ -46,14 +44,9 @@ import { connectionsKey } from './queries.js';
 const GUIDE =
   'https://github.com/Docker-Hunterpedia/Helpdock/blob/main/docs/guides/connections.md#woocommerce';
 const POLL_MS = 3000;
-const dialogPaper = { paper: { sx: { maxWidth: 480, borderRadius: '10px' } } };
-const actionsSx = { padding: 4, gap: 2 };
 
-/** Kept under the connections key, so a change to the list reads them again. */
 const approvalKey = (brandId: string, connectionId: string) =>
   [...connectionsKey(brandId), connectionId, 'approval'] as const;
-const shopKey = (brandId: string, connectionId: string) =>
-  [...connectionsKey(brandId), connectionId, 'shop'] as const;
 
 /**
  * A tab opened by the click itself, so it is not blocked as a pop-up, and sent
@@ -135,8 +128,6 @@ function Trail({ current }: { readonly current: number }): ReactNode {
     />
   );
 }
-
-const contentSx = { display: 'flex', flexDirection: 'column', gap: 4 } as const;
 
 /** Step 1: the address, and either the approval or a pasted key. */
 function Address({
@@ -400,7 +391,12 @@ function Waiting({
     return (
       <>
         {announcement}
-        <Confirm connection={connection} onClose={onClose} onRejected={onRejected} />
+        <ShopConfirm
+          connection={connection}
+          trail={<Trail current={2} />}
+          onClose={onClose}
+          onRejected={onRejected}
+        />
       </>
     );
   }
@@ -473,222 +469,5 @@ function Waiting({
         )}
       </DialogActions>
     </>
-  );
-}
-
-/** The confirmation's content, which takes the focus the waiting step held. */
-function FocusedContent({ children }: { readonly children: ReactNode }): ReactNode {
-  const content = useRef<HTMLDivElement>(null);
-  useEffect(() => content.current?.focus(), []);
-  return (
-    <DialogContent ref={content} tabIndex={-1} sx={{ ...contentSx, outline: 'none' }}>
-      {children}
-    </DialogContent>
-  );
-}
-
-/** Step 3: the shop's own name, the connection's name and who reads it. */
-function Confirm({
-  connection,
-  onClose,
-  onRejected,
-}: {
-  readonly connection: Connection;
-  onClose(): void;
-  onRejected(): void;
-}): ReactNode {
-  const t = useT();
-  const api = useConnectionsApi();
-  const brand = currentBrand(useSession());
-  const queryClient = useQueryClient();
-  const toast = useToast();
-  const [changed, setChanged] = useState(false);
-
-  const shop = useQuery({
-    queryKey: shopKey(brand.id, connection.id),
-    queryFn: () => api.connectionShop(brand.id, connection.id),
-    gcTime: 0,
-    staleTime: Number.POSITIVE_INFINITY,
-    retry: false,
-  });
-
-  const reject = useMutation({
-    mutationFn: () => api.removeConnection(brand.id, connection.id),
-    onSuccess: async () => {
-      onRejected();
-      await queryClient.invalidateQueries({ queryKey: connectionsKey(brand.id), exact: true });
-    },
-    onError: () => toast({ tone: 'danger', message: t('connections:settings.failed') }),
-  });
-
-  const notMine = (
-    <Button
-      variant="text"
-      color="secondary"
-      disabled={reject.isPending}
-      onClick={() => reject.mutate()}
-    >
-      {t('connections:settings.woocommerce.notMine')}
-    </Button>
-  );
-
-  const answer: ConnectionShop | undefined = shop.data;
-  if (answer?.outcome !== 'ok') {
-    return (
-      <>
-        <FocusedContent>
-          <Trail current={2} />
-          {shop.isFetching ? (
-            <LoadingSkeleton rows={3} />
-          ) : (
-            <AlertBanner tone="danger">
-              {answer === undefined
-                ? t('connections:settings.failed')
-                : t(problemKey('woocommerce', answer.code))}
-            </AlertBanner>
-          )}
-        </FocusedContent>
-        <DialogActions sx={actionsSx}>
-          {notMine}
-          <Button
-            variant="outlined"
-            color="secondary"
-            disabled={shop.isFetching}
-            onClick={() => void shop.refetch()}
-          >
-            {t('connections:card.tryAgain')}
-          </Button>
-        </DialogActions>
-      </>
-    );
-  }
-
-  return (
-    <ConfirmForm
-      // A new key is a new shop to look at.
-      key={answer.revision}
-      connection={connection}
-      shopName={answer.name}
-      revision={answer.revision}
-      changed={changed}
-      notMine={notMine}
-      onClose={onClose}
-      onChanged={() => {
-        setChanged(true);
-        void shop.refetch();
-      }}
-    />
-  );
-}
-
-function ConfirmForm({
-  connection,
-  shopName,
-  revision,
-  changed,
-  notMine,
-  onClose,
-  onChanged,
-}: {
-  readonly connection: Connection;
-  readonly shopName: string;
-  readonly revision: number;
-  /** The key changed since this was last shown. */
-  readonly changed: boolean;
-  readonly notMine: ReactNode;
-  onClose(): void;
-  onChanged(): void;
-}): ReactNode {
-  const t = useT();
-  const api = useConnectionsApi();
-  const brand = currentBrand(useSession());
-  const queryClient = useQueryClient();
-  const toast = useToast();
-  const messages = useFieldMessages();
-  const host = shopHost(connection.baseUrl);
-  const [name, setName] = useState(
-    connection.name === new URL(connection.baseUrl).host
-      ? shopName.slice(0, CONNECTION_NAME_MAX)
-      : connection.name,
-  );
-  const [showToAgents, setShowToAgents] = useState(connection.showToAgents);
-  const [useInAutoReply, setUseInAutoReply] = useState(connection.useInAutoReply);
-  const [nameError, setNameError] = useState<string | undefined>(undefined);
-
-  const connect = useMutation({
-    mutationFn: () =>
-      api.updateConnection(brand.id, connection.id, {
-        confirm: true,
-        revision,
-        name: name.trim(),
-        showToAgents,
-        useInAutoReply,
-      }),
-    onSuccess: async (saved) => {
-      await queryClient.invalidateQueries({ queryKey: connectionsKey(brand.id), exact: true });
-      toast({
-        tone: 'success',
-        message: t('connections:settings.toast.connected', { name: saved.name }),
-      });
-      onClose();
-    },
-    onError: (error) => {
-      if (isConnectionsError(error) && error.reason === 'connection-changed') {
-        onChanged();
-      } else {
-        toast({ tone: 'danger', message: t('connections:settings.failed') });
-      }
-    },
-  });
-
-  const submit = (event: FormEvent): void => {
-    event.preventDefault();
-    const problem = messages.name(name);
-    setNameError(problem);
-    if (problem === undefined) {
-      connect.mutate();
-    }
-  };
-
-  return (
-    <Box component="form" noValidate onSubmit={submit} sx={{ display: 'contents' }}>
-      <FocusedContent>
-        <Trail current={2} />
-        {changed ? (
-          <AlertBanner tone="warning">{t('connections:settings.woocommerce.changed')}</AlertBanner>
-        ) : null}
-        <AlertBanner tone="success">
-          <Box component="span" sx={{ display: 'block', fontWeight: 600 }}>
-            <bdi>{shopName}</bdi> · <bdi>{host}</bdi>
-          </Box>
-          {t('connections:settings.woocommerce.isYours')}
-        </AlertBanner>
-        <TextInput
-          label={t('connections:settings.setup.name')}
-          value={name}
-          onChange={setName}
-          maxLength={CONNECTION_NAME_MAX}
-          error={nameError}
-        />
-        <SwitchRow
-          label={t('connections:settings.woocommerce.showOrders')}
-          hint={t('connections:settings.woocommerce.showOrdersHint')}
-          checked={showToAgents}
-          onChange={setShowToAgents}
-        />
-        <SwitchRow
-          label={t('connections:settings.woocommerce.useOrders')}
-          hint={t('connections:settings.woocommerce.useOrdersHint')}
-          checked={useInAutoReply}
-          onChange={setUseInAutoReply}
-        />
-      </FocusedContent>
-      <DialogActions sx={actionsSx}>
-        {notMine}
-        <Button type="submit" variant="contained" disabled={connect.isPending}>
-          {t('connections:settings.setup.connect')}
-        </Button>
-      </DialogActions>
-    </Box>
   );
 }

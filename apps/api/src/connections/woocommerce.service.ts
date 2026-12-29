@@ -1,41 +1,29 @@
-import { decryptSecret, encryptSecret, type Keyring } from '@helpdock/config';
-import {
-  ConnectionError,
-  type ConnectionTransport,
-  LOOKUP_TIMEOUT_MS,
-  readWooCommerceShop,
-  wooCommerceSecret,
-} from '@helpdock/connections';
+import { encryptSecret, type Keyring } from '@helpdock/config';
+import { wooCommerceSecret } from '@helpdock/connections';
 import { type Db, type DbTransaction, type ExternalConnectionRow, withSystem } from '@helpdock/db';
 import {
   type ConnectionApprovalLink,
   type ConnectionApprovalState,
-  type ConnectionShop,
   wooCommerceCallbackSchema,
 } from '@helpdock/schemas';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { BrandActor } from '../context/brand-actor.js';
-import { inRequestTenant } from '../tenant/step-transactions.js';
-import { auditConnection, type Who } from './connection-audit.js';
-import { statusAfter } from './connection-status.js';
+import { auditConnection } from './connection-audit.js';
 import type { ConnectionsRepository } from './connections.repository.js';
 import { ConnectionsFailure } from './connections-failure.js';
-import type { ConnectionLookupService } from './lookup.service.js';
 import type { ApprovalBinding, WooCommerceApprovals } from './woocommerce-approvals.js';
 
 /**
  * What only a WooCommerce connection has (M24-03): asking the shop's owner to
- * approve, receiving the key their shop posts, and showing the shop's own name
- * before the key is used. The connection stays `pending` through all of it.
+ * approve and receiving the key their shop posts. The connection stays
+ * `pending` through all of it.
  */
 
 export interface WooCommerceServiceDeps {
   readonly db: Db;
   readonly repository: ConnectionsRepository;
   readonly keyring: Keyring;
-  readonly lookups: ConnectionLookupService;
   readonly approvals: WooCommerceApprovals;
-  readonly transport: ConnectionTransport;
 }
 
 /** One answer for every callback that is refused, whatever was wrong with it. */
@@ -73,51 +61,6 @@ export class WooCommerceService {
     }
     const waiting = await this.#deps.approvals.waiting(brandId, connectionId);
     return { state: waiting ? 'waiting' : 'expired' };
-  }
-
-  /**
-   * The shop's name, read with the stored key. Runs under
-   * `@StepTransactions()`: the shop is asked with no transaction open. The
-   * `revision` returned is that of the key that was used, so confirming cannot
-   * apply to one that arrived since.
-   */
-  async shop(who: Who, connectionId: string): Promise<ConnectionShop> {
-    const { db, repository, lookups, transport } = this.#deps;
-    const connection = await inRequestTenant(db, (tx) => this.#require(tx, connectionId));
-
-    let answer: ConnectionShop;
-    try {
-      const { name } = await readWooCommerceShop(
-        {
-          baseUrl: connection.baseUrl,
-          credentials: { read: async () => this.#credentials(connection) },
-          transport,
-        },
-        AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
-      );
-      answer = { outcome: 'ok', name, revision: connection.configVersion };
-    } catch (error) {
-      if (!(error instanceof ConnectionError)) {
-        throw error;
-      }
-      answer = { outcome: 'error', code: error.code };
-    }
-
-    await inRequestTenant(db, async (tx) => {
-      const change = statusAfter(
-        connection,
-        answer.outcome === 'ok' ? { status: 'empty' } : { status: 'error', code: answer.code },
-        { test: true },
-      );
-      if (change !== undefined) {
-        await repository.recordOutcome(tx, connection, change);
-      }
-      await auditConnection(tx, who, 'connection.tested', connectionId, {
-        outcome: answer.outcome === 'ok' ? 'ok' : answer.code,
-      });
-    });
-    await lookups.forget(who.brandId, connectionId);
-    return answer;
   }
 
   /**
@@ -171,13 +114,6 @@ export class WooCommerceService {
       );
       return true;
     });
-  }
-
-  #credentials({ secretEncrypted }: ExternalConnectionRow): { secret: string; expiresAt: null } {
-    if (secretEncrypted === null) {
-      throw new ConnectionError('auth_failed');
-    }
-    return { secret: decryptSecret(secretEncrypted, this.#deps.keyring), expiresAt: null };
   }
 
   async #require(tx: DbTransaction, connectionId: string): Promise<ExternalConnectionRow> {

@@ -1,6 +1,6 @@
 import { createKeyring, type Env } from '@helpdock/config';
 import type { ConnectionTransport } from '@helpdock/connections';
-import type { Db } from '@helpdock/db';
+import type { Db, ExternalConnectionRow } from '@helpdock/db';
 import type { Redis } from 'ioredis';
 import { RateLimiter } from '../auth/rate-limit.js';
 import { ConnectionsRepository } from './connections.repository.js';
@@ -42,15 +42,17 @@ export const createConnectionLookups = ({
       ...transport.policy,
     },
   };
+  const credentials = (brandId: string, connection: ExternalConnectionRow) =>
+    createCredentialStore({ db, keyring, repository, brandId, connection });
   return {
     outbound,
+    credentials,
     lookups: new ConnectionLookupService({
       redis,
       keyring,
       limiter: new RateLimiter(redis),
       log,
-      credentials: (brandId, connection) =>
-        createCredentialStore({ db, keyring, repository, brandId, connection }),
+      credentials,
       transport: outbound,
     }),
   };

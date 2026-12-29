@@ -157,7 +157,7 @@ test('takes a pasted key, refusing one the shop refuses', async ({ page, appLoca
   await check.click();
   await expect(dialog.getByText(SHOP_NAME)).toBeVisible();
 
-  await dialog.getByRole('button', { name: t('connections:settings.woocommerce.notMine') }).click();
+  await dialog.getByRole('button', { name: t('connections:settings.shop.notMine') }).click();
   await expect(dialog.getByLabel(t('connections:settings.woocommerce.address'))).toHaveValue(
     ADDRESS,
   );

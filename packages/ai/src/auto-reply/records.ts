@@ -29,6 +29,8 @@ export interface CustomerRecordsPrompt {
    * same as having no records.
    */
   readonly lookup: 'not_run' | 'complete' | 'incomplete';
+  /** A shop only showed orders of the last so many days: an older one may exist. */
+  readonly recentOnlyDays?: number;
 }
 
 const BLANKS = /\s+/g;

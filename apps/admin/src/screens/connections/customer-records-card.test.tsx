@@ -293,4 +293,29 @@ describe('CustomerRecordsCard', () => {
     expect(card.querySelector('img, script, b')).toBeNull();
     expect(within(card).queryByRole('link')).not.toBeInTheDocument();
   });
+
+  it('never says “no orders” of a shop that only shows the last 60 days', async () => {
+    const api = answering('ok');
+    const answer = await api.ticketRecords('brand', 'ticket');
+    vi.spyOn(api, 'ticketRecords').mockResolvedValue({
+      ...answer,
+      results: [
+        {
+          connectionId: '0192d4e0-4c0a-7000-8000-000000000001',
+          name: 'Shop',
+          kind: 'shopify',
+          status: 'empty',
+          recentOnlyDays: 60,
+        },
+      ],
+    });
+
+    renderCard(api);
+
+    const card = await screen.findByRole('region', { name: 'Orders' });
+    expect(
+      within(card).getAllByText(/No orders in the last 60 days\. Older orders may exist/)[0],
+    ).toBeInTheDocument();
+    expect(within(card).queryByText(/No orders found/)).not.toBeInTheDocument();
+  });
 });

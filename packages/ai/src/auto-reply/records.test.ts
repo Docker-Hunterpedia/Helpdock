@@ -58,6 +58,18 @@ describe('the prompt with customer records', () => {
     expect(prompt).not.toContain('could not be checked');
   });
 
+  it('never lets a 60-day shop be read as having no orders', () => {
+    const limited = autoReplyInstructions([], 'en', {
+      records: [],
+      lookup: 'complete',
+      recentOnlyDays: 60,
+    });
+
+    expect(limited).toContain('only shows orders placed in the last 60 days');
+    expect(limited).toContain('Never say that the customer has no orders');
+    expect(limited).not.toContain('No records were found');
+  });
+
   it('states an empty result, and only an empty result, as no records', () => {
     const none = autoReplyInstructions([], 'en', { records: [], lookup: 'complete' });
     expect(none).toContain('- No records were found for this customer.');

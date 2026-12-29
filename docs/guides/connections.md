@@ -4,18 +4,18 @@ Helpdock can look up a customer's orders, bookings or subscriptions in a
 brand's own system and show them to agents beside the ticket. It only reads; it
 changes nothing in the connected system, and it stores no record.
 
-This release has **your own system** and **[WooCommerce](#woocommerce)**, the
-settings screen, the customer records card and
-[assistant answers](#what-the-assistant-answers). The code emailed to a chat
-visitor and the Shopify, Zid and Salla connectors come later in
-[M24](../in-development/M24-connected-systems.md).
+This release has **your own system**, **[WooCommerce](#woocommerce)** and
+**[Shopify](#shopify)** (not yet tested with a real store), the settings screen,
+the customer records card and
+[assistant answers](#what-the-assistant-answers). The Zid and Salla connectors
+come later in [M24](../in-development/M24-connected-systems.md).
 The rules are in [DOMAIN-RULES §22](../planning/DOMAIN-RULES.md#22-connected-systems).
 
 ## Setting up your own system
 
 A brand's Admin (`brand:manage`) opens **Settings › Brand › Connected systems**.
 A brand can connect up to 5 systems. For a shop, see
-[WooCommerce](#woocommerce).
+[WooCommerce](#woocommerce) or [Shopify](#shopify).
 
 1. **Connect a system**, then **Your own system**. Give it a name and the
    `https` address Helpdock calls.
@@ -162,6 +162,106 @@ The link to an order assumes `wp-admin` is under the address you entered.
 WordPress: remove it under **WooCommerce › Settings › Advanced › REST API**,
 where it is named Helpdock. To change the address or the key, disconnect and
 connect again.
+
+## Shopify
+
+> **Not yet tested with a real store.** The connector was built from Shopify's
+> documentation ([facts and pages](../in-development/M24-connected-systems.md#shopify-facts-m24-04))
+> and tested against a stand-in.
+
+Helpdock reads orders and customers through the Admin GraphQL API (version
+`2026-10`, which Shopify serves until 16 October 2027) with an app you make for
+your own store. It sends only queries and refuses an app that was granted any
+`write_` scope.
+
+### Before you start
+
+| You need | Why |
+|---|---|
+| The store in your own Shopify organisation, in the Dev Dashboard | The client credentials grant works for no other store |
+| The store's `….myshopify.com` address | Helpdock calls no other host, so your own domain is not accepted |
+| Permission to create and install apps | |
+
+### Create the app and connect
+
+1. In the [Dev Dashboard](https://dev.shopify.com/dashboard/), create an app.
+2. Create a version with the access scopes `read_customers` and `read_orders`
+   and no others that write, and release it. Fulfilments, where tracking comes
+   from, need only `read_orders`.
+3. In the app, open **Settings › Access requests** and request access to
+   **protected customer data**, including the name and email fields. Shopify
+   grants it to custom apps without a review. Without it Shopify hides the
+   customer's email and Helpdock says the app may not read what it needs.
+4. Install the app on your store.
+5. Under **Settings** in the app, copy the **Client ID** and **Client secret**.
+6. In Helpdock: **Settings › Brand › Connected systems**, **Connect a system**,
+   **Shopify**. Enter the store address and the two values, and **Check and
+   connect**.
+7. Check the shop's name, choose who reads orders, and **Connect**. **Not my
+   shop** removes the secret.
+
+A key the shop refuses is not kept. Helpdock renews the access token by itself
+(a token lasts about a day). If the secret is rotated, or the app is uninstalled
+or given a write scope, the connection shows **Needs attention**: disconnect and
+connect again.
+
+### Orders older than 60 days
+
+`read_orders` reaches only orders created in the last 60 days. Until the app has
+`read_all_orders`, Helpdock says so on the card ("No orders in the last 60 days.
+Older orders may exist") and the assistant is told never to say a customer has
+no orders.
+
+To see every order: add the `read_all_orders` scope to the app's configuration,
+release a new version and approve it on the store. Shopify says apps made in the
+Dev Dashboard under a merchant organisation, for stores in that organisation,
+need no approval request for it. Keep `read_orders` as well. Helpdock notices at
+the next token renewal; to apply it at once, disconnect and connect again.
+
+### What Helpdock reads
+
+| For each order | Who receives it |
+|---|---|
+| Name as the shop shows it (`#1001`, or with your prefix and suffix), fulfilment status or Cancelled, date | Agents and the assistant |
+| Item names and quantities (first 10), total and refunded amount in the currency the customer paid | Agents and the assistant |
+| Tracking company, number and link from fulfilments that are not cancelled or failed | Agents and the assistant |
+| A link to the order in the Shopify admin | Agents only |
+
+The order's email and the customer's default email are read to decide whose order
+it is, and are not stored or shown. Addresses, phone numbers, payment details and
+notes are not asked for.
+
+- **By email:** the orders of the customer with exactly that address, and orders
+  without a customer sent to exactly that address. An order another customer
+  placed belongs to them and is left out.
+- **By customer id:** that customer's orders, when your site signs the Shopify
+  customer id (the number) and the connection says so.
+- **By order number:** the order's name, or the number inside it. The
+  customer's own orders first; a member of staff also by Shopify's search by
+  name and among the newest 100.
+
+### What it cannot see
+
+- Orders older than 60 days without `read_all_orders`.
+- Somebody else's order by number when Shopify's search does not return it and
+  it is older than the newest 100.
+- Phone numbers: Shopify connections are not looked up by phone.
+
+### When it does not work
+
+| What you see | Likely cause |
+|---|---|
+| Shopify refused this secret | Wrong client ID or secret, the app is not installed on this store, or the store is not in the app's organisation |
+| This app can change your store | A `write_` scope on the released version |
+| This app may not read customers and orders | A missing scope, or protected customer data not requested. Level 2 fields on an app first made in the store admin need a plan that includes them |
+| Shopify answered with an error | A wrong store address, or a frozen or locked store |
+| Too many look-ups | Shopify throttled the app |
+
+### Disconnecting
+
+**Disconnect** deletes Helpdock's copy of the client ID, secret and token. The
+app stays installed on your store: uninstall it in the Shopify admin if you no
+longer want it.
 
 ## The look-up contract
 

@@ -125,7 +125,11 @@ export const generateAutoReply = async (
   const prompted: CustomerRecordsPrompt | undefined =
     input.records === undefined
       ? undefined
-      : { records: looked.found.map(({ record }) => record), lookup: looked.lookup };
+      : {
+          records: looked.found.map(({ record }) => record),
+          lookup: looked.lookup,
+          ...(looked.recentOnlyDays === undefined ? {} : { recentOnlyDays: looked.recentOnlyDays }),
+        };
   const recordIds = looked.found.map(
     ({ connectionId, record }) => `record:${connectionId}:${record.id}`,
   );

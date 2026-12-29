@@ -356,7 +356,12 @@ Settled while building 03:
   edited, so reconnecting is disconnect and connect.
 - Cancel and Escape keep the waiting connection; **Not my shop** deletes it.
 - A pasted key the shop refuses is not kept.
-- The record's labels are English; status labels come in the shop's language.
+- A record field may carry a `key` (`items`, `total`, `refunded`, `tracking`,
+  `trackingLink`) that the card translates; `label` is the fallback, and an own
+  system's `key` is ignored. Status labels are not translated: they arrive in the
+  shop's own language.
+- A callback's `state` is redacted from trace spans, and an approval reads as
+  waiting until its key is stored or refused.
 - The order link assumes `wp-admin` is under the shop's address.
 - The step indicator is a new DESIGN §6 component, StepTrail.
 
@@ -379,6 +384,8 @@ MariaDB 11.8, Sequential Order Numbers 1.11.1 and Advanced Shipment Tracking
 | A callback answered other than 200 | The new key is deleted and the owner sees "Access denied" | by hand |
 | Denial | A redirect to `return_url` with `success=0`; nothing is posted | by hand |
 | Key permission | No `GET` reports it. A write-only key gets 401 on reading; read and read_write cannot be told apart | by hand; suite (an approved key cannot write) |
+| Narrowing an answer | `_fields` does not reach inside `line_items`, `refunds` or `meta_data`; `include_meta` narrows order meta to one key | by hand; suite (`include_meta`) |
+| Guest orders behind account orders | `customer=0` with `search` returns guest orders only | suite (101 account orders, both storages) |
 | Plain permalinks | With Apache's rewrite rules still in place REST answered, but the approval page redirected to a broken address; without them both answer 404 | suite (404), by hand |
 | Trashed, refunded, custom status | Trashed is left out of lists; a refund leaves `total` and adds `refunds`; `orders/statuses` gives custom labels | suite |
 

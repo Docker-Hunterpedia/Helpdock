@@ -112,7 +112,14 @@ because it cannot read.
 | Tracking number, carrier and link, when a tracking plugin stored them | Agents and, later, the assistant |
 | A link to the order in the shop's admin | Agents only |
 
-Addresses, phone numbers, payment details and notes are not asked for.
+Addresses, phone numbers, payment details and order notes are not asked for.
+
+Some of what you might call private still arrives, and is discarded without being
+stored, shown, cached or logged: WooCommerce's API can only return line items and
+refunds whole, so their other contents (including text a customer typed about a
+product, and a refund's reason) are received. Order meta is narrowed to the
+tracking entry (`include_meta`); a shop too old to know that parameter sends the
+rest, which is discarded the same way.
 
 - **By email:** the orders of the account with exactly that address, and guest
   orders billed to exactly that address. An order another account placed, billed
@@ -132,8 +139,9 @@ Addresses, phone numbers, payment details and notes are not asked for.
   are found by number whatever their age among their newest 100.
 - At most the newest 100 matches of the shop's search are checked for guest
   orders, and an account's newest orders are shown.
-- The record's labels (Items, Total, Refunded) are in English; product names and
-  status labels are in the shop's language.
+- The card labels Items, Total, Refunded and the tracking fields in the agent's
+  language. Product names, carrier names and status labels are the shop's own
+  words, in its language.
 
 ### When it does not work
 
@@ -207,7 +215,7 @@ Answer within 5 seconds, with at most 64 KB and 20 records:
 | `status` | Required, at most 60 |
 | `date` | Required, ISO 8601 with `Z` or an offset |
 | `url` | Optional `http` or `https` link to the record in your admin. The assistant never receives it |
-| `fields` | Optional, at most 20 of `label` (60) and `value` (500). Without `audience` a field is `agent`; the assistant receives only `customer` ones. Put no address, phone, payment detail or note in a `customer` field |
+| `fields` | Optional, at most 20 of `label` (60) and `value` (500). Without `audience` a field is `agent`; the assistant receives only `customer` ones. Put no address, phone, payment detail or note in a `customer` field. Your `label` is shown as you wrote it; a `key` you send is ignored |
 | `customer` | Optional: who the record belongs to: `externalId`, `email`, `phone` in **E.164** (`+966501234567`), and no other key. Send it. A record whose `customer` matches nothing that was asked for is dropped. One with no kind of identifier in common with the request (or `{}`), an unknown key or a phone that is not E.164 makes the whole answer `invalid_response`. Without it Helpdock trusts your answer, except when the assistant asks by record number: then a record without it is dropped |
 
 Answer `{"records": []}` when the customer has none. Anything else is an error,

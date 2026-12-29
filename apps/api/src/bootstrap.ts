@@ -31,6 +31,7 @@ import { SessionPrincipalResolver } from './auth/session/session-principal-resol
 import { loadOrCreateSigningKeys, type SigningKeys } from './auth/session/signing-keys.js';
 import { BrandAvailability } from './brands/brand-availability.js';
 import { INBOUND_PARSE_ROUTE, registerFormBodies } from './channels/inbound/inbound-parse-body.js';
+import { SALLA_WEBHOOK_ROUTE } from './connections/salla-webhook-route.js';
 import { WOOCOMMERCE_CALLBACK_ROUTE } from './connections/woocommerce-callback-body.js';
 import { registerClientFacts } from './context/client-facts.js';
 import { PORTAL_FORM_ROUTE } from './help-center/site/site.controller.js';
@@ -394,7 +395,11 @@ export const createApiApp = async ({
   // parser checks it over them, and the address's budget, before it parses;
   // before `init()` for the reason above, and because Nest would otherwise
   // register the JSON parser that replaces it.
-  registerMetaWebhookBody(adapter, app.get(MetaWebhookService, { strict: false }));
+  registerMetaWebhookBody(
+    adapter,
+    app.get(MetaWebhookService, { strict: false }),
+    SALLA_WEBHOOK_ROUTE,
+  );
 
   // M8-05: Bull Board brings its own router, so it is a Fastify plugin behind
   // its own install-admin session check (`queue-board.ts`, ADR 0017).

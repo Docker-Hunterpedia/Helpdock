@@ -12,6 +12,8 @@ import {
   contactRecordsParamSchema,
   customerRecordsSchema,
   recordsQuerySchema,
+  sallaAddressSchema,
+  sallaStateSchema,
   ticketRecordsParamSchema,
 } from '@helpdock/schemas';
 import { createZodDto } from 'nestjs-zod';
@@ -32,3 +34,6 @@ export class TicketRecordsParamDto extends createZodDto(ticketRecordsParamSchema
 export class ContactRecordsParamDto extends createZodDto(contactRecordsParamSchema) {}
 export class RecordsQueryDto extends createZodDto(recordsQuerySchema) {}
 export class CustomerRecordsDto extends createZodDto(customerRecordsSchema) {}
+
+export class SallaAddressDto extends createZodDto(sallaAddressSchema) {}
+export class SallaStateDto extends createZodDto(sallaStateSchema) {}

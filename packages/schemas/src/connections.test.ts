@@ -4,6 +4,7 @@ import {
   connectionTestRequestSchema,
   connectionUpdateRequestSchema,
   recordFieldSchema,
+  sallaAuthorizeEventSchema,
   wooCommerceCallbackSchema,
   zidTokenSchema,
 } from './connections.js';
@@ -117,5 +118,33 @@ describe('the test request', () => {
     { kind: 'name', value: 'Sara' },
   ])('refuses the $kind "$value"', (body) => {
     expect(connectionTestRequestSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('Salla’s authorize event', () => {
+  const data = {
+    access_token: 'access',
+    refresh_token: 'refresh',
+    expires: 1_900_000_000,
+    token_type: 'bearer',
+  };
+  const event = { event: 'app.store.authorize', merchant: 42, created_at: '2026-12-29', data };
+
+  it('reads `expires` written as digits too', () => {
+    const parsed = sallaAuthorizeEventSchema.parse({
+      ...event,
+      data: { ...data, expires: '1900000000' },
+    });
+
+    expect(parsed.data.expires).toBe(1_900_000_000);
+  });
+
+  it.each([
+    ['another event', { event: 'app.installed' }],
+    ['a merchant that is not a number', { merchant: '42' }],
+    ['no access token', { data: { ...data, access_token: undefined } }],
+    ['another kind of token', { data: { ...data, token_type: 'mac' } }],
+  ])('refuses %s', (_name, change) => {
+    expect(sallaAuthorizeEventSchema.safeParse({ ...event, ...change }).success).toBe(false);
   });
 });

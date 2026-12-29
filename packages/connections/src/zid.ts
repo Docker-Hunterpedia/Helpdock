@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { type CustomerRecord, normalisePhone, type RecordField } from '@helpdock/schemas';
 import { z } from 'zod';
 import type { Connector, FoundRecord, LookupQuery, RecordOwner } from './connector.js';
@@ -43,8 +42,6 @@ export const ZID_TRACKED_ORDERS = 3;
 const RENEW_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 /** Tokens stored this recently are not the reason for a `401`. */
 const RECENT_MS = 24 * 60 * 60 * 1000;
-/** After a renewal that failed, how long before another is tried. */
-const RENEW_BACKOFF_MS = 60 * 60 * 1000;
 /** Tracking is extra: it may not take the look-up's whole time. */
 const TRACKING_TIMEOUT_MS = 2000;
 
@@ -206,20 +203,10 @@ const newTokens =
     return { secret, expiresAt: new Date(openSecret({ secret, expiresAt: null }).renewAfter) };
   };
 
-/** Renewals that failed, by a digest of the refresh token, until they may be tried again. */
-const heldOff = new Map<string, number>();
-
-const digest = (token: string): string => createHash('sha256').update(token).digest('hex');
-
 interface Session {
   get(path: string, params?: Record<string, string>, timeoutMs?: number): Promise<unknown>;
   /** The scopes the tokens name could not be read. */
   unchecked(): boolean;
-  /**
-   * Starts replacing tokens that are getting old, without being waited for: the
-   * ones held still work, and the look-up is already answered.
-   */
-  renewIfDue(): void;
 }
 
 const open = async (
@@ -277,48 +264,39 @@ const open = async (
   const worthRefreshing = (used: Credentials): boolean =>
     mayRefresh &&
     !revoked &&
-    used.needsAuth !== true &&
+    used.refused !== true &&
     Date.now() - Date.parse(openSecret(used).storedAt) >= RECENT_MS;
 
-  // One refresh for all the requests that meet the same 401.
+  // One renewal for all the requests that meet the same 401.
   let renewed: Promise<Credentials> | undefined;
+  /**
+   * What to try after a `401` for `used`: the tokens stored since, which a
+   * renewal elsewhere may have put there and which revokes the ones before it,
+   * or else new ones from the token endpoint where that is allowed.
+   */
+  const renewal = async (used: Credentials): Promise<Credentials | undefined> => {
+    const stored = await credentials.latest();
+    if (stored.secret !== used.secret) {
+      return stored;
+    }
+    return worthRefreshing(used) ? credentials.refresh(used, rotate) : undefined;
+  };
+
   return {
     async get(path, params = {}, timeoutMs = LOOKUP_TIMEOUT_MS) {
       const used = held;
       try {
         return await send(path, params, timeoutMs);
       } catch (error) {
-        if (
-          !(error instanceof ConnectionError) ||
-          error.code !== 'auth_failed' ||
-          !worthRefreshing(used)
-        ) {
+        if (!(error instanceof ConnectionError) || error.code !== 'auth_failed') {
           throw error;
         }
-        renewed ??= credentials.refresh(used, rotate);
+        renewed ??= renewal(used).then((next) => next ?? Promise.reject(error));
         held = await renewed;
         return send(path, params, timeoutMs);
       }
     },
     unchecked: () => scopesOf(openSecret(held).authorization) === null,
-    renewIfDue() {
-      const secret = openSecret(held);
-      const key = digest(secret.refreshToken);
-      if (
-        !mayRefresh ||
-        held.needsAuth === true ||
-        Date.parse(secret.renewAfter) > Date.now() ||
-        (heldOff.get(key) ?? 0) > Date.now()
-      ) {
-        return;
-      }
-      heldOff.set(key, Date.now() + RENEW_BACKOFF_MS);
-      // The store records a refusal; a passing fault is tried again later.
-      credentials.refresh(held, rotate).then(
-        () => heldOff.delete(key),
-        () => undefined,
-      );
-    },
   };
 };
 
@@ -423,6 +401,9 @@ const ownOrders = async (
 /** What a typed order number may look like before it is put in a search. */
 const ORDER_CODE = /^[A-Za-z0-9-]{1,40}$/;
 
+const sameCode = (code: string, typed: string): boolean =>
+  code.toLowerCase() === typed.toLowerCase();
+
 /**
  * Among the customer's own orders, and then, for a member of staff, by Zid's
  * free-text search. Only the order's `code` counts, compared here: a typed
@@ -435,12 +416,12 @@ const byNumber = async (
   number: string,
 ): Promise<Order[]> => {
   const wanted = number.trim().replace(/^#/, '');
-  const mine = own.filter((order) => order.code === wanted);
+  const mine = own.filter((order) => sameCode(order.code, wanted));
   if (mine.length > 0 || query.purpose === 'assistant' || !ORDER_CODE.test(wanted)) {
     return mine;
   }
   const found = await orders(session, { search_term: wanted, per_page: String(PAGE) });
-  return found.filter((order) => order.code === wanted);
+  return found.filter((order) => sameCode(order.code, wanted));
 };
 
 /** An order whose own page cannot be read is shown without tracking. */
@@ -505,6 +486,21 @@ const newest = (found: readonly Order[], limit: number): Order[] =>
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, limit);
 
+/**
+ * The daily renewal (`connections.renew`): replaces tokens a month past their
+ * issue, so a store nobody looks anything up in keeps its access.
+ *
+ * @throws {ConnectionError}
+ */
+export const renewZid = async ({ credentials, transport = {} }: ZidOptions): Promise<boolean> => {
+  const held = await credentials.read();
+  if (held.refused === true || Date.parse(openSecret(held).renewAfter) > Date.now()) {
+    return false;
+  }
+  await credentials.refresh(held, newTokens(transport));
+  return true;
+};
+
 export const createZidConnector = (options: ZidOptions): Connector => ({
   searchesBy: ZID_SEARCHES_BY,
   attributesRecords: true,
@@ -531,7 +527,6 @@ export const createZidConnector = (options: ZidOptions): Connector => ({
         owner: ownerOf(order),
       })),
     );
-    session.renewIfDue();
     return { records };
   },
 });

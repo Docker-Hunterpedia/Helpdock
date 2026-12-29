@@ -565,7 +565,7 @@ export const createShopifyConnector = (options: ShopifyOptions): Connector => ({
         : await byNumber(session, query, own.orders, query.recordNumber);
     if (matches.length === 0 && own.truncated) {
       // Not "no orders": there is more than was read.
-      throw new ConnectionError('response_too_large');
+      throw new ConnectionError('too_many_to_search');
     }
     const ids = newest(matches, Math.min(query.limit, PAGE));
     const details =

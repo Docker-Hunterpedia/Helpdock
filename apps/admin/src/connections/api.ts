@@ -11,6 +11,8 @@ import type {
   ConnectionTestResult,
   ConnectionUpdateRequest,
   CustomerRecords,
+  SallaAddress,
+  SallaState,
 } from '@helpdock/schemas';
 
 /**
@@ -25,6 +27,10 @@ export interface ConnectionsApi {
   /** A new approval address; the earlier one stops working. */
   approveConnection(brandId: string, connectionId: string): Promise<ConnectionApprovalLink>;
   connectionApproval(brandId: string, connectionId: string): Promise<ConnectionApprovalState>;
+  /** The id and webhook address of a Salla connection about to be added. */
+  sallaAddress(brandId: string): Promise<SallaAddress>;
+  /** Whether Salla's keys have arrived. */
+  sallaState(brandId: string, connectionId: string): Promise<SallaState>;
   /** The shop's own name, read with the key that would be used. */
   connectionShop(brandId: string, connectionId: string): Promise<ConnectionShop>;
   updateConnection(

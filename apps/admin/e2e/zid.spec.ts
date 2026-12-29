@@ -93,7 +93,8 @@ test('says when what the tokens can do could not be checked', async ({
 
   await fill(MOCK_UNCHECKED_TOKEN);
 
-  await expect(dialog.getByText(t('connections:settings.zid.isYoursUnchecked'))).toBeVisible();
+  await expect(dialog.getByText(t('connections:settings.shop.isYoursShort'))).toBeVisible();
+  await expect(dialog.getByText(t('connections:settings.shop.unchecked'))).toBeVisible();
   expect(await violations(page)).toEqual([]);
   await shot(page, locale, '7-unchecked');
 });

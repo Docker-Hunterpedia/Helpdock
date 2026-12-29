@@ -28,6 +28,14 @@ import type { ConnectionsRepository } from './connections.repository.js';
 export const REFRESH_LEASE_MS = REFRESH_TIMEOUT_MS + 20_000;
 const POLL_MS = 100;
 const STORE_ATTEMPTS = 3;
+/** Kinds whose refresh token works once, so a refused one is never tried again. */
+const SINGLE_USE: ReadonlySet<string> = new Set(['zid', 'salla']);
+/**
+ * Kinds where using a spent refresh token cancels all access. A lease that ran
+ * out without being given up means its holder may have spent the token and lost
+ * the answer, so such a token is never used again.
+ */
+const REUSE_CANCELS_ACCESS: ReadonlySet<string> = new Set(['salla']);
 
 export interface CredentialStoreOptions {
   readonly db: Db;
@@ -50,7 +58,7 @@ export const createCredentialStore = ({
   const open = ({
     secretEncrypted,
     tokenExpiresAt,
-    status,
+    refreshRefusedAt,
   }: ExternalConnectionRow): Credentials => {
     if (secretEncrypted === null) {
       throw new ConnectionError('auth_failed');
@@ -58,7 +66,7 @@ export const createCredentialStore = ({
     return {
       secret: decryptSecret(secretEncrypted, keyring),
       expiresAt: tokenExpiresAt,
-      ...(status === 'needs_auth' ? { needsAuth: true } : {}),
+      ...(refreshRefusedAt === null ? {} : { refused: true }),
     };
   };
 
@@ -97,7 +105,10 @@ export const createCredentialStore = ({
           ? error.code
           : null;
       await withSystem(db, brandId, (tx) =>
-        repository.releaseRefresh(tx, connection.id, claimId, { refused }),
+        repository.releaseRefresh(tx, connection.id, claimId, {
+          refused,
+          singleUse: SINGLE_USE.has(connection.kind),
+        }),
       );
       throw error;
     }
@@ -107,6 +118,21 @@ export const createCredentialStore = ({
 
   return {
     read: async () => open(connection),
+
+    async latest() {
+      const deadline = Date.now() + waitMs;
+      for (;;) {
+        const row = await withSystem(db, brandId, (tx) => repository.find(tx, connection.id));
+        if (row === undefined || row.baseUrl !== connection.baseUrl) {
+          throw new ConnectionError('auth_failed');
+        }
+        const busy = row.refreshClaimedUntil !== null && row.refreshClaimedUntil > new Date();
+        if (!busy || Date.now() >= deadline) {
+          return open(row);
+        }
+        await sleep(POLL_MS);
+      }
+    },
 
     async refresh(stale, rotate) {
       const deadline = Date.now() + waitMs;
@@ -126,6 +152,16 @@ export const createCredentialStore = ({
           if (row.refreshClaimedUntil !== null && row.refreshClaimedUntil > new Date()) {
             return { state: 'busy' } as const;
           }
+          if (current.refused === true) {
+            throw new ConnectionError('auth_failed');
+          }
+          if (row.refreshClaim !== null && REUSE_CANCELS_ACCESS.has(row.kind)) {
+            await repository.releaseRefresh(tx, connection.id, row.refreshClaim, {
+              refused: 'auth_failed',
+              singleUse: true,
+            });
+            return { state: 'abandoned' } as const;
+          }
           if (waited) {
             // The refresh we waited for stored nothing.
             const refused = connectionErrorCodeSchema.safeParse(row.lastErrorCode).data;
@@ -137,6 +173,9 @@ export const createCredentialStore = ({
           return { state: 'claimed', credentials: current } as const;
         });
 
+        if (claim.state === 'abandoned') {
+          throw new ConnectionError('auth_failed');
+        }
         if (claim.state === 'replaced') {
           return claim.credentials;
         }

@@ -24,6 +24,7 @@
       "server_error": "The system answered with an error.",
       "invalid_response": "The system sent an answer Helpdock cannot read.",
       "response_too_large": "The system sent more than Helpdock accepts.",
+      "too_many_to_search": "The customer has too many orders to search.",
       "no_identifier": "No email or phone number to search with.",
       "unsupported": "This system cannot do this look-up.",
       "key_can_write": "The key can change the shop, so Helpdock does not use it. An admin needs to connect it again with a read-only one.",
@@ -70,7 +71,7 @@
     "connection-contact-anonymised": "This contact was anonymised, so records cannot be looked up.",
     "connection-changed": "The connection changed since the shop was shown. Look at it again, then connect.",
     "connection-reconnect": "To change a shop’s address or key, disconnect it and connect it again.",
-    "connection-approval-unavailable": "Approval needs Helpdock to be on https. Paste a key instead."
+    "connection-approval-unavailable": "This needs Helpdock to be on https. For WooCommerce you can paste a key instead."
   },
   "settings": {
     "add": "Connect a system",
@@ -125,7 +126,8 @@
       "custom": "Your developer adds one address that Helpdock calls.",
       "woocommerce": "Connects your shop in a few clicks.",
       "shopify": "Orders and tracking from your Shopify store.",
-      "zid": "Orders and shipping from your Zid store."
+      "zid": "Orders and shipping from your Zid store.",
+      "salla": "Orders from your Salla store."
     },
     "setup": {
       "title": "Connect your own system",
@@ -180,6 +182,7 @@
       "server_error": "The system answered with an error.",
       "invalid_response": "The answer is not in the form Helpdock reads. Check it against the guide.",
       "response_too_large": "The answer is larger than 64 KB.",
+      "too_many_to_search": "The customer has too many orders to search.",
       "no_identifier": "There was nothing to search by.",
       "unsupported": "This system cannot be searched that way.",
       "key_can_write": "This key can change the shop. Give it read access only.",
@@ -260,6 +263,7 @@
         "server_error": "The shop answered with an error. Check the address, and that WordPress permalinks are not set to “Plain”.",
         "invalid_response": "The answer was not from WooCommerce. Check the address.",
         "response_too_large": "The shop’s answer is too large.",
+        "too_many_to_search": "The customer has too many orders to search.",
         "no_identifier": "There was nothing to search by.",
         "unsupported": "This shop cannot be searched that way.",
         "key_can_write": "This key can change the shop. Give it read access only.",
@@ -281,7 +285,9 @@
       "showOrdersHint": "Beside tickets, in every department.",
       "useOrders": "Let the assistant use orders",
       "useOrdersHint": "Only for customers who proved who they are. Sends order details to your AI provider.",
-      "recentOnly": "Helpdock sees orders from the last {{days}} days only. Older orders exist but are not shown. The guide says how to allow all orders."
+      "recentOnly": "Helpdock sees orders from the last {{days}} days only. Older orders exist but are not shown. The guide says how to allow all orders.",
+      "isYoursShort": "Is this your shop?",
+      "unchecked": "Helpdock could not check what these tokens can do. Make sure the app can only read."
     },
     "shopify": {
       "title": "Connect Shopify",
@@ -305,6 +311,7 @@
         "server_error": "Shopify answered with an error. Check the store’s address.",
         "invalid_response": "Shopify sent an answer Helpdock cannot read.",
         "response_too_large": "Shopify sent more than Helpdock accepts.",
+        "too_many_to_search": "The customer has too many orders to search.",
         "no_identifier": "There was nothing to search by.",
         "unsupported": "This store cannot be searched that way."
       }
@@ -331,11 +338,51 @@
         "server_error": "Zid answered with an error. Try again.",
         "invalid_response": "Zid sent an answer Helpdock cannot read.",
         "response_too_large": "Zid sent more than Helpdock accepts.",
+        "too_many_to_search": "The customer has too many orders to search.",
         "no_identifier": "There was nothing to search by. Zid is searched by phone number or customer id.",
         "unsupported": "This store cannot be searched that way."
       },
-      "isYours": "Is this your shop? Helpdock reads its orders. It cannot change them.",
-      "isYoursUnchecked": "Is this your shop? Helpdock could not check what these tokens can do. Make sure the app can only read."
+      "isYours": "Is this your shop? Helpdock reads its orders. It cannot change them."
+    },
+    "salla": {
+      "title": "Connect Salla",
+      "steps": {
+        "label": "Steps",
+        "done": "(done)",
+        "keys": "App keys",
+        "install": "Install",
+        "confirm": "Confirm"
+      },
+      "address": "Webhook address",
+      "addressHint": "Paste it into your private app as its webhook address, with the Signature strategy.",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "webhookSecret": "Webhook secret",
+      "hint": "Give the app read access to orders and customers, and nothing that writes. Helpdock keeps the three values encrypted.",
+      "guide": "Step-by-step guide",
+      "continue": "Continue",
+      "valueInvalid": "Paste this value on one line, with no spaces.",
+      "waiting": "Waiting for Salla to send its keys",
+      "waitingHint": "Install the app on your store. You can close this and come back with \"Set up\".",
+      "live": {
+        "waiting": "Waiting for the app to be installed.",
+        "received": "Salla sent its keys. Reading the store."
+      },
+      "problem": {
+        "timeout": "Salla did not answer in 5 seconds.",
+        "unreachable": "Salla could not be reached. Try again.",
+        "blocked_destination": "Helpdock may not connect to this address.",
+        "auth_failed": "Salla refused the keys. If the app was removed, disconnect and connect again.",
+        "key_can_write": "This app can change your store. Set every permission to read or none, then install it again.",
+        "missing_access": "This app may not read this store. Give it read access to orders and customers, then install it again.",
+        "rate_limited": "Too many look-ups just now. Try again in a minute.",
+        "server_error": "Salla answered with an error. Try again.",
+        "invalid_response": "Salla sent an answer Helpdock cannot read.",
+        "response_too_large": "Salla sent more than Helpdock accepts.",
+        "too_many_to_search": "The customer has too many orders to search.",
+        "no_identifier": "There was nothing to search by. Salla is searched by email, phone number or customer id.",
+        "unsupported": "This store cannot be searched that way."
+      }
     }
   }
 }

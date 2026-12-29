@@ -44,10 +44,26 @@ export {
   type ConnectorConfig,
   createConnector,
   isShopKind,
+  RENEWABLE_KINDS,
   readShop,
+  renewConnection,
   type ShopIdentity,
   searchesByKind,
 } from './registry.js';
+export {
+  createSallaConnector,
+  openSallaSecret,
+  readSallaShop,
+  SALLA_API,
+  SALLA_MAX_BYTES,
+  SALLA_RENEW_BEFORE_MS,
+  SALLA_TOKEN_URL,
+  SALLA_USER_INFO_URL,
+  type SallaOptions,
+  type SallaSecret,
+  sallaExpiry,
+  sallaSecret,
+} from './salla.js';
 export {
   createShopifyConnector,
   readShopifyShop,

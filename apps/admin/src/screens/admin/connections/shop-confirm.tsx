@@ -54,10 +54,13 @@ function FocusedContent({ children }: { readonly children: ReactNode }): ReactNo
  * refuses is not kept.
  */
 export function useAddShop({
+  checkNow = true,
   onAdded,
   onProblem,
   onError,
 }: {
+  /** `false` for a shop whose keys arrive later, by themselves. */
+  readonly checkNow?: boolean;
   onAdded(connection: Connection): void;
   onProblem(code: ConnectionErrorCode): void;
   onError(error: unknown): void;
@@ -71,6 +74,9 @@ export function useAddShop({
     gcTime: 0,
     mutationFn: async (request: ConnectionCreateRequest) => {
       const created = await api.createConnection(brand.id, request);
+      if (!checkNow) {
+        return { created, problem: null };
+      }
       try {
         const shop = await api.connectionShop(brand.id, created.id);
         if (shop.outcome === 'ok') {
@@ -285,8 +291,9 @@ function ConfirmForm({
         <AlertBanner tone="success">
           <Box component="span" sx={{ display: 'block', fontWeight: 600 }}>
             <bdi>{shopName}</bdi>
-            {/* Zid stores have no address of their own here: all are read from Zid's. */}
-            {connection.kind === 'zid' ? null : (
+            {/* Zid and Salla stores have no address of their own here: all are read
+                from the vendor's. */}
+            {connection.kind === 'zid' || connection.kind === 'salla' ? null : (
               <>
                 {' '}
                 · <bdi>{host}</bdi>
@@ -294,14 +301,17 @@ function ConfirmForm({
             )}
           </Box>
           {/* Zid is read for orders only, so customers are not mentioned. */}
-          {connection.kind !== 'zid'
-            ? t('connections:settings.shop.isYours')
-            : t(
-                accessUnchecked
-                  ? 'connections:settings.zid.isYoursUnchecked'
-                  : 'connections:settings.zid.isYours',
-              )}
+          {t(
+            accessUnchecked
+              ? 'connections:settings.shop.isYoursShort'
+              : connection.kind === 'zid'
+                ? 'connections:settings.zid.isYours'
+                : 'connections:settings.shop.isYours',
+          )}
         </AlertBanner>
+        {accessUnchecked ? (
+          <AlertBanner tone="warning">{t('connections:settings.shop.unchecked')}</AlertBanner>
+        ) : null}
         {recentOnlyDays === undefined ? null : (
           <AlertBanner tone="warning">
             {t('connections:settings.shop.recentOnly', { days: recentOnlyDays })}

@@ -18,6 +18,10 @@ import {
   connectionShopSchema,
   connectionTestResultSchema,
   customerRecordsSchema,
+  type SallaAddress,
+  type SallaState,
+  sallaAddressSchema,
+  sallaStateSchema,
 } from '@helpdock/schemas';
 import { HttpTransport } from '../auth/http-transport.js';
 import type { ConnectionsApi } from './api.js';
@@ -57,6 +61,18 @@ export class HttpConnectionsApi implements ConnectionsApi {
   ): Promise<ConnectionApprovalState> {
     return connectionApprovalStateSchema.parse(
       await this.#transport.request('GET', `${this.#connection(brandId, connectionId)}/approval`),
+    );
+  }
+
+  async sallaAddress(brandId: string): Promise<SallaAddress> {
+    return sallaAddressSchema.parse(
+      await this.#transport.request('POST', `${this.#connections(brandId)}/salla-address`),
+    );
+  }
+
+  async sallaState(brandId: string, connectionId: string): Promise<SallaState> {
+    return sallaStateSchema.parse(
+      await this.#transport.request('GET', `${this.#connection(brandId, connectionId)}/salla`),
     );
   }
 

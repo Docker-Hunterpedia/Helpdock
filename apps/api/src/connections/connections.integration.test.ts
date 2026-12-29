@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import {
   createKeyring,
   decodeMasterKey,
@@ -41,10 +42,13 @@ import {
   type ContactDetail,
   type CustomerRecords,
   type ErrorResponse,
+  type SallaAddress,
+  type SallaState,
   type TicketDetail,
 } from '@helpdock/schemas';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
+import type { Job } from 'bullmq';
 import { eq, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -58,6 +62,7 @@ import { ignoreAuthEmailInThisSuite, signInForTest } from '../testing/staff-sign
 import { ConnectionsRepository } from './connections.repository.js';
 import { createCredentialStore } from './credential-store.js';
 import { ConnectionLookupService } from './lookup.service.js';
+import { createConnectionRenewalProcessor } from './renewal.job.js';
 import { WooCommerceApprovals } from './woocommerce-approvals.js';
 
 /**
@@ -290,7 +295,62 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       : json({ orders: [] });
   };
 
+  const SALLA_APP = {
+    clientId: 'salla-client-id-1',
+    clientSecret: 'salla-client-secret-value',
+    webhookSecret: 'salla-webhook-secret-value',
+  };
+  const MERCHANT = 4242;
+  /** The stand-in Salla: the tokens it takes now, and every request it got. */
+  let sallaAccess = 'salla-access-1';
+  let sallaRefresh = 'salla-refresh-1';
+  let sallaRefreshLost = false;
+  const sallaAsked: { url: URL; body: string }[] = [];
+
+  const salla: ConnectionFetch = async (href, init) => {
+    const url = new URL(href);
+    sallaAsked.push({ url, body: String(init.body ?? '') });
+    const json = (body: unknown, status = 200) => ({
+      status,
+      headers: {},
+      body: Buffer.from(JSON.stringify(body)),
+      url: href,
+      redirects: [],
+    });
+    if (url.pathname === '/oauth2/token') {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const form = new URLSearchParams(String(init.body));
+      // A refresh token works once.
+      if (form.get('refresh_token') !== sallaRefresh) {
+        return json({ error: 'invalid_grant' }, 400);
+      }
+      const next = Number(sallaRefresh.split('-').at(-1)) + 1;
+      sallaAccess = `salla-access-${next}`;
+      sallaRefresh = `salla-refresh-${next}`;
+      if (sallaRefreshLost) {
+        return json({}, 500);
+      }
+      return json({
+        access_token: sallaAccess,
+        refresh_token: sallaRefresh,
+        expires_in: 1_209_600,
+        scope: 'orders.read customers.read offline_access',
+        token_type: 'bearer',
+      });
+    }
+    if (init.headers?.authorization !== `Bearer ${sallaAccess}`) {
+      return json({ status: 401, success: false, error: { message: 'Unauthorized' } }, 401);
+    }
+    if (url.pathname === '/oauth2/user/info') {
+      return json({ data: { merchant: { id: MERCHANT, name: 'Acme Dates' } } });
+    }
+    return json({ status: 200, success: true, data: [] });
+  };
+
   const system: ConnectionFetch = async (url, init, policy) => {
+    if (['api.salla.dev', 'accounts.salla.sa'].includes(new URL(url).hostname)) {
+      return salla(url, init, policy);
+    }
     if (['api.zid.sa', 'oauth.zid.sa'].includes(new URL(url).hostname)) {
       return zid(url, init, policy);
     }
@@ -521,6 +581,10 @@ describe.skipIf(!hasDocker)('connected systems', () => {
     zidRefreshToken = ZID.refreshToken;
     zidManagerToken = ZID.managerToken;
     zidScopeMissing = false;
+    sallaAsked.length = 0;
+    sallaAccess = 'salla-access-1';
+    sallaRefresh = 'salla-refresh-1';
+    sallaRefreshLost = false;
     granted = 'read_customers,read_orders';
     refusing = false;
     tokens = [];
@@ -950,6 +1014,68 @@ describe.skipIf(!hasDocker)('connected systems', () => {
         lastErrorCode: 'auth_failed',
         refreshClaim: null,
       });
+    });
+
+    it('does not rotate for a holder of the tokens from before a refusal', async () => {
+      const connection = { ...(await lapsed()), kind: 'salla' };
+      const storeOf = () =>
+        createCredentialStore({
+          db: runtime.db,
+          keyring: keyring(),
+          repository: new ConnectionsRepository(),
+          brandId: seeded.brandId,
+          connection,
+        });
+      await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .update(externalConnections)
+          .set({ kind: 'salla' })
+          .where(eq(externalConnections.id, connection.id)),
+      );
+      const held = await storeOf().read();
+      const refused: Rotate = async () => {
+        throw new ConnectionError('auth_failed');
+      };
+      await expect(storeOf().refresh(held, refused)).rejects.toThrow();
+
+      const late: Rotate = async () => {
+        rotations += 1;
+        return { secret: 'token-3', expiresAt: null };
+      };
+      await expect(storeOf().refresh(held, late)).rejects.toMatchObject({ code: 'auth_failed' });
+      expect(rotations).toBe(0);
+    });
+
+    it('never reuses a Salla token whose holder vanished without giving up the lease', async () => {
+      const connection = await lapsed();
+      await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .update(externalConnections)
+          .set({
+            kind: 'salla',
+            refreshClaim: uuidv7(),
+            refreshClaimedUntil: new Date(Date.now() - 1000),
+          })
+          .where(eq(externalConnections.id, connection.id)),
+      );
+      const store = createCredentialStore({
+        db: runtime.db,
+        keyring: keyring(),
+        repository: new ConnectionsRepository(),
+        brandId: seeded.brandId,
+        connection: { ...connection, kind: 'salla' },
+      });
+      const rotate: Rotate = async () => {
+        rotations += 1;
+        return { secret: 'token-2', expiresAt: null };
+      };
+
+      await expect(store.refresh(await store.read(), rotate)).rejects.toMatchObject({
+        code: 'auth_failed',
+      });
+
+      expect(rotations).toBe(0);
+      expect(await row(connection.id)).toMatchObject({ status: 'needs_auth', refreshClaim: null });
     });
 
     it('lets a status be cleared after a refresh, which is not an Admin’s change', async () => {
@@ -1791,6 +1917,406 @@ describe.skipIf(!hasDocker)('connected systems', () => {
 
       expect(written).not.toContain(ZID.clientSecret);
       expect(written).not.toMatch(/zid-(authorization|manager|refresh)-/);
+    });
+  });
+
+  /** The daily job as a worker runs it, against the same stand-ins. */
+  const renewalWorker = () => {
+    const queued: { brandId: string; runDate: string }[] = [];
+    const process = createConnectionRenewalProcessor({
+      db: runtime.db,
+      keyring: createKeyring(envFor()),
+      transport: { fetch: system },
+      log: createLogger({
+        env: { APP_ROLE: 'worker', NODE_ENV: 'test', LOG_LEVEL: 'silent' },
+        level: 'trace',
+        destination: { write: (line: string) => void logLines.push(line) },
+      }),
+      queue: { add: async (payload) => void queued.push(payload) },
+    });
+    const run = (name: string, data: unknown) => process({ name, data } as Job);
+    return {
+      queued,
+      schedule: () => run('connections.renew.schedule', {}),
+      renew: (brandId = seeded.brandId) =>
+        run('connections.renew', { brandId, runDate: '2026-12-29' }),
+    };
+  };
+
+  const openedSecret = async (id: string) =>
+    JSON.parse(
+      decryptSecret((await row(id))?.secretEncrypted ?? '', createKeyring(envFor())),
+    ) as Record<string, unknown>;
+
+  const rewriteSecret = async (id: string, change: Record<string, unknown>) => {
+    const secretEncrypted = encryptSecret(
+      JSON.stringify({ ...(await openedSecret(id)), ...change }),
+      createKeyring(envFor()),
+    );
+    await withSystem(runtime.db, seeded.brandId, (tx) =>
+      tx.update(externalConnections).set({ secretEncrypted }).where(eq(externalConnections.id, id)),
+    );
+  };
+
+  describe('a Salla store', () => {
+    const connections = () => `${base()}/connections`;
+    const later = (minutes: number) =>
+      new Date(Date.now() + minutes * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+
+    const addSalla = async () => {
+      const address = await call<SallaAddress>('POST', `${connections()}/salla-address`, ada);
+      const created = await call<ConnectionCreated & ErrorResponse>('POST', connections(), ada, {
+        kind: 'salla',
+        id: address.body.connectionId,
+        ...SALLA_APP,
+      });
+      expect(created.status).toBe(201);
+      return { id: created.body.id, url: new URL(address.body.webhookUrl).pathname };
+    };
+
+    const event = ({
+      merchant = MERCHANT,
+      createdAt = later(0),
+      access = 'salla-access-1',
+      refresh = 'salla-refresh-1',
+      name = 'app.store.authorize',
+      scope = 'orders.read customers.read offline_access',
+    } = {}) =>
+      JSON.stringify({
+        event: name,
+        merchant,
+        created_at: createdAt,
+        data: {
+          access_token: access,
+          refresh_token: refresh,
+          expires: Math.floor(Date.now() / 1000) + 14 * 86_400,
+          scope,
+          token_type: 'bearer',
+        },
+      });
+
+    const deliver = async (
+      url: string,
+      payload: string,
+      { secret = SALLA_APP.webhookSecret, ip = '203.0.113.20' } = {},
+    ) => {
+      const response = await app.inject({
+        method: 'POST',
+        url,
+        remoteAddress: ip,
+        headers: {
+          'content-type': 'application/json',
+          'x-salla-signature': createHmac('sha256', secret).update(payload).digest('hex'),
+        },
+        payload,
+      });
+      return { status: response.statusCode, body: response.json() as ErrorResponse };
+    };
+
+    const stateOf = async (id: string) =>
+      (await call<SallaState>('GET', `${connections()}/${id}/salla`, ada)).body.state;
+    const readShop = async (id: string) =>
+      (await call<ConnectionShop>('POST', `${connections()}/${id}/shop`, ada)).body;
+    const connectedSalla = async () => {
+      const added = await addSalla();
+      expect((await deliver(added.url, event())).status).toBe(200);
+      const shown = await readShop(added.id);
+      expect(shown).toMatchObject({ outcome: 'ok', name: 'Acme Dates' });
+      const revision = shown.outcome === 'ok' ? shown.revision : -1;
+      expect((await patch(added.id, { confirm: true, revision })).status).toBe(200);
+      return added;
+    };
+    const refreshes = () => sallaAsked.filter(({ url }) => url.pathname === '/oauth2/token').length;
+
+    it('gives an address, then waits, and keeps the three values sealed', async () => {
+      const { id, url } = await addSalla();
+
+      expect(url).toBe(`/api/connections/salla/${id}/webhook`);
+      expect(await stateOf(id)).toBe('waiting');
+      for (const value of [SALLA_APP.clientSecret, SALLA_APP.webhookSecret]) {
+        expect((await row(id))?.secretEncrypted).not.toContain(value);
+      }
+      expect(sallaAsked).toEqual([]);
+    });
+
+    it('takes an address once, and keeps the first connection', async () => {
+      const { id } = await addSalla();
+      const sealed = (await row(id))?.secretEncrypted;
+
+      const again = await call<ErrorResponse>('POST', connections(), ada, {
+        kind: 'salla',
+        id,
+        ...SALLA_APP,
+      });
+
+      expect(again.body.error.connections?.reason).toBe('connection-changed');
+      expect((await row(id))?.secretEncrypted).toBe(sealed);
+    });
+
+    it('will not confirm a store whose keys have not arrived', async () => {
+      const { id } = await addSalla();
+      const revision = (await row(id))?.configVersion;
+
+      const refused = await patch(id, { confirm: true, revision });
+
+      expect(refused.body.error.connections?.reason).toBe('connection-changed');
+      expect((await row(id))?.status).toBe('pending');
+    });
+
+    it('takes the signed tokens, seals them and confirms the store by name', async () => {
+      const { id } = await connectedSalla();
+
+      expect(await stateOf(id)).toBe('received');
+      expect((await row(id))?.status).toBe('connected');
+      expect((await row(id))?.secretEncrypted).not.toContain('salla-access-1');
+      expect((await auditsOf(id)).map(({ action }) => action)).toContain(
+        'connection.keys_received',
+      );
+    });
+
+    it('answers a forged delivery, an unknown id and another event alike', async () => {
+      const { id, url } = await addSalla();
+
+      const answers = [
+        await deliver(url, event(), { secret: 'guessed-webhook-secret' }),
+        await deliver(`/api/connections/salla/${uuidv7()}/webhook`, event()),
+        await deliver('/api/connections/salla/not-an-id/webhook', event()),
+        await deliver(url, event({ name: 'app.installed' })),
+        await deliver(url, '{not json'),
+      ];
+
+      expect(answers.map(({ status }) => status)).toEqual([401, 401, 401, 401, 401]);
+      expect(new Set(answers.map(({ body }) => body.error.message)).size).toBe(1);
+      expect(await stateOf(id)).toBe('waiting');
+    });
+
+    it('refuses a body that was changed after it was signed', async () => {
+      const { id, url } = await addSalla();
+      const signed = event();
+
+      const response = await app.inject({
+        method: 'POST',
+        url,
+        headers: {
+          'content-type': 'application/json',
+          'x-salla-signature': createHmac('sha256', SALLA_APP.webhookSecret)
+            .update(signed)
+            .digest('hex'),
+        },
+        payload: signed.replace('salla-access-1', 'salla-access-9'),
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(await stateOf(id)).toBe('waiting');
+    });
+
+    it('refuses an oversized body before reading it', async () => {
+      const { url } = await addSalla();
+
+      const huge = await deliver(url, event({ scope: 'x'.repeat(70 * 1024) }));
+
+      expect(huge.status).toBe(413);
+    });
+
+    it('stops an address that keeps being guessed at', async () => {
+      const { url } = await addSalla();
+      const statuses: number[] = [];
+
+      for (let index = 0; index < 62; index += 1) {
+        statuses.push(
+          (await deliver(url, event(), { secret: 'guess', ip: '198.51.100.7' })).status,
+        );
+      }
+
+      expect(statuses.filter((status) => status === 429)).toHaveLength(2);
+    });
+
+    it('never lets a second store replace the first', async () => {
+      const { id, url } = await connectedSalla();
+
+      const other = await deliver(url, event({ merchant: 9999, createdAt: later(5) }));
+
+      expect(other.status).toBe(401);
+      expect(await openedSecret(id)).toMatchObject({ merchantId: MERCHANT });
+    });
+
+    it('ignores a repeat and a delivery older than what it holds', async () => {
+      const { id, url } = await addSalla();
+      const first = event({ createdAt: later(0) });
+      await deliver(url, first);
+      const { configVersion } = (await row(id)) ?? {};
+
+      const repeated = await deliver(url, first);
+      const late = await deliver(url, event({ createdAt: later(-60), access: 'salla-access-0' }));
+
+      expect([repeated.status, late.status]).toEqual([200, 200]);
+      expect(await openedSecret(id)).toMatchObject({ accessToken: 'salla-access-1' });
+      expect((await row(id))?.configVersion).toBe(configVersion);
+    });
+
+    it('takes newer tokens from the same store, which ends a refusal', async () => {
+      const { id, url } = await connectedSalla();
+      await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .update(externalConnections)
+          .set({ status: 'needs_auth', refreshRefusedAt: new Date() })
+          .where(eq(externalConnections.id, id)),
+      );
+
+      const again = await deliver(url, event({ createdAt: later(5), access: 'salla-access-7' }));
+
+      expect(again.status).toBe(200);
+      expect(await openedSecret(id)).toMatchObject({ accessToken: 'salla-access-7' });
+      expect(await row(id)).toMatchObject({ status: 'connected', refreshRefusedAt: null });
+    });
+
+    it('binds one of two stores that deliver at the same moment', async () => {
+      const { id, url } = await addSalla();
+
+      const answers = await Promise.all([
+        deliver(url, event({ merchant: 1, access: 'salla-access-one' })),
+        deliver(url, event({ merchant: 2, access: 'salla-access-two' })),
+      ]);
+
+      expect(answers.map(({ status }) => status).sort()).toEqual([200, 401]);
+      const held = await openedSecret(id);
+      expect(held.accessToken).toBe(
+        held.merchantId === 1 ? 'salla-access-one' : 'salla-access-two',
+      );
+    });
+
+    it('refuses a store whose own name endpoint says another merchant', async () => {
+      const { id, url } = await addSalla();
+      await deliver(url, event({ merchant: 9999 }));
+
+      expect(await readShop(id)).toEqual({ outcome: 'error', code: 'auth_failed' });
+    });
+
+    it('does not use an app that may write, and removes nothing it did not add', async () => {
+      const { id, url } = await addSalla();
+      await deliver(url, event({ scope: 'orders.read_write customers.read' }));
+
+      expect(await readShop(id)).toEqual({ outcome: 'error', code: 'key_can_write' });
+      expect((await row(id))?.status).toBe('pending');
+    });
+
+    it('writes no token, secret or body to a log line or the audit', async () => {
+      const { id, url } = await connectedSalla();
+      await deliver(url, event(), { secret: 'guess' });
+      await recordsOf(supportTicket);
+
+      const written = logLines.join('') + JSON.stringify(await auditsOf(id));
+
+      expect(written).not.toContain(SALLA_APP.clientSecret);
+      expect(written).not.toContain(SALLA_APP.webhookSecret);
+      expect(written).not.toMatch(/salla-(access|refresh)-/);
+      expect(written).not.toContain('app.store.authorize');
+    });
+
+    describe('renewal', () => {
+      const endingSoon = (id: string) =>
+        withSystem(runtime.db, seeded.brandId, (tx) =>
+          tx
+            .update(externalConnections)
+            .set({ tokenExpiresAt: new Date(Date.now() + 86_400_000) })
+            .where(eq(externalConnections.id, id)),
+        );
+
+      it('spends the refresh token once when two workers run at once', async () => {
+        const { id } = await connectedSalla();
+        await endingSoon(id);
+
+        await Promise.all([renewalWorker().renew(), renewalWorker().renew()]);
+
+        expect(refreshes()).toBe(1);
+        expect(await openedSecret(id)).toMatchObject({ refreshToken: 'salla-refresh-2' });
+        expect((await row(id))?.status).toBe('connected');
+      });
+
+      it('leaves tokens with more than a few days left, and pending connections', async () => {
+        await connectedSalla();
+        await addSalla();
+
+        await renewalWorker().renew();
+
+        expect(refreshes()).toBe(0);
+      });
+
+      it('does not try again after an answer that was lost, and says so', async () => {
+        const { id } = await connectedSalla();
+        await endingSoon(id);
+        sallaRefreshLost = true;
+
+        await renewalWorker().renew();
+        await renewalWorker().renew();
+
+        expect(refreshes()).toBe(1);
+        expect(await row(id)).toMatchObject({ status: 'needs_auth', lastErrorCode: 'auth_failed' });
+        const written = logLines.join('');
+        expect(written).toContain('connected system tokens not renewed');
+        expect(written).not.toMatch(/salla-(access|refresh)-/);
+      });
+
+      it('does not spend a refused token again from a second worker', async () => {
+        const { id } = await connectedSalla();
+        await endingSoon(id);
+        sallaRefresh = 'spent-elsewhere';
+
+        await Promise.all([renewalWorker().renew(), renewalWorker().renew()]);
+
+        expect(refreshes()).toBe(1);
+        expect((await row(id))?.status).toBe('needs_auth');
+      });
+
+      it('adds one job for each active brand each day', async () => {
+        const worker = renewalWorker();
+
+        await worker.schedule();
+
+        expect(worker.queued.map(({ brandId }) => brandId).sort()).toEqual(
+          [seeded.brandId, otherBrand].sort(),
+        );
+      });
+    });
+
+    it('reads the stored tokens again when a renewal revoked the ones a look-up held', async () => {
+      const { id } = await connectedSalla();
+      await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .update(externalConnections)
+          .set({ tokenExpiresAt: new Date(Date.now() + 86_400_000) })
+          .where(eq(externalConnections.id, id)),
+      );
+
+      const [records] = await Promise.all([recordsOf(supportTicket), renewalWorker().renew()]);
+
+      expect(records.body.results).toMatchObject([{ status: 'empty' }]);
+      expect(refreshes()).toBe(1);
+    });
+  });
+
+  describe('a renewal that was refused', () => {
+    it('stays “needs attention” through later look-ups that work, and is not repeated', async () => {
+      const created = await call<ConnectionCreated>('POST', `${base()}/connections`, ada, {
+        kind: 'zid',
+        ...ZID,
+      });
+      const { id } = created.body;
+      const shown = await call<ConnectionShop>('POST', `${base()}/connections/${id}/shop`, ada);
+      const revision = shown.body.outcome === 'ok' ? shown.body.revision : -1;
+      expect((await patch(id, { confirm: true, revision })).status).toBe(200);
+      await rewriteSecret(id, { renewAfter: new Date(Date.now() - 1000).toISOString() });
+      zidRefreshToken = 'spent-elsewhere';
+      const worker = renewalWorker();
+
+      await worker.renew();
+      expect((await row(id))?.status).toBe('needs_auth');
+
+      const records = await recordsOf(supportTicket, ada, '?number=A7K1');
+      expect(records.body.results).toMatchObject([{ status: 'empty' }]);
+      await worker.renew();
+      expect(await row(id)).toMatchObject({ status: 'needs_auth', lastErrorCode: 'auth_failed' });
+      expect(zidAsked.filter(({ url }) => url.hostname === 'oauth.zid.sa')).toHaveLength(1);
     });
   });
 });

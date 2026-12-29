@@ -107,7 +107,7 @@ describe('ConnectionLookupService', () => {
         info: (entry: Record<string, unknown>) => logged.push(entry),
         error: vi.fn(),
       } as unknown as Logger,
-      credentials: () => ({ read: vi.fn(), refresh: vi.fn() }),
+      credentials: () => ({ read: vi.fn(), refresh: vi.fn(), latest: vi.fn() }),
       createConnector: connector,
     });
   });
@@ -179,7 +179,7 @@ describe('ConnectionLookupService', () => {
       keyring,
       limiter: countingLimiter(),
       log: { info: vi.fn(), error: vi.fn() } as unknown as Logger,
-      credentials: () => ({ read: vi.fn(), refresh: vi.fn() }),
+      credentials: () => ({ read: vi.fn(), refresh: vi.fn(), latest: vi.fn() }),
       createConnector: () => ({
         searchesBy: ['email'],
         attributesRecords: true,

@@ -1,12 +1,12 @@
 import { SafeFetchError, type SafeFetchErrorCode } from '@helpdock/net';
 import type { CustomerIdentifiers } from '@helpdock/schemas';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { LookupQuery } from './connector.js';
 import type { CredentialStore, Credentials } from './credentials.js';
 import type { ConnectionFetch } from './http.js';
 import { lookUpRecords } from './lookup.js';
 import { createConnector } from './registry.js';
-import { createZidConnector, readZidShop, ZID_TRACKED_ORDERS, zidSecret } from './zid.js';
+import { createZidConnector, readZidShop, renewZid, ZID_TRACKED_ORDERS, zidSecret } from './zid.js';
 
 /**
  * A stand-in written from Zid's documentation, not from a real store. Its order
@@ -176,12 +176,18 @@ const aged = (days = 2, tokens = TOKENS) => zidSecret(tokens, Date.now() - days 
 
 const credentialStore = (
   secret = zidSecret(TOKENS),
-  needsAuth = false,
+  refused = false,
+  /** What a renewal elsewhere has stored since these were read. */
+  stored?: string,
 ): CredentialStore & { held(): Credentials } => {
-  let held: Credentials = { secret, expiresAt: null, ...(needsAuth ? { needsAuth } : {}) };
+  let held: Credentials = { secret, expiresAt: null, ...(refused ? { refused } : {}) };
   return {
     held: () => held,
     read: async () => held,
+    latest: async () => {
+      held = stored === undefined ? held : { ...held, secret: stored };
+      return held;
+    },
     refresh: async (stale, rotate) => {
       // As the api's store does: somebody else's new tokens are used, not spent again.
       if (stale.secret === held.secret) {
@@ -304,7 +310,7 @@ describe('the record', () => {
   it('has the order code, the status label, UTC time and tracking from the order page', async () => {
     const records = await lookUpRecords(
       connect(stubStore()),
-      query(byPhone, { recordNumber: 'A7K100' }),
+      query(byPhone, { recordNumber: 'a7k100' }),
       signal(),
     );
 
@@ -380,55 +386,66 @@ const envelope = (description: string) => ({
 
 describe('the tokens', () => {
   /** Stored long enough ago to be replaced. */
-  const due = (needsAuth = false) => credentialStore(aged(31), needsAuth);
+  const due = (refused = false) => credentialStore(aged(31), refused);
+  const renew = (stub: ReturnType<typeof stubStore>, credentials = due()) =>
+    renewZid({ credentials, transport: stub.transport });
   const expired = () => ({ status: 401, body: envelope('Login session expired.') });
   /** Refuses the first tokens only. */
   const ended = (headers: Record<string, string>) =>
     headers['x-manager-token'] === 'manager-1' ? expired() : undefined;
 
-  it('replaces month-old tokens after answering, and keeps the new ones', async () => {
+  it('are not replaced by a look-up that was not refused, however old', async () => {
+    const stub = stubStore();
+
+    await connect(stub, due()).find(query(byPhone), signal());
+
+    expect(stub.refreshes()).toBe(0);
+  });
+
+  it('are replaced by the daily renewal once a month old, and kept', async () => {
     const stub = stubStore();
     const credentials = due();
 
-    await connect(stub, credentials).find(query(byPhone), signal());
+    expect(await renew(stub, credentials)).toBe(true);
 
-    await vi.waitFor(() =>
-      expect(JSON.parse(credentials.held().secret)).toMatchObject({
-        managerToken: 'manager-2',
-        refreshToken: 'refresh-2',
-      }),
-    );
-    const refresh = stub.sent.find(({ url }) => url.host === 'oauth.zid.sa');
-    expect(Object.fromEntries(new URLSearchParams(refresh?.body))).toEqual({
+    expect(JSON.parse(credentials.held().secret)).toMatchObject({
+      managerToken: 'manager-2',
+      refreshToken: 'refresh-2',
+    });
+    expect(Object.fromEntries(new URLSearchParams(stub.sent[0]?.body))).toEqual({
       grant_type: 'refresh_token',
       refresh_token: 'refresh-1',
       client_id: '42',
       client_secret: 'client-secret-value',
     });
-    // The look-up used the tokens it held, which still worked.
-    expect(stub.sent[0]?.headers['x-manager-token']).toBe('manager-1');
   });
 
-  it('answers while a renewal hangs', async () => {
+  it.each([
+    ['not yet due', credentialStore(aged(29))],
+    ['whose refresh token was refused', due(true)],
+  ])('are left alone by the daily renewal when %s', async (_name, credentials) => {
     const stub = stubStore();
-    const credentials = {
-      ...credentialStore(aged(31, { ...TOKENS, refreshToken: 'refresh-hanging' })),
-      refresh: () => new Promise<Credentials>(() => {}),
-    };
 
-    expect(await lookUpRecords(connect(stub, credentials), query(byPhone), signal())).toHaveLength(
-      2,
-    );
+    expect(await renew(stub, credentials)).toBe(false);
+    expect(stub.refreshes()).toBe(0);
   });
 
-  it('does not try a failed renewal again at the next look-up', async () => {
-    const stub = stubStore({ refreshStatus: 500 });
-    const credentials = credentialStore(aged(31, { ...TOKENS, refreshToken: 'refresh-failing' }));
+  it('are read again when a renewal elsewhere has revoked the ones held', async () => {
+    const revoked = (headers: Record<string, string>) =>
+      headers['x-manager-token'] === 'manager-1'
+        ? { status: 401, body: envelope('The authentication token has been revoked') }
+        : undefined;
+    const stub = stubStore({ api: (_url, headers) => revoked(headers) });
+    const renewed = zidSecret({ ...TOKENS, managerToken: 'manager-9', refreshToken: 'refresh-9' });
 
-    await connect(stub, credentials).find(query(byPhone), signal());
-    await connect(stub, credentials).find(query(byPhone), signal());
+    const records = await lookUpRecords(
+      connect(stub, credentialStore(aged(), false, renewed)),
+      query(byPhone),
+      signal(),
+    );
 
-    expect(stub.refreshes()).toBe(1);
+    expect(records).toHaveLength(2);
+    expect(stub.refreshes()).toBe(0);
   });
 
   it('counts the month from when the token was issued', () => {
@@ -470,7 +487,7 @@ describe('the tokens', () => {
     expect(stub.refreshes()).toBe(0);
   });
 
-  it('spends no refresh token once the admin was asked to connect again', async () => {
+  it('spends no refresh token once it was refused', async () => {
     const stub = stubStore({ api: expired });
 
     await expect(connect(stub, due(true)).find(query(byPhone), signal())).rejects.toMatchObject({

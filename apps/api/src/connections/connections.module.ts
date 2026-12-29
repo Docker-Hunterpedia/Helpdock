@@ -13,6 +13,9 @@ import { ConnectionsService } from './connections.service.js';
 import { ConnectionLookupService } from './lookup.service.js';
 import { CustomerRecordsController } from './records.controller.js';
 import { CustomerRecordsService } from './records.service.js';
+import { SallaController } from './salla.controller.js';
+import { SallaService } from './salla.service.js';
+import { SallaWebhookController } from './salla-webhook.controller.js';
 import { ShopController } from './shop.controller.js';
 import { ShopService } from './shop.service.js';
 import { WooCommerceController } from './woocommerce.controller.js';
@@ -67,6 +70,8 @@ export class ConnectionsModule {
         WooCommerceController,
         WooCommerceCallbackController,
         ShopController,
+        SallaController,
+        SallaWebhookController,
       ],
       providers: [
         { provide: ConnectionLookupService, useValue: lookups },
@@ -84,6 +89,10 @@ export class ConnectionsModule {
         {
           provide: WooCommerceService,
           useValue: new WooCommerceService({ db, repository, keyring, approvals }),
+        },
+        {
+          provide: SallaService,
+          useValue: new SallaService({ db, repository, keyring, appUrl: env.APP_URL }),
         },
         {
           provide: ShopService,

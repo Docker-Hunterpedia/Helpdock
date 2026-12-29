@@ -53,6 +53,12 @@ export const externalConnections = pgTable(
     /** The lease of the one token refresh under way, and when it lapses. */
     refreshClaim: uuid('refresh_claim'),
     refreshClaimedUntil: timestamp('refresh_claimed_until', { withTimezone: true }),
+    /**
+     * Set when a refresh token that works once was refused. It is not tried
+     * again, and the connection asks for attention until a refresh or the admin
+     * replaces the tokens.
+     */
+    refreshRefusedAt: timestamp('refresh_refused_at', { withTimezone: true }),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

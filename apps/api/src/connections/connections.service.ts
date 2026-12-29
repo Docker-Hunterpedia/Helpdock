@@ -1,6 +1,7 @@
 import { encryptSecret, type Keyring } from '@helpdock/config';
 import {
   isShopKind,
+  sallaSecret,
   searchesByKind,
   shopifySecret,
   wooCommerceSecret,
@@ -21,6 +22,7 @@ import {
   connectionStatusSchema,
   MAX_CONNECTIONS_PER_BRAND,
   normalisePhone,
+  SALLA_BASE_URL,
   ZID_BASE_URL,
 } from '@helpdock/schemas';
 import { NotFoundException } from '@nestjs/common';
@@ -32,6 +34,7 @@ import { statusAfter } from './connection-status.js';
 import type { ConnectionsRepository } from './connections.repository.js';
 import { ConnectionsFailure } from './connections-failure.js';
 import type { ConnectionLookupService } from './lookup.service.js';
+import { sallaReceived } from './salla.service.js';
 import type { WooCommerceApprovals } from './woocommerce-approvals.js';
 
 /**
@@ -50,6 +53,10 @@ export type DestinationCheck = (url: string) => Promise<void>;
 const pastedSecret = (request: ConnectionCreateRequest): string | undefined => {
   if (request.kind === 'shopify') {
     return shopifySecret({ clientId: request.clientId, clientSecret: request.clientSecret });
+  }
+  if (request.kind === 'salla') {
+    const { clientId, clientSecret, webhookSecret } = request;
+    return sallaSecret({ clientId, clientSecret, webhookSecret });
   }
   if (request.kind === 'zid') {
     return zidSecret({
@@ -99,7 +106,12 @@ export class ConnectionsService {
    */
   async create(actor: BrandActor, request: ConnectionCreateRequest): Promise<ConnectionCreated> {
     const { tx, brandId } = actor;
-    const baseUrl = request.kind === 'zid' ? ZID_BASE_URL : request.baseUrl;
+    const baseUrl =
+      request.kind === 'zid'
+        ? ZID_BASE_URL
+        : request.kind === 'salla'
+          ? SALLA_BASE_URL
+          : request.baseUrl;
     await this.#deps.checkDestination(baseUrl);
     const departmentIds = await this.#departments(tx, request.departmentIds);
     const signingSecret = request.kind === 'custom' ? issueWebhookSecret() : undefined;
@@ -114,6 +126,8 @@ export class ConnectionsService {
 
     const secret = signingSecret ?? pasted;
     const row = await this.#deps.repository.insert(tx, {
+      // Salla's is in the address its app already sends to.
+      ...(request.kind === 'salla' ? { id: request.id } : {}),
       brandId,
       kind: request.kind,
       name: request.name ?? new URL(baseUrl).host.slice(0, CONNECTION_NAME_MAX),
@@ -158,7 +172,10 @@ export class ConnectionsService {
         throw new ConnectionsFailure('connection-reconnect');
       }
       // Confirm only what the admin was shown: the key may have changed since.
-      if (confirming && (current.secretEncrypted === null || revision !== current.configVersion)) {
+      const unreceived =
+        current.secretEncrypted === null ||
+        (current.kind === 'salla' && !sallaReceived(current, this.#deps.keyring));
+      if (confirming && (unreceived || revision !== current.configVersion)) {
         throw new ConnectionsFailure('connection-changed');
       }
     }

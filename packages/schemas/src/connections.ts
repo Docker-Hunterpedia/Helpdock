@@ -38,6 +38,8 @@ export const connectionErrorCodeSchema = z.enum([
   'server_error',
   'invalid_response',
   'response_too_large',
+  /** The customer has more orders than one look-up reads through. */
+  'too_many_to_search',
   /** The customer has nothing this connection can search by. Not "no records". */
   'no_identifier',
   /** No connector for this kind of connection, or one that cannot do this look-up. */
@@ -193,7 +195,15 @@ export const zidTokenSchema = z
   .transform((value) => value.replace(/^Bearer(\s+|$)/i, ''))
   .pipe(z.string().regex(/^[\x21-\x7e]{1,8000}$/));
 
-/** Salla adds its member here with its connector (M24-06). */
+/** Where every Salla store is read from; the merchant types no address. */
+export const SALLA_BASE_URL = 'https://api.salla.dev';
+
+/** A client id, client secret or webhook secret of a Salla app as pasted. */
+export const sallaCredentialSchema = z
+  .string()
+  .trim()
+  .regex(/^[\x21-\x7e]{8,500}$/);
+
 export const connectionCreateRequestSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('custom'),
@@ -238,6 +248,16 @@ export const connectionCreateRequestSchema = z.discriminatedUnion('kind', [
     refreshToken: zidTokenSchema,
     ...connectionSwitches,
   }),
+  z.strictObject({
+    kind: z.literal('salla'),
+    /** The id in the webhook address the admin was given, from `salla-address`. */
+    id: z.uuid(),
+    name: connectionNameSchema.optional(),
+    clientId: sallaCredentialSchema,
+    clientSecret: sallaCredentialSchema,
+    webhookSecret: sallaCredentialSchema,
+    ...connectionSwitches,
+  }),
 ]);
 export type ConnectionCreateRequest = z.infer<typeof connectionCreateRequestSchema>;
 
@@ -263,6 +283,49 @@ export const connectionApprovalStateSchema = z.object({
   state: z.enum(['waiting', 'expired', 'received']),
 });
 export type ConnectionApprovalState = z.infer<typeof connectionApprovalStateSchema>;
+
+const webhookUrlSchema = z.url({ protocol: /^https$/ });
+
+/** Before a Salla connection exists: its id and the address Salla is to send to. */
+export const sallaAddressSchema = z.object({
+  connectionId: z.uuid(),
+  webhookUrl: webhookUrlSchema,
+});
+export type SallaAddress = z.infer<typeof sallaAddressSchema>;
+
+/** `received`: Salla's keys arrived and wait to be confirmed. */
+export const sallaStateSchema = z.object({
+  state: z.enum(['waiting', 'received']),
+  webhookUrl: webhookUrlSchema,
+});
+export type SallaState = z.infer<typeof sallaStateSchema>;
+
+const sallaExpiresSchema = z.union([
+  z.number().int().positive(),
+  z
+    .string()
+    .regex(/^\d{1,12}$/)
+    .transform(Number),
+]);
+
+/**
+ * Salla's `app.store.authorize` delivery, read only after its signature was
+ * checked. Unknown properties are dropped, so nothing else of it is kept.
+ */
+export const sallaAuthorizeEventSchema = z.object({
+  event: z.literal('app.store.authorize'),
+  merchant: z.number().int().positive(),
+  created_at: z.string().max(100),
+  data: z.object({
+    access_token: z.string().min(1).max(4000),
+    refresh_token: z.string().min(1).max(4000),
+    /** A Unix time in the event's documentation, a duration in the token answer's. */
+    expires: sallaExpiresSchema,
+    scope: z.string().max(4000).optional(),
+    token_type: z.string().regex(/^bearer$/i),
+  }),
+});
+export type SallaAuthorizeEvent = z.infer<typeof sallaAuthorizeEventSchema>;
 
 /**
  * What the shop calls itself, read with the stored key from the address the

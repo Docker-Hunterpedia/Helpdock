@@ -7,8 +7,8 @@ export interface Credentials {
   /** Opaque to everything but the connector: a key, or its own encoding of tokens. */
   readonly secret: string;
   readonly expiresAt: Date | null;
-  /** The admin has been asked to connect again: do not spend a single-use token. */
-  readonly needsAuth?: boolean;
+  /** The single-use refresh token was refused: do not try it again. */
+  readonly refused?: boolean;
 }
 
 /** How long one refresh may take. It is not the look-up's time budget. */
@@ -26,6 +26,13 @@ export type Rotate = (current: Credentials, signal: AbortSignal) => Promise<Cred
 export interface CredentialStore {
   /** As the connection was read for this look-up. */
   read(): Promise<Credentials>;
+  /**
+   * As they are stored now, after waiting for a refresh under way: for a look-up
+   * whose tokens a refresh may just have replaced. Refreshes nothing.
+   *
+   * @throws {ConnectionError}
+   */
+  latest(): Promise<Credentials>;
   /**
    * Replaces `stale`, running `rotate` at most once however many look-ups ask
    * at the same time, and stores the result. When somebody else has already

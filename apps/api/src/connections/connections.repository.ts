@@ -10,6 +10,7 @@ import {
 } from '@helpdock/db';
 import type { ConnectionErrorCode, CustomerIdentifiers } from '@helpdock/schemas';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { ConnectionsFailure } from './connections-failure.js';
 
 /**
  * The `external_connections` table and what a look-up reads about a customer
@@ -24,7 +25,7 @@ export type NewConnection = Pick<
   Partial<
     Pick<
       ExternalConnectionRow,
-      'externalIdIsCustomerId' | 'showToAgents' | 'useInAutoReply' | 'departmentIds'
+      'id' | 'externalIdIsCustomerId' | 'showToAgents' | 'useInAutoReply' | 'departmentIds'
     >
   >;
 
@@ -63,10 +64,14 @@ export class ConnectionsRepository {
   }
 
   async insert(tx: DbTransaction, values: NewConnection): Promise<ExternalConnectionRow> {
-    const [row] = await tx.insert(externalConnections).values(values).returning();
-    /* c8 ignore next 3 -- an insert refused by a policy throws rather than returning nothing. */
+    const [row] = await tx
+      .insert(externalConnections)
+      .values(values)
+      .onConflictDoNothing({ target: externalConnections.id })
+      .returning();
+    // A Salla address used twice; a policy refusal throws by itself.
     if (row === undefined) {
-      throw new Error('The connection insert returned no row');
+      throw new ConnectionsFailure('connection-changed');
     }
     return row;
   }
@@ -101,6 +106,8 @@ export class ConnectionsRepository {
         and(
           eq(externalConnections.id, used.id),
           eq(externalConnections.configVersion, used.configVersion),
+          // A refused refresh is not undone by the old token still answering.
+          isNull(externalConnections.refreshRefusedAt),
         ),
       );
   }
@@ -126,7 +133,12 @@ export class ConnectionsRepository {
   ): Promise<void> {
     await tx
       .update(externalConnections)
-      .set({ ...credentials, refreshClaim: null, refreshClaimedUntil: null })
+      .set({
+        ...credentials,
+        refreshClaim: null,
+        refreshClaimedUntil: null,
+        refreshRefusedAt: null,
+      })
       .where(and(eq(externalConnections.id, id), eq(externalConnections.refreshClaim, claimId)));
   }
 
@@ -135,7 +147,10 @@ export class ConnectionsRepository {
     tx: DbTransaction,
     id: string,
     claimId: string,
-    { refused }: { readonly refused: ConnectionErrorCode | null },
+    {
+      refused,
+      singleUse,
+    }: { readonly refused: ConnectionErrorCode | null; readonly singleUse: boolean },
   ): Promise<void> {
     await tx
       .update(externalConnections)
@@ -144,6 +159,7 @@ export class ConnectionsRepository {
         refreshClaimedUntil: null,
         ...(refused !== null
           ? {
+              ...(singleUse ? { refreshRefusedAt: new Date() } : {}),
               lastErrorCode: refused,
               status: sql`CASE WHEN ${externalConnections.status} = 'pending' THEN 'pending' ELSE 'needs_auth' END`,
             }

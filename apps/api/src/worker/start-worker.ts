@@ -9,6 +9,9 @@ import {
   BRAND_PURGE_CRON,
   brandPurgeJob,
   brandPurgeScheduleJob,
+  CONNECTIONS_RENEW_CRON,
+  connectionsRenewJob,
+  connectionsRenewScheduleJob,
   createJobProcessor,
   createOutboxEventHandler,
   createQueueConnection,
@@ -113,6 +116,8 @@ import {
 import { imapConnectOptions } from '../channels/imap-connector.js';
 import { createInboundEmailService } from '../channels/inbound/factory.js';
 import { MailboxesRepository } from '../channels/mailboxes.repository.js';
+import { createConnectionLookups } from '../connections/connection-lookups.js';
+import { createConnectionRenewalProcessor } from '../connections/renewal.job.js';
 import { registerContactEventHandlers } from '../contacts/contact-events.js';
 import { CsatRepository } from '../csat/csat.repository.js';
 import { CsatDelivery } from '../csat/csat-delivery.js';
@@ -1168,6 +1173,7 @@ export const workerDependencies: WorkerDependencies = {
     // above.
     for (const { job, cron } of [
       { job: maintenanceRetentionScheduleJob, cron: RETENTION_CRON },
+      { job: connectionsRenewScheduleJob, cron: CONNECTIONS_RENEW_CRON },
       { job: statsRollupScheduleJob, cron: STATS_ROLLUP_CRON },
       { job: brandPurgeScheduleJob, cron: BRAND_PURGE_CRON },
       { job: metaHealthScheduleJob, cron: META_HEALTH_SCHEDULE_CRON },
@@ -1263,6 +1269,20 @@ export const workerDependencies: WorkerDependencies = {
       folders: new S3UserPhotoFolders(s3, env.S3_BUCKET),
       log,
     });
+    const renewals = createConnectionRenewalProcessor({
+      db,
+      log,
+      keyring: createKeyring(env),
+      transport: createConnectionLookups({ env, db, redis, log }).outbound,
+      queue: {
+        add: async (payload, jobId) => {
+          await maintenance.add(connectionsRenewJob.name, payload, {
+            ...connectionsRenewJob.options,
+            jobId,
+          });
+        },
+      },
+    });
     const worker = new Worker(
       QUEUE_NAMES.maintenance,
       async (job) => {
@@ -1275,6 +1295,7 @@ export const workerDependencies: WorkerDependencies = {
         await (stats(job) ??
           purge(job) ??
           metaHealth(job) ??
+          renewals(job) ??
           samlMetadata(job) ??
           photoSweep(job) ??
           retention(job));

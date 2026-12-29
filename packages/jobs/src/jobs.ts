@@ -233,6 +233,42 @@ export const maintenanceRetentionScheduleJob = defineJob({
   schedule: { cron: RETENTION_CRON },
 });
 
+export const connectionsRenewPayloadSchema = z.object({
+  brandId: z.uuid(),
+  /** The day of the run, in UTC: one job per brand and day. */
+  runDate: z.iso.date(),
+});
+
+export type ConnectionsRenewPayload = z.infer<typeof connectionsRenewPayloadSchema>;
+
+/**
+ * Replaces the connected-system tokens of **one** brand that are about to end
+ * (M24). One attempt: a refresh token works once, so a failed run is not
+ * repeated until the next day's. The consumer is
+ * `apps/api/src/connections/renewal.job.ts`.
+ */
+export const connectionsRenewJob = defineJob({
+  name: 'connections.renew',
+  queue: QUEUE_NAMES.maintenance,
+  schema: connectionsRenewPayloadSchema,
+  options: { attempts: 1, removeOnComplete: { age: 7 * 86_400, count: 1_000 }, removeOnFail: 100 },
+});
+
+export const connectionsRenewJobId = ({ brandId, runDate }: ConnectionsRenewPayload): string =>
+  `connections.renew.${brandId}.${runDate}`;
+
+/** 02:40 UTC every day. */
+export const CONNECTIONS_RENEW_CRON = '40 2 * * *';
+
+/** The daily tick: adds one {@link connectionsRenewJob} per active brand. */
+export const connectionsRenewScheduleJob = defineJob({
+  name: 'connections.renew.schedule',
+  queue: QUEUE_NAMES.maintenance,
+  schema: z.object({}),
+  options: { attempts: 3, backoff: { type: 'exponential', delay: 60_000 }, removeOnFail: 100 },
+  schedule: { cron: CONNECTIONS_RENEW_CRON },
+});
+
 export const mediaProcessPayloadSchema = z.object({
   brandId: z.uuid(),
   /** The row the whole job is about, and the key every delivery dedupes on. */
@@ -1917,6 +1953,8 @@ export const JOB_DEFINITIONS = Object.freeze({
   [domainVerifyScheduleJob.name]: domainVerifyScheduleJob,
   [helpCenterPublishDueJob.name]: helpCenterPublishDueJob,
   [helpCenterPublishDueSweepJob.name]: helpCenterPublishDueSweepJob,
+  [connectionsRenewJob.name]: connectionsRenewJob,
+  [connectionsRenewScheduleJob.name]: connectionsRenewScheduleJob,
   [helpCenterMediaProcessJob.name]: helpCenterMediaProcessJob,
   [helpCenterSearchReindexJob.name]: helpCenterSearchReindexJob,
   [helpCenterSearchReindexSweepJob.name]: helpCenterSearchReindexSweepJob,

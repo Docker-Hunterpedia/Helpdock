@@ -596,6 +596,13 @@
       "when": 1798517590366,
       "tag": "0086_widget_email_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798526227264,
+      "tag": "0087_connection_refresh_refused",
+      "breakpoints": true
     }
   ]
 }

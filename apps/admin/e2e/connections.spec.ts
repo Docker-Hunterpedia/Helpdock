@@ -60,7 +60,7 @@ test('adds the own system, tests it and connects it', async ({ page, appLocale: 
   expect(await violations(page)).toEqual([]);
 
   await page.getByRole('button', { name: t('connections:settings.add') }).click();
-  await expect(page.getByRole('radio')).toHaveCount(4);
+  await expect(page.getByRole('radio')).toHaveCount(5);
   expect(await violations(page)).toEqual([]);
   await chooseOwnSystem(page, locale);
 

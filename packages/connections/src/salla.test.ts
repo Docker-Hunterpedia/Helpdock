@@ -1,0 +1,419 @@
+import type { CustomerIdentifiers } from '@helpdock/schemas';
+import { describe, expect, it } from 'vitest';
+import type { LookupQuery } from './connector.js';
+import type { CredentialStore, Credentials } from './credentials.js';
+import type { ConnectionFetch } from './http.js';
+import { lookUpRecords } from './lookup.js';
+import {
+  createSallaConnector,
+  readSallaShop,
+  renewSalla,
+  SALLA_RENEW_BEFORE_MS,
+  type SallaSecret,
+  sallaExpiry,
+  sallaSecret,
+} from './salla.js';
+
+/**
+ * A stand-in written from Salla's documentation, not from a real store. Its
+ * lists are deliberately loose: they answer everything whatever was asked, so
+ * only Helpdock's own comparison keeps another customer's order out.
+ */
+
+const EMAIL = 'sara@example.com';
+const PHONE = '+966501234567';
+const DAY = 24 * 60 * 60 * 1000;
+
+const CUSTOMERS = [
+  { id: 7, email: 'Sara@Example.com', mobile: 501234567, mobile_code: '+966' },
+  // The search matches parts of values and names too.
+  { id: 8, email: 'sara@example.com.evil.test', mobile: '5012345678', mobile_code: '+966' },
+  // A number without its country code is not guessed at.
+  { id: 9, email: '', mobile: '0501234567', mobile_code: null },
+];
+
+const order = (id: number, customer: (typeof CUSTOMERS)[number], over = {}) => ({
+  id,
+  reference_id: 5000 + id,
+  date: { date: '2026-12-10 13:00:00.000000', timezone_type: 3, timezone: 'Asia/Riyadh' },
+  status: { name: 'Under review', slug: 'under_review', customized: { name: 'With us' } },
+  amounts: { total: { amount: 49.5, currency: 'SAR' } },
+  items: [{ name: 'Dates', quantity: 2 }],
+  customer,
+  ...over,
+});
+
+const ORDERS = CUSTOMERS.map((customer, index) => order(100 + index, customer));
+
+const SECRET: SallaSecret = {
+  clientId: 'client-id-1',
+  clientSecret: 'client-secret',
+  webhookSecret: 'webhook-secret',
+  accessToken: 'access-1',
+  refreshToken: 'refresh-1',
+  scope: 'orders.read customers.read offline_access',
+  merchantId: 42,
+};
+
+const answer = (url: string, body: unknown, status = 200) => ({
+  status,
+  headers: {},
+  body: Buffer.from(JSON.stringify(body)),
+  url,
+  redirects: [],
+});
+
+interface Sent {
+  readonly url: URL;
+  readonly method: string | undefined;
+  readonly authorization: string;
+  readonly body: string;
+  readonly maxRedirects: number | undefined;
+}
+
+interface StoreOptions {
+  orders?: unknown[];
+  token?: { status: number; body?: unknown };
+  api?: (url: URL, authorization: string) => { status: number; body: unknown } | undefined;
+}
+
+const stubStore = ({ orders = ORDERS, token, api }: StoreOptions = {}) => {
+  const sent: Sent[] = [];
+  const fetch: ConnectionFetch = async (href, init, policy) => {
+    const url = new URL(href);
+    const authorization = init.headers?.authorization ?? '';
+    sent.push({
+      url,
+      method: init.method,
+      authorization,
+      body: String(init.body ?? ''),
+      maxRedirects: policy.maxRedirects,
+    });
+    if (url.pathname === '/oauth2/token') {
+      return answer(
+        href,
+        token?.body ?? {
+          access_token: 'access-2',
+          refresh_token: 'refresh-2',
+          expires_in: 1_209_600,
+          token_type: 'bearer',
+        },
+        token?.status ?? 200,
+      );
+    }
+    const override = api?.(url, authorization);
+    if (override) {
+      return answer(href, override.body, override.status);
+    }
+    if (url.pathname === '/oauth2/user/info') {
+      return answer(href, { data: { merchant: { id: 42, name: 'Acme Dates' } } });
+    }
+    return answer(href, {
+      status: 200,
+      data: url.pathname.endsWith('/customers') ? CUSTOMERS : orders,
+    });
+  };
+  const refreshes = () => sent.filter(({ url }) => url.pathname === '/oauth2/token');
+  return { sent, transport: { fetch }, refreshes };
+};
+
+const credentialStore = (
+  secret: Partial<SallaSecret> = {},
+  over: Partial<Credentials> = {},
+  /** What a renewal elsewhere has stored since these were read. */
+  stored?: Partial<SallaSecret>,
+): CredentialStore & { held(): Credentials } => {
+  let held: Credentials = {
+    secret: sallaSecret({ ...SECRET, ...secret }),
+    expiresAt: new Date(Date.now() + 14 * DAY),
+    ...over,
+  };
+  return {
+    held: () => held,
+    read: async () => held,
+    latest: async () => {
+      if (stored !== undefined) {
+        held = { ...held, secret: sallaSecret({ ...SECRET, ...stored }) };
+      }
+      return held;
+    },
+    refresh: async (stale, rotate) => {
+      if (stale.secret === held.secret) {
+        held = await rotate(held, new AbortController().signal);
+      }
+      return held;
+    },
+  };
+};
+
+const byEmail = { email: { value: EMAIL, verified: true } };
+const byPhone = { phone: { value: PHONE, verified: true } };
+
+const query = (customer: CustomerIdentifiers, over: Partial<LookupQuery> = {}): LookupQuery => ({
+  purpose: 'agent',
+  customer,
+  recordNumber: null,
+  limit: 20,
+  ...over,
+});
+
+const signal = () => AbortSignal.timeout(2000);
+
+const connect = (stub: ReturnType<typeof stubStore>, credentials = credentialStore()) =>
+  createSallaConnector({ credentials, transport: stub.transport });
+
+const found = async (
+  stub: ReturnType<typeof stubStore>,
+  asked: LookupQuery,
+  credentials = credentialStore(),
+) => (await lookUpRecords(connect(stub, credentials), asked, signal())).map((record) => record.id);
+
+const expired = (_url: URL, authorization: string) =>
+  authorization === 'Bearer access-1'
+    ? { status: 401, body: { error: { message: 'Unauthorized' } } }
+    : undefined;
+
+describe('whose order it is', () => {
+  it.each([
+    ['the whole email address', byEmail],
+    ['the whole E.164 number', byPhone],
+    ['the customer id', { externalId: { value: '7', verified: true } }],
+  ])('matches only by %s', async (_name, customer) => {
+    expect(await found(stubStore(), query(customer))).toEqual(['100']);
+  });
+
+  it.each([
+    ['email', byEmail],
+    ['phone', byPhone],
+  ])('itself keeps only the account that holds the %s, and its orders', async (_name, customer) => {
+    // The stand-in answers every customer and every order, whatever was asked.
+    const { resolved, records } = await connect(stubStore()).find(query(customer), signal());
+
+    expect(resolved?.map(({ value }) => value)).toEqual(['7']);
+    expect(records.map(({ record }) => record.id)).toEqual(['100']);
+  });
+
+  it('finds an order by the number the customer knows, not Salla’s key', async () => {
+    const stub = stubStore();
+
+    expect(await found(stub, query(byEmail, { recordNumber: '#5100' }))).toEqual(['100']);
+    expect(await found(stub, query(byEmail, { recordNumber: '100' }))).toEqual([]);
+  });
+
+  it('gives the assistant no other customer’s order by its number', async () => {
+    const stub = stubStore();
+
+    const records = await found(
+      stub,
+      query(byEmail, { purpose: 'assistant', recordNumber: '5101' }),
+    );
+
+    expect(records).toEqual([]);
+    expect(stub.sent.some(({ url }) => url.searchParams.has('reference_id'))).toBe(false);
+  });
+
+  it('sends the phone as digits, and each value as one parameter', async () => {
+    const stub = stubStore();
+
+    await found(stub, query({ ...byPhone, email: { value: 'a+b@example.com', verified: true } }));
+
+    const keywords = stub.sent.flatMap(({ url }) => url.searchParams.get('keyword') ?? []);
+    expect(keywords.sort()).toEqual(['966501234567', 'a+b@example.com']);
+  });
+
+  it('says so when there is nothing to search by', async () => {
+    const stub = stubStore();
+
+    await expect(connect(stub).find(query({}), signal())).rejects.toMatchObject({
+      code: 'no_identifier',
+    });
+    expect(stub.sent).toEqual([]);
+  });
+});
+
+describe('the record', () => {
+  it('has the customer’s number, the store’s status label and the time in UTC', async () => {
+    const [record] = await lookUpRecords(connect(stubStore()), query(byEmail), signal());
+
+    expect(record).toMatchObject({
+      title: '#5100',
+      status: 'With us',
+      date: '2026-12-10T10:00:00.000Z',
+      url: null,
+      fields: [
+        { key: 'items', value: 'Dates × 2' },
+        { key: 'total', value: 'SAR 49.50' },
+      ],
+    });
+  });
+
+  it('is an unreadable answer when the time zone is unknown', async () => {
+    const stub = stubStore({
+      orders: [
+        order(100, CUSTOMERS[0] as (typeof CUSTOMERS)[number], {
+          date: { date: '2026-12-10 13:00:00', timezone: 'Mars/Base' },
+        }),
+      ],
+    });
+
+    await expect(found(stub, query(byEmail))).rejects.toMatchObject({ code: 'invalid_response' });
+  });
+});
+
+describe('what leaves Helpdock', () => {
+  it('only reads, only from Salla, with the token, and follows no redirect', async () => {
+    const stub = stubStore();
+
+    await found(stub, query(byEmail));
+
+    expect(stub.sent.every(({ method }) => method === 'GET')).toBe(true);
+    expect(stub.sent.every(({ url }) => url.origin === 'https://api.salla.dev')).toBe(true);
+    expect(stub.sent.every(({ maxRedirects }) => maxRedirects === 0)).toBe(true);
+    expect(stub.sent.every(({ authorization }) => authorization === 'Bearer access-1')).toBe(true);
+  });
+});
+
+describe('the tokens', () => {
+  it('are refreshed once when the requests under way are all refused', async () => {
+    const stub = stubStore({ api: expired });
+    const credentials = credentialStore();
+
+    const records = await found(stub, query({ ...byEmail, ...byPhone }), credentials);
+
+    expect(records).toEqual(['100']);
+    expect(stub.refreshes()).toHaveLength(1);
+    expect(Object.fromEntries(new URLSearchParams(stub.refreshes()[0]?.body))).toEqual({
+      grant_type: 'refresh_token',
+      refresh_token: 'refresh-1',
+      client_id: 'client-id-1',
+      client_secret: 'client-secret',
+    });
+  });
+
+  it('are read again, not refreshed, when a renewal elsewhere replaced them', async () => {
+    const stub = stubStore({ api: expired });
+    const credentials = credentialStore({}, {}, { accessToken: 'access-9' });
+
+    expect(await found(stub, query(byEmail), credentials)).toEqual(['100']);
+    expect(stub.refreshes()).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a missing scope',
+      {},
+      'The access token should have access to one of those scopes: orders.read',
+      'missing_access',
+    ],
+    ['a refresh token already refused', { refused: true }, 'Unauthorized', 'auth_failed'],
+  ])('are not refreshed for %s', async (_name, over, message, code) => {
+    const stub = stubStore({ api: () => ({ status: 401, body: { error: { message } } }) });
+
+    await expect(found(stub, query(byEmail), credentialStore({}, over))).rejects.toMatchObject({
+      code,
+    });
+    expect(stub.refreshes()).toEqual([]);
+  });
+
+  it.each([500, 400, 200])(
+    'ask the admin to connect again when a refresh answered %s gives nothing to keep',
+    async (status) => {
+      const stub = stubStore({ api: expired, token: { status, body: {} } });
+
+      await expect(found(stub, query(byEmail))).rejects.toMatchObject({ code: 'auth_failed' });
+    },
+  );
+
+  it('keep their refresh token when Salla says to wait', async () => {
+    const stub = stubStore({ api: expired, token: { status: 429 } });
+
+    await expect(found(stub, query(byEmail))).rejects.toMatchObject({ code: 'rate_limited' });
+  });
+
+  it.each([
+    ['orders.read_write customers.read', 'key_can_write'],
+    ['orders.read', 'missing_access'],
+    ['customers.read', 'missing_access'],
+  ])('are not used when granted “%s”', async (scope, code) => {
+    const stub = stubStore();
+
+    await expect(found(stub, query(byEmail), credentialStore({ scope }))).rejects.toMatchObject({
+      code,
+    });
+    expect(stub.sent).toEqual([]);
+  });
+
+  it.each([
+    [1_900_000_000, '2030-03-17T17:46:40.000Z'],
+    [1_209_599, '2027-01-12T11:59:59.000Z'],
+  ])('end when `expires` %s says, as a time or a duration', (expires, iso) => {
+    expect(sallaExpiry(expires, Date.parse('2026-12-29T12:00:00Z')).toISOString()).toBe(iso);
+  });
+});
+
+describe('the daily renewal', () => {
+  const soon = { expiresAt: new Date(Date.now() + SALLA_RENEW_BEFORE_MS - DAY) };
+  const renew = (stub: ReturnType<typeof stubStore>, credentials: CredentialStore) =>
+    renewSalla({ credentials, transport: stub.transport });
+
+  it('replaces tokens a few days before they end, and keeps what it is not sent', async () => {
+    const stub = stubStore();
+    const credentials = credentialStore({}, soon);
+
+    expect(await renew(stub, credentials)).toBe(true);
+
+    expect(JSON.parse(credentials.held().secret)).toMatchObject({
+      accessToken: 'access-2',
+      refreshToken: 'refresh-2',
+      webhookSecret: 'webhook-secret',
+      merchantId: 42,
+      scope: SECRET.scope,
+    });
+  });
+
+  it.each([
+    ['with days left', credentialStore()],
+    ['whose refresh token was refused', credentialStore({}, { ...soon, refused: true })],
+    ['with no refresh token yet', credentialStore({ refreshToken: undefined }, soon)],
+  ])('leaves tokens %s alone', async (_name, credentials) => {
+    const stub = stubStore();
+
+    expect(await renew(stub, credentials)).toBe(false);
+    expect(stub.sent).toEqual([]);
+  });
+});
+
+describe('the store’s name at set-up', () => {
+  const read = (stub: ReturnType<typeof stubStore>, credentials = credentialStore()) =>
+    readSallaShop({ credentials, transport: stub.transport }, signal());
+
+  it.each([
+    ['inside `data`', { data: { merchant: { id: 42, name: ' Acme Dates ' } } }],
+    ['at the top', { merchant: { id: 42, name: 'Acme Dates' } }],
+  ])('is read %s', async (_name, body) => {
+    const stub = stubStore({
+      api: (url) => (url.pathname.endsWith('/info') ? { status: 200, body } : undefined),
+    });
+
+    expect(await read(stub)).toEqual({ name: 'Acme Dates' });
+  });
+
+  it('is refused when it is not the store the keys were sent for', async () => {
+    await expect(read(stubStore(), credentialStore({ merchantId: 43 }))).rejects.toMatchObject({
+      code: 'auth_failed',
+    });
+  });
+
+  it('says so when what the tokens can do could not be checked', async () => {
+    expect(await read(stubStore(), credentialStore({ scope: undefined }))).toMatchObject({
+      accessUnchecked: true,
+    });
+  });
+
+  it('spends no refresh token', async () => {
+    const stub = stubStore({ api: expired });
+
+    await expect(read(stub)).rejects.toMatchObject({ code: 'auth_failed' });
+    expect(stub.refreshes()).toEqual([]);
+  });
+});

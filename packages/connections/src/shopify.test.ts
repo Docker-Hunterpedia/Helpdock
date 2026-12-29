@@ -196,6 +196,7 @@ const store = (
   return {
     held: () => held,
     read: async () => held,
+    latest: async () => held,
     refresh: async (_stale, rotate) => {
       held = await rotate(held, new AbortController().signal);
       return held;
@@ -360,7 +361,7 @@ describe('a search by email that runs over many pages', () => {
     const stub = paged(null);
 
     await expect(connect(stub).find(query(byEmail), signal())).rejects.toMatchObject({
-      code: 'response_too_large',
+      code: 'too_many_to_search',
     });
     expect(stub.sent.filter(({ body }) => body.includes('query Orders'))).toHaveLength(3);
   });

@@ -13,6 +13,9 @@ import {
   type CustomerRecords,
   type LookedUpRecord,
   MAX_CONNECTIONS_PER_BRAND,
+  SALLA_BASE_URL,
+  type SallaAddress,
+  type SallaState,
   shopifyHost,
   WEBHOOK_SECRET_PREFIX,
   ZID_BASE_URL,
@@ -49,6 +52,10 @@ export const MOCK_APPROVAL_STORAGE = 'helpdock.mock.approval';
 export type MockApproval = ConnectionApprovalState['state'];
 export const MOCK_REFUSED_KEY = `ck_${'0'.repeat(8)}`;
 export const MOCK_SHOP_NAME = 'Helpdock Shop';
+/** A Salla client secret whose install reports no scopes. */
+export const MOCK_UNCHECKED_SECRET = 'unchecked-client-secret';
+/** A Salla webhook secret under which nothing ever arrives. */
+export const MOCK_SILENT_SECRET = 'silent-webhook-secret';
 /** A Zid authorization token that does not say what it may do. */
 export const MOCK_UNCHECKED_TOKEN = 'unchecked-authorization';
 /** A Zid authorization token the mock refuses, and one whose check cannot reach Zid. */
@@ -239,7 +246,9 @@ export class MockConnectionsApi implements ConnectionsApi {
         ? { ...typed, baseUrl: `https://${shopifyHost(typed.baseUrl)}` }
         : typed.kind === 'zid'
           ? { ...typed, baseUrl: ZID_BASE_URL }
-          : typed;
+          : typed.kind === 'salla'
+            ? { ...typed, baseUrl: SALLA_BASE_URL }
+            : typed;
     this.#checkDestination(request.baseUrl);
     if (this.#connections.length >= MAX_CONNECTIONS_PER_BRAND) {
       throw new ConnectionsError('connection-limit');
@@ -247,7 +256,10 @@ export class MockConnectionsApi implements ConnectionsApi {
     this.#sequence += 1;
     const shop = request.kind !== 'custom';
     const connection = mockConnection({
-      id: `0192d4e0-4c0a-7000-8000-0000000001${String(this.#sequence).padStart(2, '0')}`,
+      id:
+        request.kind === 'salla'
+          ? request.id
+          : `0192d4e0-4c0a-7000-8000-0000000001${String(this.#sequence).padStart(2, '0')}`,
       kind: request.kind,
       name: request.name ?? new URL(request.baseUrl).host,
       baseUrl: request.baseUrl,
@@ -263,6 +275,12 @@ export class MockConnectionsApi implements ConnectionsApi {
       lastLookupAt: null,
     });
     this.#connections.push(connection);
+    if (request.kind === 'salla') {
+      // The merchant installs the app at once, unless nothing is to arrive.
+      const key = request.webhookSecret === MOCK_SILENT_SECRET ? null : request.clientSecret;
+      this.#shops.set(connection.id, { key, revision: 2 });
+      return connection;
+    }
     if (request.kind === 'shopify') {
       this.#shops.set(connection.id, { key: request.clientSecret, revision: 1 });
       return connection;
@@ -308,6 +326,23 @@ export class MockConnectionsApi implements ConnectionsApi {
     return { state };
   }
 
+  async sallaAddress(_brandId: string): Promise<SallaAddress> {
+    const connectionId = `0192d4e0-4c0a-7000-8000-0000000002${String(this.#sequence + 1).padStart(2, '0')}`;
+    return { connectionId, webhookUrl: this.#sallaUrl(connectionId) };
+  }
+
+  async sallaState(_brandId: string, connectionId: string): Promise<SallaState> {
+    this.#require(connectionId);
+    return {
+      state: this.#shop(connectionId).key === null ? 'waiting' : 'received',
+      webhookUrl: this.#sallaUrl(connectionId),
+    };
+  }
+
+  #sallaUrl(connectionId: string): string {
+    return `https://help.example.com/api/connections/salla/${connectionId}/webhook`;
+  }
+
   async connectionShop(_brandId: string, connectionId: string): Promise<ConnectionShop> {
     const { kind, baseUrl } = this.#require(connectionId);
     const { key, revision } = this.#shop(connectionId);
@@ -318,6 +353,14 @@ export class MockConnectionsApi implements ConnectionsApi {
       return key === MOCK_REFUSED_SECRET
         ? { outcome: 'error', code: 'auth_failed' }
         : { outcome: 'ok', name: MOCK_SHOP_NAME, revision, recentOnlyDays: 60 };
+    }
+    if (kind === 'salla') {
+      return {
+        outcome: 'ok',
+        name: MOCK_SHOP_NAME,
+        revision,
+        ...(key === MOCK_UNCHECKED_SECRET ? { accessUnchecked: true } : {}),
+      };
     }
     if (kind === 'zid') {
       if (key === MOCK_UNREACHABLE_TOKEN) {

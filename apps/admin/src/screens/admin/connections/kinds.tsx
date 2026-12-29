@@ -2,6 +2,7 @@ import type { Connection, ConnectionKind } from '@helpdock/schemas';
 import { type LucideIcon, Server, Store } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { OwnSystemSetup } from './own-system-setup.tsx';
+import { SallaSetup } from './salla-setup.tsx';
 import { ShopifySetup } from './shopify-setup.tsx';
 import { WooCommerceSetup } from './woocommerce-setup.tsx';
 import { ZidSetup } from './zid-setup.tsx';
@@ -32,6 +33,7 @@ export const CONNECTABLE_KINDS = {
   woocommerce: { Setup: WooCommerceSetup, editableAddress: false },
   shopify: { Setup: ShopifySetup, editableAddress: false, notYetTested: true },
   zid: { Setup: ZidSetup, editableAddress: false, notYetTested: true },
+  salla: { Setup: SallaSetup, editableAddress: false, notYetTested: true },
   custom: { Setup: OwnSystemSetup, editableAddress: true },
 } satisfies Partial<Record<ConnectionKind, ConnectableKind>>;
 

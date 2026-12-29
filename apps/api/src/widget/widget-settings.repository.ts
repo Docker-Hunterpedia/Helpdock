@@ -6,7 +6,7 @@ import {
   type WidgetSettingsRow,
   widgetSettings,
 } from '@helpdock/db';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 /**
  * Reads and writes behind Channels › Widget and every widget request. Each
@@ -77,6 +77,37 @@ export class WidgetSettingsRepository {
       .where(eq(widgetSettings.brandId, brandId))
       .limit(1);
     return row;
+  }
+
+  /**
+   * Makes `site` the brand's signing site if it has none. One statement, so two
+   * sites arriving at once get one winner; bound to the secret that verified
+   * `site`, so a request in flight while the secret is replaced pins nothing.
+   *
+   * `replaced` when that secret is no longer the brand's.
+   */
+  async claimSigningSite(
+    tx: DbTransaction,
+    brandId: string,
+    signingSecret: string,
+    site: string,
+  ): Promise<'claimed' | 'other_site' | 'replaced'> {
+    const claimed = await tx
+      .update(widgetSettings)
+      .set({ signingSite: site })
+      .where(
+        and(
+          eq(widgetSettings.brandId, brandId),
+          eq(widgetSettings.signingSecret, signingSecret),
+          or(isNull(widgetSettings.signingSite), eq(widgetSettings.signingSite, site)),
+        ),
+      )
+      .returning({ brandId: widgetSettings.brandId });
+    if (claimed.length > 0) {
+      return 'claimed';
+    }
+    const current = await this.row(tx, brandId);
+    return current?.signingSecret === signingSecret ? 'other_site' : 'replaced';
   }
 
   /** Writes the named columns, creating the row with defaults for the rest. */

@@ -549,6 +549,7 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
                   ...(identity.email === undefined ? {} : { email: identity.email }),
                   ...(identity.name === undefined ? {} : { name: identity.name }),
                   ts: identity.ts,
+                  ...(identity.site === undefined ? {} : { site: identity.site }),
                 },
                 signature: identity.signature,
               },

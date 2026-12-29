@@ -1,6 +1,11 @@
 import { decryptSecret, type Keyring } from '@helpdock/config';
 import { auditLog, contacts, type DbTransaction, type WidgetVisitor } from '@helpdock/db';
-import type { SignedIdentity, WidgetSession, WidgetSessionRequest } from '@helpdock/schemas';
+import type {
+  SignedIdentity,
+  WidgetIdentityVerify,
+  WidgetSession,
+  WidgetSessionRequest,
+} from '@helpdock/schemas';
 import { and, eq, isNull } from 'drizzle-orm';
 import { ContactFailure } from '../contacts/contact-failure.js';
 import { withContactProfileChange } from '../contacts/contact-profile-change.js';
@@ -14,6 +19,7 @@ import {
 import type { WidgetRepository } from './widget.repository.js';
 import type { WidgetGate, WidgetRequestFacts, WidgetScope } from './widget-gate.js';
 import type { WidgetHub } from './widget-hub.js';
+import type { WidgetSettingsRepository } from './widget-settings.repository.js';
 
 /**
  * `POST /api/widget/:brandId/session` (M4-02; DOMAIN-RULES §4.1–4.2).
@@ -27,14 +33,21 @@ import type { WidgetHub } from './widget-hub.js';
  *   visitor's verified contact, which opens that contact's widget
  *   conversations on this device. Invalid: the visitor stays anonymous and a
  *   security event is logged and audited.
+ * - **A signed `site`** → the first valid one becomes the brand's signing site
+ *   until the secret is replaced. A valid identity naming another is treated
+ *   as an invalid one, since its user ids count another site's people.
  * - **No identity** → any earlier link is cleared, so a person who signed out
  *   of the host site is signed out of the verified history on the next load.
  *   Sockets the visitor still has open are cut then, since they joined their
  *   conversation rooms under the link that was just withdrawn.
+ *
+ * `POST …/identity/verify` answers what a session would make of an identity and
+ * writes nothing.
  */
 export class WidgetSessionService {
   readonly #gate: WidgetGate;
   readonly #widget: WidgetRepository;
+  readonly #settings: Pick<WidgetSettingsRepository, 'claimSigningSite'>;
   readonly #hub: Pick<WidgetHub, 'disconnectVisitor'>;
   readonly #keyring: Keyring;
   readonly #logger: Logger;
@@ -42,12 +55,14 @@ export class WidgetSessionService {
   constructor(deps: {
     readonly gate: WidgetGate;
     readonly widget: WidgetRepository;
+    readonly settings: Pick<WidgetSettingsRepository, 'claimSigningSite'>;
     readonly hub: Pick<WidgetHub, 'disconnectVisitor'>;
     readonly keyring: Keyring;
     readonly logger: Logger;
   }) {
     this.#gate = deps.gate;
     this.#widget = deps.widget;
+    this.#settings = deps.settings;
     this.#hub = deps.hub;
     this.#keyring = deps.keyring;
     this.#logger = deps.logger;
@@ -99,6 +114,47 @@ export class WidgetSessionService {
     return response;
   }
 
+  async verify(
+    brandId: string,
+    facts: WidgetRequestFacts,
+    identity: SignedIdentity,
+    now: Date = new Date(),
+  ): Promise<WidgetIdentityVerify> {
+    return this.#gate.identityCheck(brandId, facts, async ({ settings }) => {
+      if (!settings.signedIdentityEnabled || settings.signingSecret === null) {
+        return { result: 'disabled' as const };
+      }
+      const check = checkSignedIdentity(
+        identity,
+        decryptSecret(settings.signingSecret, this.#keyring),
+        now,
+      );
+      const { site } = identity.payload;
+      const elsewhere =
+        site !== undefined && settings.signingSite !== null && site !== settings.signingSite;
+      return { result: check === 'valid' && elsewhere ? ('other_site' as const) : check };
+    });
+  }
+
+  /**
+   * What a rightly signed `site` comes to: the brand's (claimed by a brand that
+   * had none), another's, or signed with a secret replaced during this request.
+   */
+  async #judgeSite(
+    { tx, brand, settings }: WidgetScope,
+    signingSecret: string,
+    site: string | undefined,
+  ): Promise<'valid' | 'other_site' | 'bad_signature'> {
+    if (site === undefined || site === settings.signingSite) {
+      return 'valid';
+    }
+    const claim = await this.#settings.claimSigningSite(tx, brand.id, signingSecret, site);
+    if (claim === 'claimed') {
+      return 'valid';
+    }
+    return claim === 'replaced' ? 'bad_signature' : claim;
+  }
+
   async #verifiedContact(
     scope: WidgetScope,
     visitor: WidgetVisitor,
@@ -114,11 +170,14 @@ export class WidgetSessionService {
       return null;
     }
 
-    const check = checkSignedIdentity(
+    const signed = checkSignedIdentity(
       identity,
       decryptSecret(settings.signingSecret, this.#keyring),
       now,
     );
+    const { site } = identity.payload;
+    const check =
+      signed === 'valid' ? await this.#judgeSite(scope, settings.signingSecret, site) : signed;
     if (check !== 'valid') {
       // §4.2: "the widget behaves as anonymous and logs a security event". The
       // user id is the site's claim and is recorded; the signature is not.
@@ -133,7 +192,12 @@ export class WidgetSessionService {
         action: 'widget.identity_rejected',
         targetType: 'widget_visitor',
         targetId: visitor.id,
-        meta: { reason: check, userId: identity.payload.user_id },
+        meta: {
+          reason: check,
+          userId: identity.payload.user_id,
+          // Which site to expect the refusal from; only a right signature gets here with it.
+          ...(check === 'other_site' ? { site } : {}),
+        },
       });
       return null;
     }

@@ -46,3 +46,6 @@ site/src/generated/
 # Local code graph (graphify, see CLAUDE.md)
 graphify-out/
 .graphifyignore
+/integrations/wordpress/vendor/
+/integrations/wordpress/dist/
+/integrations/wordpress/.cache/

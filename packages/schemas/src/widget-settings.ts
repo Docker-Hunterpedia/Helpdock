@@ -210,7 +210,11 @@ export const widgetSettingsSchema = z.object({
   contentPolicy: contentPolicySchema,
   access: widgetAccessSchema.extend({ captchaSecret: secretStampSchema.nullable() }).nullable(),
   signedIdentity: widgetSignedIdentitySchema
-    .extend({ secret: secretStampSchema.nullable() })
+    .extend({
+      secret: secretStampSchema.nullable(),
+      /** The website that signs for the brand, or null while none has (DOMAIN-RULES §4.2). */
+      signingSite: z.string().nullable(),
+    })
     .nullable(),
   updatedAt: z.iso.datetime(),
 });

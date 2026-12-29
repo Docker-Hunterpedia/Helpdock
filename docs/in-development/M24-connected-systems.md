@@ -264,7 +264,7 @@ requires a GPL-compatible licence
   secret (write-only once saved), and where the widget shows.
 - It adds the widget script. Nothing loads before the owner has entered an
   address, and the readme says what is sent where.
-- For a logged-in customer it signs `{ user_id, email, name, ts }` on the server.
+- For a logged-in customer it signs `{ user_id, email, name, ts, site }` on the server.
   The WordPress user id is also WooCommerce's customer id, which is what lets the
   assistant look orders up.
 - The signature comes from an uncached REST route that answers only the current
@@ -282,7 +282,8 @@ requires a GPL-compatible licence
 - [x] M24-03 WooCommerce (the CI job for its real-shop suite is still to be added)
 - [x] M24-07 Settings › Connected systems
 - [x] M24-08 Customer records card
-- [ ] M24-04 to M24-06, M24-09 to M24-13
+- [x] M24-10 WordPress plugin
+- [ ] M24-04 to M24-06, M24-09, M24-11 to M24-13
 
 Settled while building 01 and 02, beyond the text above:
 
@@ -313,6 +314,24 @@ Settled while building 08, where the board and the API differ:
   carrier, tracking or total of its own.
 - There is no "Open in shop" link for more than 5 records, because the card is
   not given a system's address; it says how many there are.
+
+Settled while building 10:
+
+- A contact is keyed on the signed `user_id`, and every WordPress site numbers
+  users from 1. The payload therefore carries an optional signed `site`; a brand
+  remembers the first one in `widget_settings.signing_site` (migration 0085) and
+  treats another as anonymous until the signing secret is replaced (only for the
+  same installation at a new address). The plugin stores the name at save time
+  and signs nothing when the home address no longer gives it
+  (DOMAIN-RULES §4.2). Owner code that signs without `site` is unchanged, and
+  must not reuse another website's user ids for one brand. There is no screen
+  for the signing site.
+- `POST /api/widget/:brandId/identity/verify` checks a signature and writes
+  nothing. The plugin's save-time check uses it and nothing else.
+- On a multisite network, changing the Helpdock address or widget key needs
+  `unfiltered_html` or super admin; changing either forgets the stored secret.
+- The settings page is the only screen; it follows `WordPress/Settings` with the
+  "Remove the saved secret" box and the read-only state added.
 
 Settled while building 07:
 

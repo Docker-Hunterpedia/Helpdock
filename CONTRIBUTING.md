@@ -42,3 +42,5 @@ Do not report vulnerabilities in public issues. See [SECURITY.md](SECURITY.md).
 ## License
 
 By contributing you agree that your contributions are licensed under the [AGPL-3.0](LICENSE).
+
+One folder differs. The WordPress plugin in [`integrations/wordpress/`](integrations/wordpress/) is licensed **GPL-2.0-or-later**, under its own [LICENSE](integrations/wordpress/LICENSE), and what you contribute there is under that licence. Do not copy code from the AGPL parts of the repository into it ([ADR 0062](docs/decisions/0062-wordpress-plugin-in-the-repository.md)). PHP is used in that folder and nowhere else.

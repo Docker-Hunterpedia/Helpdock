@@ -41,6 +41,29 @@ describe('CI workspace selection', () => {
       run_integration: true,
     });
   });
+  it('runs only the plugin job for the WordPress plugin', () => {
+    expect(scope('integrations/wordpress/includes/class-helpdock-identity.php')).toMatchObject({
+      run_wordpress: true,
+      run_full: false,
+      run_api: false,
+      run_image: false,
+      run_unit: false,
+    });
+    expect(scope('apps/api/src/auth/auth.service.ts')).toMatchObject({ run_wordpress: false });
+  });
+  it('also runs the api suite when the shared identity vectors change', () => {
+    expect(scope('integrations/wordpress/tests/vectors/identity.json')).toMatchObject({
+      run_wordpress: true,
+      run_api: true,
+    });
+  });
+  it('also runs the widget suite when the WordPress loader changes', () => {
+    expect(scope('integrations/wordpress/assets/loader.js')).toMatchObject({
+      run_wordpress: true,
+      run_widget: true,
+      run_unit: true,
+    });
+  });
   it('does not start heavy jobs for documentation', () => {
     expect(scope('docs/design/artboards/AdminImport.dc.html')).toMatchObject({
       run_full: false,

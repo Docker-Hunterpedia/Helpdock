@@ -43,3 +43,6 @@ docs
 
 # Browser tests and their baselines.
 **/e2e
+
+# The WordPress plugin ships as its own zip (ADR 0062).
+integrations

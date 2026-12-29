@@ -239,7 +239,14 @@ export class WidgetModule {
           provide: WidgetSessionService,
           inject: [WidgetGate, WidgetHub],
           useFactory: (gate: WidgetGate, hub: WidgetHub) =>
-            new WidgetSessionService({ gate, widget, hub, keyring, logger }),
+            new WidgetSessionService({
+              gate,
+              widget,
+              settings: settingsRepository,
+              hub,
+              keyring,
+              logger,
+            }),
         },
         {
           provide: WidgetConversationsService,

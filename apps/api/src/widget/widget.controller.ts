@@ -7,6 +7,7 @@ import type {
   WidgetConfig,
   WidgetConversation,
   WidgetConversationList,
+  WidgetIdentityVerify,
   WidgetMessage,
   WidgetMessagePage,
   WidgetQueue,
@@ -44,6 +45,8 @@ import {
   WidgetDownloadDto,
   WidgetDownloadQueryDto,
   WidgetFeedbackRequestDto,
+  WidgetIdentityVerifyDto,
+  WidgetIdentityVerifyRequestDto,
   WidgetMessageDto,
   WidgetMessagePageDto,
   WidgetMessageParamDto,
@@ -164,6 +167,20 @@ export class WidgetController {
     @Req() request: FastifyRequest,
   ): Promise<WidgetSession> {
     return this.#session.session(brandId, factsOf(request), body);
+  }
+
+  /** Writes nothing, unlike `session`: for a site checking its signing before it goes live. */
+  @Post('identity/verify')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(WidgetIdentityVerifyDto)
+  verifyIdentity(
+    @Param(new ZodValidationPipe(WidgetBrandParamDto)) { brandId }: WidgetBrandParamDto,
+    @Body(new ZodValidationPipe(WidgetIdentityVerifyRequestDto))
+    body: WidgetIdentityVerifyRequestDto,
+    @Req() request: FastifyRequest,
+  ): Promise<WidgetIdentityVerify> {
+    return this.#session.verify(brandId, factsOf(request), body.identity);
   }
 
   @Get('conversations')

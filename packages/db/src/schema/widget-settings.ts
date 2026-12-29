@@ -46,6 +46,11 @@ export const widgetSettings = pgTable('widget_settings', {
     .notNull()
     .default(false),
   signingSecret: text('signing_secret'),
+  /**
+   * The website that signs for the brand, taken from the first valid identity
+   * that names one and cleared with a new secret (DOMAIN-RULES §4.2).
+   */
+  signingSite: text('signing_site'),
   signingSecretSetAt: timestamp('signing_secret_set_at', { withTimezone: true }),
   signingSecretSetBy: uuid('signing_secret_set_by').references(() => users.id, {
     onDelete: 'set null',

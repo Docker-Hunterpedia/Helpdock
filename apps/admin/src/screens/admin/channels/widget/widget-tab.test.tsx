@@ -205,15 +205,36 @@ describe('Channels › Widget', () => {
     });
   });
 
-  it('shows a new signing secret once, and forgets it when told', async () => {
+  it('asks before replacing the secret, naming the site it will forget', async () => {
+    const { user, channelsApi } = await renderWidget();
+    const signed = card('Signed identity');
+    const replace = vi.spyOn(channelsApi, 'replaceWidgetSigningSecret');
+    expect(within(signed).getByText(/^Signs for .*shop\.helpdock\.sa\/store.$/)).toBeVisible();
+
+    await user.click(within(signed).getByRole('button', { name: 'Replace' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Replace the signing secret?' });
+    expect(dialog).toHaveTextContent(/stops working everywhere.*forgets that .*shop\.helpdock\.sa/);
+    expect(dialog).toHaveTextContent('A different website needs its own brand');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('shows a new signing secret once, forgets the site, and forgets the secret when told', async () => {
     const { user } = await renderWidget();
     const signed = card('Signed identity');
 
     await user.click(within(signed).getByRole('button', { name: 'Replace' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Replace' }));
 
     const fresh = await within(signed).findByLabelText('New signing secret');
     expect(fresh).toHaveValue('hdws_mock-signing-secret-shown-once');
-    expect(within(signed).getByRole('status')).toHaveTextContent('It will not be shown again.');
+    // Found, not got: the closing dialog still hides the page from roles for a moment.
+    expect(await within(signed).findByRole('status')).toHaveTextContent(
+      'It will not be shown again.',
+    );
+    expect(within(signed).queryByText(/^Signs for/)).toBeNull();
 
     await user.click(within(signed).getByRole('button', { name: 'I have copied it' }));
     expect(within(signed).queryByLabelText('New signing secret')).toBeNull();

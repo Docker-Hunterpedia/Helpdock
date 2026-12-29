@@ -45,6 +45,7 @@ describe('settingsFor', () => {
     expect(offered.brand).toEqual([
       'brandGeneral',
       'brandDomains',
+      'brandConnections',
       'brandRetention',
       'brandDanger',
     ]);

@@ -1,4 +1,18 @@
-import { type CustomerRecords, customerRecordsSchema } from '@helpdock/schemas';
+import {
+  type Connection,
+  type ConnectionCreateRequest,
+  type ConnectionList,
+  type ConnectionTestRequest,
+  type ConnectionTestResult,
+  type ConnectionUpdateRequest,
+  type ConnectionWithSecret,
+  type CustomerRecords,
+  connectionListSchema,
+  connectionSchema,
+  connectionTestResultSchema,
+  connectionWithSecretSchema,
+  customerRecordsSchema,
+} from '@helpdock/schemas';
 import { HttpTransport } from '../auth/http-transport.js';
 import type { ConnectionsApi } from './api.js';
 
@@ -10,12 +24,63 @@ export class HttpConnectionsApi implements ConnectionsApi {
     this.#transport = transport;
   }
 
+  async connections(brandId: string): Promise<ConnectionList> {
+    return connectionListSchema.parse(
+      await this.#transport.request('GET', this.#connections(brandId)),
+    );
+  }
+
+  async createConnection(
+    brandId: string,
+    request: ConnectionCreateRequest,
+  ): Promise<ConnectionWithSecret> {
+    return connectionWithSecretSchema.parse(
+      await this.#transport.request('POST', this.#connections(brandId), request),
+    );
+  }
+
+  async updateConnection(
+    brandId: string,
+    connectionId: string,
+    request: ConnectionUpdateRequest,
+  ): Promise<Connection> {
+    return connectionSchema.parse(
+      await this.#transport.request('PATCH', this.#connection(brandId, connectionId), request),
+    );
+  }
+
+  async removeConnection(brandId: string, connectionId: string): Promise<void> {
+    await this.#transport.request('DELETE', this.#connection(brandId, connectionId));
+  }
+
+  async testConnection(
+    brandId: string,
+    connectionId: string,
+    request: ConnectionTestRequest,
+  ): Promise<ConnectionTestResult> {
+    return connectionTestResultSchema.parse(
+      await this.#transport.request(
+        'POST',
+        `${this.#connection(brandId, connectionId)}/test`,
+        request,
+      ),
+    );
+  }
+
   ticketRecords(brandId: string, ticketId: string, number?: string): Promise<CustomerRecords> {
     return this.#records(brandId, `tickets/${encodeURIComponent(ticketId)}`, number);
   }
 
   contactRecords(brandId: string, contactId: string, number?: string): Promise<CustomerRecords> {
     return this.#records(brandId, `contacts/${encodeURIComponent(contactId)}`, number);
+  }
+
+  #connections(brandId: string): string {
+    return `/brands/${encodeURIComponent(brandId)}/connections`;
+  }
+
+  #connection(brandId: string, connectionId: string): string {
+    return `${this.#connections(brandId)}/${encodeURIComponent(connectionId)}`;
   }
 
   async #records(brandId: string, about: string, number?: string): Promise<CustomerRecords> {

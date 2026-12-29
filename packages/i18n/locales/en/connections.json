@@ -48,5 +48,145 @@
     "connection-secret-required": "A new address needs a new secret.",
     "connection-department-unknown": "One of those departments no longer exists. Choose again.",
     "connection-contact-anonymised": "This contact was anonymised, so records cannot be looked up."
+  },
+  "settings": {
+    "add": "Connect a system",
+    "atLimit": "A brand can connect at most {{limit}} systems. Disconnect one first.",
+    "loadFailed": "The connected systems could not be loaded.",
+    "failed": "That did not work. Try again.",
+    "table": {
+      "label": "Connected systems",
+      "system": "System",
+      "agents": "Agents see it",
+      "assistant": "Assistant uses it",
+      "status": "Status",
+      "actions": "Actions",
+      "actionsFor": "Actions for {{name}}",
+      "allDepartments": "All departments",
+      "noDepartment": "No department: choose again",
+      "on": "On",
+      "off": "Off",
+      "lastLookup": "Last look-up {{when}}",
+      "noLookup": "No look-up yet",
+      "notConfirmed": "Nothing is looked up until you connect it."
+    },
+    "status": {
+      "connected": "Connected",
+      "pending": "Not connected yet",
+      "needs_auth": "Needs attention",
+      "error": "Needs attention"
+    },
+    "menu": {
+      "setUp": "Set up",
+      "edit": "Edit",
+      "test": "Test",
+      "disconnect": "Disconnect"
+    },
+    "empty": {
+      "heading": "No systems connected yet",
+      "body": "Connect your shop, and agents will see what a customer bought without leaving the ticket."
+    },
+    "choose": {
+      "title": "Connect a system",
+      "legend": "System",
+      "continue": "Continue"
+    },
+    "kinds": {
+      "woocommerce": "WooCommerce",
+      "shopify": "Shopify",
+      "zid": "Zid",
+      "salla": "Salla",
+      "custom": "Your own system"
+    },
+    "kindHints": {
+      "custom": "Your developer adds one address that Helpdock calls."
+    },
+    "setup": {
+      "title": "Connect your own system",
+      "name": "Name in Helpdock",
+      "address": "Address Helpdock calls",
+      "addressHint": "Must start with https.",
+      "showToAgents": "Show records to agents",
+      "showToAgentsHint": "Beside tickets and on contacts.",
+      "useInAssistant": "Let the assistant use records",
+      "useInAssistantHint": "Only for customers who proved who they are. Sends record details to your AI provider.",
+      "create": "Continue",
+      "secret": "Signing secret",
+      "secretHint": "Shown once. Your system uses it to check a request came from Helpdock.",
+      "secretGone": "The signing secret is shown only once, when it is made. If it is lost, make a new one under Edit.",
+      "tryIt": "Try it",
+      "finishLater": "Finish later",
+      "connect": "Connect"
+    },
+    "test": {
+      "title": "Test {{name}}",
+      "run": "Test",
+      "close": "Close",
+      "kind": "Look up by",
+      "kinds": {
+        "email": "Email",
+        "phone": "Phone number",
+        "externalId": "Customer id"
+      },
+      "values": {
+        "email": "A customer’s email",
+        "phone": "A customer’s phone number",
+        "externalId": "A customer’s id"
+      },
+      "valueInvalid": {
+        "email": "Enter an email address.",
+        "phone": "Enter the number with its country code.",
+        "externalId": "Enter the customer id."
+      },
+      "found_one": "1 record found in {{seconds}} seconds.",
+      "found_other": "{{count}} records found in {{seconds}} seconds.",
+      "foundNone": "The system answered in {{seconds}} seconds and has no records for this."
+    },
+    "problem": {
+      "timeout": "The system did not answer in 5 seconds.",
+      "unreachable": "The system could not be reached. Check the address.",
+      "blocked_destination": "Helpdock may not connect to this address.",
+      "auth_failed": "The system refused the signature. Check the secret your developer installed, or make a new one under Edit.",
+      "rate_limited": "Too many look-ups just now. Try again in a minute.",
+      "server_error": "The system answered with an error.",
+      "invalid_response": "The answer is not in the form Helpdock reads. Check it against the guide.",
+      "response_too_large": "The answer is larger than 64 KB.",
+      "no_identifier": "There was nothing to search by.",
+      "unsupported": "This system cannot be searched that way."
+    },
+    "edit": {
+      "title": "Edit {{name}}",
+      "save": "Save",
+      "externalId": "The signed customer id is this system’s customer id",
+      "externalIdHint": "Turn on if the user_id your site signs for the widget is the id this system knows the customer by.",
+      "departments": "Departments whose tickets use it",
+      "everyDepartment": "Every department",
+      "someDepartments": "Only these departments",
+      "departmentsGone": "The departments this was limited to were deleted. Choose who sees it.",
+      "departmentsRequired": "Choose at least one department.",
+      "newSecret": "Make a new signing secret",
+      "newSecretLabel": "New signing secret",
+      "newSecretHint": "Copy it now and give it to your developer. It is shown only here, and takes effect when you save.",
+      "movedHint": "A new address needs a new secret, and the connection waits to be connected again."
+    },
+    "secret": {
+      "copy": "Copy",
+      "copied": "Copied to the clipboard",
+      "copyFailed": "Could not copy. Select the secret and copy it."
+    },
+    "errors": {
+      "nameRequired": "Enter a name.",
+      "addressInvalid": "Enter a full address, without a user name, “?” or “#”."
+    },
+    "remove": {
+      "title": "Disconnect {{name}}?",
+      "body": "Helpdock deletes its key and stops looking records up there. To use it again you connect it again.",
+      "confirm": "Disconnect"
+    },
+    "toast": {
+      "connected": "{{name}} is connected.",
+      "saved": "{{name}} was saved.",
+      "removed": "{{name}} was disconnected."
+    }
   }
 }

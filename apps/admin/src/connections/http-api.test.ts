@@ -41,6 +41,34 @@ describe('HttpConnectionsApi', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/brands/brand/contacts/contact/records');
   });
 
+  it('sends a change to one connection and reads it back', async () => {
+    const connection = {
+      id: '0192d4e0-4c0a-7000-8000-000000000001',
+      kind: 'custom',
+      name: 'Booking system',
+      baseUrl: 'https://api.example.com/',
+      status: 'connected',
+      lastErrorCode: null,
+      externalIdIsCustomerId: false,
+      showToAgents: true,
+      useInAutoReply: false,
+      departmentIds: [],
+      searchesBy: ['email'],
+      lastLookupAt: null,
+      createdAt: '2026-12-29T00:00:00.000Z',
+      updatedAt: '2026-12-29T00:00:00.000Z',
+    };
+    const fetchMock = respond(200, connection);
+
+    await expect(
+      new HttpConnectionsApi().updateConnection('brand', 'id', { confirm: true }),
+    ).resolves.toEqual(connection);
+    expect(fetchMock.mock.calls[0]).toMatchObject([
+      '/api/brands/brand/connections/id',
+      { method: 'PATCH', body: '{"confirm":true}' },
+    ]);
+  });
+
   it('turns a refusal into a ConnectionsError with its reason', async () => {
     respond(400, refusal('connection-contact-anonymised'));
 

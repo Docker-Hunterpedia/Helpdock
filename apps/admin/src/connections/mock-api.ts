@@ -1,5 +1,19 @@
-import type { ConnectionRecords, CustomerRecords, LookedUpRecord } from '@helpdock/schemas';
+import {
+  type Connection,
+  type ConnectionCreateRequest,
+  type ConnectionList,
+  type ConnectionRecords,
+  type ConnectionTestRequest,
+  type ConnectionTestResult,
+  type ConnectionUpdateRequest,
+  type ConnectionWithSecret,
+  type CustomerRecords,
+  type LookedUpRecord,
+  MAX_CONNECTIONS_PER_BRAND,
+  WEBHOOK_SECRET_PREFIX,
+} from '@helpdock/schemas';
 import { AuthError } from '../auth/api.js';
+import { MOCK_DEPARTMENTS } from '../staff/mock-api.js';
 import { type ConnectionsApi, ConnectionsError } from './api.js';
 
 /**
@@ -7,16 +21,19 @@ import { type ConnectionsApi, ConnectionsError } from './api.js';
  *
  * Nothing is connected unless a browser test or a developer asks for it in
  * `localStorage`, so no other screen's tests or screenshots gain a card:
- * {@link MOCK_CONNECTIONS_STORAGE} `seeded`, and
+ * {@link MOCK_CONNECTIONS_STORAGE} `seeded` (three systems) or `limit` (five), and
  * {@link MOCK_RECORDS_STORAGE} with a {@link MockRecordsScenario} for what the
  * systems answer.
  *
  * By number: `429` is refused as too many, `#3000` is another customer's
- * record, `#2041` is the customer's, and anything else is not found.
+ * record, `#2041` is the customer's, and anything else is not found. A test of
+ * {@link MOCK_UNANSWERED_EMAIL} times out. An address on `.internal` is refused
+ * as private.
  */
 export const MOCK_CONNECTIONS_STORAGE = 'helpdock.mock.connections';
 export const MOCK_RECORDS_STORAGE = 'helpdock.mock.records';
 
+export const MOCK_UNANSWERED_EMAIL = 'down@example.com';
 export const MOCK_RECORDS_SCENARIOS = [
   'ok',
   'none',
@@ -33,6 +50,8 @@ export type MockRecordsScenario = (typeof MOCK_RECORDS_SCENARIOS)[number];
 
 export interface MockConnectionsOptions {
   readonly seeded?: boolean;
+  /** Replaces the seeded list, for a test that needs one particular connection. */
+  readonly connections?: readonly Connection[];
   readonly scenario?: MockRecordsScenario;
 }
 
@@ -101,11 +120,164 @@ const BOOKING = record({
 
 const SLOW_MS = 4_000;
 
+export const mockConnection = (changes: Partial<Connection> = {}): Connection => ({
+  id: BOOKINGS.connectionId,
+  kind: 'custom',
+  name: 'Booking system',
+  baseUrl: 'https://api.helpdock.com/customer-records',
+  status: 'connected',
+  lastErrorCode: null,
+  externalIdIsCustomerId: false,
+  showToAgents: true,
+  useInAutoReply: true,
+  departmentIds: [],
+  searchesBy: ['externalId', 'email', 'phone'],
+  lastLookupAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+  createdAt: '2026-12-01T09:00:00.000Z',
+  updatedAt: '2026-12-01T09:00:00.000Z',
+  ...changes,
+});
+
+const seededConnections = (): Connection[] => [
+  mockConnection({
+    id: SHOP.connectionId,
+    kind: SHOP.kind,
+    name: SHOP.name,
+    baseUrl: 'https://shop.helpdock.com',
+    lastLookupAt: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
+  }),
+  mockConnection({
+    id: '0192d4e0-4c0a-7000-8000-000000000002',
+    kind: 'shopify',
+    name: 'Outlet',
+    baseUrl: 'https://helpdock-outlet.myshopify.com',
+    status: 'needs_auth',
+    lastErrorCode: 'auth_failed',
+    useInAutoReply: false,
+    departmentIds: MOCK_DEPARTMENTS.slice(1, 2).map((department) => department.id),
+  }),
+  mockConnection(),
+];
+
+const seedFor = (size: string | null): Connection[] => {
+  if (size === 'seeded') {
+    return seededConnections();
+  }
+  if (size !== 'limit') {
+    return [];
+  }
+  return Array.from({ length: MAX_CONNECTIONS_PER_BRAND }, (_, index) =>
+    mockConnection({
+      id: `0192d4e0-4c0a-7000-8000-00000000001${index}`,
+      name: `System ${index + 1}`,
+    }),
+  );
+};
+
+const PRIVATE_HOST = /(^|\.)(internal|local|localhost|lan)$/;
+
 export class MockConnectionsApi implements ConnectionsApi {
   readonly #options: MockConnectionsOptions;
+  #connections: Connection[];
+  #sequence = 0;
 
   constructor(options: MockConnectionsOptions = {}) {
     this.#options = options;
+    const size = options.seeded === true ? 'seeded' : stored(MOCK_CONNECTIONS_STORAGE);
+    this.#connections = [...(options.connections ?? seedFor(size))];
+  }
+
+  async connections(_brandId: string): Promise<ConnectionList> {
+    return { connections: [...this.#connections], limit: MAX_CONNECTIONS_PER_BRAND };
+  }
+
+  async createConnection(
+    _brandId: string,
+    request: ConnectionCreateRequest,
+  ): Promise<ConnectionWithSecret> {
+    this.#checkDestination(request.baseUrl);
+    if (this.#connections.length >= MAX_CONNECTIONS_PER_BRAND) {
+      throw new ConnectionsError('connection-limit');
+    }
+    this.#sequence += 1;
+    const connection = mockConnection({
+      id: `0192d4e0-4c0a-7000-8000-0000000001${String(this.#sequence).padStart(2, '0')}`,
+      name: request.name,
+      baseUrl: request.baseUrl,
+      status: 'pending',
+      showToAgents: request.showToAgents ?? true,
+      useInAutoReply: request.useInAutoReply ?? false,
+      lastLookupAt: null,
+    });
+    this.#connections.push(connection);
+    return {
+      ...connection,
+      signingSecret: `${WEBHOOK_SECRET_PREFIX}4f9c2a7e1b3d8c604f9c2a7e1b3d8c60`,
+    };
+  }
+
+  async updateConnection(
+    _brandId: string,
+    connectionId: string,
+    { confirm, secret, baseUrl, departmentIds, ...switches }: ConnectionUpdateRequest,
+  ): Promise<Connection> {
+    const current = this.#require(connectionId);
+    const moved = baseUrl !== undefined && baseUrl !== current.baseUrl;
+    if (moved) {
+      if (secret === undefined) {
+        throw new ConnectionsError('connection-secret-required');
+      }
+      this.#checkDestination(baseUrl);
+    }
+    const known = new Set(MOCK_DEPARTMENTS.map((department) => department.id));
+    if (departmentIds?.some((id) => !known.has(id))) {
+      throw new ConnectionsError('connection-department-unknown');
+    }
+    const next: Connection = {
+      ...current,
+      ...(Object.fromEntries(
+        Object.entries(switches).filter(([, value]) => value !== undefined),
+      ) as Partial<Connection>),
+      ...(departmentIds === undefined ? {} : { departmentIds }),
+      ...(confirm === true && current.status === 'pending' ? { status: 'connected' } : {}),
+      ...(moved ? { baseUrl, status: 'pending', lastErrorCode: null } : {}),
+    };
+    this.#connections = this.#connections.map((row) => (row.id === connectionId ? next : row));
+    return next;
+  }
+
+  async removeConnection(_brandId: string, connectionId: string): Promise<void> {
+    this.#require(connectionId);
+    this.#connections = this.#connections.filter((row) => row.id !== connectionId);
+  }
+
+  async testConnection(
+    _brandId: string,
+    connectionId: string,
+    { value }: ConnectionTestRequest,
+  ): Promise<ConnectionTestResult> {
+    this.#require(connectionId);
+    return value === MOCK_UNANSWERED_EMAIL
+      ? { outcome: 'error', records: 0, code: 'timeout', durationMs: 5_000 }
+      : { outcome: 'ok', records: 2, code: null, durationMs: 400 };
+  }
+
+  #require(connectionId: string): Connection {
+    const found = this.#connections.find((row) => row.id === connectionId);
+    if (found === undefined) {
+      throw new AuthError('unavailable', { status: 404 });
+    }
+    return found;
+  }
+
+  #checkDestination(address: string): void {
+    const url = new URL(address);
+    if (url.protocol !== 'https:') {
+      throw new ConnectionsError('connection-https-required');
+    }
+    if (PRIVATE_HOST.test(url.hostname)) {
+      throw new ConnectionsError('connection-destination-blocked', '10.0.0.7');
+    }
   }
 
   ticketRecords(_brandId: string, _ticketId: string, number?: string): Promise<CustomerRecords> {
@@ -116,10 +288,6 @@ export class MockConnectionsApi implements ConnectionsApi {
     return this.#records(number);
   }
 
-  get #seeded(): boolean {
-    return this.#options.seeded ?? stored(MOCK_CONNECTIONS_STORAGE) === 'seeded';
-  }
-
   get #scenario(): MockRecordsScenario {
     const named = MOCK_RECORDS_SCENARIOS.find((name) => name === stored(MOCK_RECORDS_STORAGE));
     return this.#options.scenario ?? named ?? 'ok';
@@ -127,7 +295,7 @@ export class MockConnectionsApi implements ConnectionsApi {
 
   async #records(number: string | undefined): Promise<CustomerRecords> {
     const scenario = this.#scenario;
-    if (!this.#seeded) {
+    if (this.#connections.length === 0) {
       return { customer: {}, results: [] };
     }
     if (scenario === 'slow') {

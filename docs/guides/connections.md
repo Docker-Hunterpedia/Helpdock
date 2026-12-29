@@ -4,35 +4,53 @@ Helpdock can look up a customer's orders, bookings or subscriptions in a
 brand's own system and show them to agents beside the ticket. It only reads; it
 changes nothing in the connected system, and it stores no record.
 
-This release has **your own system** and the customer records card. The settings
-screen, assistant answers and the WooCommerce, Shopify, Zid and Salla connectors
-come later in [M24](../in-development/M24-connected-systems.md).
+This release has **your own system**, its settings screen and the customer
+records card. Assistant answers and the WooCommerce, Shopify, Zid and Salla
+connectors come later in [M24](../in-development/M24-connected-systems.md).
 The rules are in [DOMAIN-RULES §22](../planning/DOMAIN-RULES.md#22-connected-systems).
 
 ## Setting one up
 
-A brand's Admin (`brand:manage`) adds up to 5 systems. Until the screen ships,
-use the API.
+A brand's Admin (`brand:manage`) opens **Settings › Brand › Connected systems**.
+A brand can connect up to 5 systems.
+
+1. **Connect a system**, then **Your own system**. Give it a name and the
+   `https` address Helpdock calls.
+2. **Continue** adds it and shows the **signing secret once**. Copy it and give
+   it to your developer.
+3. Under **Try it**, look a customer up by email, phone or customer id. The
+   answer says how many records came back, or what went wrong.
+4. **Connect**. Nothing is looked up before this. **Finish later** keeps the
+   system as **Not connected yet**; its row menu has **Set up**.
+
+The list shows who sees each system, whether the assistant may use it, its
+status and its last look-up. **Needs attention** says why the last look-up
+failed. The row menu also has **Test**, **Edit** and **Disconnect**, which
+deletes the stored secret.
+
+| Setting (**Edit**) | Default | Meaning |
+|---|---|---|
+| Show records to agents (`showToAgents`) | On | Agents see the records |
+| Let the assistant use records (`useInAutoReply`) | Off | For the assistant, which does not read records yet (M24-09) |
+| The signed customer id is this system's customer id (`externalIdIsCustomerId`) | Off | The `user_id` your site signs is your system's customer id, so send it |
+| Departments whose tickets use it (`departmentIds`) | Every department | The contact page uses only systems open to every department |
+
+The address may not have a query string or a fragment; authenticate requests by
+their signature. **A new address takes a new signing secret**, which Edit makes
+and shows once; the system then waits to be connected again. If you lose the
+secret, use **Make a new signing secret**: it takes effect when you save.
+Deleting a department a system lists narrows it; it never opens it to the rest.
+If every listed department is gone, Edit asks you to choose again.
+
+### With the API
 
 | Step | Request |
 |---|---|
-| 1. Add it. The answer shows the signing secret **once** | `POST /api/brands/{brandId}/connections` with `{"kind":"custom","name":"Booking system","baseUrl":"https://api.example.com/helpdock"}` |
-| 2. Give your developer the secret, then try a customer | `POST …/connections/{id}/test` with `{"kind":"email","value":"sara@example.com"}` (`kind`: `email`, `phone` or `externalId`) |
-| 3. Switch it on. Nothing is looked up before this | `PATCH …/connections/{id}` with `{"confirm":true}` |
+| 1. Add it. The answer holds the signing secret, once | `POST /api/brands/{brandId}/connections` with `{"kind":"custom","name":"Booking system","baseUrl":"https://api.example.com/helpdock"}` |
+| 2. Try a customer | `POST …/connections/{id}/test` with `{"kind":"email","value":"sara@example.com"}` (`kind`: `email`, `phone` or `externalId`) |
+| 3. Switch it on | `PATCH …/connections/{id}` with `{"confirm":true}` |
 
-| Setting | Default | Meaning |
-|---|---|---|
-| `externalIdIsCustomerId` | `false` | The `user_id` your site signs is your system's customer id, so send it |
-| `showToAgents` | `true` | Agents see the records |
-| `useInAutoReply` | `false` | The assistant may use them (M24-09) |
-| `departmentIds` | `[]` (every department) | Which departments' tickets use it. The contact page uses only systems open to every department |
-
-The address may not have a query string or a fragment; authenticate requests by
-their signature. A new address needs `secret` (at least 32 characters) in the same request, and
-the connection goes back to `pending`. If you lose the secret, send a new one
-of your own the same way, or delete the connection and add it again. Deleting a
-department a connection lists narrows the connection; it never opens it to the
-rest.
+A new `baseUrl` needs `secret` (at least 32 characters) in the same `PATCH`.
 
 ## The look-up contract
 

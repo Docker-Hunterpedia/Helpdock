@@ -280,7 +280,7 @@ requires a GPL-compatible licence
 
 - [x] M24-01 Rules and foundation
 - [x] M24-02 Own system
-- [ ] M24-07 Settings › Connected systems
+- [x] M24-07 Settings › Connected systems
 - [x] M24-08 Customer records card
 - [ ] M24-03 to M24-06, M24-09 to M24-13
 
@@ -313,6 +313,19 @@ Settled while building 08, where the board and the API differ:
   carrier, tracking or total of its own.
 - There is no "Open in shop" link for more than 5 records, because the card is
   not given a system's address; it says how many there are.
+
+Settled while building 07:
+
+- The screen is a page of the Brand group, `/settings/brand/connections`.
+- Only systems with a connector are offered: today, your own system.
+- The api issues the signing secret when the connection is made, so the own
+  system's setup asks for the name and address first, then shows the secret,
+  the test and Connect. Its board's "Cancel" at that point is "Finish later".
+- The secret is the api's `whsec_` shape. A secret for a new address is made in
+  the browser from 32 random bytes and sent with the address.
+- Editing, the department picker, the confirmation before disconnecting and the
+  test from a row have no artboard and use the standard dialog, fields and table
+  of DESIGN §6.
 
 ## Design artboards
 

@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 . bin/env.sh
 
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -e COMPOSER_HOME=/tmp "${HUB}composer:2" \
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/app" -e COMPOSER_HOME=/tmp "$COMPOSER_IMAGE" \
   install --no-interaction --no-progress --quiet
 fetch_woocommerce
 start_database

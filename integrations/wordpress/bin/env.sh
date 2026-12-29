@@ -9,6 +9,14 @@ WOOCOMMERCE_SHA256=${WOOCOMMERCE_SHA256:-6070f03b539574e8f74e1fecbe46f310f8319bd
 # CI without a Docker Hub account sets `mirror.gcr.io/library/`.
 HUB=${HUB_PREFIX:-}
 IMAGE="${HUB}wordpress:${WP_VERSION}-php${PHP_VERSION}-apache"
+# The pairs CI runs are pinned by digest; another pair, tried by hand, is taken by its tag.
+case "$WP_VERSION-$PHP_VERSION" in
+  7.1-8.2) IMAGE="$IMAGE@sha256:2786db67508e6571257ecd08b7aab47130f16b4cd7625ccd17abae5574d74114" ;;
+  7.2-8.3) IMAGE="$IMAGE@sha256:02ef7e6591ddaf2d34d17412c4b2119a49097a125739e59ff4cac4c7866e47e8" ;;
+  7.2-8.5) IMAGE="$IMAGE@sha256:3c32072a5633d6bb7ecaa3ed81f55c340c591523ea72622e53a1c8ab9b4f0f07" ;;
+esac
+DATABASE_IMAGE="${HUB}mariadb:11.8@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8"
+COMPOSER_IMAGE="${HUB}composer:2@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e"
 RUN_ID="helpdock-wp-$$-${RANDOM}"
 CACHE="$PWD/.cache"
 WOOCOMMERCE="$CACHE/woocommerce-$WOOCOMMERCE_VERSION/woocommerce"
@@ -34,7 +42,7 @@ start_database() {
   trap cleanup EXIT
   docker network create "$RUN_ID" >/dev/null
   docker run -d --name "$RUN_ID-db" --network "$RUN_ID" --network-alias db \
-    -e MARIADB_ROOT_PASSWORD=test -e MARIADB_DATABASE=wordpress "${HUB}mariadb:11.8" >/dev/null
+    -e MARIADB_ROOT_PASSWORD=test -e MARIADB_DATABASE=wordpress "$DATABASE_IMAGE" >/dev/null
   for _ in $(seq 60); do
     docker exec "$RUN_ID-db" healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && return
     sleep 1

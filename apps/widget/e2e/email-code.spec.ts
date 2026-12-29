@@ -53,7 +53,9 @@ for (const locale of LOCALES) {
       await openWidget(page, locale);
       await page.keyboard.type(locale === 'ar' ? 'أين طلبي؟' : 'Where is my order?');
       await page.keyboard.press('Enter');
-      const window = page.getByRole('region', { name: t('window.label') });
+      // A phone-sized viewport makes the window a dialog.
+      const name = { name: t('window.label') };
+      const window = page.getByRole('region', name).or(page.getByRole('dialog', name));
       const log = window.getByRole('log', { name: t('thread.label') });
       await expect(log.getByText(t('message.sent'))).toBeVisible();
       return {
@@ -129,6 +131,37 @@ for (const locale of LOCALES) {
       await expect(widget.talk).toBeVisible();
       expect(await violations(page)).toEqual([]);
       await shot(page, locale, '5-confirmed');
+    });
+
+    test('the step fits a 320 px phone, with targets a finger can hit', async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      const widget = await ask(page);
+      await server(page, offer);
+
+      const fits = async (...controls: Locator[]) => {
+        for (const control of controls) {
+          await expect(control).toBeInViewport({ ratio: 1 });
+          expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+        }
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          ),
+        ).toBeLessThanOrEqual(0);
+      };
+      await expect(widget.email).toBeVisible();
+      await expectInView(widget);
+      await fits(widget.email, widget.send);
+
+      await widget.email.fill('mona@example.com');
+      await widget.email.press('Enter');
+      await expect(widget.code).toBeVisible();
+      await expectInView(widget);
+      await fits(
+        widget.code,
+        widget.confirm,
+        widget.log.getByRole('button', { name: t('emailStep.another') }),
+      );
     });
 
     test('a waiting code survives closing the window, and another email starts over', async ({

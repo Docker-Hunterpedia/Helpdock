@@ -167,6 +167,8 @@ external_connections                brand-scoped, FORCE RLS, in the isolation fi
   show_to_agents boolean not null default true
   use_in_auto_reply boolean not null default false
   department_ids uuid[] not null default '{}'   -- empty: every department
+  config_version int not null default 1   -- bumped by an admin's change, not by a token refresh
+  refresh_claim uuid null, refresh_claimed_until timestamptz null   -- the lease of the one refresh under way
   created_by, created_at, updated_at
 ```
 
@@ -228,12 +230,12 @@ nothing about any one shop.
 | GET | `…/connections` | `brand:manage` | Never returns a secret |
 | POST | `…/connections` | `brand:manage` | WooCommerce answers with the address to approve at |
 | PATCH/DELETE | `…/connections/:id` | `brand:manage` | Delete removes the secret and cached results |
-| POST | `…/connections/:id/test` | `brand:manage` | Looks up an address the admin types |
+| POST | `…/connections/:id/test` | `brand:manage` | Looks up one identifier the admin types, of a kind the system searches by |
 | POST | `/api/connections/woocommerce/callback` | public, single-use state | WooCommerce posts the keys here |
 | POST | `/api/connections/salla/:id/webhook` | public, Salla's signature | Salla posts the tokens here |
 | POST | `/api/widget/:brandId/conversations/:id/email-code`, `…/email-code/confirm` | visitor | Ask for a code, and enter it |
-| GET | `…/tickets/:ticketId/records` | `ticket:read` | One result per connection: records, empty, or a fixed error code |
-| GET | `…/contacts/:contactId/records` | `contact:read` | The same, for connections open to every department |
+| GET | `…/tickets/:ticketId/records` | `ticket:read` | One result per connection: records, empty, or a fixed error code. `?number=` needs `ticket:write` |
+| GET | `…/contacts/:contactId/records` | `contact:read` | The same, for connections open to every department. `?number=` needs `contact:write` |
 
 ## Security
 
@@ -285,8 +287,15 @@ Settled while building 01 and 02, beyond the text above:
 - A record in an own system's answer may carry `customer`, who it belongs to.
   The second filter needs it; without it the answer is trusted, except for an
   assistant look-up by number, which then returns nothing.
-- "Find by order number" is `?number=` on both records routes. For an agent it
-  shows a record of another address as unverified.
+- "Find by order number" is `?number=` on both records routes. It can show a
+  record that is not the customer's (`matched: false`), so it needs the write
+  permission (a Viewer cannot), allows 20 a minute per person, is audited when
+  the record is not the customer's, and is refused for an anonymised contact.
+- Credentials that rotate are refreshed once at a time under a lease on the
+  row, with no lock held while the vendor is asked.
+- A connector may return identifiers it resolved (an email to a shop's customer
+  id). The shared filter checks them against the shop's customer record and
+  never proves them more than the identifier they came from.
 - The assistant never receives `url`, the link into the shop's admin. A tracking
   link is a `customer` field.
 - A connection is `pending` until `PATCH` with `confirm: true`; a new address

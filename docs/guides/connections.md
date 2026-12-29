@@ -17,7 +17,7 @@ use the API.
 | Step | Request |
 |---|---|
 | 1. Add it. The answer shows the signing secret **once** | `POST /api/brands/{brandId}/connections` with `{"kind":"custom","name":"Booking system","baseUrl":"https://api.example.com/helpdock"}` |
-| 2. Give your developer the secret, then try an address | `POST …/connections/{id}/test` with `{"email":"sara@example.com"}` |
+| 2. Give your developer the secret, then try a customer | `POST …/connections/{id}/test` with `{"kind":"email","value":"sara@example.com"}` (`kind`: `email`, `phone` or `externalId`) |
 | 3. Switch it on. Nothing is looked up before this | `PATCH …/connections/{id}` with `{"confirm":true}` |
 
 | Setting | Default | Meaning |
@@ -27,7 +27,8 @@ use the API.
 | `useInAutoReply` | `false` | The assistant may use them (M24-09) |
 | `departmentIds` | `[]` (every department) | Which departments' tickets use it. The contact page uses only systems open to every department |
 
-A new address needs `secret` (at least 32 characters) in the same request, and
+The address may not have a query string or a fragment; authenticate requests by
+their signature. A new address needs `secret` (at least 32 characters) in the same request, and
 the connection goes back to `pending`. If you lose the secret, send a new one
 of your own the same way, or delete the connection and add it again. Deleting a
 department a connection lists narrows the connection; it never opens it to the
@@ -57,7 +58,7 @@ x-helpdock-signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw bod
 |---|---|
 | `purpose` | `agent`: staff will read it. `assistant`: the model will, and `customer` holds only what the conversation proves |
 | `customer` | Any of `externalId`, `email`, `phone` (E.164), each `{ "value", "verified" }`. `verified: false` means the person has not proved it is theirs. It may be empty when an agent looks a number up |
-| `recordNumber` | When set, answer with that record only. For `agent` you may return it even if it belongs to another customer (it is shown as unproved). For `assistant` return it **only** if it is the customer's |
+| `recordNumber` | When set, answer with that record only. For `agent` you may return it even if it belongs to another customer (it is shown as not matched). For `assistant` return it **only** if it is the customer's |
 
 Answer within 5 seconds, with at most 64 KB and 20 records:
 
@@ -88,7 +89,7 @@ Answer within 5 seconds, with at most 64 KB and 20 records:
 | `date` | Required, ISO 8601 with `Z` or an offset |
 | `url` | Optional `http` or `https` link to the record in your admin. The assistant never receives it |
 | `fields` | Optional, at most 20 of `label` (60) and `value` (500). Without `audience` a field is `agent`; the assistant receives only `customer` ones. Put no address, phone, payment detail or note in a `customer` field |
-| `customer` | Optional: who the record belongs to (`externalId`, `email`, `phone`). Send it. A record whose `customer` matches nothing that was asked for is dropped. Without it Helpdock trusts your answer, except when the assistant asks by record number: then a record without it is dropped |
+| `customer` | Optional: who the record belongs to: `externalId`, `email`, `phone` in **E.164** (`+966501234567`), and no other key. Send it. A record whose `customer` matches nothing that was asked for is dropped. One with no kind of identifier in common with the request (or `{}`), an unknown key or a phone that is not E.164 makes the whole answer `invalid_response`. Without it Helpdock trusts your answer, except when the assistant asks by record number: then a record without it is dropped |
 
 Answer `{"records": []}` when the customer has none. Anything else is an error,
 and Helpdock never shows an error as "no records".
@@ -129,10 +130,14 @@ from your clock, and compare in constant time. The scheme is the
 | `GET /api/brands/{brandId}/tickets/{ticketId}/records` | `ticket:read` |
 | `GET /api/brands/{brandId}/contacts/{contactId}/records` | `contact:read` |
 
-`?number=2041` looks one record up by number. The answer has `customer`, what
-was searched by, and one entry in `results` per system, with `status` `records`,
-`empty` or `error` (with a `code`). Each record has `verified`: `false` means
-it was not found by an identifier the person has proved.
+`?number=2041` looks one record up by number. It needs `ticket:write` or
+`contact:write` as well, is limited to 20 a minute per person (`429`), is refused
+for an anonymised contact, and is audited when the record is not the customer's.
+
+The answer has `customer`, what was searched by, and one entry in `results` per
+system, with `status` `records`, `empty` or `error` (with a `code`). Each record
+has `matched` (`false`: not this customer's, opened by number) and `verified`
+(`false`: not found by an identifier the person has proved).
 
 ## Network
 

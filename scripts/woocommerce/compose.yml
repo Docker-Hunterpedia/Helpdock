@@ -1,0 +1,47 @@
+# A real WordPress with WooCommerce for scripts/woocommerce/run.sh, and nothing else.
+# Test passwords only: the database is reachable from this compose network alone,
+# and the one published port listens on the loopback address.
+services:
+  db:
+    image: mariadb:11.8
+    environment:
+      MARIADB_DATABASE: wp
+      MARIADB_USER: wp
+      MARIADB_PASSWORD: wp
+      MARIADB_ROOT_PASSWORD: root
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 3s
+      retries: 40
+  wp:
+    image: wordpress:7.2-php8.5-apache
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &wordpress
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp
+      WORDPRESS_DB_NAME: wp
+    volumes: &files
+      - wp:/var/www/html
+  cli:
+    image: wordpress:cli
+    user: '33:33'
+    depends_on: [wp]
+    environment: *wordpress
+    volumes: *files
+    entrypoint: ['sleep', 'infinity']
+  tls:
+    image: caddy:2.11.9-alpine
+    ports: ['127.0.0.1:8443:8443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${WOO_CERTS:?set by run.sh}:/certs:ro
+    # Where WordPress posts the keys: the receiver the suite runs on the host.
+    extra_hosts: ['host.docker.internal:host-gateway']
+    networks:
+      default:
+        aliases: [helpdock.test]
+volumes:
+  wp: {}

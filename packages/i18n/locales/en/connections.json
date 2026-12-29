@@ -244,8 +244,8 @@
         "blocked_destination": "Helpdock may not connect to this address.",
         "auth_failed": "The shop refused the key. Check that the key still exists, can read, and that no security plugin blocks it.",
         "rate_limited": "Too many look-ups just now. Try again in a minute.",
-        "server_error": "The shop answered with an error.",
-        "invalid_response": "The answer was not from WooCommerce. Check the address, and that WordPress permalinks are not set to “Plain”.",
+        "server_error": "The shop answered with an error. Check the address, and that WordPress permalinks are not set to “Plain”.",
+        "invalid_response": "The answer was not from WooCommerce. Check the address.",
         "response_too_large": "The shop’s answer is too large.",
         "no_identifier": "There was nothing to search by.",
         "unsupported": "This shop cannot be searched that way."

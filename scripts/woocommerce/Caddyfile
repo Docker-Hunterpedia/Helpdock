@@ -1,0 +1,16 @@
+{
+	auto_https off
+	admin off
+}
+# The shop, as the suite reaches it.
+https://localhost:8443 {
+	tls /certs/leaf.pem /certs/leaf.key
+	reverse_proxy wp:80 {
+		header_up X-Forwarded-Proto https
+	}
+}
+# Helpdock, as WordPress reaches it.
+https://helpdock.test:443 {
+	tls /certs/leaf.pem /certs/leaf.key
+	reverse_proxy host.docker.internal:18999
+}

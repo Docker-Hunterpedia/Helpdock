@@ -7,3 +7,4 @@ export const loadRecorder = () => import('../voice/Recorder.js').then((module) =
 export const loadHelpCenter = () =>
   import('../help/HelpCenter.js').then((module) => module.default);
 export const loadArticle = () => import('../help/ArticleView.js').then((module) => module.default);
+export const loadEmailStep = () => import('./EmailStep.js').then((module) => module.default);

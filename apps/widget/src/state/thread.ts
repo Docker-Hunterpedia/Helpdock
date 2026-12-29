@@ -57,7 +57,33 @@ export const assistantAnswering = (state: ThreadState, handedOff: boolean): bool
     return false;
   }
   const last = state.confirmed.findLast((message) => message.author.kind !== 'visitor');
-  return last?.author.kind === 'ai' && last.ai?.kind === 'answer';
+  // M24-13: the email step is the assistant's too, "Email confirmed" included.
+  return last?.system?.code === 'email_confirmed'
+    ? true
+    : last?.author.kind === 'ai' && last.ai?.kind !== 'handoff';
+};
+
+/**
+ * M24-13: the message the email step is drawn under: the latest one asking for
+ * an email, saying none of its records were found, or hidden until it is
+ * confirmed again, with no confirmation after it.
+ */
+export const emailStepHost = (state: ThreadState): WidgetMessage | undefined => {
+  const step = state.confirmed.findLast(
+    ({ ai, system }) =>
+      system?.code === 'email_confirmed' ||
+      ai?.kind === 'email_offer' ||
+      ai?.kind === 'email_no_records',
+  );
+  return step?.ai !== undefined && step.ai.hidden !== true
+    ? step
+    : state.confirmed.findLast(({ ai }) => ai?.confirmEmail === true);
+};
+
+/** Where to read again from after a confirmation, to fetch what was hidden. */
+export const hiddenCursor = (state: ThreadState): number => {
+  const hidden = state.confirmed.find((message) => message.ai?.confirmEmail === true);
+  return hidden === undefined ? state.lastSeq : Math.min(state.lastSeq, hidden.seq - 1);
 };
 
 export interface ApplyResult {
@@ -82,7 +108,10 @@ function merge(
     if (held === undefined) {
       bySeq.set(message.seq, message);
       added.push(message);
-    } else if (held.ai?.unloaded === true) {
+    } else if (
+      held.ai?.unloaded === true ||
+      (held.ai?.hidden === true && message.ai?.hidden !== true)
+    ) {
       bySeq.set(message.seq, message);
     }
   }

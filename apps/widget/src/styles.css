@@ -1410,3 +1410,21 @@ button:disabled {
 .hd-answer-hidden {
   color: var(--hd-text-secondary);
 }
+
+/* M24-13: the email step inside the assistant's bubble (DESIGN §6.6). */
+.hd-email-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hd-email-step form {
+  align-items: stretch;
+  gap: 8px;
+}
+
+.hd-input-code {
+  font-family: var(--hd-font-mono);
+  font-size: 16px;
+  letter-spacing: 4px;
+}

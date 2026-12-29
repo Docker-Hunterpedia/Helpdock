@@ -2,14 +2,15 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { dayLabel, formatTime } from '../format.js';
 import { closedUntil, teamHours } from '../state/hours.js';
-import { deliveryOf, type PendingMessage } from '../state/thread.js';
+import { deliveryOf, emailStepHost, type PendingMessage } from '../state/thread.js';
 import type { AgentSummary, WidgetMessage } from '../transport/types.js';
 import { AssistantMessage, HandoffLine, type OpenArticle } from './Assistant.js';
 import { AttachmentView } from './Attachments.js';
 import { Avatar } from './Avatar.js';
 import { CsatCard } from './CsatCard.js';
-import { useWidget, useWidgetState } from './context.js';
+import { useLazy, useWidget, useWidgetState } from './context.js';
 import { Icon } from './icons.js';
+import { loadEmailStep } from './lazy.js';
 import { Sentence } from './Sentence.js';
 
 /**
@@ -37,6 +38,8 @@ export function Thread({ onOpenArticle }: { onOpenArticle: OpenArticle }) {
   const count = thread.confirmed.length + thread.pending.length;
   const hours = teamHours(conversation, availability);
   useWakeAt(hours?.next_open_at ?? null);
+  const stepHost = emailStepHost(thread);
+  const EmailStep = useLazy(loadEmailStep, stepHost !== undefined);
 
   useEffect(() => {
     const element = scroller.current;
@@ -114,7 +117,32 @@ export function Thread({ onOpenArticle }: { onOpenArticle: OpenArticle }) {
   // M24-09: that handoff message is drawn as the line itself, so no second line follows it.
   const lineIsAMessage = thread.confirmed[handoffBefore - 1]?.ai?.recordsUnavailable === true;
 
+  // M24-13: once the conversation is a person's, or over, only an answer already
+  // written can still be confirmed again.
+  const emailStepOf = (message: WidgetMessage) => {
+    const mode =
+      message.ai?.confirmEmail === true
+        ? 'reconfirm'
+        : message.ai?.kind === 'email_no_records'
+          ? 'no_records'
+          : 'offer';
+    const closed = conversation?.ai_handed_off === true || conversation?.status === 'ended';
+    return EmailStep === null || (closed && mode !== 'reconfirm') ? null : (
+      <EmailStep mode={mode} intro={mode === 'reconfirm' ? t('ai.confirmToSee') : message.body} />
+    );
+  };
+
+  // Board 5: once confirmed, what asked for the email is gone.
+  const confirmedAt = thread.confirmed.findLast(
+    (message) => message.system?.code === 'email_confirmed',
+  )?.seq;
+  const answeredOffer = ({ seq, ai }: WidgetMessage): boolean =>
+    ai?.kind === 'email_offer' && confirmedAt !== undefined && seq < confirmedAt;
+
   thread.confirmed.forEach((message, index) => {
+    if (answeredOffer(message)) {
+      return;
+    }
     if (index === handoffBefore && !lineIsAMessage) {
       items.push(handoffLine);
     }
@@ -132,7 +160,12 @@ export function Thread({ onOpenArticle }: { onOpenArticle: OpenArticle }) {
       message.ai?.recordsUnavailable === true ? (
         <HandoffLine key={message.seq} closure={closure} recordsUnavailable />
       ) : message.author.kind === 'ai' ? (
-        <AssistantMessage key={message.seq} message={message} onOpenArticle={onOpenArticle} />
+        <AssistantMessage
+          key={message.seq}
+          message={message}
+          onOpenArticle={onOpenArticle}
+          emailStep={message.seq === stepHost?.seq ? emailStepOf(message) : null}
+        />
       ) : (
         <MessageItem
           key={message.seq}
@@ -251,6 +284,13 @@ function MessageItem({
 
   if (message.author.kind === 'system') {
     const { system } = message;
+    if (system?.code === 'email_confirmed') {
+      return (
+        <li class="hd-system">
+          <Icon name="circleCheck" size={14} /> {t('thread.emailConfirmed')}
+        </li>
+      );
+    }
     const text =
       system?.code === 'agent_joined'
         ? t('thread.agentJoined', { name: system.name ?? '' })

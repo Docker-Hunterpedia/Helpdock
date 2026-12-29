@@ -215,9 +215,12 @@ function NotLoaded({ message }: { message: WidgetMessage }) {
 export function AssistantMessage({
   message,
   onOpenArticle,
+  emailStep = null,
 }: {
   message: WidgetMessage;
   onOpenArticle: OpenArticle;
+  /** M24-13: the email step, which takes over the bubble's words. */
+  emailStep?: ComponentChildren;
 }) {
   const { t } = useWidget();
   const { config } = useWidgetState();
@@ -238,10 +241,14 @@ export function AssistantMessage({
           </span>
         </span>
         <div class="hd-bubble hd-bubble-agent hd-bubble-ai">
-          {ai.unloaded === true ? (
+          {emailStep !== null ? (
+            emailStep
+          ) : ai.unloaded === true ? (
             <NotLoaded message={message} />
           ) : ai.hidden === true ? (
-            <span class="hd-answer-hidden">{t('ai.answerHidden')}</span>
+            <span class="hd-answer-hidden">
+              {t(ai.confirmEmail === true ? 'ai.confirmToSee' : 'ai.answerHidden')}
+            </span>
           ) : (
             <CitedText message={message} citations={citations} />
           )}

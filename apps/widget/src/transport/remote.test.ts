@@ -905,6 +905,48 @@ describe('the help center over the remote transport (M5-10)', () => {
   });
 });
 
+describe('the email step over the remote transport (M24-13)', () => {
+  const emailCode = {
+    email: 'mona@example.com',
+    expiresAt: '2026-12-29T10:10:00.000Z',
+    triesLeft: 5,
+  };
+
+  it('asks for a code and enters it, keeping what the server says is waiting', async () => {
+    const api = fakeApi({
+      [`POST /conversations/${CONVERSATION}/email-code`]: () => ({
+        outcome: 'sent',
+        conversation: conversation({ emailCode }),
+      }),
+      [`POST /conversations/${CONVERSATION}/email-code/confirm`]: () => ({
+        outcome: 'confirmed',
+        conversation: conversation(),
+      }),
+    });
+    const transport = createRemoteTransport({
+      apiOrigin: API,
+      brand: BRAND,
+      storage: memoryStore({ [secretKeyFor(BRAND)]: SECRET }),
+      fetch: api.fetch,
+      network: null,
+    });
+
+    const sent = await transport.requestEmailCode(CONVERSATION, 'mona@example.com', 'ar');
+    const confirmed = await transport.confirmEmailCode(CONVERSATION, '123456');
+
+    expect(sent.conversation.email_code).toEqual({
+      email: 'mona@example.com',
+      expires_at: emailCode.expiresAt,
+      tries_left: 5,
+    });
+    expect(confirmed).toMatchObject({ outcome: 'confirmed', conversation: { email_code: null } });
+    expect(api.calls.map(({ body, auth }) => [body, auth])).toEqual([
+      [{ email: 'mona@example.com', locale: 'ar' }, `Visitor ${SECRET}`],
+      [{ code: '123456' }, `Visitor ${SECRET}`],
+    ]);
+  });
+});
+
 describe('a pushed record answer (M24-09)', () => {
   const hidden = message(3, {
     author: 'ai',

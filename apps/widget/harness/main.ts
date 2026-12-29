@@ -2,7 +2,9 @@ import { defineWidgetElement, ELEMENT_NAME, installCommandApi } from '../src/emb
 import {
   LINA,
   SAMPLE_AI_ANSWER,
+  SAMPLE_AI_EMAIL_OFFER,
   SAMPLE_AI_HANDOFF,
+  SAMPLE_AI_NO_RECORDS,
   SAMPLE_AI_RECORD_ANSWER,
   SAMPLE_AI_RECORDS_DOWN,
   type SampleOptions,
@@ -52,6 +54,8 @@ Object.assign(window, {
       handoff: SAMPLE_AI_HANDOFF[locale],
       recordAnswer: SAMPLE_AI_RECORD_ANSWER[locale],
       recordsDown: SAMPLE_AI_RECORDS_DOWN[locale],
+      emailOffer: SAMPLE_AI_EMAIL_OFFER[locale],
+      noRecords: SAMPLE_AI_NO_RECORDS[locale],
     },
   },
 });

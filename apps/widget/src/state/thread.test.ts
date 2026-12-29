@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { WidgetMessage } from '../transport/types.js';
+import type { AiPart, WidgetMessage } from '../transport/types.js';
 import {
   addPending,
   applyCatchUp,
   applyLive,
   applyReadReceipt,
+  assistantAnswering,
   catchUpCursor,
   deliveryOf,
+  emailStepHost,
   emptyThread,
+  hiddenCursor,
   type PendingMessage,
   setPendingStatus,
   type ThreadState,
@@ -150,5 +153,42 @@ describe('an answer still to be loaded', () => {
       'Shipped.',
     ]);
     expect(catchUpCursor(loaded)).toBe(3);
+  });
+});
+
+describe('the email step (M24-13)', () => {
+  const ai = (seq: number, part: Partial<AiPart> = {}): WidgetMessage => ({
+    ...message(seq),
+    author: { kind: 'ai' },
+    ai: { kind: 'answer', citations: [], feedback: null, ...part },
+  });
+  const confirmed = (seq: number): WidgetMessage => ({
+    ...message(seq),
+    system: { code: 'email_confirmed', name: null },
+  });
+  const thread = (...messages: WidgetMessage[]) => applyCatchUp(emptyThread, messages).state;
+  const hidden = { hidden: true, confirmEmail: true } as const;
+
+  it.each([
+    ['an offer', [ai(1, { kind: 'email_offer' })], 1],
+    ['nothing found', [ai(1, { kind: 'email_offer' }), ai(2, { kind: 'email_no_records' })], 2],
+    ['a confirmed offer', [ai(1, { kind: 'email_offer' }), confirmed(2)], undefined],
+    ['a hidden answer', [ai(1, hidden)], 1],
+    ['a hidden answer after an older confirmation', [confirmed(1), ai(2, hidden)], 2],
+    ['an ordinary answer', [ai(1)], undefined],
+  ])('is drawn under %s', (_, messages, seq) => {
+    expect(emailStepHost(thread(...messages))?.seq).toBe(seq);
+  });
+
+  it('reads again from before the first hidden answer, or from the cursor', () => {
+    expect(hiddenCursor(thread(ai(1), ai(2, hidden), ai(3, hidden)))).toBe(1);
+    expect(hiddenCursor(thread(ai(1), ai(2)))).toBe(2);
+  });
+
+  it('keeps "Talk to a human" at every step, and not after a handoff', () => {
+    expect(assistantAnswering(thread(ai(1, { kind: 'email_offer' })), false)).toBe(true);
+    expect(assistantAnswering(thread(ai(1, { kind: 'email_no_records' })), false)).toBe(true);
+    expect(assistantAnswering(thread(ai(1), confirmed(2)), false)).toBe(true);
+    expect(assistantAnswering(thread(ai(1, { kind: 'handoff' })), false)).toBe(false);
   });
 });

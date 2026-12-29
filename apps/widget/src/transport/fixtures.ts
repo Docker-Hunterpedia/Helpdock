@@ -92,6 +92,17 @@ export const SAMPLE_AI_RECORDS_DOWN: Record<WidgetLocale, string> = {
   ar: 'تعذّر التحقق من طلبك الآن. سيرد عليك موظف هنا.',
 };
 
+/** M24-13: what the assistant writes to ask for an email, and when nothing is found. */
+export const SAMPLE_AI_EMAIL_OFFER: Record<WidgetLocale, string> = {
+  en: 'To look up your order, confirm your email. We will send you a code.',
+  ar: 'للبحث عن طلبك، أكّد بريدك الإلكتروني. سنرسل إليك رمزًا.',
+};
+
+export const SAMPLE_AI_NO_RECORDS: Record<WidgetLocale, string> = {
+  en: 'I found no orders for this email.',
+  ar: 'لم أجد طلبات لهذا البريد.',
+};
+
 function recordAnswerPart(): AiPart {
   return {
     kind: 'answer',

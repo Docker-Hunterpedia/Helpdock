@@ -5,6 +5,7 @@ import type {
   WidgetConversationList,
   WidgetCsat,
   WidgetCsatResponse,
+  WidgetEmailCodeResult,
   WidgetEnvelope,
   WidgetMessagePage,
   WidgetPresence,
@@ -39,7 +40,7 @@ import {
   toWireKind,
 } from './map.js';
 import { EVENTS, NAMESPACE, PAGE_MAX, SOCKET_PATH } from './protocol.js';
-import { openSseStream, type SseFrame } from './sse.js';
+import type { SseFrame } from './sse.js';
 import type {
   Attachment,
   AttachmentKind,
@@ -47,6 +48,7 @@ import type {
   ConversationHours,
   ConversationStatus,
   ConversationSummary,
+  EmailCodeResult,
   StartConversationInput,
   Subscription,
   WidgetEvent,
@@ -377,18 +379,37 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
     }
     const conversationId = current.id;
     let last = 0;
-    closeSse = openSseStream({
-      http,
-      conversationId,
-      after: () => last,
-      onFrame: (frame: SseFrame) => {
-        last = Math.max(last, frame.envelope.seq ?? 0);
-        dispatch(frame.event, frame.envelope);
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    closeSse = () => {
+      cancelled = true;
+      stop?.();
+    };
+    // The fallback is its own chunk: a visitor whose socket connects never reads it.
+    import('./sse.js').then(
+      ({ openSseStream }) => {
+        if (!cancelled) {
+          stop = openSseStream({
+            http,
+            conversationId,
+            after: () => last,
+            onFrame: (frame: SseFrame) => {
+              last = Math.max(last, frame.envelope.seq ?? 0);
+              dispatch(frame.event, frame.envelope);
+            },
+            onOpen: () => report('online'),
+            onError: () => report('reconnecting'),
+            ...(options.setTimeout === undefined ? {} : { setTimeout: options.setTimeout }),
+          });
+        }
       },
-      onOpen: () => report('online'),
-      onError: () => report('reconnecting'),
-      ...(options.setTimeout === undefined ? {} : { setTimeout: options.setTimeout }),
-    });
+      () => {
+        if (!cancelled) {
+          closeSse = null;
+          report('reconnecting');
+        }
+      },
+    );
   };
 
   const fallBackToSse = (): void => {
@@ -482,6 +503,26 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
       hours: conversation.hours === undefined ? undefined : toHours(conversation.hours),
     };
     return toConversation(conversation, position, visitorEmail);
+  };
+
+  /** M24-13: both routes answer the outcome and the conversation as it now is. */
+  const emailCode = async (
+    conversationId: string,
+    path: string,
+    body: unknown,
+  ): Promise<EmailCodeResult> => {
+    const result = await http.post<WidgetEmailCodeResult>(
+      conversationPath(conversationId, path),
+      body,
+    );
+    if (current?.id === conversationId) {
+      current.aiHandedOff ||= result.conversation.aiHandedOff ?? false;
+    }
+    const summarised = toConversation(result.conversation, null, current?.visitorEmail ?? null);
+    return {
+      outcome: result.outcome,
+      conversation: { ...summarised, email_code: summarised.email_code ?? null },
+    };
   };
 
   const start = async (
@@ -724,6 +765,14 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
         await positionOf(conversation),
         current?.visitorEmail ?? null,
       );
+    },
+
+    requestEmailCode(conversationId, email, locale) {
+      return emailCode(conversationId, '/email-code', { email, locale });
+    },
+
+    confirmEmailCode(conversationId, code) {
+      return emailCode(conversationId, '/email-code/confirm', { code });
     },
 
     async sendFeedback(conversationId, messageId, feedback) {

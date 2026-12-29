@@ -412,12 +412,21 @@ Salla does not give a store a key to paste. You create a private app, and Salla
 Only tokens signed with your webhook secret are taken. Once a connection holds a
 store, another store's tokens are refused.
 
+A mistyped **Client ID** or **Client secret** does not show at setup: Salla sends
+the first tokens without them, and they are used only at the first renewal, about
+ten days later. Then the connection shows **Needs attention**.
+
 An access token lasts 14 days. Helpdock renews it once a day when four days or
 fewer remain, so this needs a running worker. A refresh token works **once**, and
-Salla cancels all access if a spent one is used, so a renewal whose answer is lost
-is never tried again: the connection shows **Needs attention**. Then disconnect,
-connect again, and reinstall the app. Uninstalling the app also ends in **Needs
-attention** at the next look-up.
+Salla cancels all access if a spent one is used, so a renewal whose answer may be
+lost is never tried again: the connection shows **Needs attention**. A renewal
+that never reached Salla (no network, a failed TLS handshake) is tried again the
+next day. Removing the app from the store also shows **Needs attention**, when
+Salla reports it or at the next look-up.
+
+**To recover, reinstall the app in Salla**: it sends new tokens to the same
+address, and the connection works again. **Disconnect** only when the app's keys
+are wrong; a new connection has a new address, which you then paste into the app.
 
 If the confirm step says **Helpdock could not check what these tokens can do**,
 Salla did not name the app's permissions: check in Salla Partners that the app
@@ -436,18 +445,23 @@ and mobile and discards the rest.
 
 - **By email or phone:** Helpdock searches Salla's customers and keeps only the
   account whose email, or mobile with its country code, is exactly that value,
-  then reads that account's newest 60 orders. The emailed code works with Salla.
+  then reads that account's newest 30 orders. The emailed code works with Salla.
+  If more than 90 customers match the search before the exact one, Helpdock says
+  there are too many to search.
 - **By customer id:** that account's orders, when your site signs the Salla
   customer id and the connection says so.
 - **By order number:** the number the customer sees. The customer's own orders
-  first; a member of staff also by Salla's order number filter.
+  first. An older one is asked for by its number; the assistant gets it only if
+  it is that customer's. If it cannot be found that way and the customer has more
+  orders, Helpdock says there are too many to search, never that there is no such
+  order.
 
 ### When it does not work
 
 | What you see | Likely cause |
 |---|---|
 | Still waiting for keys | The app is not published or installed, the webhook address or secret differs, the strategy is not Signature, or Salla cannot reach your server |
-| Salla refused the keys | The app was uninstalled, a renewal was lost, or the client secret is wrong |
+| Salla refused the keys | The app was removed or a renewal was lost (reinstall the app), or the client ID or secret is wrong (disconnect and connect again) |
 | This app can change your store | A read-and-write permission on the app |
 | This app may not read this store | Read access to orders or customers missing |
 | Too many look-ups | Salla limits requests; customer search allows 500 in 10 minutes |

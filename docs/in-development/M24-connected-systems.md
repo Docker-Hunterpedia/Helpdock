@@ -545,7 +545,10 @@ Read on 2026-12-29. No store was used. `docs.salla.dev` refused this network, so
 | Renewing sends `grant_type`, `refresh_token`, `client_id`, `client_secret` to `https://accounts.salla.sa/oauth2/token` | agent kit (token refresh); [oauth2-merchant](https://github.com/SallaApp/oauth2-merchant) |
 | `GET /admin/v2/customers?keyword=` matches mobile, email or name; 500 requests in 10 minutes | Context7 copy of [5394121e0](https://docs.salla.dev/5394121e0) |
 | A customer has `id`, `mobile`, `mobile_code`, `email` | Context7 copy of 5394122e0 and the customer details page |
-| `GET /admin/v2/orders` takes `customer_id` and `reference_id`; `per_page` up to 60 | Context7 copy of [5394146e0](https://docs.salla.dev/5394146e0) and pagination |
+| `GET /admin/v2/orders` takes `customer_id`, `reference_id` and `sort_by` (`created_at-desc`: a field, `-`, a direction) | Context7 copy of [5394146e0](https://docs.salla.dev/5394146e0) |
+| Largest `per_page`: 60 on the pagination page, 30 elsewhere: **the sources disagree**, so 30 is sent | Context7 copy; review |
+| A list says it goes on in `pagination` (`currentPage`, `totalPages`) on one page and in `cursor.next` on another: **both are read** | Context7 copy of the pagination page and [doc-2551319](https://docs.salla.dev/doc-2551319) |
+| Every `app.*` event goes to the one address, and anything but `200` or `201` is sent again; `app.uninstalled` carries `merchant` and `created_at` | agent kit; Context7 copy of 421413m0 |
 | An order's `reference_id` is a number; `date` is `{date, timezone_type, timezone}`, such as `Asia/Riyadh` | Context7 copy of 5394147e0 |
 | A missing scope is `401` "The access token should have access to one of those scopes: …" | Context7 copy of the responses page |
 | `GET https://accounts.salla.sa/oauth2/user/info` gives `merchant.id` and `merchant.name`, inside `data` or not: **the sources disagree**, both are read | Context7 copy of the merchant user-info page; agent kit |
@@ -553,18 +556,19 @@ Read on 2026-12-29. No store was used. `docs.salla.dev` refused this network, so
 
 Not confirmed, and to check against a first real store (all of the above too):
 
-- That the order **list** carries `customer`, `items`, and a total (read as `total` or `amounts.total`). Without `customer.id` no order is shown.
+- That the order **list** carries `customer` and a total (read as `total` or `amounts.total`). Without `customer.id` on any order the answer is `invalid_response`. `items` is read as `{name, quantity}`; written otherwise, or absent, the order is shown without items.
 - That `keyword` finds a customer by a mobile written with its country code and no `+`, and by a whole email address.
 - The scope names as Salla writes them (`orders.read`, `customers.read`, `…read_write`), and that the event's `scope` lists them all.
 - The format of `created_at` (only compared between Salla's own values).
 - That the order status's own label is in `customized.name`.
-- Whether `app.uninstalled` is delivered to this address; it is ignored, and an uninstalled app shows at the next look-up.
+- Whether `app.uninstalled` is delivered to this address; if not, a removed app shows at the next look-up or renewal.
 
 Settled while building 06:
 
 - The dialog asks for three values, because renewing needs the app's client id and secret.
 - The webhook address is shown before the connection exists: the server chooses the id (`salla-address`) and the create request carries it.
-- A customer's orders are read as one page of 60, the newest.
+- A customer's newest 30 orders are read; an older one is found by its number.
+- A refresh that never reached Salla does not count as spending the token; `safeFetch` says whether a connection was made.
 
 ## Design artboards
 

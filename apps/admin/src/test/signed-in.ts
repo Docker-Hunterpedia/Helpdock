@@ -4,6 +4,7 @@ import { MOCK_EMAIL, MOCK_PASSWORD, MOCK_TOTP_CODE, MockAuthApi } from '../auth/
 import type { AdminApis } from '../auth/select-api.js';
 import { MockAutomationApi } from '../automation/mock-api.js';
 import { MockChannelsApi } from '../channels/mock-api.js';
+import { MockConnectionsApi } from '../connections/mock-api.js';
 import { MockContactsApi } from '../contacts/mock-api.js';
 import { MockDevelopersApi } from '../developers/mock-api.js';
 import { MockDomainsApi } from '../domains/mock-api.js';
@@ -80,6 +81,7 @@ export async function signedInMockApis(): Promise<AdminApis> {
     telegram: new MockTelegramApi(),
     meta: new MockMetaApi(),
     assist: new MockAssistApi(),
+    connections: new MockConnectionsApi(),
     developers: new MockDevelopersApi(),
     keyboard: new MockKeyboardApi(auth),
     quickSearch: new MockQuickSearchApi({ tickets, contacts, helpCenter }),

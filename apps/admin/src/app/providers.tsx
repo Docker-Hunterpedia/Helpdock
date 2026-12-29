@@ -26,6 +26,8 @@ import { AuthApiProvider } from '../auth/session.tsx';
 import type { AutomationApi } from '../automation/api.js';
 import { AutomationApiProvider } from '../automation/context.tsx';
 import type { ChannelsApi } from '../channels/api.js';
+import type { ConnectionsApi } from '../connections/api.js';
+import { ConnectionsApiProvider } from '../connections/context.tsx';
 import type { ContactsApi } from '../contacts/api.js';
 import type { DevelopersApi } from '../developers/api.js';
 import { DevelopersApiProvider } from '../developers/context.tsx';
@@ -165,6 +167,8 @@ export interface AppProvidersProps {
   readonly assistApi?: AssistApi;
   /** Defaults to the matching adapter. Only the Developers page reads it (M8-01, M8-03). */
   readonly developersApi?: DevelopersApi;
+  /** Defaults to the matching adapter. Settings › Connected systems and the records card (M24). */
+  readonly connectionsApi?: ConnectionsApi;
   /** Defaults to the matching adapter. The single-key shortcuts switch reads it (M14-01). */
   readonly keyboardApi?: KeyboardApi;
   /** Defaults to the matching adapter. The command palette's quick search reads it (M14-05). */
@@ -213,6 +217,7 @@ export function AppProviders({
   metaApi,
   assistApi,
   developersApi,
+  connectionsApi,
   keyboardApi,
   quickSearchApi,
   queryClient,
@@ -256,6 +261,7 @@ export function AppProviders({
   const meta = metaApi ?? fallback.meta;
   const assist = assistApi ?? fallback.assist;
   const developers = developersApi ?? fallback.developers;
+  const connections = connectionsApi ?? fallback.connections;
   const keyboard = keyboardApi ?? fallback.keyboard;
   const quickSearch = quickSearchApi ?? fallback.quickSearch;
   const client = useMemo(() => queryClient ?? createAdminQueryClient(), [queryClient]);
@@ -331,29 +337,34 @@ export function AppProviders({
                         <TelegramApiProvider api={telegram}>
                           <MetaApiProvider api={meta}>
                             <DevelopersApiProvider api={developers}>
-                              <HelpCenterApiProvider api={helpCenter}>
-                                <AssistApiProvider api={assist}>
-                                  <ReportsApiProvider api={reports}>
-                                    <SystemApiProvider api={system}>
-                                      <SsoApiProvider api={sso}>
-                                        <ImportsApiProvider api={imports}>
-                                          <SettingsApiProvider api={settings}>
-                                            <NotificationsProvider api={notifications} push={push}>
-                                              <KeyboardApiProvider api={keyboard}>
-                                                <QuickSearchApiProvider api={quickSearch}>
-                                                  <ToastProvider>
-                                                    <Router>{children}</Router>
-                                                  </ToastProvider>
-                                                </QuickSearchApiProvider>
-                                              </KeyboardApiProvider>
-                                            </NotificationsProvider>
-                                          </SettingsApiProvider>
-                                        </ImportsApiProvider>
-                                      </SsoApiProvider>
-                                    </SystemApiProvider>
-                                  </ReportsApiProvider>
-                                </AssistApiProvider>
-                              </HelpCenterApiProvider>
+                              <ConnectionsApiProvider api={connections}>
+                                <HelpCenterApiProvider api={helpCenter}>
+                                  <AssistApiProvider api={assist}>
+                                    <ReportsApiProvider api={reports}>
+                                      <SystemApiProvider api={system}>
+                                        <SsoApiProvider api={sso}>
+                                          <ImportsApiProvider api={imports}>
+                                            <SettingsApiProvider api={settings}>
+                                              <NotificationsProvider
+                                                api={notifications}
+                                                push={push}
+                                              >
+                                                <KeyboardApiProvider api={keyboard}>
+                                                  <QuickSearchApiProvider api={quickSearch}>
+                                                    <ToastProvider>
+                                                      <Router>{children}</Router>
+                                                    </ToastProvider>
+                                                  </QuickSearchApiProvider>
+                                                </KeyboardApiProvider>
+                                              </NotificationsProvider>
+                                            </SettingsApiProvider>
+                                          </ImportsApiProvider>
+                                        </SsoApiProvider>
+                                      </SystemApiProvider>
+                                    </ReportsApiProvider>
+                                  </AssistApiProvider>
+                                </HelpCenterApiProvider>
+                              </ConnectionsApiProvider>
                             </DevelopersApiProvider>
                           </MetaApiProvider>
                         </TelegramApiProvider>

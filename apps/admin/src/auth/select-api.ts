@@ -10,6 +10,9 @@ import { MockAutomationApi } from '../automation/mock-api.js';
 import type { ChannelsApi } from '../channels/api.js';
 import { HttpChannelsApi } from '../channels/http-api.js';
 import { MockChannelsApi } from '../channels/mock-api.js';
+import type { ConnectionsApi } from '../connections/api.js';
+import { HttpConnectionsApi } from '../connections/http-api.js';
+import { MockConnectionsApi } from '../connections/mock-api.js';
 import type { ContactsApi } from '../contacts/api.js';
 import { HttpContactsApi } from '../contacts/http-api.js';
 import { MockContactsApi } from '../contacts/mock-api.js';
@@ -119,6 +122,8 @@ export interface AdminApis {
   readonly assist: AssistApi;
   /** M8-01, M8-03: the Developers page. */
   readonly developers: DevelopersApi;
+  /** M24: connected systems and the customer records card. */
+  readonly connections: ConnectionsApi;
   /** M14-01: the single-key shortcuts switch. */
   readonly keyboard: KeyboardApi;
   /** M14-05: the command palette's quick search. */
@@ -180,6 +185,7 @@ export function createApis(
       meta: new HttpMetaApi(transport),
       assist: new HttpAssistApi(transport),
       developers: new HttpDevelopersApi(transport),
+      connections: new HttpConnectionsApi(transport),
       keyboard: new HttpKeyboardApi(transport),
       quickSearch: new HttpQuickSearchApi(transport),
     };
@@ -237,6 +243,7 @@ export function createApis(
     // files an approved proposal's draft in the help center fixture.
     assist: new MockAssistApi({ tickets, helpCenter }),
     developers: new MockDevelopersApi(),
+    connections: new MockConnectionsApi(),
     keyboard: new MockKeyboardApi(auth),
     quickSearch: new MockQuickSearchApi({ tickets, contacts, helpCenter }),
   };

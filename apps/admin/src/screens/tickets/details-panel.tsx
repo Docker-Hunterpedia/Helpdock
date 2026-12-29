@@ -91,6 +91,11 @@ export interface DetailsPanelProps {
    * identity is not an address. Composed by the ticket view, as `cards` is.
    */
   readonly channelIdentity?: ReactNode;
+  /**
+   * M24-08: the CustomerRecordsCard under the contact, which reads on its own
+   * and draws nothing when no connected system applies.
+   */
+  readonly records?: ReactNode;
   /** M1-15: the brand's tags, which the tag picker offers. */
   readonly brandTags: readonly TagSummary[];
   /** M1-15: the ticket's custom fields this reader may see, in the brand's order. */
@@ -128,6 +133,7 @@ export function DetailsPanel({
   canConfigure = false,
   cards,
   channelIdentity,
+  records,
   brandTags,
   customFields,
   canWrite,
@@ -260,6 +266,8 @@ export function DetailsPanel({
       </Box>
 
       {channelIdentity}
+
+      {records}
 
       <AssigneePicker
         id={assigneeId}

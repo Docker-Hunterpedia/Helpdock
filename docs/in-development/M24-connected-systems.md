@@ -280,7 +280,9 @@ requires a GPL-compatible licence
 
 - [x] M24-01 Rules and foundation
 - [x] M24-02 Own system
-- [ ] M24-03 to M24-13
+- [ ] M24-07 Settings › Connected systems
+- [x] M24-08 Customer records card
+- [ ] M24-03 to M24-06, M24-09 to M24-13
 
 Settled while building 01 and 02, beyond the text above:
 
@@ -301,6 +303,16 @@ Settled while building 01 and 02, beyond the text above:
 - A connection is `pending` until `PATCH` with `confirm: true`; a new address
   returns it to `pending`.
 - "Last look-up" is kept in Redis for 30 days, not in the table.
+
+Settled while building 08, where the board and the API differ:
+
+- While the first answer is outstanding the card cannot name the system, since
+  only the answer says which connections apply. It appears after 300 ms with the
+  title and placeholder lines, so a brand with nothing connected sees no card.
+- A record's fields are drawn as label and value: the record shape has no item,
+  carrier, tracking or total of its own.
+- There is no "Open in shop" link for more than 5 records, because the card is
+  not given a system's address; it says how many there are.
 
 ## Design artboards
 
@@ -326,8 +338,8 @@ New DESIGN §6 component: CustomerRecordsCard.
 | M24-02 | Own system: the signed contract, example server, test vectors | M | M24-01 |
 | M24-03 | WooCommerce: approval flow, pasted key, look-up. Starts with a run against a real shop for guest orders, order search and tracking numbers | M | M24-01 |
 | M24-04 | Shopify: own app, token renewal, look-up | M | M24-01 |
-| M24-05 | Zid: private-app tokens, single-use refresh under a row lock, look-up by phone and customer id | M | M24-01 |
-| M24-06 | Salla: private app, tokens by signed webhook, single-use refresh under a row lock, look-up by email and phone | M | M24-01 |
+| M24-05 | Zid: private-app tokens, single-use refresh under a lease (no lock held while Zid is asked), look-up by phone and customer id | M | M24-01 |
+| M24-06 | Salla: private app, tokens by signed webhook, single-use refresh under a lease (no lock held while Salla is asked), look-up by email and phone | M | M24-01 |
 | M24-07 | Admin: Settings › Connected systems, set up, test, switch off | L | M24-02 |
 | M24-08 | Customer records card on the ticket and contact page | M | M24-02 |
 | M24-09 | Assistant answers: proof of identity, records as sources, decision changes, citation display | L | M24-02 |

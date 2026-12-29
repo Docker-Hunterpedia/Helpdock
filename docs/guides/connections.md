@@ -4,9 +4,9 @@ Helpdock can look up a customer's orders, bookings or subscriptions in a
 brand's own system and show them to agents beside the ticket. It only reads; it
 changes nothing in the connected system, and it stores no record.
 
-This release has the server side for **your own system**. The admin screens,
-the card on the ticket, assistant answers and the WooCommerce, Shopify, Zid and
-Salla connectors come later in [M24](../in-development/M24-connected-systems.md).
+This release has **your own system** and the customer records card. The settings
+screen, assistant answers and the WooCommerce, Shopify, Zid and Salla connectors
+come later in [M24](../in-development/M24-connected-systems.md).
 The rules are in [DOMAIN-RULES §22](../planning/DOMAIN-RULES.md#22-connected-systems).
 
 ## Setting one up
@@ -123,7 +123,32 @@ from your clock, and compare in constant time. The scheme is the
 - [`signature-vectors.json`](../../packages/connections/fixtures/signature-vectors.json)
   holds a secret, timestamps, bodies and the header each must produce.
 
-## For agents: reading records
+## For agents: the card
+
+The card sits under the contact on a ticket (in the details drawer on a narrow
+window) and on the contact page. Its title is **Orders** for a shop; for your own
+system it is the records' type, or **Records** when there are several. It is not
+drawn when no connected system applies to the ticket's department, and it loads
+after the ticket, so a slow system holds nothing up.
+
+| What you see | Meaning |
+|---|---|
+| Records, newest first, at most 5 per system | The newest shows its fields. The number opens the record in the system, in a new tab, when the system gives a link |
+| "This person has not proved that … is theirs" | They were found by an address or number nobody has proved. Check before you share details |
+| "No orders found for …" | The system answered and has none |
+| A red box ending "This does not mean there are no orders" | The look-up failed. **Try again**, or tell an admin if the key was refused |
+| "No email or phone number to search with" | Nothing was asked. Add an identity to the contact |
+
+**Find by order number** (**Find by number** for your own system) helps when the
+customer bought with another address. It needs permission to change tickets or
+contacts, so a Viewer does not see it, and it allows 20 a minute per person. A
+record marked **Not matched to this customer** may be somebody else's, and
+opening one is written to the audit log.
+
+A record stays in the card's cache for 2 minutes, so **Refresh** within that time
+shows the same answer.
+
+## The API behind the card
 
 | Request | Permission |
 |---|---|

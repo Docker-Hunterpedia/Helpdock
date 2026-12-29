@@ -4,6 +4,7 @@ import arAuth from '../locales/ar/auth.json' with { type: 'json' };
 import arBrand from '../locales/ar/brand.json' with { type: 'json' };
 import arChannels from '../locales/ar/channels.json' with { type: 'json' };
 import arCommon from '../locales/ar/common.json' with { type: 'json' };
+import arConnections from '../locales/ar/connections.json' with { type: 'json' };
 import arContacts from '../locales/ar/contacts.json' with { type: 'json' };
 import arCsat from '../locales/ar/csat.json' with { type: 'json' };
 import arDevelopers from '../locales/ar/developers.json' with { type: 'json' };
@@ -34,6 +35,7 @@ import enAuth from '../locales/en/auth.json' with { type: 'json' };
 import enBrand from '../locales/en/brand.json' with { type: 'json' };
 import enChannels from '../locales/en/channels.json' with { type: 'json' };
 import enCommon from '../locales/en/common.json' with { type: 'json' };
+import enConnections from '../locales/en/connections.json' with { type: 'json' };
 import enContacts from '../locales/en/contacts.json' with { type: 'json' };
 import enCsat from '../locales/en/csat.json' with { type: 'json' };
 import enDevelopers from '../locales/en/developers.json' with { type: 'json' };
@@ -75,6 +77,7 @@ export const NAMESPACES = [
   'sso',
   'imports',
   'staff',
+  'connections',
   'contacts',
   'tickets',
   'me',
@@ -132,6 +135,7 @@ export const resources = {
     sso: enSso,
     imports: enImports,
     staff: enStaff,
+    connections: enConnections,
     contacts: enContacts,
     tickets: enTickets,
     me: enMe,
@@ -164,6 +168,7 @@ export const resources = {
     sso: arSso,
     imports: arImports,
     staff: arStaff,
+    connections: arConnections,
     contacts: arContacts,
     tickets: arTickets,
     me: arMe,

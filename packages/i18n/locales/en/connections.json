@@ -1,0 +1,52 @@
+{
+  "card": {
+    "orders": "Orders",
+    "records": "Records",
+    "refresh": "Refresh",
+    "loading": "Looking up records",
+    "failed": "The records could not be loaded. This does not mean there are none.",
+    "tryAgain": "Try again",
+    "unverified": "This person has not proved that {{value}} is theirs. Check before you share details.",
+    "noOrders": "No orders found.",
+    "noRecords": "No records found.",
+    "noOrdersFor": "No orders found for {{value}}.",
+    "noRecordsFor": "No records found for {{value}}.",
+    "noOrderNumber": "No order found with number {{number}}.",
+    "noRecordNumber": "No record found with number {{number}}.",
+    "noIdentifier": "No email or phone number to search with.",
+    "reason": {
+      "timeout": "The system did not answer in time.",
+      "unreachable": "The system could not be reached.",
+      "blocked_destination": "Helpdock may not connect to the system's address. An admin needs to check it.",
+      "auth_failed": "The system refused Helpdock's key. An admin needs to reconnect it in Settings.",
+      "rate_limited": "Too many look-ups just now. Try again in a minute.",
+      "server_error": "The system answered with an error.",
+      "invalid_response": "The system sent an answer Helpdock cannot read.",
+      "response_too_large": "The system sent more than Helpdock accepts.",
+      "no_identifier": "No email or phone number to search with.",
+      "unsupported": "This system cannot do this look-up."
+    },
+    "notNoOrders": "This does not mean there are no orders.",
+    "notNoRecords": "This does not mean there are no records.",
+    "notMatched": "Not matched to this customer. It may belong to someone else.",
+    "newTab": "(opens in a new tab)",
+    "more": "Showing the {{shown}} newest of {{total}}.",
+    "findOrder": "Find by order number",
+    "findRecord": "Find by number",
+    "orderNumber": "Order number",
+    "recordNumber": "Record number",
+    "search": "Search",
+    "back": "Back to this customer’s records",
+    "numberLimit": "Too many look-ups by number. Wait a minute, then try again.",
+    "numberFailed": "The look-up did not work. Try again."
+  },
+  "refusals": {
+    "connection-limit": "A brand can connect at most 5 systems. Disconnect one first.",
+    "connection-https-required": "Use an address that starts with https://.",
+    "connection-destination-blocked": "That address points to a private network ({{address}}). Use a public address.",
+    "connection-destination-blocked-unknown": "That address points to a private network. Use a public address.",
+    "connection-secret-required": "A new address needs a new secret.",
+    "connection-department-unknown": "One of those departments no longer exists. Choose again.",
+    "connection-contact-anonymised": "This contact was anonymised, so records cannot be looked up."
+  }
+}

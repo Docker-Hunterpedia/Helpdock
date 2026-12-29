@@ -29,6 +29,7 @@ import { ticketKeys } from '../../tickets/keys.js';
 import { ActionsMenu, type MenuAction } from '../../ui/actions-menu.tsx';
 import { formatDay } from '../../ui/format.js';
 import { useToast } from '../../ui/toasts.tsx';
+import { CustomerRecordsCard } from '../connections/customer-records-card.tsx';
 import { CustomValueView } from '../custom-fields/value-view.tsx';
 import { AnonymiseDialog } from './anonymise-dialog.tsx';
 import { ContactDialog, IdentityDialog } from './contact-dialogs.tsx';
@@ -480,7 +481,14 @@ export function ContactPage(): ReactNode {
           </Box>
         </Box>
 
-        <Box sx={{ display: 'grid', gap: 4, alignContent: 'start' }}>
+        <Box sx={{ display: 'grid', gap: 4, alignContent: 'start', minWidth: 0 }}>
+          <CustomerRecordsCard
+            // The identities are what is searched by, so a change to them reads again.
+            key={`${detail.id}:${detail.identities.map((identity) => identity.id).join()}`}
+            brandId={brand.id}
+            subject={{ kind: 'contact', id: detail.id }}
+            canFindByNumber={session.user.role !== 'viewer' && !detail.anonymised}
+          />
           <Card title={t('contacts:identities.title')}>
             {detail.identities.map((identity) => (
               <Box

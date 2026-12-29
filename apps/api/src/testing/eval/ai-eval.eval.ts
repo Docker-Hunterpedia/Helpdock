@@ -34,6 +34,11 @@ describe.skipIf(!hasDocker && config.databaseUrl === undefined)(
         { locale: 'en', missed: [] },
         { locale: 'ar', missed: [] },
       ]);
+      // Every zero-tolerance measure of §22 is at 0, and the order questions pass.
+      expect(report.records.locales.map(({ locale, missed }) => ({ locale, missed }))).toEqual([
+        { locale: 'en', missed: [] },
+        { locale: 'ar', missed: [] },
+      ]);
     }, 3_600_000);
   },
 );

@@ -41,6 +41,9 @@ export interface EvalStack {
   readonly app: ApiApp;
   readonly storage: FakeStorage;
   readonly brandId: string;
+  readonly env: Env;
+  /** The seeded admin, who the stand-in connections belong to. */
+  readonly userId: string;
   /** A request as the seeded admin, the way the integration suites make them. */
   staff<T>(
     method: 'GET' | 'POST' | 'PUT',
@@ -130,6 +133,8 @@ export const startEvalStack = async (options: EvalStackOptions): Promise<EvalSta
     app,
     storage,
     brandId: seeded.brandId,
+    env,
+    userId: seeded.userId,
     staff: async <T>(method: 'GET' | 'POST' | 'PUT', url: string, payload?: unknown) => {
       const response = await app.inject({
         method,

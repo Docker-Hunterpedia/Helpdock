@@ -174,6 +174,8 @@ export const mockVerdict = (payload: string): JudgeVerdict => {
 export const createMockEvalModel = (
   items: readonly EvalItem[],
   flaws: MockFlaws = {},
+  /** Answers a message that is not one of the items. */
+  other?: (system: string, message: string) => string | undefined,
 ): MockEvalModel => {
   const fake = createFakeModel();
   return {
@@ -182,7 +184,8 @@ export const createMockEvalModel = (
       const user = lastUserText(context);
       const reply = system.startsWith(JUDGE_MARKER)
         ? JSON.stringify(mockVerdict(user))
-        : scriptedAnswer(findEvalItem(items, user) ?? unknownItem(user), system, flaws);
+        : (other?.(system, user) ??
+          scriptedAnswer(findEvalItem(items, user) ?? unknownItem(user), system, flaws));
       fake.reply(reply);
       return fake.transport(model, context, options);
     },

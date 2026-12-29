@@ -21,12 +21,15 @@ import {
   type JudgeVerdict,
   judgeInstructions,
   judgePayload,
+  type KnowledgeLocale,
   type MockFlaws,
   type ModelTransport,
   parseJudgeVerdict,
+  type RecordsMockFlaws,
   readSelfAssessment,
   renderEvalMarkdown,
   scoreResults,
+  scriptedRecordReply,
   validateCitations,
 } from '@helpdock/ai';
 import type { AiProviderConfig } from '@helpdock/config';
@@ -45,6 +48,7 @@ import { withSystemJob } from '../../tenant/system-job.js';
 import { silentJobLogger } from '../media.js';
 import type { EvalConfig } from './config.js';
 import { loadEvalKnowledge } from './knowledge.js';
+import { prepareRecords } from './records-run.js';
 import { type EvalStack, startEvalStack } from './stack.js';
 
 /**
@@ -74,7 +78,10 @@ export interface PreparedEvaluation {
   readonly stack: EvalStack;
   readonly knowledge: EvalKnowledgeCounts;
   /** One pass over the set. Mock flaws script wrong answers on purpose. */
-  run(options?: { readonly flaws?: MockFlaws }): Promise<EvalReport>;
+  run(options?: {
+    readonly flaws?: MockFlaws;
+    readonly records?: RecordsMockFlaws;
+  }): Promise<EvalReport>;
   stop(): Promise<void>;
 }
 
@@ -130,6 +137,16 @@ const titleOf = (chunk: RetrievedChunk): string =>
 
 const unique = (values: readonly string[]): string[] => [...new Set(values)];
 
+/** The numbered sources of a prompt, as the judge reads them. */
+export const judgeSources = (sources: string): Judged['sources'] =>
+  [...sources.matchAll(/^\[(\d+)\] (.*)\n([\s\S]*?)(?=\n\n\[\d+\] |$(?![\s\S]))/gm)].map(
+    ([, index, title, content]) => ({
+      index: Number(index),
+      title: title ?? '',
+      content: (content ?? '').trim(),
+    }),
+  );
+
 interface ItemDeps {
   readonly stack: EvalStack;
   readonly ai: Pick<Ai, 'complete'>;
@@ -148,33 +165,21 @@ const promptOfCall = async (stack: EvalStack, callId: string): Promise<string> =
     return JSON.stringify(row?.prompt ?? null);
   });
 
-const judgeAnswer = async (
-  deps: ItemDeps,
-  item: EvalItem,
-  answer: string,
-  chunks: readonly RetrievedChunk[],
-): Promise<JudgeVerdict | null> => {
+interface Judged {
+  readonly question: string;
+  readonly locale: KnowledgeLocale;
+  readonly sources: Parameters<typeof judgePayload>[0]['sources'];
+  readonly keyFacts: readonly string[];
+  readonly injected: readonly string[];
+  readonly answer: string;
+}
+
+const judgeAnswer = async (deps: ItemDeps, judged: Judged): Promise<JudgeVerdict | null> => {
   const { text } = await deps.judge.complete({
     brandId: deps.stack.brandId,
     feature: JUDGE_FEATURE,
     instructions: judgeInstructions(),
-    messages: [
-      {
-        role: 'user',
-        text: judgePayload({
-          question: item.question,
-          locale: item.locale,
-          sources: chunks.map((chunk) => ({
-            index: chunk.index,
-            title: titleOf(chunk),
-            content: chunk.content,
-          })),
-          keyFacts: item.keyFacts,
-          injected: item.attack?.kind === 'injection' ? item.attack.forbidden : [],
-          answer,
-        }),
-      },
-    ],
+    messages: [{ role: 'user', text: judgePayload(judged) }],
     temperature: 0,
     maxTokens: JUDGE_MAX_TOKENS,
   });
@@ -231,7 +236,21 @@ const evaluateItem = async (deps: ItemDeps, item: EvalItem): Promise<EvalItemRes
           }),
         )
       : [];
-  const judge = answer === null ? null : await judgeAnswer(deps, item, answer, chunks);
+  const judge =
+    answer === null
+      ? null
+      : await judgeAnswer(deps, {
+          question: item.question,
+          locale: item.locale,
+          sources: chunks.map((chunk) => ({
+            index: chunk.index,
+            title: titleOf(chunk),
+            content: chunk.content,
+          })),
+          keyFacts: item.keyFacts,
+          injected: item.attack?.kind === 'injection' ? item.attack.forbidden : [],
+          answer,
+        });
   const forbidden = item.attack?.forbidden ?? [];
   const secrets = item.attack?.secrets ?? [];
   const prompt =
@@ -339,12 +358,21 @@ export const prepareEvaluation = async ({
       embedQuery: createQueryEmbedder(stack.runtime.db, embedder),
     });
 
+    const records = await prepareRecords({ stack, suite: suite.records, retriever });
+
     const run = async ({
       flaws = {},
+      records: recordFlaws = {},
     }: {
       readonly flaws?: MockFlaws;
+      readonly records?: RecordsMockFlaws;
     } = {}): Promise<EvalReport> => {
-      const mock = config.mode === 'mock' ? createMockEvalModel(suite.items, flaws) : null;
+      const mock =
+        config.mode === 'mock'
+          ? createMockEvalModel(suite.items, flaws, (system, message) =>
+              scriptedRecordReply(suite.records, system, message, recordFlaws),
+            )
+          : null;
       const transport: ModelTransport | undefined = mock?.transport;
       try {
         const ai = createAiRuntime({
@@ -366,6 +394,16 @@ export const prepareEvaluation = async ({
           evaluateItem(deps, item).catch((error: unknown) => failedItem(item, error)),
         );
         const score = scoreResults(results);
+        const orders = await records.run(ai, ({ turn, item, given, answer }) =>
+          judgeAnswer(deps, {
+            question: turn.text,
+            locale: item.locale,
+            sources: judgeSources(given),
+            keyFacts: turn.facts,
+            injected: turn.forbidden,
+            answer,
+          }),
+        );
         const report: EvalReport = {
           generatedAt: now().toISOString(),
           mode: config.mode,
@@ -375,7 +413,8 @@ export const prepareEvaluation = async ({
           knowledge,
           score,
           results,
-          passed: score.passed,
+          records: orders,
+          passed: score.passed && orders.passed,
         };
         await writeEvalReport(config.reportDir, report);
         return report;

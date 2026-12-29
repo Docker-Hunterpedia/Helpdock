@@ -633,7 +633,7 @@ Per brand, set by Admin (defaults in bold):
 
 - `maintenance.retention` runs nightly per brand and logs counts to the audit log.
 - **Brand deletion**: Admin soft-deletes → 30-day grace with the brand disabled (widget, help center and the brand's own channel endpoints answer 410; an endpoint the install shares across brands, the Meta webhook, answers 200 and drops the brand's entries, because a non-200 there is Meta's cue to redeliver or unsubscribe for every brand, ADR 0025 (4)) → hard purge of every row, S3 prefix, Redis key, and Caddy domain. Ticket numbers of a deleted brand are never reused because the prefix is reserved.
-- **Contact erasure** (privacy request): agent action "Anonymise contact" replaces name, emails, phone, Telegram id and visitor ids with hashes, deletes attachments they sent, rewrites message author fields (clearing the channel message ids and, on emails, the sender's name and address and the stored `References` from the stored header strip), deletes their Telegram chat rows and Meta conversation rows and replaces the customer ids on their Meta deliveries, clears the AI redaction maps of calls on their tickets, deletes the chat email codes of their conversations and deletes the webhook deliveries that carry their data, and keeps ticket bodies unless the brand's ticket retention says otherwise. Recorded in the audit log without the erased values.
+- **Contact erasure** (privacy request): agent action "Anonymise contact" replaces name, emails, phone, Telegram id and visitor ids with hashes, deletes attachments they sent, rewrites message author fields (clearing the channel message ids and, on emails, the sender's name and address and the stored `References` from the stored header strip), deletes their Telegram chat rows and Meta conversation rows and replaces the customer ids on their Meta deliveries, clears the prompt, answer and redaction map of the AI calls on their tickets, deletes the chat email codes of their conversations and deletes the webhook deliveries that carry their data, and keeps ticket bodies unless the brand's ticket retention says otherwise. Recorded in the audit log without the erased values.
 - **Staff deletion**: see §12; authored content is kept with the author shown as "Former staff".
 
 ---
@@ -747,7 +747,7 @@ M23; the screens and endpoints are in the [contacts](../guides/contacts.md#custo
 
 ## 22. Connected systems
 
-M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md); the contract and the endpoints are in the [connections guide](../guides/connections.md). Helpdock reads a customer's records in a brand's shop or own system. It writes nothing there and stores no record.
+M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md); the contract and the endpoints are in the [connections guide](../guides/connections.md). Helpdock reads a customer's records in a brand's shop or own system. It writes nothing there, and stores no record outside the AI call log (Lifecycle, below).
 
 **Who may see what**
 
@@ -867,7 +867,7 @@ Chat answers are never emailed, so a record answer reaches no typed address.
 
 **Secrets and data.** A connection's secret is sealed under `APP_MASTER_KEY`, re-encrypted by key rotation and never returned after it is created; a new address needs the secret again. An address may not carry a query string or fragment, since it is shown and audited. Successful answers are cached in Redis for 2 minutes, sealed, under an HMAC of the query. Logs carry the connection, outcome and duration. At most 5 connections per brand. Creating, changing, deleting and testing one is audited.
 
-**Lifecycle.** A brand purge deletes `external_connections` and `widget_email_codes` with its other tables. No record is stored, so retention and contact erasure delete only the chat email codes (§11): and a cached answer expires within 2 minutes. A contact export does not include connections.
+**Lifecycle.** A brand purge deletes `external_connections` and `widget_email_codes` with its other tables. Records are not stored except in the AI call log: the redacted prompt, records included, and the model's answer are kept for the log's retention period (§11) or until the contact is erased, whichever comes first. A cached answer expires within 2 minutes. Contact erasure also deletes the chat email codes. A contact export does not include connections.
 
 ---
 

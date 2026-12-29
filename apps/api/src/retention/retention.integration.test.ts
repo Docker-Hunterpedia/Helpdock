@@ -1444,6 +1444,9 @@ describe.skipIf(!hasDocker)('data retention', () => {
           redactions: [
             { placeholder: '[EMAIL_1]', kind: 'email', original: 'mona@customer.example' },
           ],
+          // An auto-reply prompt holds the customer's records as the model got them.
+          prompt: { system: 'Customer record {"number":"#2041"}', messages: [] },
+          response: 'Your order 2041 is shipped [1].',
         });
         await tx.insert(aiCalls).values([call(ticket.id), call(bystanderTicket.id)]);
 
@@ -1533,10 +1536,13 @@ describe.skipIf(!hasDocker)('data retention', () => {
         deliveryChatIds.filter((id) => /^erased:telegram:[0-9a-f]{32}$/.test(id)),
       ).toHaveLength(1);
       expect(JSON.stringify(after.deliveries)).not.toContain(CHAT);
-      expect(after.calls.find((row) => row.ticketId === ticket.id)?.redactions).toBeNull();
-      expect(
-        after.calls.find((row) => row.ticketId === bystanderTicket.id)?.redactions,
-      ).not.toBeNull();
+      expect(after.calls.find((row) => row.ticketId === ticket.id)).toMatchObject({
+        redactions: null,
+        prompt: null,
+        response: null,
+      });
+      const kept = after.calls.find((row) => row.ticketId === bystanderTicket.id);
+      expect([kept?.redactions, kept?.prompt, kept?.response]).not.toContain(null);
       expect(
         after.webhookCopies.map(
           (row) => row.payload.data as { ticket?: { id: string }; contact?: { id: string } },

@@ -115,22 +115,23 @@ export const eraseMetaLineKeys = async (
 };
 
 /**
- * The redaction maps of the model calls on their tickets: each pairs a
- * placeholder with the email, phone, card or IBAN it replaced, which is the
- * one thing the redaction exists to keep out of the prompt.
+ * The bodies of the model calls on their tickets. A redaction map pairs a
+ * placeholder with the email, phone, card or IBAN it replaced, and a prompt and
+ * its answer can hold the customer's records from a connected system
+ * (DOMAIN-RULES §22). The counts and the cost stay.
  */
-export const eraseAiRedactions = async (
+export const eraseAiCallBodies = async (
   tx: DbTransaction,
   brandId: string,
   contactId: string,
 ): Promise<number> => {
   const cleared = await tx
     .update(aiCalls)
-    .set({ redactions: null })
+    .set({ prompt: null, response: null, redactions: null })
     .where(
       and(
         eq(aiCalls.brandId, brandId),
-        isNotNull(aiCalls.redactions),
+        or(isNotNull(aiCalls.prompt), isNotNull(aiCalls.response), isNotNull(aiCalls.redactions)),
         inArray(
           aiCalls.ticketId,
           tx.select({ id: tickets.id }).from(tickets).where(theirTickets(brandId, contactId)),

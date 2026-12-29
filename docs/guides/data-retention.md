@@ -103,7 +103,9 @@ full. What it removes from tickets:
 - **Copies in other tables**: their Telegram chats (chat id and username), their
   WhatsApp, Messenger and Instagram conversations (the platform's id for them,
   their number, profile name and `@username`) with the replies delivered through
-  them, the redaction maps of AI calls on their tickets, and the webhook
+  them, the prompt, answer and redaction map of the AI calls on their tickets (a
+  prompt can hold records read from a
+  [connected system](connections.md)), and the webhook
   deliveries that carry their data.
 
 Portal sessions, and sign-in links for the contact or for any address they hold, are deleted in the same transaction. The sign-in email's outbox row keeps the address only sealed under `APP_MASTER_KEY` and goes with the outbox's 7-day purge.

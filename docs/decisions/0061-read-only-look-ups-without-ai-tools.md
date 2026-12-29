@@ -31,7 +31,9 @@ connected system.
 - The email inside a signed identity is not proof. Only `external_id` is
   verified by it (DOMAIN-RULES §4.4).
 - Look-ups are reads through `safeFetch`, outside any transaction, and nothing
-  they return is stored in the database.
+  they return is stored in the database, except in the AI call log: the redacted
+  prompt, records included, and the model's answer are kept for the log's
+  retention period or until the contact is erased.
 
 ## Consequences
 

@@ -9,7 +9,7 @@ import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { ContactErasureProvider, ContactErasureResult } from '../contacts/providers.js';
 import { enqueueObjectPurge } from '../media/object-purge.js';
 import {
-  eraseAiRedactions,
+  eraseAiCallBodies,
   eraseMetaConversations,
   eraseMetaLineKeys,
   eraseTelegramChats,
@@ -131,7 +131,7 @@ export class DbContactErasureProvider implements ContactErasureProvider {
       messages: rewritten.length + metaLines,
       telegramChats: await eraseTelegramChats(tx, brandId, contactId),
       metaConversations: await eraseMetaConversations(tx, brandId, contactId),
-      aiCalls: await eraseAiRedactions(tx, brandId, contactId),
+      aiCalls: await eraseAiCallBodies(tx, brandId, contactId),
       webhookDeliveries: await eraseWebhookPayloads(tx, brandId, contactId),
     };
   }

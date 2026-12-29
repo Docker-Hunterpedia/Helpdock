@@ -128,8 +128,11 @@ A brand may connect a shop or its own system, which Helpdock only reads
   single-use state that expires in 15 minutes, and the connection stays pending
   until an Admin confirms the shop's name. Salla's checks its signature before it
   reads the body.
-- No order is written to the database. A look-up is cached, encrypted, in Redis
-  for 2 minutes. An answer's text stays in the ticket and the AI log.
+- Records are not stored except in the AI call log, which keeps the redacted
+  prompt, records included, and the answer for its retention period
+  ([data retention](data-retention.md)) or until the contact is erased. A
+  look-up is cached, encrypted, in Redis for 2 minutes. An answer's text stays
+  in the ticket.
 
 ## Uploads
 

@@ -2,7 +2,8 @@
 
 Helpdock can look up a customer's orders, bookings or subscriptions in a
 brand's own system and show them to agents beside the ticket. It only reads; it
-changes nothing in the connected system, and it stores no record.
+changes nothing in the connected system, and it stores no record outside the
+AI call log.
 
 This release has **your own system**, **[WooCommerce](#woocommerce)**,
 **[Shopify](#shopify)**, **[Zid](#zid)** and **[Salla](#salla)** (the last three
@@ -606,7 +607,8 @@ message stored before this release has none and is not looked up.
   number is replaced on the way out and restored in the answer.
 - **What is kept.** The answer stays in the ticket like any message, so staff,
   webhooks and exports show it as they show other messages. The redacted
-  prompt, records included, is kept in the AI log under its retention. An
+  prompt, records included, and the model's answer are kept in the AI log for
+  its retention period, or until the contact is erased. An
   answer based on records is never used to draft a help center article.
 - **Who sees the answer again.** Only the customer it was written for. In the
   widget that is somebody signed in on your site as that customer: after

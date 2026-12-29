@@ -41,3 +41,11 @@ export {
 } from './own-system.js';
 export { acceptedRecords, recordForAudience } from './records.js';
 export { type ConnectorConfig, createConnector, searchesByKind } from './registry.js';
+export {
+  createWooCommerceConnector,
+  readWooCommerceShop,
+  WOOCOMMERCE_MAX_BYTES,
+  type WooCommerceOptions,
+  wooCommerceSecret,
+  wooCommerceUrl,
+} from './woocommerce.js';

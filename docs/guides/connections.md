@@ -249,7 +249,7 @@ notes are not asked for.
 
 - Orders older than 60 days without `read_all_orders`.
 - Older orders of an address whose email search runs past 300 orders that are
-  not that customer's. Then Helpdock says the customer has too many orders to
+  not that customer's. Then Helpdock says there are too many orders to
   search, never that there are no orders.
 - Somebody else's order by number when Shopify's search does not return it and
   it is older than the newest 100.
@@ -460,8 +460,8 @@ and mobile and discards the rest.
   customer id and the connection says so.
 - **By order number:** the number the customer sees. The customer's own orders
   first. An older one is asked for by its number; the assistant gets it only if
-  it is that customer's. If it cannot be found that way and the customer has more
-  orders, Helpdock says there are too many to search, never that there is no such
+  it is that customer's. If it cannot be found that way and there are more orders
+  or answers than were read, Helpdock says there are too many to search, never that there is no such
   order.
 
 ### When it does not work

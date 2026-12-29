@@ -24,7 +24,7 @@
       "server_error": "The system answered with an error.",
       "invalid_response": "The system sent an answer Helpdock cannot read.",
       "response_too_large": "The system sent more than Helpdock accepts.",
-      "too_many_to_search": "The customer has too many orders to search.",
+      "too_many_to_search": "There are too many orders to search. Check the shop itself.",
       "no_identifier": "No email or phone number to search with.",
       "unsupported": "This system cannot do this look-up.",
       "key_can_write": "The key can change the shop, so Helpdock does not use it. An admin needs to connect it again with a read-only one.",
@@ -182,7 +182,7 @@
       "server_error": "The system answered with an error.",
       "invalid_response": "The answer is not in the form Helpdock reads. Check it against the guide.",
       "response_too_large": "The answer is larger than 64 KB.",
-      "too_many_to_search": "The customer has too many orders to search.",
+      "too_many_to_search": "There are too many orders to search. Check the shop itself.",
       "no_identifier": "There was nothing to search by.",
       "unsupported": "This system cannot be searched that way.",
       "key_can_write": "This key can change the shop. Give it read access only.",
@@ -263,7 +263,7 @@
         "server_error": "The shop answered with an error. Check the address, and that WordPress permalinks are not set to “Plain”.",
         "invalid_response": "The answer was not from WooCommerce. Check the address.",
         "response_too_large": "The shop’s answer is too large.",
-        "too_many_to_search": "The customer has too many orders to search.",
+        "too_many_to_search": "There are too many orders to search. Check the shop itself.",
         "no_identifier": "There was nothing to search by.",
         "unsupported": "This shop cannot be searched that way.",
         "key_can_write": "This key can change the shop. Give it read access only.",
@@ -311,7 +311,7 @@
         "server_error": "Shopify answered with an error. Check the store’s address.",
         "invalid_response": "Shopify sent an answer Helpdock cannot read.",
         "response_too_large": "Shopify sent more than Helpdock accepts.",
-        "too_many_to_search": "The customer has too many orders to search.",
+        "too_many_to_search": "There are too many orders to search. Check the shop itself.",
         "no_identifier": "There was nothing to search by.",
         "unsupported": "This store cannot be searched that way."
       }
@@ -338,7 +338,7 @@
         "server_error": "Zid answered with an error. Try again.",
         "invalid_response": "Zid sent an answer Helpdock cannot read.",
         "response_too_large": "Zid sent more than Helpdock accepts.",
-        "too_many_to_search": "The customer has too many orders to search.",
+        "too_many_to_search": "There are too many orders to search. Check the shop itself.",
         "no_identifier": "There was nothing to search by. Zid is searched by phone number or customer id.",
         "unsupported": "This store cannot be searched that way."
       },
@@ -379,7 +379,7 @@
         "server_error": "Salla answered with an error. Try again.",
         "invalid_response": "Salla sent an answer Helpdock cannot read.",
         "response_too_large": "Salla sent more than Helpdock accepts.",
-        "too_many_to_search": "The customer has too many orders to search.",
+        "too_many_to_search": "There are too many orders to search. Check the shop itself.",
         "no_identifier": "There was nothing to search by. Salla is searched by email, phone number or customer id.",
         "unsupported": "This store cannot be searched that way."
       }

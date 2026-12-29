@@ -306,7 +306,7 @@ packages/ai
 | `outbox` | `outbox.relay` | LISTEN/NOTIFY + 500 ms poll; publishes with `jobId = outbox.id` |
 | `assignment` | `assignment.offline_unassign` (delayed) | M1-07's auto-unassign timer; a no-op if the agent came back or left again later |
 | `domains` | `domain.verify`, `domain.verify.schedule` (every 15 min) | M5-07's custom-domain DNS and TLS check; a request arrives through the `domain.check_requested` outbox event |
-| `maintenance` | `cleanup.tokens`, `maintenance.retention`, `stats.rollup`; `meta.health` (hourly per connected account: token, subscription, Instagram refresh) and `meta.health.schedule`, `meta.templates.sync` (daily per WhatsApp account, M10-09) | cron |
+| `maintenance` | `cleanup.tokens`, `maintenance.retention`, `stats.rollup`; `meta.health` (hourly per connected account: token, subscription, Instagram refresh) and `meta.health.schedule`, `meta.templates.sync` (daily per WhatsApp account, M10-09); `connections.renew` (daily per brand, one attempt, M24) and `connections.renew.schedule` | cron |
 
 Bull Board (auth-protected) mounted in admin System page for queue inspection.
 

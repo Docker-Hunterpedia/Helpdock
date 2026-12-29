@@ -231,6 +231,8 @@ nothing about any one shop.
 | PATCH/DELETE | `…/connections/:id` | `brand:manage` | Delete removes the secret and cached results |
 | POST | `…/connections/:id/test` | `brand:manage` | Looks up one identifier the admin types, of a kind the system searches by |
 | POST | `/api/connections/woocommerce/callback` | public, single-use state | WooCommerce posts the keys here |
+| POST | `…/connections/salla-address` | `brand:manage` | The id and webhook address of a Salla connection about to be added |
+| GET | `…/connections/:id/salla` | `brand:manage` | Whether Salla's tokens have arrived, and the address |
 | POST | `/api/connections/salla/:id/webhook` | public, Salla's signature | Salla posts the tokens here |
 | POST | `/api/widget/:brandId/conversations/:id/email-code`, `…/email-code/confirm` | visitor | Ask for a code, and enter it |
 | GET | `…/tickets/:ticketId/records` | `ticket:read` | One result per connection: records, empty, or a fixed error code. `?number=` needs `ticket:write` |
@@ -287,7 +289,8 @@ requires a GPL-compatible licence
 - [x] M24-13 Email code in the chat
 - [x] M24-04 Shopify (built from the documentation, not yet tested with a real store)
 - [x] M24-05 Zid (built from the documentation, not yet tested with a real store)
-- [ ] M24-06, M24-11, M24-12
+- [x] M24-06 Salla (built from the documentation, not yet tested with a real store)
+- [ ] M24-11, M24-12
 
 Settled while building 01 and 02, beyond the text above:
 
@@ -522,10 +525,45 @@ Not confirmed, and to check against a first real store:
 Settled while building 05:
 
 - No search by email exists, so a Zid-only brand offers no emailed code.
-- Tokens are renewed a month after their issue, after a look-up and without it waiting. There is no background job: a year without a look-up means connecting again.
+- Tokens are renewed a month after their issue by the daily `connections.renew` job; a look-up renews only when told a session ended (it first did so after answering, and M24-06 replaced that with the job).
 - A `401` for a missing scope is read from Zid's message and never spends the refresh token.
 - Tracking costs one request an order, so only the newest 3 orders of a look-up carry it, and it is best-effort.
 - The dialog has no address field; "wrong address" does not apply to Zid.
+
+## Salla facts (M24-06)
+
+Read on 2026-12-29. No store was used. `docs.salla.dev` refused this network, so **nothing below was read on the live site**: pages were read through Context7's copy of them (`/websites/salla_dev`), and from Salla's own GitHub repositories. The "Source" column says which.
+
+| Fact | Source |
+|---|---|
+| Easy Mode: at installation Salla posts `app.store.authorize` with `merchant`, `created_at` and `data` (`access_token`, `refresh_token`, `expires`, `scope`, `token_type`) | Context7 copy of [421118m0](https://docs.salla.dev/421118m0), [421413m0](https://docs.salla.dev/421413m0) |
+| `X-Salla-Signature` is the hex HMAC-SHA256 of the raw body under the webhook secret; `X-Salla-Security-Strategy` names the strategy, and `none` sends nothing | Context7 copy of [421119m0](https://docs.salla.dev/421119m0); [salla-partners-agent-kit](https://github.com/SallaApp/salla-partners-agent-kit) |
+| An access token lasts 14 days; a refresh token works once, and using it again cancels all access | Context7 copy of 421118m0 and the responses page |
+| A refresh token lasts 1 month (documentation) or does not expire (agent kit): **the two disagree**. Helpdock renews every 10 days or so, which satisfies either | as above; agent kit |
+| `expires` is a Unix time in the event and a number of seconds in the token example; both are read | Context7 copy; agent kit |
+| Renewing sends `grant_type`, `refresh_token`, `client_id`, `client_secret` to `https://accounts.salla.sa/oauth2/token` | agent kit (token refresh); [oauth2-merchant](https://github.com/SallaApp/oauth2-merchant) |
+| `GET /admin/v2/customers?keyword=` matches mobile, email or name; 500 requests in 10 minutes | Context7 copy of [5394121e0](https://docs.salla.dev/5394121e0) |
+| A customer has `id`, `mobile`, `mobile_code`, `email` | Context7 copy of 5394122e0 and the customer details page |
+| `GET /admin/v2/orders` takes `customer_id` and `reference_id`; `per_page` up to 60 | Context7 copy of [5394146e0](https://docs.salla.dev/5394146e0) and pagination |
+| An order's `reference_id` is a number; `date` is `{date, timezone_type, timezone}`, such as `Asia/Riyadh` | Context7 copy of 5394147e0 |
+| A missing scope is `401` "The access token should have access to one of those scopes: …" | Context7 copy of the responses page |
+| `GET https://accounts.salla.sa/oauth2/user/info` gives `merchant.id` and `merchant.name`, inside `data` or not: **the sources disagree**, both are read | Context7 copy of the merchant user-info page; agent kit |
+| A private app needs a trusted IP and a Plus, Pro or Special plan; a merchant partner publishes for their own verified store and is approved automatically; the shipping scope is restricted | agent kit (`private-apps.md`) |
+
+Not confirmed, and to check against a first real store (all of the above too):
+
+- That the order **list** carries `customer`, `items`, and a total (read as `total` or `amounts.total`). Without `customer.id` no order is shown.
+- That `keyword` finds a customer by a mobile written with its country code and no `+`, and by a whole email address.
+- The scope names as Salla writes them (`orders.read`, `customers.read`, `…read_write`), and that the event's `scope` lists them all.
+- The format of `created_at` (only compared between Salla's own values).
+- That the order status's own label is in `customized.name`.
+- Whether `app.uninstalled` is delivered to this address; it is ignored, and an uninstalled app shows at the next look-up.
+
+Settled while building 06:
+
+- The dialog asks for three values, because renewing needs the app's client id and secret.
+- The webhook address is shown before the connection exists: the server chooses the id (`salla-address`) and the create request carries it.
+- A customer's orders are read as one page of 60, the newest.
 
 ## Design artboards
 

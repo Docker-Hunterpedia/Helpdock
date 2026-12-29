@@ -5,10 +5,9 @@ brand's own system and show them to agents beside the ticket. It only reads; it
 changes nothing in the connected system, and it stores no record.
 
 This release has **your own system**, **[WooCommerce](#woocommerce)**,
-**[Shopify](#shopify)** and **[Zid](#zid)** (the last two not yet tested with a
-real store), the settings screen, the customer records card and
-[assistant answers](#what-the-assistant-answers). The Salla connector comes
-later in [M24](../in-development/M24-connected-systems.md).
+**[Shopify](#shopify)**, **[Zid](#zid)** and **[Salla](#salla)** (the last three
+not yet tested with a real store), the settings screen, the customer records card
+and [assistant answers](#what-the-assistant-answers).
 The rules are in [DOMAIN-RULES §22](../planning/DOMAIN-RULES.md#22-connected-systems).
 
 ## Setting up your own system
@@ -244,8 +243,8 @@ notes are not asked for.
 
 - Orders older than 60 days without `read_all_orders`.
 - Older orders of an address whose email search runs past 300 orders that are
-  not that customer's. Then Helpdock says Shopify sent more than it accepts,
-  never that there are no orders.
+  not that customer's. Then Helpdock says the customer has too many orders to
+  search, never that there are no orders.
 - Somebody else's order by number when Shopify's search does not return it and
   it is older than the newest 100.
 - Phone numbers: Shopify connections are not looked up by phone.
@@ -310,14 +309,13 @@ Tokens the store refuses are not kept.
 > A refresh token works **once**. After you connect, use these tokens nowhere
 > else: whoever refreshes them next ends the other side's access.
 
-Helpdock renews the tokens by itself: after a look-up, when they were issued a
-month or more ago, without making the look-up wait. A failed renewal is tried
-again an hour later at the earliest. It also renews once when Zid says a session
-ended, but never during setup, within a day of storing tokens, for a missing
-scope, or after it asked you to connect again. A refresh token lasts a year, so a
-brand with no look-up for a year has to be connected again. A renewal whose
-answer is lost on the way also ends in **Needs attention**: get new tokens,
-disconnect and connect again.
+Helpdock renews the tokens by itself, once a day, when they were issued a month
+or more ago. It also renews once when a look-up is told a session ended, but
+never during setup, within a day of storing tokens, for a missing scope, or once
+Zid has refused the refresh token. A refused renewal shows **Needs attention**
+and stays that way, even while the old tokens still answer look-ups: get new
+tokens, disconnect and connect again. The daily renewal runs in the worker, so
+an install without a running worker renews only when a session has ended.
 
 If the confirm step says **Helpdock could not check what these tokens can do**,
 the tokens do not name their scopes: check in Zid that the app can only read.
@@ -339,7 +337,7 @@ the rest; nothing else of them is stored or shown.
   nobody.
 - **By customer id:** that customer's orders, when your site signs the Zid
   customer id and the connection says so.
-- **By order number:** the order's `code`, exactly. The customer's own orders
+- **By order number:** the order's `code`, whatever its case. The customer's own orders
   first; a member of staff also by Zid's search. Zid's internal order id is never
   searched by. The assistant notices a number in a message when it has at least
   one digit and is written after `#`, or is digits only.
@@ -362,6 +360,102 @@ not listed.
 
 **Disconnect** deletes Helpdock's copy of the client values and tokens. The app
 stays on your store: remove it in Zid if you no longer want it.
+
+## Salla
+
+> [!NOTE]
+> Built from Salla's documentation. It has **not yet been tested with a real
+> store**. Much of that documentation was read through copies, not the live site:
+> the [facts table](../in-development/M24-connected-systems.md#salla-facts-m24-06)
+> marks which. If something does not match what your store shows, please report
+> it.
+
+Salla does not give a store a key to paste. You create a private app, and Salla
+**sends** the app's tokens to Helpdock when you install it on your store.
+
+### Before you start
+
+- Helpdock reached over `https` at `APP_URL`, from the internet, so Salla can
+  send the tokens.
+- A store on the **Plus, Pro or Special** plan, whose verification (KYC) Salla
+  has accepted. Salla approves a verified merchant's private app without a
+  review.
+- A [Salla Partners](https://salla.partners) account. A merchant partner may
+  publish a private app for their own store.
+- The **outgoing IP address** of your Helpdock server: Salla asks a private app
+  for a trusted IP and Helpdock's requests must come from it. On the server, run
+  `curl -s https://api.ipify.org` (or any service that echoes your address). Behind
+  a proxy or NAT, use the address the outside world sees. If the server changes
+  address, update it in the app.
+
+### Create the app and connect
+
+1. In Helpdock: **Settings › Brand › Connected systems**, **Connect a system**,
+   **Salla**. Copy the **Webhook address** and keep the dialog open.
+2. In Salla Partners, create a **private app** in **Easy Mode**.
+3. Give it **read** access to orders and customers, and no permission that
+   writes.
+4. Under webhooks, paste the address and choose the **Signature** security
+   strategy. Helpdock cannot work with **None**, because it could not tell Salla
+   from anyone else, and it does not read the token strategy.
+5. Enter the server's outgoing address as the trusted IP.
+6. Copy the app's **Client ID**, **Client secret** and **Webhook secret** into
+   Helpdock and press **Continue**.
+7. **Publish** the private app, then send the installation request to your store
+   and accept it there. Publishing comes first: Salla sends the tokens at
+   installation.
+8. Helpdock shows **Waiting for Salla to send its keys** until they arrive. You
+   can close the dialog and return with **Set up**.
+9. Check the store's name, choose who reads orders, and **Connect**. **Not my
+   shop** removes what you pasted.
+
+Only tokens signed with your webhook secret are taken. Once a connection holds a
+store, another store's tokens are refused.
+
+An access token lasts 14 days. Helpdock renews it once a day when four days or
+fewer remain, so this needs a running worker. A refresh token works **once**, and
+Salla cancels all access if a spent one is used, so a renewal whose answer is lost
+is never tried again: the connection shows **Needs attention**. Then disconnect,
+connect again, and reinstall the app. Uninstalling the app also ends in **Needs
+attention** at the next look-up.
+
+If the confirm step says **Helpdock could not check what these tokens can do**,
+Salla did not name the app's permissions: check in Salla Partners that the app
+can only read.
+
+### What Helpdock reads
+
+| For each order | Who receives it |
+|---|---|
+| Order number (Salla's `reference_id`, the one the customer sees), status name as the store labels it, date | Agents and the assistant |
+| Item names and quantities (first 10) and total, where Salla's order list carries them | Agents and the assistant |
+
+No tracking number: a private app may not read shipments. Salla's answers also
+carry the customer's details and more; Helpdock compares the customer's id, email
+and mobile and discards the rest.
+
+- **By email or phone:** Helpdock searches Salla's customers and keeps only the
+  account whose email, or mobile with its country code, is exactly that value,
+  then reads that account's newest 60 orders. The emailed code works with Salla.
+- **By customer id:** that account's orders, when your site signs the Salla
+  customer id and the connection says so.
+- **By order number:** the number the customer sees. The customer's own orders
+  first; a member of staff also by Salla's order number filter.
+
+### When it does not work
+
+| What you see | Likely cause |
+|---|---|
+| Still waiting for keys | The app is not published or installed, the webhook address or secret differs, the strategy is not Signature, or Salla cannot reach your server |
+| Salla refused the keys | The app was uninstalled, a renewal was lost, or the client secret is wrong |
+| This app can change your store | A read-and-write permission on the app |
+| This app may not read this store | Read access to orders or customers missing |
+| Too many look-ups | Salla limits requests; customer search allows 500 in 10 minutes |
+
+### Disconnecting
+
+**Disconnect** deletes Helpdock's copy of the app's secrets and the tokens. The
+app stays installed: remove it in Salla. Its webhook address stops being accepted.
 
 ## The look-up contract
 

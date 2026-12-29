@@ -76,6 +76,18 @@ describe('CI workspace selection', () => {
     });
     expect(scope('apps/admin/src/main.tsx')).toMatchObject({ run_woocommerce: false });
   });
+  it('runs the real-shop job for the plugin and for its browser suite', () => {
+    expect(scope('integrations/wordpress/assets/loader.js')).toMatchObject({
+      run_woocommerce: true,
+    });
+    expect(scope('apps/admin/e2e/shop/shop.shop.spec.ts')).toMatchObject({
+      run_woocommerce: true,
+      run_admin: true,
+    });
+    expect(scope('apps/admin/playwright.shop.config.ts')).toMatchObject({
+      run_woocommerce: true,
+    });
+  });
   it('does not start heavy jobs for documentation', () => {
     expect(scope('docs/design/artboards/AdminImport.dc.html')).toMatchObject({
       run_full: false,

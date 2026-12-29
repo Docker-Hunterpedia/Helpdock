@@ -882,7 +882,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # The WooCommerce connector against a real WordPress and WooCommerce (M24-03).
+  # The WooCommerce connector (M24-03), and the WordPress plugin with it, against a
+  # real WordPress and WooCommerce.
   woocommerce:
     name: woocommerce
     needs: scope
@@ -917,6 +918,15 @@ jobs:
         run: pnpm exec turbo run build --filter='./packages/*'
       - name: Look-ups against a real shop
         run: ./scripts/woocommerce/run.sh
+
+      # The plugin, the widget and the assistant on that shop, in a browser. It
+      # needs the whole build, which the step above does not.
+      - name: Build the apps
+        run: pnpm build
+      - name: Install the Playwright browser
+        run: pnpm --filter @helpdock/admin exec playwright install --with-deps chromium
+      - name: The plugin and the shop's orders, end to end
+        run: ./scripts/woocommerce/e2e.sh
 
   # The one required status check on the `main` ruleset, under the name it has
   # always had. It passes only when every job above passed, so the ruleset does

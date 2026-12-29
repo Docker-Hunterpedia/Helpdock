@@ -84,10 +84,14 @@ export function classifyChanges(
         if (path === 'integrations/wordpress/assets/loader.js') affected.add('@helpdock/widget');
         continue;
       }
-      // The connector's suite against a real shop; nothing else reads these files.
+      // The suites against a real shop; nothing else reads these files.
       if (path.startsWith('scripts/woocommerce/')) {
         woocommerce = true;
         continue;
+      }
+      // The browser suite of the same job, which is also the admin's to typecheck.
+      if (/^apps\/admin\/(e2e\/shop\/|playwright\.shop\.config\.ts$)/.test(path)) {
+        woocommerce = true;
       }
       if (IMPORT_PATHS.some((pattern) => pattern.test(path))) imports = true;
       const workspace = workspaces.find((item) => path.startsWith(`${item.path}/`));
@@ -125,7 +129,7 @@ export function classifyChanges(
     run_image: code,
     run_semgrep: code,
     run_wordpress: full || wordpress,
-    run_woocommerce: woocommerce || has('connections'),
+    run_woocommerce: woocommerce || wordpress || has('connections'),
     typecheck_filters: JSON.stringify(
       workspaces.filter((item) => full || affected.has(item.name)).map((item) => item.name),
     ),

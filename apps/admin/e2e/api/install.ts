@@ -30,8 +30,8 @@ import { E2E_TELEGRAM_ROOT, startFakeTelegram } from './fake-telegram.js';
  * moved with an environment variable if something else is already listening.
  */
 
-const POSTGRES_IMAGE = 'pgvector/pgvector:pg17';
-const REDIS_IMAGE = 'redis:7-alpine';
+export const POSTGRES_IMAGE = 'pgvector/pgvector:pg17';
+export const REDIS_IMAGE = 'redis:7-alpine';
 
 const APP_ROLE_PASSWORD = 'app-role-password';
 const MASTER_KEY = Buffer.alloc(32, 5).toString('base64');
@@ -85,10 +85,10 @@ export const REDIS_CONTAINER_ENV = 'HD_E2E_REDIS_CONTAINER';
 const API_ENV_ENV = 'HD_E2E_API_ENV';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const apiRoot = path.resolve(here, '../../../api');
-const adminDist = path.resolve(here, '../../dist');
+export const apiRoot = path.resolve(here, '../../../api');
+export const adminDist = path.resolve(here, '../../dist');
 /** The widget build the seeded api serves at `/widget.js` (M4-01), for the live widget spec. */
-const widgetDist = path.resolve(here, '../../../widget/dist');
+export const widgetDist = path.resolve(here, '../../../widget/dist');
 
 export interface RunningInstall {
   stop(): Promise<void>;
@@ -102,7 +102,7 @@ export const dockerIsAvailable = (): Promise<boolean> =>
     () => false,
   );
 
-const run = (script: string, env: NodeJS.ProcessEnv, args: string[] = []): Promise<string> =>
+export const run = (script: string, env: NodeJS.ProcessEnv, args: string[] = []): Promise<string> =>
   new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [script, ...args], {
       cwd: apiRoot,
@@ -128,7 +128,7 @@ const run = (script: string, env: NodeJS.ProcessEnv, args: string[] = []): Promi
     });
   });
 
-const waitForHealth = async (origin: string, timeoutMs = 60_000): Promise<void> => {
+export const waitForHealth = async (origin: string, timeoutMs = 60_000): Promise<void> => {
   const deadline = Date.now() + timeoutMs;
 
   while (Date.now() < deadline) {

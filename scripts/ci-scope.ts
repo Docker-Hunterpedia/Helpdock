@@ -63,6 +63,7 @@ export function classifyChanges(
   const affected = new Set<string>();
   let full = files.length === 0 || files.length !== expectedCount;
   let imports = false;
+  let wordpress = false;
   for (const file of files) {
     if (versionBumpOnly(file)) continue;
     for (const path of [file.filename, file.previous_filename].filter(Boolean) as string[]) {
@@ -74,6 +75,12 @@ export function classifyChanges(
       // Documentation and the website (`site/`, built, tested and deployed by pages.yml) do
       // not alter runtime contracts; unknown paths fail closed.
       if (path.startsWith('docs/') || path.startsWith('site/') || path.endsWith('.md')) continue;
+      // The PHP plugin has its own job. Its identity vectors are also read by an api test.
+      if (path.startsWith('integrations/wordpress/')) {
+        wordpress = true;
+        if (path.startsWith('integrations/wordpress/tests/vectors/')) affected.add('@helpdock/api');
+        continue;
+      }
       if (IMPORT_PATHS.some((pattern) => pattern.test(path))) imports = true;
       const workspace = workspaces.find((item) => path.startsWith(`${item.path}/`));
       if (workspace && !path.endsWith('/package.json')) affected.add(workspace.name);
@@ -109,6 +116,7 @@ export function classifyChanges(
     run_browser_api: has('api') || has('admin') || has('widget') || has('helpcenter'),
     run_image: code,
     run_semgrep: code,
+    run_wordpress: full || wordpress,
     typecheck_filters: JSON.stringify(
       workspaces.filter((item) => full || affected.has(item.name)).map((item) => item.name),
     ),

@@ -20,8 +20,11 @@ A brand can connect up to 5 systems.
    it to your developer.
 3. Under **Try it**, look a customer up by email, phone or customer id. The
    answer says how many records came back, or what went wrong.
-4. **Connect**. Nothing is looked up before this. **Finish later** keeps the
+4. **Connect**, which is offered once a test here has succeeded (finding no
+   records counts). Nothing is looked up before this. **Finish later** keeps the
    system as **Not connected yet**; its row menu has **Set up**.
+
+A new system is open to every department; narrow it under **Edit**.
 
 The list shows who sees each system, whether the assistant may use it, its
 status and its last look-up. **Needs attention** says why the last look-up
@@ -38,7 +41,8 @@ deletes the stored secret.
 The address may not have a query string or a fragment; authenticate requests by
 their signature. **A new address takes a new signing secret**, which Edit makes
 and shows once; the system then waits to be connected again. If you lose the
-secret, use **Make a new signing secret**: it takes effect when you save.
+secret, use **Make a new signing secret**: it takes effect when you save, and
+look-ups fail until your developer installs it.
 Deleting a department a system lists narrows it; it never opens it to the rest.
 If every listed department is gone, Edit asks you to choose again.
 
@@ -164,7 +168,8 @@ record marked **Not matched to this customer** may be somebody else's, and
 opening one is written to the audit log.
 
 A record stays in the card's cache for 2 minutes, so **Refresh** within that time
-shows the same answer.
+shows the same answer. If a later read fails, the card says so and that what it
+shows may be out of date.
 
 ## The API behind the card
 

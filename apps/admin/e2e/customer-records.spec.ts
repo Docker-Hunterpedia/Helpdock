@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locale } from '@helpdock/i18n';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { MOCK_ROLE_STORAGE } from '../src/auth/mock-api.js';
 import {
   MOCK_CONNECTIONS_STORAGE,
@@ -70,7 +70,9 @@ test('shows the customer’s orders beside the ticket', async ({ page, appLocale
   await orders.getByLabel(t('connections:card.orderNumber')).fill('3000');
   await orders.getByRole('button', { name: t('connections:card.search') }).click();
 
-  await expect(orders.getByText(t('connections:card.notMatched'))).toBeVisible();
+  await expect(
+    orders.getByRole('listitem').getByText(t('connections:card.notMatched')),
+  ).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
 
@@ -94,7 +96,7 @@ test('warns about an unproved address, and offers a Viewer no look-up by number'
   await open(page, locale, TICKET);
 
   const orders = card(page, t('connections:card.orders'));
-  await expect(orders.getByRole('status')).toContainText('mona@example.com');
+  await expect(orders.getByRole('status').filter({ hasText: 'mona@example.com' })).toBeVisible();
   await expect(orders.getByRole('button', { name: t('connections:card.findOrder') })).toHaveCount(
     0,
   );
@@ -123,3 +125,40 @@ test('is on the contact page', async ({ page, appLocale: locale }) => {
   await expect(card(page, t('connections:card.orders'))).toContainText('mona@example.com');
   expect(await violations(page)).toEqual([]);
 });
+
+/** Where each of two pieces of a record's text is drawn, by its inline start in pixels. */
+const leftOf = (within: Locator, text: string): Promise<number> =>
+  within.evaluate((root, wanted) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const at = node.textContent?.indexOf(wanted) ?? -1;
+      if (at >= 0) {
+        const range = document.createRange();
+        range.setStart(node, at);
+        range.setEnd(node, at + wanted.length);
+        return range.getBoundingClientRect().left;
+      }
+    }
+    throw new Error(`no text ${wanted}`);
+  }, text);
+
+for (const [data, first, second, leftToRight] of [
+  ['ok', 'Order', '#2041', true],
+  ['ok', 'Items', 'Canvas backpack', true],
+  ['arabic', 'الطلب', '#2041', false],
+  ['arabic', 'المنتجات', 'Canvas backpack', false],
+] as const) {
+  test(`reads “${first} ${second}” in the data’s own order`, async ({
+    page,
+    appLocale: locale,
+  }) => {
+    const t = strings(locale);
+    await seed(page, data);
+    await open(page, locale, TICKET);
+    const record = card(page, t('connections:card.orders'))
+      .getByRole('listitem')
+      .filter({ hasText: '#2041' });
+
+    expect((await leftOf(record, first)) < (await leftOf(record, second))).toBe(leftToRight);
+  });
+}

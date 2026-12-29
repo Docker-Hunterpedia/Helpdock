@@ -1,19 +1,24 @@
 import { screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { AuthError } from '../../auth/api.js';
 import { MockConnectionsApi, type MockRecordsScenario } from '../../connections/mock-api.js';
 import { renderApp } from '../../test/render.tsx';
-import { CustomerRecordsCard } from './customer-records-card.tsx';
+import { CustomerRecordsCard, type RecordsSubject } from './customer-records-card.tsx';
+
+const TICKET = {
+  kind: 'ticket',
+  id: 'ticket',
+  departmentId: 'support',
+  contactId: 'mona',
+} as const;
 
 const renderCard = (
   connectionsApi: MockConnectionsApi,
   { canFindByNumber = true }: { canFindByNumber?: boolean } = {},
 ) =>
   renderApp(
-    <CustomerRecordsCard
-      brandId="brand"
-      subject={{ kind: 'ticket', id: 'ticket' }}
-      canFindByNumber={canFindByNumber}
-    />,
+    <CustomerRecordsCard brandId="brand" subject={TICKET} canFindByNumber={canFindByNumber} />,
     { connectionsApi },
   );
 
@@ -73,8 +78,8 @@ describe('CustomerRecordsCard', () => {
   it('warns before records found by an address nobody has proved', async () => {
     renderCard(answering('unverified'));
 
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      /has not proved that .?mona@example\.com.? is theirs/,
+    expect(await screen.findByText(/has not proved that .?mona@example\.com/)).toHaveTextContent(
+      'is theirs',
     );
   });
 
@@ -91,7 +96,8 @@ describe('CustomerRecordsCard', () => {
 
     await findByNumber(app, '3000');
 
-    expect(await screen.findByText(/Not matched to this customer/)).toBeInTheDocument();
+    await screen.findByRole('link', { name: /#3000/ });
+    expect(screen.getByRole('listitem')).toHaveTextContent('Not matched to this customer');
     await app.user.click(screen.getByRole('button', { name: /Back to this customer/ }));
     expect(screen.queryByText(/Not matched to this customer/)).not.toBeInTheDocument();
   });
@@ -105,6 +111,118 @@ describe('CustomerRecordsCard', () => {
     await findByNumber(app, number);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+
+  it('keeps a failed re-read from passing an old “none found” off as current', async () => {
+    const api = answering('none');
+    const app = renderCard(api);
+    await screen.findByText(/No orders found for/, { selector: 'p' });
+
+    vi.spyOn(api, 'ticketRecords').mockRejectedValue(new AuthError('unavailable', { status: 500 }));
+    await app.user.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('may be out of date');
+    expect(screen.queryByText(/No orders found/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('keeps the old records under the notice when a re-read fails', async () => {
+    const api = answering('ok');
+    const app = renderCard(api);
+    await screen.findByRole('link', { name: /#2041/ });
+
+    vi.spyOn(api, 'ticketRecords').mockRejectedValue(new AuthError('unavailable', { status: 500 }));
+    await app.user.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('may be out of date');
+    expect(screen.getByRole('link', { name: /#2041/ })).toBeInTheDocument();
+  });
+
+  it.each([403, 404])('drops what it had read when the re-read answers %i', async (status) => {
+    const api = answering('ok');
+    const app = renderCard(api);
+    await screen.findByRole('link', { name: /#2041/ });
+
+    vi.spyOn(api, 'ticketRecords').mockRejectedValue(new AuthError('unavailable', { status }));
+    await app.user.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['department', { departmentId: 'billing' }],
+    ['contact', { contactId: 'sara' }],
+  ])('reads again when the ticket’s %s changes', async (_name, change) => {
+    const api = answering('ok');
+    const read = vi.spyOn(api, 'ticketRecords');
+    function Ticket() {
+      const [subject, setSubject] = useState<RecordsSubject>(TICKET);
+      return (
+        <>
+          <button type="button" onClick={() => setSubject({ ...TICKET, ...change })}>
+            move
+          </button>
+          <CustomerRecordsCard brandId="brand" subject={subject} canFindByNumber />
+        </>
+      );
+    }
+    const app = renderApp(<Ticket />, { connectionsApi: api });
+    await screen.findByRole('link', { name: /#2041/ });
+
+    await app.user.click(screen.getByRole('button', { name: 'move' }));
+
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps its frame and the focus through “Try again”', async () => {
+    const api = answering('ok');
+    const answer = await api.ticketRecords('brand', 'ticket');
+    const read = vi
+      .spyOn(api, 'ticketRecords')
+      .mockRejectedValueOnce(new AuthError('unavailable', { status: 500 }));
+    const app = renderCard(api);
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    let finish: () => void = () => undefined;
+    read.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(answer);
+        }),
+    );
+
+    await app.user.click(retry);
+
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus();
+    expect(screen.getByRole('region')).toBeInTheDocument();
+
+    finish();
+
+    await vi.waitFor(() => expect(screen.getByRole('heading', { name: 'Orders' })).toHaveFocus());
+  });
+
+  it('announces what an answer holds, and moves focus on “Back”', async () => {
+    const app = renderCard(answering('ok'));
+    await screen.findByRole('region', { name: 'Orders' });
+    expect(screen.getByRole('status')).toHaveTextContent('2 orders shown');
+
+    await findByNumber(app, '2041');
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 order shown'));
+
+    await app.user.click(screen.getByRole('button', { name: /Back to this customer/ }));
+
+    expect(screen.getByRole('heading', { name: 'Orders' })).toHaveFocus();
+    expect(screen.getByRole('status')).toHaveTextContent('2 orders shown');
+  });
+
+  it('isolates a record’s type with its title, and a label with its value, as one run', async () => {
+    renderCard(answering('ok'));
+
+    const link = await screen.findByRole('link', { name: /#2041/ });
+
+    expect(link.querySelector(':scope > bdi')).toHaveTextContent('Order #2041');
+    expect(screen.getByText('Aramex').parentElement).toHaveTextContent('Aramex 3401 7725 90');
+    expect(screen.getByText('Aramex').parentElement?.tagName).toBe('BDI');
   });
 
   it('renders what a system sends as text, never as markup', async () => {

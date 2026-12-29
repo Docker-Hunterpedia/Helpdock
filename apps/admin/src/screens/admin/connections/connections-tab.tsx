@@ -16,7 +16,7 @@ import { useToast } from '../../../ui/toasts.tsx';
 import { ChooseSystemDialog } from './choose-dialog.tsx';
 import { ConnectionsTable } from './connections-table.tsx';
 import { EditConnectionDialog } from './edit-dialog.tsx';
-import { CONNECTABLE_KINDS } from './kinds.tsx';
+import { connectable } from './kinds.tsx';
 import { connectionsKey } from './queries.js';
 import { TestDialog } from './test-dialog.tsx';
 
@@ -48,7 +48,8 @@ export function ConnectionsTab(): ReactNode {
     queryKey: connectionsKey(brand.id),
     queryFn: () => api.connections(brand.id),
   });
-  const departments = useDepartmentsQuery(brand.id).data?.departments;
+  const departmentList = useDepartmentsQuery(brand.id);
+  const departments = departmentList.data?.departments;
 
   const remove = useMutation({
     mutationFn: (connection: Connection) => api.removeConnection(brand.id, connection.id),
@@ -77,7 +78,7 @@ export function ConnectionsTab(): ReactNode {
       {t('connections:settings.add')}
     </Button>
   );
-  const Setup = open?.kind === 'setup' ? CONNECTABLE_KINDS[open.system]?.Setup : undefined;
+  const Setup = open?.kind === 'setup' ? connectable(open.system)?.Setup : undefined;
 
   return (
     <>
@@ -129,10 +130,12 @@ export function ConnectionsTab(): ReactNode {
       {open?.kind === 'setup' && Setup !== undefined ? (
         <Setup connection={open.connection} onClose={close} />
       ) : null}
-      {open?.kind === 'edit' && departments !== undefined ? (
+      {open?.kind === 'edit' ? (
         <EditConnectionDialog
           connection={open.connection}
           departments={departments}
+          departmentsFailed={departmentList.isError}
+          onRetryDepartments={() => void departmentList.refetch()}
           onClose={close}
           onMoved={(connection) => setOpen({ kind: 'setup', system: connection.kind, connection })}
         />

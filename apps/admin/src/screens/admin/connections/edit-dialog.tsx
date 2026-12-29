@@ -14,6 +14,7 @@ import {
   DialogTitle,
   FormControlLabel,
   Radio,
+  RadioGroup,
   Typography,
 } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -21,8 +22,11 @@ import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
 import { useSemanticTokens } from '../../../app/tokens.js';
 import { currentBrand, useSession } from '../../../auth/session.tsx';
+import { isConnectionsError } from '../../../connections/api.js';
 import { useConnectionsApi } from '../../../connections/context.tsx';
+import { departmentsKey } from '../../../ticketing/use-departments.js';
 import { AlertBanner } from '../../../ui/alert-banner.tsx';
+import { LoadingSkeleton } from '../../../ui/loading-skeleton.tsx';
 import { useToast } from '../../../ui/toasts.tsx';
 import {
   type DepartmentChoice,
@@ -32,7 +36,7 @@ import {
 } from './departments.js';
 import { SecretInput, SwitchRow, TextInput } from './fields.tsx';
 import { type AddressErrors, newSigningSecret, useFieldMessages } from './forms.js';
-import { CONNECTABLE_KINDS } from './kinds.tsx';
+import { connectable } from './kinds.tsx';
 import { connectionsKey } from './queries.js';
 
 /**
@@ -42,11 +46,16 @@ import { connectionsKey } from './queries.js';
 export function EditConnectionDialog({
   connection,
   departments,
+  departmentsFailed,
+  onRetryDepartments,
   onClose,
   onMoved,
 }: {
   readonly connection: Connection;
-  readonly departments: readonly DepartmentSummary[];
+  /** Undefined until read; the rest of the form works without them. */
+  readonly departments: readonly DepartmentSummary[] | undefined;
+  readonly departmentsFailed: boolean;
+  onRetryDepartments(): void;
   onClose(): void;
   /** The address changed, so the connection has to be tried and connected again. */
   onMoved(connection: Connection): void;
@@ -60,10 +69,12 @@ export function EditConnectionDialog({
   const messages = useFieldMessages();
   const titleId = useId();
 
-  const editableAddress = CONNECTABLE_KINDS[connection.kind]?.editableAddress === true;
+  const editableAddress = connectable(connection.kind)?.editableAddress === true;
   const [name, setName] = useState(connection.name);
   const [address, setAddress] = useState(connection.baseUrl);
-  const [secret, setSecret] = useState<string | null>(null);
+  // `automatic`: made because the address changed, so it goes when the address comes back.
+  const [newSecret, setNewSecret] = useState<{ value: string; automatic: boolean } | null>(null);
+  const secret = newSecret?.value ?? null;
   const [showToAgents, setShowToAgents] = useState(connection.showToAgents);
   const [useInAutoReply, setUseInAutoReply] = useState(connection.useInAutoReply);
   const [externalId, setExternalId] = useState(connection.externalIdIsCustomerId);
@@ -72,8 +83,13 @@ export function EditConnectionDialog({
   const [refused, setRefused] = useState<string | null>(null);
   const [departmentError, setDepartmentError] = useState<string | null>(null);
 
-  const known = new Set(departments.map((department) => department.id));
-  const choice = changedDepartments ?? departmentChoice(connection.departmentIds, known);
+  const known = new Set((departments ?? []).map((department) => department.id));
+  // A ticked department may be deleted while the dialog is open.
+  const changed: DepartmentChoice | null =
+    changedDepartments?.mode === 'some'
+      ? { mode: 'some', ids: changedDepartments.ids.filter((id) => known.has(id)) }
+      : changedDepartments;
+  const choice = changed ?? departmentChoice(connection.departmentIds, known);
   const moved = address.trim() !== connection.baseUrl;
 
   const save = useMutation({
@@ -93,7 +109,10 @@ export function EditConnectionDialog({
         onClose();
       }
     },
-    onError: (error) => {
+    onError: async (error) => {
+      if (isConnectionsError(error) && error.reason === 'connection-department-unknown') {
+        await queryClient.invalidateQueries({ queryKey: departmentsKey(brand.id) });
+      }
       const { onAddress, message } = messages.refusal(error);
       if (onAddress) {
         setErrors({ address: message });
@@ -109,7 +128,7 @@ export function EditConnectionDialog({
       name: messages.name(name),
       address: moved ? messages.address(address) : undefined,
     };
-    const problem = departmentProblem(choice);
+    const problem = departments === undefined ? null : departmentProblem(choice);
     setErrors(next);
     setRefused(null);
     setDepartmentError(
@@ -124,7 +143,7 @@ export function EditConnectionDialog({
     if (next.name !== undefined || next.address !== undefined || problem !== null) {
       return;
     }
-    const departmentIds = departmentsToSend(changedDepartments);
+    const departmentIds = departmentsToSend(changed);
     save.mutate({
       name: name.trim(),
       showToAgents,
@@ -138,9 +157,13 @@ export function EditConnectionDialog({
 
   const changeAddress = (value: string): void => {
     setAddress(value);
-    if (value.trim() !== connection.baseUrl) {
-      setSecret((current) => current ?? newSigningSecret());
-    }
+    const changed = value.trim() !== connection.baseUrl;
+    setNewSecret((current) => {
+      if (changed) {
+        return current ?? { value: newSigningSecret(), automatic: true };
+      }
+      return current?.automatic === true ? null : current;
+    });
   };
 
   const chooseDepartments = (next: DepartmentChoice): void => {
@@ -195,7 +218,7 @@ export function EditConnectionDialog({
                 <Button
                   variant="outlined"
                   color="inherit"
-                  onClick={() => setSecret(newSigningSecret())}
+                  onClick={() => setNewSecret({ value: newSigningSecret(), automatic: false })}
                   sx={{ alignSelf: 'flex-start' }}
                 >
                   {t('connections:settings.edit.newSecret')}
@@ -203,7 +226,11 @@ export function EditConnectionDialog({
               ) : (
                 <SecretInput
                   label={t('connections:settings.edit.newSecretLabel')}
-                  hint={t('connections:settings.edit.newSecretHint')}
+                  hint={t(
+                    moved
+                      ? 'connections:settings.edit.newSecretHint'
+                      : 'connections:settings.edit.newSecretUnmovedHint',
+                  )}
                   secret={secret}
                 />
               )}
@@ -229,74 +256,99 @@ export function EditConnectionDialog({
               onChange={setExternalId}
             />
           ) : null}
-          <Box
-            component="fieldset"
-            aria-describedby={departmentError === null ? undefined : `${titleId}-departments`}
-            sx={{ border: 0, margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}
-          >
-            <Typography component="legend" sx={{ fontSize: 13, fontWeight: 500 }}>
-              {t('connections:settings.edit.departments')}
-            </Typography>
-            {choice.mode === 'unchosen' && departmentError === null ? (
-              <Typography variant="caption" sx={{ color: tokens['status.warning.text'] }}>
-                {t('connections:settings.edit.departmentsGone')}
-              </Typography>
-            ) : null}
-            <FormControlLabel
-              control={
-                <Radio
-                  size="small"
-                  checked={choice.mode === 'every'}
-                  onChange={() => chooseDepartments({ mode: 'every' })}
-                />
-              }
-              label={t('connections:settings.edit.everyDepartment')}
-            />
-            <FormControlLabel
-              control={
-                <Radio
-                  size="small"
-                  checked={choice.mode === 'some'}
-                  onChange={() => chooseDepartments({ mode: 'some', ids: chosenIds })}
-                />
-              }
-              label={t('connections:settings.edit.someDepartments')}
-            />
-            {choice.mode === 'some' ? (
-              <Box sx={{ display: 'flex', flexDirection: 'column', paddingInlineStart: 6 }}>
-                {departments.map((department) => (
-                  <FormControlLabel
-                    key={department.id}
-                    control={
-                      <Checkbox
-                        size="small"
-                        checked={chosenIds.includes(department.id)}
-                        onChange={(event) =>
-                          chooseDepartments({
-                            mode: 'some',
-                            ids: event.target.checked
-                              ? [...chosenIds, department.id]
-                              : chosenIds.filter((id) => id !== department.id),
-                          })
-                        }
-                      />
-                    }
-                    label={<bdi>{department.name}</bdi>}
-                  />
-                ))}
-              </Box>
-            ) : null}
-            {departmentError === null ? null : (
+          {departments === undefined ? (
+            departmentsFailed ? (
+              <>
+                <AlertBanner tone="danger">
+                  {t('connections:settings.edit.departmentsFailed')}
+                </AlertBanner>
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  onClick={onRetryDepartments}
+                  sx={{ alignSelf: 'flex-start' }}
+                >
+                  {t('connections:card.tryAgain')}
+                </Button>
+              </>
+            ) : (
+              <LoadingSkeleton rows={2} />
+            )
+          ) : (
+            <Box
+              component="fieldset"
+              aria-describedby={departmentError === null ? undefined : `${titleId}-departments`}
+              sx={{ border: 0, margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}
+            >
               <Typography
-                id={`${titleId}-departments`}
-                role="alert"
-                variant="caption"
-                sx={{ color: tokens['status.danger.text'] }}
+                id={`${titleId}-departments-label`}
+                component="legend"
+                sx={{ fontSize: 13, fontWeight: 500 }}
               >
-                {departmentError}
+                {t('connections:settings.edit.departments')}
               </Typography>
-            )}
-          </Box>
+              {choice.mode === 'unchosen' && departmentError === null ? (
+                <Typography variant="caption" sx={{ color: tokens['status.warning.text'] }}>
+                  {t('connections:settings.edit.departmentsGone')}
+                </Typography>
+              ) : null}
+              <RadioGroup
+                aria-labelledby={`${titleId}-departments-label`}
+                name={`${titleId}-mode`}
+                value={choice.mode === 'unchosen' ? '' : choice.mode}
+                onChange={(_event, mode) =>
+                  chooseDepartments(
+                    mode === 'every' ? { mode: 'every' } : { mode: 'some', ids: chosenIds },
+                  )
+                }
+              >
+                <FormControlLabel
+                  value="every"
+                  control={<Radio size="small" />}
+                  label={t('connections:settings.edit.everyDepartment')}
+                />
+                <FormControlLabel
+                  value="some"
+                  control={<Radio size="small" />}
+                  label={t('connections:settings.edit.someDepartments')}
+                />
+              </RadioGroup>
+              {choice.mode === 'some' ? (
+                <Box sx={{ display: 'flex', flexDirection: 'column', paddingInlineStart: 6 }}>
+                  {departments.map((department) => (
+                    <FormControlLabel
+                      key={department.id}
+                      control={
+                        <Checkbox
+                          size="small"
+                          checked={chosenIds.includes(department.id)}
+                          onChange={(event) =>
+                            chooseDepartments({
+                              mode: 'some',
+                              ids: event.target.checked
+                                ? [...chosenIds, department.id]
+                                : chosenIds.filter((id) => id !== department.id),
+                            })
+                          }
+                        />
+                      }
+                      label={<bdi>{department.name}</bdi>}
+                    />
+                  ))}
+                </Box>
+              ) : null}
+              {departmentError === null ? null : (
+                <Typography
+                  id={`${titleId}-departments`}
+                  role="alert"
+                  variant="caption"
+                  sx={{ color: tokens['status.danger.text'] }}
+                >
+                  {departmentError}
+                </Typography>
+              )}
+            </Box>
+          )}
         </DialogContent>
         <DialogActions sx={{ padding: 4, gap: 2 }}>
           <Button variant="text" onClick={onClose} disabled={save.isPending}>

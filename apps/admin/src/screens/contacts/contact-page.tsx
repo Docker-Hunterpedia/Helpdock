@@ -486,7 +486,11 @@ export function ContactPage(): ReactNode {
             // The identities are what is searched by, so a change to them reads again.
             key={`${detail.id}:${detail.identities.map((identity) => identity.id).join()}`}
             brandId={brand.id}
-            subject={{ kind: 'contact', id: detail.id }}
+            subject={{
+              kind: 'contact',
+              id: detail.id,
+              identityIds: detail.identities.map((identity) => identity.id),
+            }}
             canFindByNumber={session.user.role !== 'viewer' && !detail.anonymised}
           />
           <Card title={t('contacts:identities.title')}>

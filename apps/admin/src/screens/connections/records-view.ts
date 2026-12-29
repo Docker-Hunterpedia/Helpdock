@@ -79,5 +79,8 @@ const TONE_BY_WORD: Readonly<Record<string, StatusColor>> = {
   failed: 'danger',
 };
 
-export const statusTone = (status: string): StatusColor | 'neutral' =>
-  TONE_BY_WORD[status.trim().toLowerCase()] ?? 'neutral';
+export const statusTone = (status: string): StatusColor | 'neutral' => {
+  const word = status.trim().toLowerCase();
+  // Not a bare lookup: a system may answer "constructor".
+  return (Object.hasOwn(TONE_BY_WORD, word) ? TONE_BY_WORD[word] : undefined) ?? 'neutral';
+};

@@ -137,7 +137,7 @@ function Details({
           />
           <SwitchRow
             label={t('connections:settings.setup.showToAgents')}
-            hint={t('connections:settings.setup.showToAgentsHint')}
+            hint={t('connections:settings.setup.showToAgentsNewHint')}
             checked={showToAgents}
             onChange={setShowToAgents}
           />
@@ -180,6 +180,10 @@ function Try({
   const titleId = useId();
   const testId = useId();
   const [testing, setTesting] = useState(false);
+  // The address is fixed for the life of this dialog, so this is a test of it.
+  const [tested, setTested] = useState(false);
+  const whyId = useId();
+  const mayConnect = tested && !testing;
 
   const connect = useMutation({
     mutationFn: () => api.updateConnection(brand.id, connection.id, { confirm: true }),
@@ -231,7 +235,17 @@ function Try({
           <Typography variant="bodyStrong" component="h3">
             {t('connections:settings.setup.tryIt')}
           </Typography>
-          <TryIt connection={connection} formId={testId} onBusyChange={setTesting} />
+          <TryIt
+            connection={connection}
+            formId={testId}
+            onBusyChange={setTesting}
+            onTested={setTested}
+          />
+          {mayConnect ? null : (
+            <Typography id={whyId} variant="caption" sx={{ color: 'text.secondary' }}>
+              {t('connections:settings.setup.testFirst')}
+            </Typography>
+          )}
         </Box>
       </DialogContent>
       <DialogActions sx={{ padding: 4, gap: 2 }}>
@@ -241,7 +255,12 @@ function Try({
         <Button type="submit" form={testId} variant="outlined" color="inherit" disabled={testing}>
           {t('connections:settings.test.run')}
         </Button>
-        <Button variant="contained" disabled={connect.isPending} onClick={() => connect.mutate()}>
+        <Button
+          variant="contained"
+          disabled={!mayConnect || connect.isPending}
+          aria-describedby={mayConnect ? undefined : whyId}
+          onClick={() => connect.mutate()}
+        >
           {t('connections:settings.setup.connect')}
         </Button>
       </DialogActions>

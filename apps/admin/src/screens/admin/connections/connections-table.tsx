@@ -19,7 +19,7 @@ import { visuallyHidden } from '../../../ui/visually-hidden.js';
 import { Pill } from '../../tickets/badges.tsx';
 import { headCellSx } from '../developers/card.tsx';
 import { relativeTime } from '../developers/format.js';
-import { CONNECTABLE_KINDS, kindIcon } from './kinds.tsx';
+import { connectable, kindIcon } from './kinds.tsx';
 
 /** The list of `Admin/Connections`: each system, who reads it and how it is doing. */
 
@@ -136,7 +136,7 @@ function Row({
   };
 
   const menu: MenuAction[] = [
-    ...(connection.status === 'pending' && CONNECTABLE_KINDS[connection.kind] !== undefined
+    ...(connection.status === 'pending' && connectable(connection.kind) !== undefined
       ? [
           {
             id: 'set-up',

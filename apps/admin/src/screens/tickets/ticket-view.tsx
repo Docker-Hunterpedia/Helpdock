@@ -1009,9 +1009,14 @@ export function TicketView({
       records={
         // Keyed, so a number looked up on one ticket is not shown on the next.
         <CustomerRecordsCard
-          key={ticketId}
+          key={`${ticketId}:${ticket.departmentId}:${ticket.contactId}`}
           brandId={brandId}
-          subject={{ kind: 'ticket', id: ticketId }}
+          subject={{
+            kind: 'ticket',
+            id: ticketId,
+            departmentId: ticket.departmentId,
+            contactId: ticket.contactId,
+          }}
           canFindByNumber={canWrite}
         />
       }

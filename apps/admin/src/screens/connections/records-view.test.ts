@@ -98,3 +98,9 @@ describe('namedIdentifier and statusTone', () => {
     expect(statusTone('تم الشحن')).toBe('neutral');
   });
 });
+
+describe('statusTone of a word an object already has', () => {
+  it.each(['constructor', 'toString', '__proto__'])('gives %s no hue', (word) => {
+    expect(statusTone(word)).toBe('neutral');
+  });
+});

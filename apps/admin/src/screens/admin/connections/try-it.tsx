@@ -25,10 +25,13 @@ export function TryIt({
   connection,
   formId,
   onBusyChange,
+  onTested,
 }: {
   readonly connection: Connection;
   readonly formId: string;
   onBusyChange(busy: boolean): void;
+  /** Whether the last test that ran got an answer from the system. */
+  onTested?(ok: boolean): void;
 }): ReactNode {
   const t = useT();
   const { locale } = usePreferences();
@@ -45,6 +48,8 @@ export function TryIt({
   const test = useMutation({
     mutationFn: () => api.testConnection(brand.id, connection.id, { kind, value: value.trim() }),
     onMutate: () => onBusyChange(true),
+    onSuccess: (result) => onTested?.(result.outcome === 'ok'),
+    onError: () => onTested?.(false),
     onSettled: async () => {
       onBusyChange(false);
       // A test changes the connection's status.

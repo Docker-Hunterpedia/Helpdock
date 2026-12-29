@@ -68,9 +68,8 @@ This is the part that must not go wrong. "An identifier someone types is a hint,
 not proof" (DOMAIN-RULES §4) applies to orders as it does to tickets.
 
 **Agents** see the card when they can read the ticket and the connection is on
-for its department. Records found through an unverified identifier carry the
-"unverified" badge and a line saying the person has not proved the address is
-theirs.
+for its department. Records found through an unverified identifier come under a
+line saying the person has not proved the address is theirs.
 
 **The assistant** uses records only when *this conversation* proves the
 customer, not merely when the contact has some verified identifier:
@@ -323,6 +322,8 @@ Settled while building 07:
   the test and Connect. Its board's "Cancel" at that point is "Finish later".
 - The secret is the api's `whsec_` shape. A secret for a new address is made in
   the browser from 32 random bytes and sent with the address.
+- Connect is offered only after a test in the setup dialog succeeds, zero
+  records included.
 - Editing, the department picker, the confirmation before disconnecting and the
   test from a row have no artboard and use the standard dialog, fields and table
   of DESIGN §6.

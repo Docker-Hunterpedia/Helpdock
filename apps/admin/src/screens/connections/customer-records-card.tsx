@@ -16,7 +16,15 @@ import {
 } from '@mui/material';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CircleAlert, Package, RotateCcw, Search, TriangleAlert } from 'lucide-react';
-import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { useT } from '../../app/i18n.js';
 import { usePreferences } from '../../app/providers.tsx';
 import { useSemanticTokens } from '../../app/tokens.js';
@@ -50,12 +58,34 @@ import {
 /** The card appears while still loading only after this, so a brand with no system sees nothing. */
 const SKELETON_AFTER_MS = 300;
 
+/** Beside the id, what decides the answer: a change to it reads again. */
 export type RecordsSubject =
-  | { readonly kind: 'ticket'; readonly id: string }
-  | { readonly kind: 'contact'; readonly id: string };
+  | {
+      readonly kind: 'ticket';
+      readonly id: string;
+      readonly departmentId: string;
+      readonly contactId: string | null;
+    }
+  | {
+      readonly kind: 'contact';
+      readonly id: string;
+      readonly identityIds: readonly string[];
+    };
 
 export const recordsKey = (brandId: string, subject: RecordsSubject) =>
-  ['customer-records', brandId, subject.kind, subject.id] as const;
+  [
+    'customer-records',
+    brandId,
+    subject.kind,
+    subject.id,
+    ...(subject.kind === 'ticket'
+      ? [subject.departmentId, subject.contactId ?? '']
+      : subject.identityIds),
+  ] as const;
+
+/** No right to read it, or it is gone: what was read before is not shown again. */
+const isWithdrawn = (error: unknown): boolean =>
+  isAuthError(error) && (error.status === 403 || error.status === 404);
 
 export function CustomerRecordsCard({
   brandId,
@@ -78,65 +108,134 @@ export function CustomerRecordsCard({
     queryKey: recordsKey(brandId, subject),
     queryFn: () => read(),
   });
+  // The last answer by number stays up while the next one is asked for.
+  const [found, setFound] = useState<{ number: string; answer: CustomerRecords } | null>(null);
   // A mutation: each look-up by number counts against a limit, so nothing may repeat one.
   const byNumber = useMutation({
     mutationFn: async (number: string) => ({ number, answer: await read(number) }),
+    onSuccess: setFound,
   });
   const slow = useElapsed(records.isPending, SKELETON_AFTER_MS);
+  const cardRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [retried, setRetried] = useState(false);
+  const busy = records.isFetching || byNumber.isPending;
 
-  const refresh = (): void => {
+  // "Try again" goes away when it works; focus goes to the heading, not to the page.
+  useEffect(() => {
+    if (!retried || busy) {
+      return;
+    }
+    const focused = document.activeElement;
+    const card = cardRef.current;
+    if (
+      focused === document.body ||
+      (card !== null && focused?.contains(card) && focused !== card)
+    ) {
+      headingRef.current?.focus();
+    }
+    setRetried(false);
+  }, [retried, busy]);
+
+  const showOwn = (): void => {
     byNumber.reset();
+    setFound(null);
+  };
+  const refresh = (): void => {
+    showOwn();
     void records.refetch();
   };
+  const retry = (): void => {
+    if (busy) {
+      return;
+    }
+    setRetried(true);
+    if (found === null) {
+      void records.refetch();
+    } else {
+      byNumber.mutate(found.number);
+    }
+  };
+  const frame = { cardRef, headingRef, onRefresh: refresh };
+  const data = isWithdrawn(records.error) ? undefined : records.data;
 
-  if (records.isPending) {
+  // Only the first read waits before it shows; a retry keeps the frame it was pressed in.
+  const retrying = records.isFetching && records.errorUpdateCount > 0;
+  if (records.isPending && !retrying) {
     return slow ? (
-      <Frame title={{ kind: 'orders' }} onRefresh={refresh}>
+      <Frame {...frame} title={{ kind: 'orders' }} announcement="">
         <LoadingLines label={t('connections:card.loading')} />
       </Frame>
     ) : null;
   }
 
-  if (records.data === undefined) {
+  if (data === undefined) {
     return (
-      <Frame title={{ kind: 'records' }} onRefresh={refresh}>
-        <Notice tone="danger">{t('connections:card.failed')}</Notice>
-        <RetryButton onClick={refresh} />
+      <Frame {...frame} title={{ kind: 'records' }} announcement="">
+        {records.isFetching ? (
+          <LoadingLines label={t('connections:card.loading')} />
+        ) : (
+          <Notice tone="danger">{t('connections:card.failed')}</Notice>
+        )}
+        <RetryButton busy={records.isFetching} onClick={retry} />
       </Frame>
     );
   }
 
-  if (records.data.results.length === 0) {
+  if (data.results.length === 0) {
     return null;
   }
 
-  const found = byNumber.data;
-  const shown = found?.answer ?? records.data;
-  const title = cardTitle(records.data.results);
-  const unproved = unprovedIdentifier(shown.customer, shown.results);
+  const shown = found?.answer ?? data;
+  // The last read failed: what it said before may no longer be so.
+  const stale = found === null && records.isError;
+  // "None found" from an older read must not stand as the answer.
+  const results = stale
+    ? shown.results.filter((result) => result.status !== 'empty')
+    : shown.results;
+  const title = cardTitle(data.results);
+  const unproved = unprovedIdentifier(shown.customer, results);
   const allFailed = shown.results.every(
     (result) => result.status === 'error' && result.code !== 'no_identifier',
   );
 
   return (
-    <Frame title={title} onRefresh={refresh}>
+    <Frame
+      {...frame}
+      title={title}
+      announcement={busy ? '' : summary(t, results, title.kind === 'orders')}
+    >
+      {stale ? (
+        <>
+          <Notice tone="danger">{t('connections:card.stale')}</Notice>
+          <RetryButton busy={records.isFetching} onClick={retry} />
+        </>
+      ) : null}
       {unproved === null ? null : (
         <Notice tone="warning">
           {t('connections:card.unverified', { value: isolate(unproved) })}
         </Notice>
       )}
-      {shown.results.map((result) => (
+      {results.map((result) => (
         <SystemResult
           key={result.connectionId}
           result={result}
           title={title}
           identifier={namedIdentifier(shown.customer)}
           number={found?.number}
-          onRetry={found === undefined ? refresh : () => byNumber.mutate(found.number)}
+          busy={busy}
+          onRetry={retry}
         />
       ))}
-      {found === undefined ? null : (
-        <Button size="small" variant="text" onClick={() => byNumber.reset()}>
+      {found === null ? null : (
+        <Button
+          size="small"
+          variant="text"
+          onClick={() => {
+            showOwn();
+            headingRef.current?.focus();
+          }}
+        >
           {t('connections:card.back')}
         </Button>
       )}
@@ -156,6 +255,26 @@ export function CustomerRecordsCard({
     </Frame>
   );
 }
+
+/** What a screen reader is told an answer holds. Failures announce themselves. */
+const summary = (
+  t: ReturnType<typeof useT>,
+  results: readonly ConnectionRecords[],
+  orders: boolean,
+): string => {
+  const records = results.flatMap((result) => (result.status === 'records' ? result.records : []));
+  if (records.some((entry) => !entry.matched)) {
+    return t('connections:card.notMatched');
+  }
+  if (records.length > 0) {
+    return t(orders ? 'connections:card.ordersShown' : 'connections:card.recordsShown', {
+      count: records.length,
+    });
+  }
+  return results.some((result) => result.status === 'empty')
+    ? t(orders ? 'connections:card.noOrders' : 'connections:card.noRecords')
+    : '';
+};
 
 /** A direction isolate around somebody else's text inside a translated sentence. */
 const isolate = (value: string): string => `\u2068${value}\u2069`;
@@ -177,10 +296,17 @@ function useElapsed(running: boolean, afterMs: number): boolean {
 
 function Frame({
   title,
+  announcement,
+  cardRef,
+  headingRef,
   onRefresh,
   children,
 }: {
   readonly title: CardTitle;
+  /** Read out politely when it changes. */
+  readonly announcement: string;
+  readonly cardRef: RefObject<HTMLElement | null>;
+  readonly headingRef: RefObject<HTMLHeadingElement | null>;
   onRefresh(): void;
   readonly children: ReactNode;
 }): ReactNode {
@@ -191,6 +317,7 @@ function Frame({
   return (
     <Box
       component="section"
+      ref={cardRef}
       aria-labelledby={headingId}
       sx={{
         display: 'flex',
@@ -209,6 +336,8 @@ function Frame({
         <Package size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
         <Typography
           id={headingId}
+          ref={headingRef}
+          tabIndex={-1}
           variant="bodyStrong"
           component="h2"
           sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
@@ -229,6 +358,9 @@ function Frame({
         </IconButton>
       </Box>
       {children}
+      <Box role="status" sx={visuallyHidden}>
+        {announcement}
+      </Box>
     </Box>
   );
 }
@@ -276,7 +408,8 @@ function Notice({
   );
 }
 
-function RetryButton({ onClick }: { onClick(): void }): ReactNode {
+/** Stays focusable while it works, so focus is not thrown back to the page. */
+function RetryButton({ busy, onClick }: { readonly busy: boolean; onClick(): void }): ReactNode {
   const t = useT();
 
   return (
@@ -284,6 +417,7 @@ function RetryButton({ onClick }: { onClick(): void }): ReactNode {
       size="small"
       variant="outlined"
       color="inherit"
+      aria-disabled={busy}
       onClick={onClick}
       sx={{ alignSelf: 'flex-start' }}
     >
@@ -297,6 +431,7 @@ function SystemResult({
   title,
   identifier,
   number,
+  busy,
   onRetry,
 }: {
   readonly result: ConnectionRecords;
@@ -304,6 +439,7 @@ function SystemResult({
   readonly identifier: string | null;
   /** Set when this answers "Find by order number". */
   readonly number: string | undefined;
+  readonly busy: boolean;
   onRetry(): void;
 }): ReactNode {
   return (
@@ -320,6 +456,7 @@ function SystemResult({
         orders={title.kind === 'orders'}
         identifier={identifier}
         number={number}
+        busy={busy}
         onRetry={onRetry}
       />
     </Box>
@@ -338,12 +475,14 @@ function ResultBody({
   orders,
   identifier,
   number,
+  busy,
   onRetry,
 }: {
   readonly result: ConnectionRecords;
   readonly orders: boolean;
   readonly identifier: string | null;
   readonly number: string | undefined;
+  readonly busy: boolean;
   onRetry(): void;
 }): ReactNode {
   const t = useT();
@@ -365,7 +504,7 @@ function ResultBody({
   }
 
   if (result.status === 'error') {
-    return <Failure code={result.code} orders={orders} onRetry={onRetry} />;
+    return <Failure code={result.code} orders={orders} busy={busy} onRetry={onRetry} />;
   }
 
   const records = newestFirst(result.records);
@@ -374,7 +513,13 @@ function ResultBody({
     <>
       <Box component="ul" sx={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {records.slice(0, RECORDS_SHOWN).map((entry, index) => (
-          <RecordRow key={entry.id} record={entry} open={index === 0 || !entry.matched} />
+          <RecordRow
+            // A system may repeat an id; the list is only ever replaced whole.
+            // biome-ignore lint/suspicious/noArrayIndexKey: nothing else tells two apart.
+            key={`${entry.id}:${index}`}
+            record={entry}
+            open={index === 0 || !entry.matched}
+          />
         ))}
       </Box>
       {records.length > RECORDS_SHOWN ? (
@@ -389,10 +534,12 @@ function ResultBody({
 function Failure({
   code,
   orders,
+  busy,
   onRetry,
 }: {
   readonly code: ConnectionErrorCode;
   readonly orders: boolean;
+  readonly busy: boolean;
   onRetry(): void;
 }): ReactNode {
   const t = useT();
@@ -409,7 +556,7 @@ function Failure({
           orders ? 'connections:card.notNoOrders' : 'connections:card.notNoRecords',
         )}`}
       </Notice>
-      {code === 'unsupported' ? null : <RetryButton onClick={onRetry} />}
+      {code === 'unsupported' ? null : <RetryButton busy={busy} onClick={onRetry} />}
     </>
   );
 }
@@ -426,13 +573,14 @@ function RecordRow({
   const { locale } = usePreferences();
   const tokens = useSemanticTokens();
   const thisYear = new Date(record.date).getFullYear() === new Date().getFullYear();
+  // One isolated run, directed by its first word, so "Order #2041" reads in order in an RTL card.
   const heading = (
-    <>
-      <bdi>{record.type}</bdi>{' '}
+    <bdi>
+      {record.type}{' '}
       <Box component="bdi" sx={monoFontStyle}>
         {record.title}
       </Box>
-    </>
+    </bdi>
   );
 
   return (
@@ -477,10 +625,12 @@ function RecordRow({
             // A system may repeat a label; its order is the identity.
             // biome-ignore lint/suspicious/noArrayIndexKey: the list is never reordered.
             <Box key={index}>
-              <Box component="bdi" sx={{ color: 'text.secondary' }}>
-                {field.label}
-              </Box>{' '}
-              <bdi>{field.value}</bdi>
+              <bdi>
+                <Box component="span" sx={{ color: 'text.secondary' }}>
+                  {field.label}
+                </Box>{' '}
+                <bdi>{field.value}</bdi>
+              </bdi>
             </Box>
           ))
         : null}

@@ -35,6 +35,7 @@ export const MOCK_RECORDS_STORAGE = 'helpdock.mock.records';
 
 export const MOCK_UNANSWERED_EMAIL = 'down@example.com';
 export const MOCK_RECORDS_SCENARIOS = [
+  'arabic',
   'ok',
   'none',
   'unverified',
@@ -119,6 +120,15 @@ const BOOKING = record({
 });
 
 const SLOW_MS = 4_000;
+
+const ARABIC_ORDER = record({
+  id: '2041',
+  type: 'الطلب',
+  title: '#2041',
+  status: 'قيد الشحن',
+  date: '2026-12-21T09:30:00Z',
+  fields: [{ label: 'المنتجات', value: 'Canvas backpack × 1', audience: 'customer' }],
+});
 
 export const mockConnection = (changes: Partial<Connection> = {}): Connection => ({
   id: BOOKINGS.connectionId,
@@ -239,7 +249,9 @@ export class MockConnectionsApi implements ConnectionsApi {
         Object.entries(switches).filter(([, value]) => value !== undefined),
       ) as Partial<Connection>),
       ...(departmentIds === undefined ? {} : { departmentIds }),
-      ...(confirm === true && current.status === 'pending' ? { status: 'connected' } : {}),
+      ...(confirm === true && current.status === 'pending'
+        ? { status: 'connected', lastErrorCode: null }
+        : {}),
       ...(moved ? { baseUrl, status: 'pending', lastErrorCode: null } : {}),
     };
     this.#connections = this.#connections.map((row) => (row.id === connectionId ? next : row));
@@ -256,10 +268,19 @@ export class MockConnectionsApi implements ConnectionsApi {
     connectionId: string,
     { value }: ConnectionTestRequest,
   ): Promise<ConnectionTestResult> {
-    this.#require(connectionId);
-    return value === MOCK_UNANSWERED_EMAIL
-      ? { outcome: 'error', records: 0, code: 'timeout', durationMs: 5_000 }
-      : { outcome: 'ok', records: 2, code: null, durationMs: 400 };
+    const current = this.#require(connectionId);
+    const code = value === MOCK_UNANSWERED_EMAIL ? 'timeout' : null;
+    // As the api records it: a pending connection stays pending until confirmed.
+    const answered = code === null ? 'connected' : 'error';
+    const next: Connection = {
+      ...current,
+      status: current.status === 'pending' ? 'pending' : answered,
+      lastErrorCode: code,
+    };
+    this.#connections = this.#connections.map((row) => (row.id === connectionId ? next : row));
+    return code === null
+      ? { outcome: 'ok', records: 2, code, durationMs: 400 }
+      : { outcome: 'error', records: 0, code, durationMs: 5_000 };
   }
 
   #require(connectionId: string): Connection {
@@ -319,6 +340,8 @@ export class MockConnectionsApi implements ConnectionsApi {
   #results(scenario: MockRecordsScenario, verified: boolean): ConnectionRecords[] {
     const orders = ORDERS.map((order) => ({ ...order, verified }));
     switch (scenario) {
+      case 'arabic':
+        return [{ ...SHOP, status: 'records', records: [{ ...ARABIC_ORDER, verified }] }];
       case 'none':
         return [{ ...SHOP, status: 'empty' }];
       case 'down':

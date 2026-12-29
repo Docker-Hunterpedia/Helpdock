@@ -69,6 +69,11 @@ test('adds the own system, tests it and connects it', async ({ page, appLocale: 
   await expect(secret).toHaveValue(/^whsec_/);
   await page.keyboard.press('Escape');
   await expect(secret).toBeVisible();
+  const connect = dialog.getByRole('button', {
+    name: t('connections:settings.setup.connect'),
+    exact: true,
+  });
+  await expect(connect).toBeDisabled();
 
   await dialog.getByLabel(t('connections:settings.test.values.email')).fill(MOCK_UNANSWERED_EMAIL);
   await dialog.getByRole('button', { name: t('connections:settings.test.run') }).click();
@@ -80,7 +85,7 @@ test('adds the own system, tests it and connects it', async ({ page, appLocale: 
   await expect(dialog.getByRole('status').filter({ hasText: '0.4' })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 
-  await dialog.getByRole('button', { name: t('connections:settings.setup.connect') }).click();
+  await connect.click();
   await expect(page.getByRole('table')).toContainText(t('connections:settings.status.connected'));
 });
 

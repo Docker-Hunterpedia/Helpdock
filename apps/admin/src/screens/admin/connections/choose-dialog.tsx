@@ -3,7 +3,7 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '
 import { type ReactNode, useId, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
 import { RadioCard } from '../../../ui/radio-card.tsx';
-import { CONNECTABLE_KINDS, kindIcon } from './kinds.tsx';
+import { CONNECTABLE_KINDS, type ConnectableKindId, kindIcon } from './kinds.tsx';
 
 /** "Connect a system": one radio card per system this release can connect. */
 export function ChooseSystemDialog({
@@ -15,8 +15,8 @@ export function ChooseSystemDialog({
 }): ReactNode {
   const t = useT();
   const id = useId();
-  const kinds = Object.keys(CONNECTABLE_KINDS) as (keyof typeof CONNECTABLE_KINDS)[];
-  const [chosen, setChosen] = useState<ConnectionKind>(kinds[0] ?? 'custom');
+  const kinds = Object.keys(CONNECTABLE_KINDS) as ConnectableKindId[];
+  const [chosen, setChosen] = useState<ConnectableKindId>(kinds[0] ?? 'custom');
 
   return (
     <Dialog
@@ -46,7 +46,7 @@ export function ChooseSystemDialog({
                 checked={chosen === kind}
                 icon={<Icon size={16} />}
                 title={t(`connections:settings.kinds.${kind}`)}
-                description={t(`connections:settings.kindHints.${kind as 'custom'}`)}
+                description={t(`connections:settings.kindHints.${kind}`)}
                 onSelect={() => setChosen(kind)}
               />
             );

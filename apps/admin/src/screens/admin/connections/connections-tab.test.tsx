@@ -2,13 +2,18 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../../app/routes.tsx';
-import { MockConnectionsApi, mockConnection } from '../../../connections/mock-api.js';
+import { ConnectionsError } from '../../../connections/api.js';
+import {
+  MOCK_UNANSWERED_EMAIL,
+  MockConnectionsApi,
+  mockConnection,
+} from '../../../connections/mock-api.js';
 import { renderApp } from '../../../test/render.tsx';
 import { signedInMockApis } from '../../../test/signed-in.js';
 
 const render = async (connectionsApi: MockConnectionsApi) => {
   const { auth, staff, ticketing } = await signedInMockApis();
-  renderApp(<AppRoutes />, {
+  const app = renderApp(<AppRoutes />, {
     authApi: auth,
     staffApi: staff,
     ticketingApi: ticketing,
@@ -16,6 +21,34 @@ const render = async (connectionsApi: MockConnectionsApi) => {
     initialEntries: ['/settings/brand/connections'],
   });
   await screen.findByRole('heading', { name: 'Connected systems' });
+  return { ...app, ticketing };
+};
+
+/** Everything a mutation still holds, as text. */
+const cached = ({ queryClient }: Awaited<ReturnType<typeof render>>): string =>
+  JSON.stringify(
+    queryClient
+      .getMutationCache()
+      .getAll()
+      .map((mutation) => [mutation.state.data, mutation.state.variables]),
+  );
+
+const addSystem = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: 'Connect a system' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await userEvent.type(screen.getByLabelText('Name in Helpdock'), 'Bookings');
+  await userEvent.type(
+    screen.getByLabelText('Address Helpdock calls'),
+    'https://api.helpdock.com/records',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await screen.findByLabelText('Signing secret');
+};
+
+const runTest = async (email: string) => {
+  await userEvent.clear(screen.getByLabelText('A customer’s email'));
+  await userEvent.type(screen.getByLabelText('A customer’s email'), email);
+  await userEvent.click(screen.getByRole('button', { name: 'Test' }));
 };
 
 const openMenu = async (name: string, item: string) => {
@@ -55,6 +88,99 @@ describe('ConnectionsTab', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText('Connected')).toBeVisible();
     expect((await api.connections('brand')).connections[0]?.status).toBe('connected');
+  });
+
+  it('offers Connect only after a test that succeeds, zero records included', async () => {
+    const api = new MockConnectionsApi();
+    await render(api);
+    await addSystem();
+    const connect = screen.getByRole('button', { name: 'Connect' });
+
+    expect(connect).toBeDisabled();
+    expect(connect).toHaveAccessibleDescription('Run a test that succeeds, then you can connect.');
+
+    await runTest(MOCK_UNANSWERED_EMAIL);
+    expect(await screen.findByRole('alert')).toHaveTextContent('did not answer');
+    expect(connect).toBeDisabled();
+
+    vi.spyOn(api, 'testConnection').mockResolvedValueOnce({
+      outcome: 'ok',
+      records: 0,
+      code: null,
+      durationMs: 400,
+    });
+    await runTest('mona@example.com');
+    await vi.waitFor(() => expect(connect).toBeEnabled());
+  });
+
+  it('keeps no signing secret once the setup dialog closes', async () => {
+    const app = await render(new MockConnectionsApi());
+    await addSystem();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Finish later' }));
+
+    await waitFor(() => expect(cached(app)).not.toContain('whsec_'));
+  });
+
+  it('keeps no signing secret once the edit dialog closes', async () => {
+    const app = await render(new MockConnectionsApi({ connections: [mockConnection()] }));
+    await openMenu('Booking system', 'Edit');
+    await userEvent.click(await screen.findByRole('button', { name: 'Make a new signing secret' }));
+    expect(screen.getByText(/look-ups fail until your developer installs/)).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await waitFor(() => expect(cached(app)).not.toContain('whsec_'));
+  });
+
+  it('drops the secret it made when the address is put back', async () => {
+    const api = new MockConnectionsApi({ connections: [mockConnection()] });
+    const update = vi.spyOn(api, 'updateConnection');
+    await render(api);
+    await openMenu('Booking system', 'Edit');
+    const address = await screen.findByLabelText('Address Helpdock calls');
+
+    await userEvent.type(address, 'x');
+    await userEvent.type(address, '{Backspace}');
+    expect(screen.queryByLabelText('New signing secret')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    expect(update.mock.calls[0]?.[2]).not.toHaveProperty('secret');
+    expect(update.mock.calls[0]?.[2]).not.toHaveProperty('baseUrl');
+  });
+
+  it('saves without departments, and says so, when they cannot be read', async () => {
+    const api = new MockConnectionsApi({ connections: [mockConnection()] });
+    const update = vi.spyOn(api, 'updateConnection');
+    const app = await render(api);
+    vi.spyOn(app.ticketing, 'departments').mockRejectedValue(new Error('down'));
+    app.queryClient.removeQueries({ queryKey: ['departments'] });
+
+    await openMenu('Booking system', 'Edit');
+    expect(await screen.findByText(/departments could not be loaded/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(update).toHaveBeenCalled());
+    expect(update.mock.calls[0]?.[2]).not.toHaveProperty('departmentIds');
+  });
+
+  it('reads the departments again when the api no longer knows one', async () => {
+    const api = new MockConnectionsApi({ connections: [mockConnection()] });
+    vi.spyOn(api, 'updateConnection').mockRejectedValue(
+      new ConnectionsError('connection-department-unknown'),
+    );
+    const app = await render(api);
+    const read = vi.spyOn(app.ticketing, 'departments');
+    await openMenu('Booking system', 'Edit');
+    await userEvent.click(await screen.findByRole('radio', { name: 'Only these departments' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Billing' }));
+    const before = read.mock.calls.length;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(before));
   });
 
   it('names a refused address under the field', async () => {

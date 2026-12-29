@@ -16,11 +16,18 @@ export interface ConnectableKind {
 }
 
 /**
- * The systems this release can connect. A new connector adds an entry here and
- * its setup form; a system without one is not offered.
+ * The systems this release can connect. A new connector adds an entry here, its
+ * setup form and its `connections:settings.kindHints` text; the type asks for
+ * the form, and the chooser's translation key asks for the text. A system
+ * without an entry is not offered.
  */
-export const CONNECTABLE_KINDS: Partial<Record<ConnectionKind, ConnectableKind>> = {
+export const CONNECTABLE_KINDS = {
   custom: { Setup: OwnSystemSetup, editableAddress: true },
-};
+} satisfies Partial<Record<ConnectionKind, ConnectableKind>>;
+
+export type ConnectableKindId = keyof typeof CONNECTABLE_KINDS;
+
+export const connectable = (kind: ConnectionKind): ConnectableKind | undefined =>
+  (CONNECTABLE_KINDS as Partial<Record<ConnectionKind, ConnectableKind>>)[kind];
 
 export const kindIcon = (kind: ConnectionKind): LucideIcon => (kind === 'custom' ? Server : Store);

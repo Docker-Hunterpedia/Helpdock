@@ -38,7 +38,12 @@
     "search": "Search",
     "back": "Back to this customer’s records",
     "numberLimit": "Too many look-ups by number. Wait a minute, then try again.",
-    "numberFailed": "The look-up did not work. Try again."
+    "numberFailed": "The look-up did not work. Try again.",
+    "stale": "The records could not be read again. What is below may be out of date.",
+    "ordersShown_one": "{{count}} order shown",
+    "ordersShown_other": "{{count}} orders shown",
+    "recordsShown_one": "{{count}} record shown",
+    "recordsShown_other": "{{count}} records shown"
   },
   "refusals": {
     "connection-limit": "A brand can connect at most 5 systems. Disconnect one first.",
@@ -116,7 +121,9 @@
       "secretGone": "The signing secret is shown only once, when it is made. If it is lost, make a new one under Edit.",
       "tryIt": "Try it",
       "finishLater": "Finish later",
-      "connect": "Connect"
+      "connect": "Connect",
+      "testFirst": "Run a test that succeeds, then you can connect.",
+      "showToAgentsNewHint": "Beside tickets and on contacts, in every department."
     },
     "test": {
       "title": "Test {{name}}",
@@ -167,7 +174,9 @@
       "newSecret": "Make a new signing secret",
       "newSecretLabel": "New signing secret",
       "newSecretHint": "Copy it now and give it to your developer. It is shown only here, and takes effect when you save.",
-      "movedHint": "A new address needs a new secret, and the connection waits to be connected again."
+      "movedHint": "A new address needs a new secret, and the connection waits to be connected again.",
+      "newSecretUnmovedHint": "Copy it now and give it to your developer. It is shown only here. Once you save, look-ups fail until your developer installs the new secret.",
+      "departmentsFailed": "The departments could not be loaded, so they stay as they are."
     },
     "secret": {
       "copy": "Copy",

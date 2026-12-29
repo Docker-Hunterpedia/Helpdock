@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WooCommerceApprovals } from '../../apps/api/src/connections/woocommerce-approvals.js';
 import {
@@ -70,7 +69,7 @@ const permalinks = (structure: string): void =>
 const HTACCESS = '/var/www/html/.htaccess';
 
 /** The two Redis calls issuing an approval makes. */
-const memory = (): Redis => {
+const memory = (): ConstructorParameters<typeof WooCommerceApprovals>[0] => {
   const values = new Map<string, string>();
   return {
     set: async (key: string, value: string) => {
@@ -79,7 +78,7 @@ const memory = (): Redis => {
       return earlier;
     },
     del: async (key: string) => Number(values.delete(key)),
-  } as unknown as Redis;
+  } as unknown as ConstructorParameters<typeof WooCommerceApprovals>[0];
 };
 
 /** A browser signed in to the shop as its admin. */
@@ -172,7 +171,7 @@ afterAll(() => {
 
 const options = (secret = wooCommerceSecret(keys.consumer_key, keys.consumer_secret)) => ({
   baseUrl: SHOP,
-  credentials: { read: async () => ({ secret, refreshToken: null }) },
+  credentials: { read: async () => ({ secret, refreshToken: null, expiresAt: null }) },
   transport,
 });
 

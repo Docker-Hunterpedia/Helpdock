@@ -249,7 +249,7 @@ function armConnectTimeout(
         new SafeFetchError(
           'timeout',
           `connect to ${describeDestination(request)} timed out after ${request.policy.connectTimeoutMs} ms`,
-          { ...errorDetails(request), unsent: true },
+          { ...errorDetails(request), unsent: request.hop === 0 },
         ),
       );
     }, request.policy.connectTimeoutMs);

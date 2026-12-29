@@ -6,7 +6,7 @@
  * allow-lists `127.0.0.0/8` the way an operator would allow an internal proxy.
  */
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
-import type { AddressInfo, Socket } from 'node:net';
+import { type AddressInfo, createServer as createTcpServer, type Socket } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SafeFetchError } from './errors.js';
 import type { LookupAddress, SafeFetchPolicy } from './policy.js';
@@ -68,6 +68,13 @@ beforeAll(async () => {
         headers: request.headers,
         body: Buffer.concat(chunks).toString('utf8'),
       });
+
+      if (path.startsWith('/to-port/')) {
+        const location = `https://primary.test:${path.slice('/to-port/'.length)}/`;
+        response.writeHead(307, { location });
+        response.end();
+        return;
+      }
 
       switch (path) {
         case '/hello':
@@ -412,6 +419,27 @@ describe('safeFetch, network failures', () => {
     expect([unresolved.code, unresolved.unsent]).toEqual(['dns-failure', true]);
     expect([unshaken.code, unshaken.unsent]).toEqual(['network-error', true]);
     expect(requests).toHaveLength(0);
+  });
+
+  it('does not say so when a redirect led to a server that never answers', async () => {
+    // Accepts the connection and never completes the TLS handshake.
+    const silent = createTcpServer((socket) => sockets.add(socket));
+    await new Promise<void>((resolve) => {
+      silent.listen(0, '127.0.0.1', resolve);
+    });
+    const silentPort = (silent.address() as AddressInfo).port;
+
+    const error = await caught(
+      safeFetch(
+        url(`/to-port/${silentPort}`),
+        { method: 'POST', body: 'x' },
+        localPolicy({ allowedPorts: [port, silentPort], connectTimeoutMs: 100 }),
+      ),
+    );
+    silent.close();
+
+    expect([error.code, error.unsent]).toEqual(['timeout', false]);
+    expect(requests).toHaveLength(1);
   });
 
   it.each([

@@ -84,6 +84,7 @@ describe('@helpdock/db', () => {
       'email-deliveries.ts',
       'email-outbound-settings.ts',
       'enums.ts',
+      'external-connections.ts',
       'hc-import-assets.ts',
       'help-center-search.ts',
       'help-center.ts',

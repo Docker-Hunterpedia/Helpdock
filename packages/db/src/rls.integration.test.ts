@@ -37,6 +37,7 @@ import {
   departments,
   emailDeliveries,
   emailOutboundSettings,
+  externalConnections,
   hcArticleFeedback,
   hcArticles,
   hcArticleVersions,
@@ -1135,6 +1136,18 @@ const fixtures = [
         url: 'https://hooks.example.com/helpdock',
         events: ['ticket.created'],
         secret: 'v1.fixture.not-a-real-envelope',
+      }),
+  },
+  {
+    name: 'external_connections',
+    insert: (tx: DbTransaction, brandId: string) =>
+      tx.insert(externalConnections).values({
+        brandId,
+        kind: 'custom',
+        name: 'Booking system',
+        baseUrl: 'https://api.example.com/helpdock',
+        secretEncrypted: 'v1.fixture.not-a-real-envelope',
+        status: 'connected',
       }),
   },
   {

@@ -102,6 +102,7 @@ const MIGRATION_TAGS = [
   '0081_recover_stuck_attachments',
   '0082_portal_lifecycle',
   '0083_contact_fields',
+  '0084_external_connections',
 ];
 
 const hasDocker = await promisify(execFile)('docker', ['info', '--format', '{{.ServerVersion}}'], {

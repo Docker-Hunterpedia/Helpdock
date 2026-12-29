@@ -219,6 +219,9 @@ export const TENANT_TABLES: readonly TenantTable[] = [
   { name: 'api_idempotency_keys', departmentScoped: false },
   { name: 'webhooks', departmentScoped: false },
   { name: 'webhook_deliveries', departmentScoped: false },
+  // M24-01. A connected system is the brand's configuration; which departments
+  // may look in it is its own column, applied by the look-up.
+  { name: 'external_connections', departmentScoped: false },
   // M6-01, M6-02. A bot is configuration, like `mailboxes`; a chat names the
   // ticket it continues but holds none of it, like `notifications`. A reply's
   // delivery is a child of its ticket and follows the ticket's department, as

@@ -16,6 +16,7 @@ import {
   auditLog,
   brands,
   departments,
+  externalConnections,
   importRuns,
   metaAccounts,
   outbox,
@@ -80,7 +81,8 @@ describe.skipIf(!hasDocker)('rotateMasterKey', () => {
         const [webhook] = await tx.select().from(webhooks);
         const [pending] = await tx.select().from(outbox).where(sql`${outbox.publishedAt} is null`);
         const [metaAccount] = await tx.select().from(metaAccounts);
-        return { widget, webhook, pending, metaAccount };
+        const [external] = await tx.select().from(externalConnections);
+        return { widget, webhook, pending, metaAccount, external };
       });
     const [connection] = await db.select().from(ssoConnections);
     const [spKey] = await withTenant(db, installContext, (tx) =>
@@ -96,6 +98,7 @@ describe.skipIf(!hasDocker)('rotateMasterKey', () => {
       installSetting: install?.value ?? '',
       acmeWidget: a.widget?.signingSecret ?? '',
       acmeWebhook: a.webhook?.secret ?? '',
+      acmeConnection: a.external?.secretEncrypted ?? '',
       acmeOutbox: String(a.pending?.payload.urlEncrypted ?? ''),
       acmeMetaToken: a.metaAccount?.accessToken ?? '',
       globexWebhook: b.webhook?.secret ?? '',
@@ -177,6 +180,14 @@ describe.skipIf(!hasDocker)('rotateMasterKey', () => {
         url: 'https://hooks.example.test/a',
         secret: encryptSecret('acme-webhook', oldOnly),
       });
+      await tx.insert(externalConnections).values({
+        brandId: acme,
+        kind: 'custom',
+        name: 'Booking system',
+        baseUrl: 'https://api.example.test/helpdock',
+        secretEncrypted: encryptSecret('acme-connection', oldOnly),
+        status: 'connected',
+      });
       // A connected Meta account holds its token as an envelope too (M10-07).
       const [support] = await tx
         .insert(departments)
@@ -220,7 +231,7 @@ describe.skipIf(!hasDocker)('rotateMasterKey', () => {
 
     const report = await rotateMasterKey(handle.db, rotating);
 
-    expect(report.rotated).toBe(9);
+    expect(report.rotated).toBe(10);
     expect(report.currentKeyId).toBe(newOnly.current.id);
     expect(report.previousKeyId).toBe(oldOnly.current.id);
     await expect(plaintexts(newOnly)).resolves.toEqual(before);
@@ -304,7 +315,7 @@ describe.skipIf(!hasDocker)('rotateMasterKey', () => {
     expect(rows[0]?.meta).toEqual({
       currentKeyId: newOnly.current.id,
       previousKeyId: oldOnly.current.id,
-      rotated: 9,
+      rotated: 10,
     });
     expect(JSON.stringify(rows[0])).not.toContain(NEW_KEY);
   });

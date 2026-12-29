@@ -274,6 +274,8 @@ export class MemoryPortalStore implements PortalStore, PortalWrites {
       id: found.id,
       brandId: found.brandId,
       contactId: found.contactId,
+      // This store holds no identity rows and draws no record answer.
+      identityId: found.contactId,
       address: found.address,
       companyName: customer?.companyName ?? null,
       touched,

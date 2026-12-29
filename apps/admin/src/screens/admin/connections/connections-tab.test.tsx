@@ -10,6 +10,7 @@ import {
 } from '../../../connections/mock-api.js';
 import { renderApp } from '../../../test/render.tsx';
 import { signedInMockApis } from '../../../test/signed-in.js';
+import { isolate } from '../../tickets/format.js';
 
 const render = async (connectionsApi: MockConnectionsApi) => {
   const { auth, staff, ticketing } = await signedInMockApis();
@@ -276,7 +277,9 @@ describe('ConnectionsTab', () => {
     await render(api);
 
     await openMenu('Booking system', 'Disconnect');
-    const dialog = await screen.findByRole('dialog', { name: 'Disconnect Booking system?' });
+    const dialog = await screen.findByRole('dialog', {
+      name: `Disconnect ${isolate('Booking system')}?`,
+    });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
 
     expect(await screen.findByText('No systems connected yet')).toBeVisible();

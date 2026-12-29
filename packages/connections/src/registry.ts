@@ -27,6 +27,8 @@ export interface ShopIdentity {
   readonly name: string;
   /** Set when the key only reaches orders of the last so many days. */
   readonly recentOnlyDays?: number | undefined;
+  /** The vendor did not say what the key may do. */
+  readonly accessUnchecked?: boolean;
 }
 
 interface ConnectorKind {

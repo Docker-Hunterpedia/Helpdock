@@ -1,6 +1,6 @@
 import { SafeFetchError, type SafeFetchErrorCode } from '@helpdock/net';
 import type { CustomerIdentifiers } from '@helpdock/schemas';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LookupQuery } from './connector.js';
 import type { CredentialStore, Credentials } from './credentials.js';
 import type { ConnectionFetch } from './http.js';
@@ -16,30 +16,59 @@ import { createZidConnector, readZidShop, ZID_TRACKED_ORDERS, zidSecret } from '
 
 const PHONE = '+966501234567';
 
+/** As Zid's pages name them: `id` is Zid's key, `code` what the merchant quotes. */
 interface StubOrder {
   id: number;
+  code: string;
   date: string;
   customer: { id: number; mobile: string | null };
 }
 
 const ORDERS: StubOrder[] = [
-  { id: 100, date: '2026-12-10 10:00:00', customer: { id: 7, mobile: '966501234567' } },
-  { id: 101, date: '2026-12-11 10:00:00', customer: { id: 8, mobile: '+966501234567' } },
+  {
+    id: 100,
+    code: 'A7K100',
+    date: '2026-12-10 10:00:00',
+    customer: { id: 7, mobile: '966501234567' },
+  },
+  {
+    id: 101,
+    code: 'A7K101',
+    date: '2026-12-11 10:00:00',
+    customer: { id: 8, mobile: '+966501234567' },
+  },
   // A number without its country code is not guessed at.
-  { id: 102, date: '2026-12-12 10:00:00', customer: { id: 9, mobile: '0501234567' } },
+  {
+    id: 102,
+    code: 'A7K102',
+    date: '2026-12-12 10:00:00',
+    customer: { id: 9, mobile: '0501234567' },
+  },
   // The same digits in another country.
-  { id: 103, date: '2026-12-13 10:00:00', customer: { id: 10, mobile: '963501234567' } },
-  { id: 104, date: '2026-12-14 10:00:00', customer: { id: 11, mobile: '9665012345678' } },
+  {
+    id: 103,
+    code: 'A7K103',
+    date: '2026-12-13 10:00:00',
+    customer: { id: 10, mobile: '963501234567' },
+  },
+  {
+    id: 104,
+    code: 'A7K104',
+    date: '2026-12-14 10:00:00',
+    customer: { id: 11, mobile: '9665012345678' },
+  },
 ];
 
 const node = (order: StubOrder) => ({
   id: order.id,
+  code: order.code,
+  invoice_number: order.id,
   created_at: order.date,
   currency_code: 'SAR',
   order_total: '49.50',
   order_status: { code: 'indelivery', name: 'In delivery' },
   display_status: { code: 'custom', name: 'With the courier' },
-  customer: { ...order.customer, id: order.customer.id },
+  customer: { ...order.customer, id: String(order.customer.id), name: 'Sara', email: '' },
   products: [{ name: 'Oud', quantity: '2' }],
 });
 
@@ -74,6 +103,7 @@ interface Sent {
 interface StoreOptions {
   orders?: StubOrder[];
   refreshStatus?: number;
+  refreshBody?: unknown;
   api?:
     | ((
         url: URL,
@@ -82,7 +112,12 @@ interface StoreOptions {
     | undefined;
 }
 
-const stubStore = ({ orders = ORDERS, refreshStatus = 200, api }: StoreOptions = {}) => {
+const stubStore = ({
+  orders = ORDERS,
+  refreshStatus = 200,
+  refreshBody,
+  api,
+}: StoreOptions = {}) => {
   const sent: Sent[] = [];
   let refreshes = 0;
   const fetch: ConnectionFetch = async (href, init, policy) => {
@@ -99,7 +134,9 @@ const stubStore = ({ orders = ORDERS, refreshStatus = 200, api }: StoreOptions =
       refreshes += 1;
       return answer(
         href,
-        {
+        refreshBody ?? {
+          token_type: 'Bearer',
+          expires_in: 94_608_000,
           authorization: jwt({ scopes: READ, n: refreshes }),
           access_token: `manager-${refreshes + 1}`,
           refresh_token: `refresh-${refreshes + 1}`,
@@ -133,8 +170,15 @@ const stubStore = ({ orders = ORDERS, refreshStatus = 200, api }: StoreOptions =
   return { sent, transport: { fetch }, refreshes: () => refreshes };
 };
 
-const credentialStore = (secret = zidSecret(TOKENS)): CredentialStore & { held(): Credentials } => {
-  let held: Credentials = { secret, expiresAt: null };
+const DAY = 24 * 60 * 60 * 1000;
+/** Stored long enough ago that a `401` may mean the tokens ended. */
+const aged = (days = 2, tokens = TOKENS) => zidSecret(tokens, Date.now() - days * DAY);
+
+const credentialStore = (
+  secret = zidSecret(TOKENS),
+  needsAuth = false,
+): CredentialStore & { held(): Credentials } => {
+  let held: Credentials = { secret, expiresAt: null, ...(needsAuth ? { needsAuth } : {}) };
   return {
     held: () => held,
     read: async () => held,
@@ -210,47 +254,64 @@ describe('whose order it is', () => {
 
   it('opens another customer’s order by number for staff only, marked as not theirs', async () => {
     const stub = stubStore();
-    const asked = query(byPhone, { recordNumber: '#103' });
+    const asked = query(byPhone, { recordNumber: '#A7K103' });
 
     const staff = await lookUpRecords(connect(stubStore()), asked, signal());
     const assistant = await found(stub, { ...asked, purpose: 'assistant' });
 
     expect(staff).toMatchObject([{ id: '103', matched: false }]);
     expect(assistant).toEqual([]);
-    expect(stub.sent.some(({ url }) => url.searchParams.has('order_id'))).toBe(false);
+    expect(stub.sent.some(({ url }) => url.searchParams.has('search_term'))).toBe(false);
   });
 
   it('returns nothing else from its own loose search, before the shared filter', async () => {
     const own = await connect(stubStore()).find(query(byPhone), signal());
-    const byId = await connect(stubStore()).find(query(byPhone, { recordNumber: '103' }), signal());
+    const byId = await connect(stubStore()).find(
+      query(byPhone, { recordNumber: 'A7K103' }),
+      signal(),
+    );
 
     expect(own.records.map(({ record }) => record.id)).toEqual(['101', '100']);
     expect(byId.records.map(({ record }) => record.id)).toEqual(['103']);
   });
 
-  it.each(['1 OR 1', '../account/store', '103&per_page=500', '0'])(
+  it('never takes a typed number for Zid’s order id', async () => {
+    const stub = stubStore();
+
+    expect(await found(stub, query(byPhone, { recordNumber: '100' }))).toEqual([]);
+    expect(stub.sent.some(({ url }) => url.searchParams.has('order_id'))).toBe(false);
+  });
+
+  it.each(['1 OR 1', '../account/store', 'A7K103&per_page=500', 'x'.repeat(41)])(
     'sends nothing of the number %s to the store',
     async (recordNumber) => {
       const stub = stubStore();
 
       expect(await found(stub, query(byPhone, { recordNumber }))).toEqual([]);
-      expect(stub.sent.every(({ url }) => !url.searchParams.has('order_id'))).toBe(true);
+      expect(stub.sent.every(({ url }) => !url.searchParams.has('search_term'))).toBe(true);
     },
   );
+
+  it.each([0, ''])('reads a guest’s customer id %j as no id', async (id) => {
+    const guest = { ...node(ORDERS[0] as StubOrder), customer: { id, mobile: '966501234567' } };
+    const stub = stubStore({ api: () => ({ body: { orders: [guest] } }) });
+
+    expect(await found(stub, query(byPhone, { recordNumber: 'A7K100' }))).toEqual(['100']);
+  });
 });
 
 describe('the record', () => {
-  it('has the store’s status label, Riyadh time and tracking from the order page', async () => {
+  it('has the order code, the status label, UTC time and tracking from the order page', async () => {
     const records = await lookUpRecords(
       connect(stubStore()),
-      query(byPhone, { recordNumber: '100' }),
+      query(byPhone, { recordNumber: 'A7K100' }),
       signal(),
     );
 
     expect(records[0]).toMatchObject({
-      title: '#100',
+      title: '#A7K100',
       status: 'With the courier',
-      date: '2026-12-10T07:00:00.000Z',
+      date: '2026-12-10T10:00:00.000Z',
       url: null,
       fields: [
         { key: 'items', value: 'Oud × 2' },
@@ -264,6 +325,7 @@ describe('the record', () => {
   it('reads the order page of the newest few only, within Zid’s request limit', async () => {
     const many = Array.from({ length: 10 }, (_, index) => ({
       id: 200 + index,
+      code: `B${200 + index}`,
       date: `2026-12-${10 + index} 10:00:00`,
       customer: { id: 7, mobile: '966501234567' },
     }));
@@ -274,6 +336,22 @@ describe('the record', () => {
     const views = stub.sent.filter(({ url }) => url.pathname.endsWith('/view'));
     expect(views.map(({ url }) => url.pathname.split('/').at(-2))).toEqual(['209', '208', '207']);
     expect(views).toHaveLength(ZID_TRACKED_ORDERS);
+  });
+});
+
+describe('tracking', () => {
+  it.each([
+    ['fails', () => ({ status: 500, body: {} })],
+    ['has a shape Helpdock does not know', () => ({ body: { order: 1 } })],
+  ])('is left out when the order’s own page %s, and the order stays', async (_name, answered) => {
+    const stub = stubStore({
+      api: (url) => (url.pathname.endsWith('/view') ? answered() : undefined),
+    });
+
+    const records = await lookUpRecords(connect(stub), query(byPhone), signal());
+
+    expect(records.map(({ id }) => id)).toEqual(['101', '100']);
+    expect(records[0]?.fields.map(({ key }) => key)).toEqual(['items', 'total']);
   });
 });
 
@@ -294,68 +372,128 @@ describe('what leaves Helpdock', () => {
   });
 });
 
-describe('the tokens', () => {
-  const due = () => credentialStore(zidSecret(TOKENS, Date.now() - 31 * 24 * 60 * 60 * 1000));
+/** Zid's error envelope, with the description its pages give. */
+const envelope = (description: string) => ({
+  status: 'error',
+  message: { type: 'error', code: null, name: null, description },
+});
 
-  it('renews tokens stored a month ago, and keeps the new ones', async () => {
+describe('the tokens', () => {
+  /** Stored long enough ago to be replaced. */
+  const due = (needsAuth = false) => credentialStore(aged(31), needsAuth);
+  const expired = () => ({ status: 401, body: envelope('Login session expired.') });
+  /** Refuses the first tokens only. */
+  const ended = (headers: Record<string, string>) =>
+    headers['x-manager-token'] === 'manager-1' ? expired() : undefined;
+
+  it('replaces month-old tokens after answering, and keeps the new ones', async () => {
     const stub = stubStore();
     const credentials = due();
 
     await connect(stub, credentials).find(query(byPhone), signal());
 
-    expect(Object.fromEntries(new URLSearchParams(stub.sent[0]?.body))).toEqual({
+    await vi.waitFor(() =>
+      expect(JSON.parse(credentials.held().secret)).toMatchObject({
+        managerToken: 'manager-2',
+        refreshToken: 'refresh-2',
+      }),
+    );
+    const refresh = stub.sent.find(({ url }) => url.host === 'oauth.zid.sa');
+    expect(Object.fromEntries(new URLSearchParams(refresh?.body))).toEqual({
       grant_type: 'refresh_token',
       refresh_token: 'refresh-1',
       client_id: '42',
       client_secret: 'client-secret-value',
     });
-    expect(JSON.parse(credentials.held().secret)).toMatchObject({
-      managerToken: 'manager-2',
-      refreshToken: 'refresh-2',
-    });
-    expect(stub.sent[1]?.headers['x-manager-token']).toBe('manager-2');
+    // The look-up used the tokens it held, which still worked.
+    expect(stub.sent[0]?.headers['x-manager-token']).toBe('manager-1');
   });
 
-  it('does not spend the refresh token of tokens stored just now', async () => {
+  it('answers while a renewal hangs', async () => {
     const stub = stubStore();
+    const credentials = {
+      ...credentialStore(aged(31, { ...TOKENS, refreshToken: 'refresh-hanging' })),
+      refresh: () => new Promise<Credentials>(() => {}),
+    };
 
-    await connect(stub).find(query(byPhone), signal());
-
-    expect(stub.refreshes()).toBe(0);
+    expect(await lookUpRecords(connect(stub, credentials), query(byPhone), signal())).toHaveLength(
+      2,
+    );
   });
 
-  it('keeps using the tokens when a renewal could not be made just now', async () => {
+  it('does not try a failed renewal again at the next look-up', async () => {
     const stub = stubStore({ refreshStatus: 500 });
+    const credentials = credentialStore(aged(31, { ...TOKENS, refreshToken: 'refresh-failing' }));
 
-    expect(await lookUpRecords(connect(stub, due()), query(byPhone), signal())).toHaveLength(2);
-  });
+    await connect(stub, credentials).find(query(byPhone), signal());
+    await connect(stub, credentials).find(query(byPhone), signal());
 
-  it.each([400, 401])('reads a refresh answered with %i as refused', async (refreshStatus) => {
-    const stub = stubStore({ refreshStatus });
-
-    await expect(connect(stub, due()).find(query(byPhone), signal())).rejects.toMatchObject({
-      code: 'auth_failed',
-    });
-  });
-
-  it('refreshes once when the requests under way are all refused', async () => {
-    const stub = stubStore({
-      api: (_url, headers) =>
-        headers['x-manager-token'] === 'manager-1' ? { status: 401, body: {} } : undefined,
-    });
-    const asked = query({ ...byPhone, externalId: { value: '7', verified: true } });
-
-    expect(await lookUpRecords(connect(stub), asked, signal())).toHaveLength(2);
     expect(stub.refreshes()).toBe(1);
   });
 
-  it('does not spend the refresh token on a refusal of the plan or a permission', async () => {
-    const stub = stubStore({ api: () => ({ status: 403, body: {} }) });
+  it('counts the month from when the token was issued', () => {
+    const iat = Math.floor((Date.now() - 40 * DAY) / 1000);
+    const secret = zidSecret({ ...TOKENS, authorization: jwt({ scopes: READ, iat }) });
+
+    expect(Date.parse(JSON.parse(secret).renewAfter)).toBe((iat + 30 * 24 * 60 * 60) * 1000);
+  });
+
+  it('spends no refresh token of tokens stored just now', async () => {
+    const stub = stubStore({ api: expired });
 
     await expect(connect(stub).find(query(byPhone), signal())).rejects.toMatchObject({
-      code: 'missing_access',
+      code: 'auth_failed',
     });
     expect(stub.refreshes()).toBe(0);
+  });
+
+  it('refreshes once when the requests under way are all refused', async () => {
+    const stub = stubStore({ api: (_url, headers) => ended(headers) });
+    const asked = query({ ...byPhone, externalId: { value: '7', verified: true } });
+
+    const records = await lookUpRecords(connect(stub, credentialStore(aged())), asked, signal());
+
+    expect(records).toHaveLength(2);
+    expect(stub.refreshes()).toBe(1);
+  });
+
+  it.each([
+    ['a missing scope', 401, envelope('Invalid scope(s) provided.'), 'missing_access'],
+    ['a revoked token', 401, envelope('The authentication token has been revoked'), 'auth_failed'],
+    ['a plan or permission', 403, {}, 'missing_access'],
+  ])('spends no refresh token on %s', async (_name, status, body, code) => {
+    const stub = stubStore({ api: () => ({ status, body }) });
+
+    await expect(
+      connect(stub, credentialStore(aged())).find(query(byPhone), signal()),
+    ).rejects.toMatchObject({ code });
+    expect(stub.refreshes()).toBe(0);
+  });
+
+  it('spends no refresh token once the admin was asked to connect again', async () => {
+    const stub = stubStore({ api: expired });
+
+    await expect(connect(stub, due(true)).find(query(byPhone), signal())).rejects.toMatchObject({
+      code: 'auth_failed',
+    });
+    await connect(stubStore(), due(true)).find(query(byPhone), signal());
+    expect(stub.refreshes()).toBe(0);
+  });
+
+  it.each([
+    ['The refresh token is invalid.', 'auth_failed'],
+    ['Client authentication failed', 'auth_failed'],
+    ['The authorization server encountered an unexpected condition', 'server_error'],
+  ])('reads a refresh answered 400 “%s” as %s', async (description, code) => {
+    const stub = stubStore({
+      refreshStatus: 400,
+      refreshBody: envelope(description),
+      api: expired,
+    });
+
+    await expect(
+      connect(stub, credentialStore(aged())).find(query(byPhone), signal()),
+    ).rejects.toMatchObject({ code });
   });
 
   it.each([
@@ -375,14 +513,14 @@ describe('the tokens', () => {
     expect(stub.sent).toEqual([]);
   });
 
-  it.each(['not-a-jwt', jwt({ sub: '1' })])(
-    'uses a token that names no scopes (%s), since it cannot tell',
+  it.each(['not-a-jwt', jwt({ sub: '1' }), jwt({ scopes: [] })])(
+    'uses a token that names no scopes (%s), and says it could not check',
     async (authorization) => {
       const credentials = credentialStore(zidSecret({ ...TOKENS, authorization }));
 
       await expect(
-        connect(stubStore(), credentials).find(query(byPhone), signal()),
-      ).resolves.toBeDefined();
+        readZidShop({ credentials, transport: stubStore().transport }, signal()),
+      ).resolves.toEqual({ name: 'Acme Perfumes', accessUnchecked: true });
     },
   );
 });
@@ -420,6 +558,15 @@ describe('answers that are not to be used', () => {
 });
 
 describe('checking the store at setup', () => {
+  it('spends no refresh token, however old the pasted tokens are', async () => {
+    const stub = stubStore({ api: () => ({ status: 401, body: {} }) });
+
+    await expect(
+      readZidShop({ credentials: credentialStore(aged(400)), transport: stub.transport }, signal()),
+    ).rejects.toMatchObject({ code: 'auth_failed' });
+    expect(stub.refreshes()).toBe(0);
+  });
+
   it('gives the store’s name after reading an order', async () => {
     const stub = stubStore();
 

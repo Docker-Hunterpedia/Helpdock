@@ -223,7 +223,7 @@ the next token renewal; to apply it at once, disconnect and connect again.
 | For each order | Who receives it |
 |---|---|
 | Name as the shop shows it (`#1001`, or with your prefix and suffix), fulfilment status or Cancelled, date | Agents and the assistant |
-| Item names and quantities (first 10), total and refunded amount in the currency the customer paid | Agents and the assistant |
+| Item names and quantities as they stand now (first 10; removed and refunded units are left out), current total and refunded amount in the currency the customer paid | Agents and the assistant |
 | Tracking company, number and link from fulfilments that are not cancelled or failed | Agents and the assistant |
 | A link to the order in the Shopify admin | Agents only |
 
@@ -243,6 +243,9 @@ notes are not asked for.
 ### What it cannot see
 
 - Orders older than 60 days without `read_all_orders`.
+- Older orders of an address whose email search runs past 300 orders that are
+  not that customer's. Then Helpdock says Shopify sent more than it accepts,
+  never that there are no orders.
 - Somebody else's order by number when Shopify's search does not return it and
   it is older than the newest 100.
 - Phone numbers: Shopify connections are not looked up by phone.
@@ -307,18 +310,25 @@ Tokens the store refuses are not kept.
 > A refresh token works **once**. After you connect, use these tokens nowhere
 > else: whoever refreshes them next ends the other side's access.
 
-Helpdock renews the tokens by itself when a look-up happens a month or more after
-the last renewal. A refresh token lasts a year, so a brand with no look-up for a
-year has to be connected again. A renewal whose answer is lost on the way also
-ends in **Needs attention**: get new tokens, disconnect and connect again.
+Helpdock renews the tokens by itself: after a look-up, when they were issued a
+month or more ago, without making the look-up wait. A failed renewal is tried
+again an hour later at the earliest. It also renews once when Zid says a session
+ended, but never during setup, within a day of storing tokens, for a missing
+scope, or after it asked you to connect again. A refresh token lasts a year, so a
+brand with no look-up for a year has to be connected again. A renewal whose
+answer is lost on the way also ends in **Needs attention**: get new tokens,
+disconnect and connect again.
+
+If the confirm step says **Helpdock could not check what these tokens can do**,
+the tokens do not name their scopes: check in Zid that the app can only read.
 
 ### What Helpdock reads
 
 | For each order | Who receives it |
 |---|---|
-| Order number, status label, date | Agents and the assistant |
+| Order number (Zid's order `code`, the one the customer is told), status label in English, date | Agents and the assistant |
 | Item names and quantities (first 10), total | Agents and the assistant |
-| Shipping method, tracking number and link, for the newest 3 orders of a look-up | Agents and the assistant |
+| Shipping method, tracking number and link, for the newest 3 orders of a look-up; left out if Zid does not give them in time | Agents and the assistant |
 
 Zid's order answers also carry the customer's name, email and mobile, addresses
 and payment details. Helpdock compares the customer id and mobile and discards
@@ -329,20 +339,23 @@ the rest; nothing else of them is stored or shown.
   nobody.
 - **By customer id:** that customer's orders, when your site signs the Zid
   customer id and the connection says so.
-- **By order number:** the order's id. The customer's own orders first; a member
-  of staff also any order by id.
+- **By order number:** the order's `code`, exactly. The customer's own orders
+  first; a member of staff also by Zid's search. Zid's internal order id is never
+  searched by. The assistant notices a number in a message when it has at least
+  one digit and is written after `#`, or is digits only.
 - **Never by email.** A contact with only an email address shows "nothing to
   search by" for this store.
 
-Zid gives order times without a time zone; Helpdock reads them as Riyadh time.
+Order times are UTC. The total is the order's total as Zid gives it; refunds are
+not listed.
 
 ### When it does not work
 
 | What you see | Likely cause |
 |---|---|
-| Zid refused these tokens | Values from different token answers, tokens already refreshed elsewhere, the app uninstalled, or a missing scope (Zid answers that the same way) |
+| Zid refused these tokens | Values from different token answers, tokens already refreshed elsewhere or expired, or the app uninstalled |
 | This app can change your store | A read-and-write permission on the app |
-| This app may not read this store | A scope not granted or not yet approved, or a plan without the API |
+| This app may not read this store | A scope not granted or not yet approved, a lapsed app subscription, or a plan without the API |
 | Too many look-ups | Zid allows 60 requests a minute to an app for one store |
 
 ### Disconnecting

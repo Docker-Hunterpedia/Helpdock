@@ -142,7 +142,7 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
   const emptyShopify: ConnectionFetch = (href, init) => {
     const data = String(init.body).includes('customerByIdentifier')
       ? { customerByIdentifier: null }
-      : { orders: { nodes: [] } };
+      : { orders: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } };
     return Promise.resolve({
       status: 200,
       headers: {},

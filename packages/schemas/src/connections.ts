@@ -276,6 +276,8 @@ export const connectionShopSchema = z.discriminatedUnion('outcome', [
     revision: z.number().int(),
     /** Set when the key only reaches orders of the last so many days. */
     recentOnlyDays: z.number().int().positive().optional(),
+    /** The vendor did not say what the key may do, so Helpdock cannot promise. */
+    accessUnchecked: z.boolean().optional(),
   }),
   z.object({ outcome: z.literal('error'), code: connectionErrorCodeSchema }),
 ]);

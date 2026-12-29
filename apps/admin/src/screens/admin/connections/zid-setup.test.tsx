@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AppRoutes } from '../../../app/routes.tsx';
 import {
   MOCK_REFUSED_TOKEN,
+  MOCK_UNCHECKED_TOKEN,
   MOCK_UNREACHABLE_TOKEN,
   MockConnectionsApi,
 } from '../../../connections/mock-api.js';
@@ -61,6 +62,22 @@ describe('ZidSetup', () => {
     );
     expect(await screen.findByText('Not yet tested with a real store')).toBeVisible();
   });
+
+  it.each([
+    ['authorization-token', /reads its orders\. It cannot change them/],
+    [MOCK_UNCHECKED_TOKEN, /could not check what these tokens can do/],
+  ])(
+    'says about %s only what could be checked, and never mentions customers',
+    async (token, text) => {
+      await render(api());
+
+      await check(token);
+
+      const dialog = await screen.findByRole('dialog');
+      expect(await within(dialog).findByText(text)).toBeVisible();
+      expect(within(dialog).queryByText(/read its customers/)).toBeNull();
+    },
+  );
 
   it('keeps nothing when Zid refuses the tokens, and says so on the field', async () => {
     const connectionsApi = api();

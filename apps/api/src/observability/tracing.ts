@@ -32,6 +32,28 @@ export const REDACTED_QUERY_PARAMS = [
   'state',
 ];
 
+/** Names a connected system's look-up puts a customer under (DOMAIN-RULES §22). */
+const CUSTOMER_QUERY_PARAMS = [
+  'email',
+  'search',
+  'search_term',
+  'customer',
+  'customer_id',
+  'customer_phone',
+  'include',
+  'order_id',
+  'keyword',
+  'mobile',
+  'phone',
+  'reference_id',
+];
+
+export const HTTP_REDACTION = {
+  /** Outgoing requests, which carry who is being looked up. */
+  redactedQueryParams: [...REDACTED_QUERY_PARAMS, ...CUSTOMER_QUERY_PARAMS],
+  redactedQueryParamsServer: REDACTED_QUERY_PARAMS,
+};
+
 export interface TracingConfig {
   readonly enabled: boolean;
   readonly endpoint: string | undefined;

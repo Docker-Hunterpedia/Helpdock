@@ -1,7 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locale } from '@helpdock/i18n';
 import type { Page } from '@playwright/test';
-import { MOCK_REFUSED_TOKEN, MOCK_UNREACHABLE_TOKEN } from '../src/connections/mock-api.js';
+import {
+  MOCK_REFUSED_TOKEN,
+  MOCK_UNCHECKED_TOKEN,
+  MOCK_UNREACHABLE_TOKEN,
+} from '../src/connections/mock-api.js';
 import { expect, test } from './fixtures.js';
 import { goInApp, submitPassword, submitTotp } from './flows.js';
 import { strings } from './strings.js';
@@ -79,6 +83,19 @@ test('checks the tokens, shows the store, then connects', async ({ page, appLoca
   await expect(page.getByRole('table')).toContainText(t('connections:settings.status.connected'));
   await expect(page.getByRole('table')).toContainText(t('connections:settings.notTested'));
   await shot(page, locale, '3-connected');
+});
+
+test('says when what the tokens can do could not be checked', async ({
+  page,
+  appLocale: locale,
+}) => {
+  const { dialog, fill, t } = await openSetup(page, locale);
+
+  await fill(MOCK_UNCHECKED_TOKEN);
+
+  await expect(dialog.getByText(t('connections:settings.zid.isYoursUnchecked'))).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await shot(page, locale, '7-unchecked');
 });
 
 test('says what was wrong, and keeps nothing', async ({ page, appLocale: locale }) => {

@@ -47,11 +47,19 @@ export const createCredentialStore = ({
   connection,
   waitMs = LOOKUP_TIMEOUT_MS,
 }: CredentialStoreOptions): CredentialStore => {
-  const open = ({ secretEncrypted, tokenExpiresAt }: ExternalConnectionRow): Credentials => {
+  const open = ({
+    secretEncrypted,
+    tokenExpiresAt,
+    status,
+  }: ExternalConnectionRow): Credentials => {
     if (secretEncrypted === null) {
       throw new ConnectionError('auth_failed');
     }
-    return { secret: decryptSecret(secretEncrypted, keyring), expiresAt: tokenExpiresAt };
+    return {
+      secret: decryptSecret(secretEncrypted, keyring),
+      expiresAt: tokenExpiresAt,
+      ...(status === 'needs_auth' ? { needsAuth: true } : {}),
+    };
   };
 
   /** The answer of a vendor that spent the old token is not lost to one failed write. */

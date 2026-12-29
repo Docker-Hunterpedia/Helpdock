@@ -228,7 +228,9 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       return json({ data: { shop: { name: 'Acme Outlet' } } });
     }
     if (operation === 'Orders') {
-      return json({ data: { orders: { nodes: [] } } });
+      return json({
+        data: { orders: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } },
+      });
     }
     return json({ data: { nodes: [] } });
   };
@@ -243,6 +245,7 @@ describe.skipIf(!hasDocker)('connected systems', () => {
   /** The stand-in Zid: the one refresh token it takes, and every request it got. */
   let zidRefreshToken = ZID.refreshToken;
   let zidManagerToken = ZID.managerToken;
+  let zidScopeMissing = false;
   const zidAsked: { url: URL; body: string }[] = [];
 
   const zid: ConnectionFetch = async (href, init) => {
@@ -260,7 +263,10 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       const form = new URLSearchParams(String(init.body));
       // A refresh token works once.
       if (form.get('refresh_token') !== zidRefreshToken) {
-        return json({ error: 'invalid_request' }, 400);
+        return json(
+          { status: 'error', message: { description: 'The refresh token is invalid.' } },
+          400,
+        );
       }
       const next = Number(zidRefreshToken.split('-').at(-1)) + 1;
       zidRefreshToken = `zid-refresh-${next}`;
@@ -271,8 +277,13 @@ describe.skipIf(!hasDocker)('connected systems', () => {
         refresh_token: zidRefreshToken,
       });
     }
+    const refused = (description: string) =>
+      json({ status: 'error', message: { code: null, description } }, 401);
     if (init.headers?.['x-manager-token'] !== zidManagerToken) {
-      return json({ status: 'error' }, 401);
+      return refused('Login session expired. Please login again.');
+    }
+    if (zidScopeMissing) {
+      return refused('Invalid scope(s) provided.');
     }
     return url.pathname.endsWith('/account/store')
       ? json({ store: { title: 'Acme Perfumes' } })
@@ -509,6 +520,7 @@ describe.skipIf(!hasDocker)('connected systems', () => {
     zidAsked.length = 0;
     zidRefreshToken = ZID.refreshToken;
     zidManagerToken = ZID.managerToken;
+    zidScopeMissing = false;
     granted = 'read_customers,read_orders';
     refusing = false;
     tokens = [];
@@ -1666,6 +1678,22 @@ describe.skipIf(!hasDocker)('connected systems', () => {
       expect((await patch(id, { confirm: true, revision })).status).toBe(200);
       return id;
     };
+    /** As if the tokens had been stored some days ago, so a `401` may mean they ended. */
+    const age = async (id: string) => {
+      const held = JSON.parse(await sealed(id)) as Record<string, string>;
+      const storedAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+      const secretEncrypted = encryptSecret(
+        JSON.stringify({ ...held, storedAt }),
+        createKeyring(envFor()),
+      );
+      await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .update(externalConnections)
+          .set({ secretEncrypted })
+          .where(eq(externalConnections.id, id)),
+      );
+    };
+    const byNumber = (ticketId: string) => recordsOf(ticketId, ada, '?number=A7K1');
     /** Zid no longer takes the held tokens, as before they end. */
     const revoke = () => {
       zidManagerToken = 'no-longer';
@@ -1706,42 +1734,58 @@ describe.skipIf(!hasDocker)('connected systems', () => {
 
     it('spends the refresh token once when two look-ups are refused together', async () => {
       const id = await connectedZid();
+      await age(id);
       revoke();
 
-      const [first, second] = await Promise.all([
-        call<ConnectionShop>('POST', `${connections()}/${id}/shop`, ada),
-        call<ConnectionShop>('POST', `${connections()}/${id}/shop`, ada),
-      ]);
+      const answers = await Promise.all([byNumber(supportTicket), byNumber(billingTicket)]);
 
-      expect([first.body.outcome, second.body.outcome]).toEqual(['ok', 'ok']);
+      expect(answers.map(({ body }) => body.results[0]?.status)).toEqual(['empty', 'empty']);
       expect(refreshes()).toBe(1);
       expect(JSON.parse(await sealed(id))).toMatchObject({ refreshToken: 'zid-refresh-2' });
       expect((await row(id))?.status).toBe('connected');
     });
 
-    it('asks the admin to connect again when the refresh token is refused', async () => {
+    it('asks to connect again once, and then leaves the refresh token alone', async () => {
       const id = await connectedZid();
+      await age(id);
       revoke();
       zidRefreshToken = 'spent-elsewhere';
 
-      expect(await readShop(id)).toEqual({ outcome: 'error', code: 'auth_failed' });
+      expect((await byNumber(supportTicket)).body.results).toMatchObject([{ code: 'auth_failed' }]);
       expect(await row(id)).toMatchObject({ status: 'needs_auth', lastErrorCode: 'auth_failed' });
+      await redis.flushdb();
+      ada.token = await signInForTest(app, { email: seeded.email, password: seeded.password });
+      await byNumber(supportTicket);
+
+      expect(refreshes()).toBe(1);
     });
 
-    it('removes a store whose tokens are refused, leaving nothing', async () => {
+    it('does not spend the refresh token on a missing scope', async () => {
+      const id = await connectedZid();
+      await age(id);
+      zidScopeMissing = true;
+
+      expect((await byNumber(supportTicket)).body.results).toMatchObject([
+        { code: 'missing_access' },
+      ]);
+      expect(refreshes()).toBe(0);
+    });
+
+    it('never refreshes while a store is being set up, and leaves nothing behind', async () => {
       revoke();
-      zidRefreshToken = 'spent-elsewhere';
       const { id } = await addZid();
 
       expect(await readShop(id)).toEqual({ outcome: 'error', code: 'auth_failed' });
+      expect(refreshes()).toBe(0);
       expect((await call('DELETE', `${connections()}/${id}`, ada)).status).toBe(204);
       expect(await row(id)).toBeUndefined();
     });
 
     it('writes no secret or token to a log line or the audit', async () => {
       const id = await connectedZid();
+      await age(id);
       revoke();
-      await readShop(id);
+      await byNumber(supportTicket);
 
       const written = logLines.join('') + JSON.stringify(await auditsOf(id));
 

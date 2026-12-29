@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { type CustomerRecord, normalisePhone, type RecordField } from '@helpdock/schemas';
 import { z } from 'zod';
 import type { Connector, FoundRecord, LookupQuery, RecordOwner } from './connector.js';
@@ -40,6 +41,12 @@ export const ZID_TRACKED_ORDERS = 3;
  * a year, long before the token it renews, so renewing cannot wait for a `401`.
  */
 const RENEW_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
+/** Tokens stored this recently are not the reason for a `401`. */
+const RECENT_MS = 24 * 60 * 60 * 1000;
+/** After a renewal that failed, how long before another is tried. */
+const RENEW_BACKOFF_MS = 60 * 60 * 1000;
+/** Tracking is extra: it may not take the look-up's whole time. */
+const TRACKING_TIMEOUT_MS = 2000;
 
 const secretSchema = z.object({
   clientId: z.string(),
@@ -47,15 +54,38 @@ const secretSchema = z.object({
   authorization: z.string(),
   managerToken: z.string(),
   refreshToken: z.string(),
+  storedAt: z.iso.datetime(),
   renewAfter: z.iso.datetime(),
 });
 type Secret = z.infer<typeof secretSchema>;
 
-export type ZidTokens = Omit<Secret, 'renewAfter'>;
+export type ZidTokens = Omit<Secret, 'storedAt' | 'renewAfter'>;
+
+const claimsSchema = z.object({
+  scopes: z.array(z.string()).optional().catch(undefined),
+  iat: z.number().positive().optional().catch(undefined),
+});
+
+/** What the `authorization` JWT says about itself; nothing of it is trusted to grant. */
+const claimsOf = (token: string): z.infer<typeof claimsSchema> => {
+  try {
+    const payload = Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8');
+    return claimsSchema.safeParse(JSON.parse(payload)).data ?? {};
+  } catch {
+    return {};
+  }
+};
 
 /** How the app's credentials and tokens are kept in `secret_encrypted`. */
-export const zidSecret = (tokens: ZidTokens, now = Date.now()): string =>
-  JSON.stringify({ ...tokens, renewAfter: new Date(now + RENEW_AFTER_MS).toISOString() });
+export const zidSecret = (tokens: ZidTokens, now = Date.now()): string => {
+  const { iat } = claimsOf(tokens.authorization);
+  const issued = iat === undefined ? now : Math.min(iat * 1000, now);
+  return JSON.stringify({
+    ...tokens,
+    storedAt: new Date(now).toISOString(),
+    renewAfter: new Date(issued + RENEW_AFTER_MS).toISOString(),
+  });
+};
 
 export interface ZidOptions {
   readonly credentials: CredentialStore;
@@ -78,16 +108,10 @@ const parse = <T>(schema: z.ZodType<T>, value: unknown): T => {
   return parsed.data;
 };
 
-const claimsSchema = z.object({ scopes: z.array(z.string()) });
-
-/** The scope codes a token carries, or `null` when it does not say in a form we read. */
+/** `null` when the token names none, so that nothing can be said about them. */
 const scopesOf = (token: string): string[] | null => {
-  try {
-    const payload = Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8');
-    return claimsSchema.safeParse(JSON.parse(payload)).data?.scopes ?? null;
-  } catch {
-    return null;
-  }
+  const { scopes } = claimsOf(token);
+  return scopes === undefined || scopes.length === 0 ? null : scopes;
 };
 
 const canWrite = (scope: string): boolean =>
@@ -95,7 +119,8 @@ const canWrite = (scope: string): boolean =>
 
 /**
  * @throws {ConnectionError} when the token says it was granted too much, or too
- * little. A token that names no scopes is used: Helpdock cannot then tell.
+ * little. A token that names no scopes is used, and the admin is told that
+ * Helpdock could not check it.
  */
 const checkScopes = (token: string): void => {
   const scopes = scopesOf(token);
@@ -108,6 +133,29 @@ const checkScopes = (token: string): void => {
   if (!scopes.includes('third_order_read') || !scopes.includes('third_store_details_read')) {
     throw new ConnectionError('missing_access');
   }
+};
+
+/** The parts of Zid's two error shapes that say what happened. */
+const failureSchema = z.object({
+  message: z.object({ description: z.string() }).partial().optional().catch(undefined),
+  error_description: z.string().optional().catch(undefined),
+});
+
+const reasonOf = (body: unknown): string => {
+  const parsed = failureSchema.safeParse(body);
+  return parsed.data?.message?.description ?? parsed.data?.error_description ?? '';
+};
+
+/** A token endpoint's `400` is also how a fault of Zid's own arrives. */
+const refreshFailure = (status: number, body: unknown) => {
+  if (status !== 400) {
+    return undefined;
+  }
+  const reason = reasonOf(body);
+  if (/refresh token is invalid|client authentication failed/i.test(reason)) {
+    return 'auth_failed';
+  }
+  return /installation is not allowed/i.test(reason) ? 'missing_access' : undefined;
 };
 
 const tokenSchema = z.object({
@@ -129,6 +177,7 @@ const newTokens =
           headers: {
             'content-type': 'application/x-www-form-urlencoded',
             accept: 'application/json',
+            'accept-language': 'en',
             'user-agent': 'Helpdock-Connections/1',
           },
           body: new URLSearchParams({
@@ -143,8 +192,7 @@ const newTokens =
           maxBodyBytes: ZID_MAX_BYTES,
           signal,
           timeoutMs: REFRESH_TIMEOUT_MS,
-          // A spent or revoked refresh token, or a wrong client.
-          statusCodes: { 400: 'auth_failed' },
+          errorFor: refreshFailure,
         },
       ),
     );
@@ -158,28 +206,37 @@ const newTokens =
     return { secret, expiresAt: new Date(openSecret({ secret, expiresAt: null }).renewAfter) };
   };
 
-type Get = (path: string, params?: Record<string, string>) => Promise<unknown>;
+/** Renewals that failed, by a digest of the refresh token, until they may be tried again. */
+const heldOff = new Map<string, number>();
+
+const digest = (token: string): string => createHash('sha256').update(token).digest('hex');
+
+interface Session {
+  get(path: string, params?: Record<string, string>, timeoutMs?: number): Promise<unknown>;
+  /** The scopes the tokens name could not be read. */
+  unchecked(): boolean;
+  /**
+   * Starts replacing tokens that are getting old, without being waited for: the
+   * ones held still work, and the look-up is already answered.
+   */
+  renewIfDue(): void;
+}
 
 const open = async (
   { credentials, transport = {} }: ZidOptions,
   signal: AbortSignal,
-): Promise<Get> => {
+  { mayRefresh }: { readonly mayRefresh: boolean },
+): Promise<Session> => {
   const rotate = newTokens(transport);
   let held = await credentials.read();
-
-  if (Date.parse(openSecret(held).renewAfter) <= Date.now()) {
-    try {
-      held = await credentials.refresh(held, rotate);
-    } catch (error) {
-      // A renewal that could not be made now leaves tokens that still work.
-      if (!(error instanceof ConnectionError) || error.code === 'auth_failed') {
-        throw error;
-      }
-    }
-  }
   checkScopes(openSecret(held).authorization);
 
-  const send = (path: string, params: Record<string, string>, secret: Secret) => {
+  const send = async (
+    path: string,
+    params: Record<string, string>,
+    timeoutMs: number,
+  ): Promise<unknown> => {
+    const secret = openSecret(held);
     const url = new URL(path, ZID_API);
     url.search = new URLSearchParams(params).toString();
     return requestJson(
@@ -198,27 +255,70 @@ const open = async (
         transport,
         maxBodyBytes: ZID_MAX_BYTES,
         signal,
-        timeoutMs: LOOKUP_TIMEOUT_MS,
-        // Zid answers 403 for a plan, a subscription or a permission: a refresh would not help.
-        statusCodes: { 403: 'missing_access' },
+        timeoutMs,
+        errorFor: (status, body) => {
+          const reason = status === 401 ? reasonOf(body) : '';
+          // A missing scope is a `401` too, and a new token would carry the same.
+          if (status === 403 || /invalid scope/i.test(reason)) {
+            return 'missing_access';
+          }
+          // Zid says not to try a revoked token again.
+          if (/revoked/i.test(reason)) {
+            revoked = true;
+          }
+          return undefined;
+        },
       },
     );
   };
+  let revoked = false;
+
+  /** A refresh token works once, so it is spent only where it can help. */
+  const worthRefreshing = (used: Credentials): boolean =>
+    mayRefresh &&
+    !revoked &&
+    used.needsAuth !== true &&
+    Date.now() - Date.parse(openSecret(used).storedAt) >= RECENT_MS;
 
   // One refresh for all the requests that meet the same 401.
   let renewed: Promise<Credentials> | undefined;
-  return async (path, params = {}) => {
-    const used = held;
-    try {
-      return await send(path, params, openSecret(used));
-    } catch (error) {
-      if (!(error instanceof ConnectionError) || error.code !== 'auth_failed') {
-        throw error;
+  return {
+    async get(path, params = {}, timeoutMs = LOOKUP_TIMEOUT_MS) {
+      const used = held;
+      try {
+        return await send(path, params, timeoutMs);
+      } catch (error) {
+        if (
+          !(error instanceof ConnectionError) ||
+          error.code !== 'auth_failed' ||
+          !worthRefreshing(used)
+        ) {
+          throw error;
+        }
+        renewed ??= credentials.refresh(used, rotate);
+        held = await renewed;
+        return send(path, params, timeoutMs);
       }
-      renewed ??= credentials.refresh(used, rotate);
-      held = await renewed;
-      return send(path, params, openSecret(held));
-    }
+    },
+    unchecked: () => scopesOf(openSecret(held).authorization) === null,
+    renewIfDue() {
+      const secret = openSecret(held);
+      const key = digest(secret.refreshToken);
+      if (
+        !mayRefresh ||
+        held.needsAuth === true ||
+        Date.parse(secret.renewAfter) > Date.now() ||
+        (heldOff.get(key) ?? 0) > Date.now()
+      ) {
+        return;
+      }
+      heldOff.set(key, Date.now() + RENEW_BACKOFF_MS);
+      // The store records a refusal; a passing fault is tried again later.
+      credentials.refresh(held, rotate).then(
+        () => heldOff.delete(key),
+        () => undefined,
+      );
+    },
   };
 };
 
@@ -231,12 +331,15 @@ const statusSchema = z.object({ code: textSchema, name: textSchema }).nullish();
 
 const orderSchema = z.object({
   id: idSchema,
+  /** The order number the shop and the customer quote. `id` is Zid's own key. */
+  code: z.string().min(1).max(100),
   created_at: z.string().max(40),
   currency_code: z.string().max(10),
   order_total: amountSchema,
   order_status: statusSchema,
   display_status: statusSchema,
-  customer: z.object({ id: idSchema.nullish(), mobile: textSchema }).nullish(),
+  // A guest's id may be 0 or empty, which is no id rather than a broken answer.
+  customer: z.object({ id: idSchema.optional().catch(undefined), mobile: textSchema }).nullish(),
   products: z.array(z.object({ name: z.string().max(2000), quantity: amountSchema })).default([]),
 });
 type Order = z.infer<typeof orderSchema>;
@@ -260,8 +363,8 @@ type Shipping = z.infer<typeof detailSchema>['order']['shipping'];
 
 const ORDERS_PATH = '/v1/managers/store/orders';
 
-const orders = async (get: Get, params: Record<string, string>): Promise<Order[]> =>
-  parse(listSchema, await get(ORDERS_PATH, { payload_type: 'default', ...params })).orders;
+const orders = async (session: Session, params: Record<string, string>): Promise<Order[]> =>
+  parse(listSchema, await session.get(ORDERS_PATH, { payload_type: 'default', ...params })).orders;
 
 /**
  * Zid keeps a number with its country code and may leave the `+` out. A number
@@ -274,7 +377,7 @@ const phoneOf = (mobile: string | null | undefined): string | undefined => {
 };
 
 const ownerOf = ({ customer }: Order): RecordOwner | null => {
-  const externalId = customer?.id ?? undefined;
+  const externalId = customer?.id;
   const phone = phoneOf(customer?.mobile);
   return externalId === undefined && phone === undefined ? null : { externalId, phone };
 };
@@ -295,14 +398,18 @@ const wantedOf = ({ customer }: LookupQuery): Wanted => {
   };
 };
 
-const ownOrders = async (get: Get, query: LookupQuery, wanted: Wanted): Promise<Order[]> => {
+const ownOrders = async (
+  session: Session,
+  query: LookupQuery,
+  wanted: Wanted,
+): Promise<Order[]> => {
   const perPage = String(query.recordNumber === null ? Math.min(query.limit, PAGE) : PAGE);
   const searches = [
     ...(wanted.customerId === undefined ? [] : [{ customer_id: wanted.customerId }]),
     ...(wanted.phone === undefined ? [] : [{ customer_phone: wanted.phone }]),
   ];
   const found = await Promise.all(
-    searches.map((search) => orders(get, { ...search, per_page: perPage })),
+    searches.map((search) => orders(session, { ...search, per_page: perPage })),
   );
   return found.flat().filter((order) => {
     const owner = ownerOf(order);
@@ -313,19 +420,40 @@ const ownOrders = async (get: Get, query: LookupQuery, wanted: Wanted): Promise<
   });
 };
 
-/** Among the customer's own orders, and then, for a member of staff, by its id. */
+/** What a typed order number may look like before it is put in a search. */
+const ORDER_CODE = /^[A-Za-z0-9-]{1,40}$/;
+
+/**
+ * Among the customer's own orders, and then, for a member of staff, by Zid's
+ * free-text search. Only the order's `code` counts, compared here: a typed
+ * number is never taken for an order id.
+ */
 const byNumber = async (
-  get: Get,
+  session: Session,
   query: LookupQuery,
   own: readonly Order[],
   number: string,
 ): Promise<Order[]> => {
-  const id = number.trim().replace(/^#/, '');
-  const mine = own.filter((order) => order.id === id);
-  if (mine.length > 0 || query.purpose === 'assistant' || !isZidId(id)) {
+  const wanted = number.trim().replace(/^#/, '');
+  const mine = own.filter((order) => order.code === wanted);
+  if (mine.length > 0 || query.purpose === 'assistant' || !ORDER_CODE.test(wanted)) {
     return mine;
   }
-  return (await orders(get, { order_id: id, per_page: '1' })).filter((order) => order.id === id);
+  const found = await orders(session, { search_term: wanted, per_page: String(PAGE) });
+  return found.filter((order) => order.code === wanted);
+};
+
+/** An order whose own page cannot be read is shown without tracking. */
+const shippingOf = async (session: Session, id: string): Promise<Shipping> => {
+  try {
+    const answer = await session.get(`${ORDERS_PATH}/${id}/view`, {}, TRACKING_TIMEOUT_MS);
+    return parse(detailSchema, answer).order.shipping;
+  } catch (error) {
+    if (error instanceof ConnectionError) {
+      return undefined;
+    }
+    throw error;
+  }
 };
 
 const trackingFields = (shipping: Shipping): RecordField[] => {
@@ -340,9 +468,9 @@ const trackingFields = (shipping: Shipping): RecordField[] => {
   ];
 };
 
-/** `Y-m-d H:i:s`, read as Riyadh time, which is what Zid reads date filters as. */
+/** `Y-m-d H:i:s` in UTC. */
 const dateOf = (createdAt: string): string => {
-  const date = new Date(`${createdAt.replace(' ', 'T')}+03:00`);
+  const date = new Date(`${createdAt.replace(' ', 'T')}Z`);
   if (Number.isNaN(date.getTime())) {
     throw new ConnectionError('invalid_response');
   }
@@ -360,7 +488,7 @@ const toRecord = (order: Order, shipping: Shipping): CustomerRecord => {
   return {
     id: order.id,
     type: 'Order',
-    title: `#${order.id}`,
+    title: `#${order.code}`,
     status: clip(statusOf(order), 60),
     date: dateOf(order.created_at),
     url: null,
@@ -390,21 +518,20 @@ export const createZidConnector = (options: ZidOptions): Connector => ({
     ) {
       throw new ConnectionError('no_identifier');
     }
-    const get = await open(options, signal);
-    const own = await ownOrders(get, query, wanted);
+    const session = await open(options, signal, { mayRefresh: true });
+    const own = await ownOrders(session, query, wanted);
     const matches =
-      query.recordNumber === null ? own : await byNumber(get, query, own, query.recordNumber);
+      query.recordNumber === null ? own : await byNumber(session, query, own, query.recordNumber);
     const records: FoundRecord[] = await Promise.all(
       newest(matches, Math.min(query.limit, PAGE)).map(async (order, index) => ({
         record: toRecord(
           order,
-          index < ZID_TRACKED_ORDERS
-            ? parse(detailSchema, await get(`${ORDERS_PATH}/${order.id}/view`)).order.shipping
-            : undefined,
+          index < ZID_TRACKED_ORDERS ? await shippingOf(session, order.id) : undefined,
         ),
         owner: ownerOf(order),
       })),
     );
+    session.renewIfDue();
     return { records };
   },
 });
@@ -412,7 +539,8 @@ export const createZidConnector = (options: ZidOptions): Connector => ({
 const storeSchema = z.object({ store: z.object({ title: z.string().max(2000) }) });
 
 /**
- * The store's own name, with the orders a look-up needs read once.
+ * The store's own name, with the orders a look-up needs read once. Nothing is
+ * refreshed while a store is being set up.
  *
  * @throws {ConnectionError}
  */
@@ -420,8 +548,11 @@ export const readZidShop = async (
   options: ZidOptions,
   signal: AbortSignal,
 ): Promise<ShopIdentity> => {
-  const get = await open(options, signal);
-  const { store } = parse(storeSchema, await get('/v1/managers/account/store'));
-  await orders(get, { per_page: '1' });
-  return { name: clip(store.title.trim(), 200) };
+  const session = await open(options, signal, { mayRefresh: false });
+  const { store } = parse(storeSchema, await session.get('/v1/managers/account/store'));
+  await orders(session, { per_page: '1' });
+  return {
+    name: clip(store.title.trim(), 200),
+    ...(session.unchecked() ? { accessUnchecked: true } : {}),
+  };
 };

@@ -46,6 +46,10 @@ export const SHOPIFY_API_VERSION = '2026-10';
 export const SHOPIFY_WINDOW_DAYS = 60;
 const PAGE = 100;
 const MAX_ITEMS = 10;
+/** More than are shown, since lines removed from an order still come back. */
+const FETCHED_ITEMS = 15;
+/** How far a search by email is followed past orders that are not the customer's. */
+const MAX_PAGES = 3;
 const MAX_SHIPMENTS = 3;
 /** A token this close to its end is replaced before it is used. */
 const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
@@ -138,7 +142,7 @@ const newToken =
           signal,
           timeoutMs: REFRESH_TIMEOUT_MS,
           // A wrong secret or an app that is not installed.
-          statusCodes: { 400: 'auth_failed' },
+          errorFor: (status) => (status === 400 ? 'auth_failed' : undefined),
         },
       ),
     );
@@ -213,7 +217,14 @@ const open = async (
         },
         body,
       },
-      { transport, maxBodyBytes: SHOPIFY_MAX_BYTES, signal, timeoutMs: LOOKUP_TIMEOUT_MS },
+      {
+        transport,
+        maxBodyBytes: SHOPIFY_MAX_BYTES,
+        signal,
+        timeoutMs: LOOKUP_TIMEOUT_MS,
+        // 402 frozen, 403 forbidden, 423 locked: the shop's state, not this key.
+        errorFor: (status) => (status === 403 ? 'server_error' : undefined),
+      },
     );
 
   return {
@@ -261,10 +272,10 @@ const moneySchema = z.object({
 const orderSchema = summarySchema.extend({
   cancelledAt: z.string().nullable(),
   displayFulfillmentStatus: z.string().max(60),
-  totalPriceSet: moneySchema,
+  currentTotalPriceSet: moneySchema,
   totalRefundedSet: moneySchema,
   lineItems: z.object({
-    nodes: z.array(z.object({ name: z.string(), quantity: z.number() })),
+    nodes: z.array(z.object({ name: z.string(), currentQuantity: z.number() })),
     pageInfo: z.object({ hasNextPage: z.boolean() }),
   }),
   fulfillments: z.array(
@@ -285,8 +296,11 @@ type Order = z.infer<typeof orderSchema>;
 const CUSTOMER_FIELDS = 'legacyResourceId defaultEmailAddress { emailAddress }';
 const SUMMARY_FIELDS = `id legacyResourceId name number createdAt email customer { ${CUSTOMER_FIELDS} }`;
 
-const ORDERS_QUERY = `query Orders($search: String, $first: Int!) {
-  orders(first: $first, query: $search, reverse: true) { nodes { ${SUMMARY_FIELDS} } }
+const ORDERS_QUERY = `query Orders($search: String, $first: Int!, $after: String) {
+  orders(first: $first, after: $after, query: $search, reverse: true) {
+    nodes { ${SUMMARY_FIELDS} }
+    pageInfo { hasNextPage endCursor }
+  }
 }`;
 
 const CUSTOMER_QUERY = `query Customer($email: String!) {
@@ -299,9 +313,9 @@ const DETAILS_QUERY = `query Details($ids: [ID!]!) {
       ${SUMMARY_FIELDS}
       cancelledAt
       displayFulfillmentStatus
-      totalPriceSet { presentmentMoney { amount currencyCode } }
+      currentTotalPriceSet { presentmentMoney { amount currencyCode } }
       totalRefundedSet { presentmentMoney { amount currencyCode } }
-      lineItems(first: ${MAX_ITEMS}) { nodes { name quantity } pageInfo { hasNextPage } }
+      lineItems(first: ${FETCHED_ITEMS}) { nodes { name currentQuantity } pageInfo { hasNextPage } }
       fulfillments(first: ${MAX_SHIPMENTS}) {
         status
         trackingInfo(first: 2) { company number url }
@@ -320,12 +334,56 @@ const CHECK_QUERY = `query Check {
 /** A value inside a quoted search phrase, which it must not be able to leave. */
 const quoted = (value: string): string => `"${value.replace(/[\\"]/g, '\\$&')}"`;
 
+interface Page {
+  readonly orders: Summary[];
+  /** Set when the shop has more than it sent. */
+  readonly next: string | null;
+}
+
 /** `search` is loose, and ignored altogether when Shopify does not know a filter. */
-const search = async (session: Session, term: string | null, first: number): Promise<Summary[]> =>
-  parse(
-    z.object({ orders: z.object({ nodes: z.array(summarySchema) }) }),
-    await session.query(ORDERS_QUERY, { search: term, first }),
-  ).orders.nodes;
+const search = async (
+  session: Session,
+  term: string | null,
+  first: number,
+  after: string | null = null,
+): Promise<Page> => {
+  const { orders } = parse(
+    z.object({
+      orders: z.object({
+        nodes: z.array(summarySchema),
+        pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
+      }),
+    }),
+    await session.query(ORDERS_QUERY, { search: term, first, after }),
+  );
+  return {
+    orders: orders.nodes,
+    next: orders.pageInfo.hasNextPage ? orders.pageInfo.endCursor : null,
+  };
+};
+
+/**
+ * Follows a search until enough of the customer's own orders were seen: the
+ * ones that are not theirs must not push the ones that are off the page.
+ */
+const searchOwn = async (
+  session: Session,
+  term: string,
+  enough: number,
+  isTheirs: (order: Summary) => boolean,
+): Promise<{ readonly orders: Summary[]; readonly truncated: boolean }> => {
+  const found: Summary[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const answer: Page = await search(session, term, PAGE, after);
+    found.push(...answer.orders.filter(isTheirs));
+    after = answer.next;
+    if (after === null || found.length >= enough) {
+      break;
+    }
+  }
+  return { orders: found, truncated: after !== null };
+};
 
 const sameEmail = (left: string, right: string): boolean => {
   const [a, b] = [normaliseEmail(left), normaliseEmail(right)];
@@ -364,26 +422,19 @@ const isAccountId = (value: string): boolean => idSchema.safeParse(value).succes
 interface Own {
   readonly orders: Summary[];
   readonly resolved: ResolvedIdentifier[];
+  /** A search had more than was read, so finding nothing proves nothing. */
+  readonly truncated: boolean;
 }
 
 /** The customer's own orders: by the address, and by each of their ids. */
 const ownOrders = async (session: Session, query: LookupQuery): Promise<Own> => {
   const { email, externalId } = query.customer;
-  const first = query.recordNumber === null ? Math.min(query.limit, PAGE) : PAGE;
-  const [resolved, addressed] =
-    email === undefined
-      ? [[], []]
-      : await Promise.all([
-          accountOf(session, email.value),
-          search(session, `email:${quoted(email.value)}`, first),
-        ]);
+  const enough = query.recordNumber === null ? Math.min(query.limit, PAGE) : PAGE;
+  const resolved = email === undefined ? [] : await accountOf(session, email.value);
   const accounts = new Set(
     [externalId?.value, ...resolved.map((account) => account.value)].filter(
       (id): id is string => id !== undefined && isAccountId(id),
     ),
-  );
-  const owned = await Promise.all(
-    [...accounts].map((id) => search(session, `customer_id:${id}`, first)),
   );
   const isTheirs = (order: Summary): boolean => {
     const owner = ownerOf(order);
@@ -392,7 +443,18 @@ const ownOrders = async (session: Session, query: LookupQuery): Promise<Own> => 
       (email !== undefined && owner?.email !== undefined && sameEmail(owner.email, email.value))
     );
   };
-  return { orders: [...owned.flat(), ...addressed].filter(isTheirs), resolved };
+  const terms = [
+    ...[...accounts].map((id) => `customer_id:${id}`),
+    ...(email === undefined ? [] : [`email:${quoted(email.value)}`]),
+  ];
+  const searched = await Promise.all(
+    terms.map((term) => searchOwn(session, term, enough, isTheirs)),
+  );
+  return {
+    orders: searched.flatMap((answer) => answer.orders),
+    resolved,
+    truncated: searched.some((answer) => answer.truncated),
+  };
 };
 
 const comparableNumber = (value: string): string => value.trim().replace(/^#/, '').toLowerCase();
@@ -417,7 +479,9 @@ const byNumber = async (
     return mine;
   }
   for (const term of [`name:${quoted(wanted)}`, null]) {
-    const found = (await search(session, term, PAGE)).filter((order) => hasNumber(order, wanted));
+    const found = (await search(session, term, PAGE)).orders.filter((order) =>
+      hasNumber(order, wanted),
+    );
     if (found.length > 0) {
       return found;
     }
@@ -444,9 +508,13 @@ const trackingFields = (order: Order): RecordField[] =>
     });
 
 const recordFields = (order: Order): RecordField[] => {
-  const lines = order.lineItems.nodes.map(({ name, quantity }) => `${name} × ${quantity}`);
-  const items = [...lines, ...(order.lineItems.pageInfo.hasNextPage ? ['…'] : [])].join(', ');
-  const total = order.totalPriceSet.presentmentMoney;
+  // `currentQuantity` is what is left after removals and refunds.
+  const lines = order.lineItems.nodes
+    .filter(({ currentQuantity }) => currentQuantity > 0)
+    .map(({ name, currentQuantity }) => `${name} × ${currentQuantity}`);
+  const more = lines.length > MAX_ITEMS || order.lineItems.pageInfo.hasNextPage;
+  const items = [...lines.slice(0, MAX_ITEMS), ...(more ? ['…'] : [])].join(', ');
+  const total = order.currentTotalPriceSet.presentmentMoney;
   const refunded = order.totalRefundedSet.presentmentMoney;
   return [
     ...(items === '' ? [] : [field('Items', items, 'items')]),
@@ -459,7 +527,8 @@ const recordFields = (order: Order): RecordField[] => {
 };
 
 const toRecord = (order: Order, origin: string): CustomerRecord => ({
-  id: String(order.number),
+  // `number` is not promised to be unique.
+  id: order.legacyResourceId,
   type: 'Order',
   title: clip(order.name, 200),
   status: order.cancelledAt === null ? sentenceFrom(order.displayFulfillmentStatus) : 'Cancelled',
@@ -494,6 +563,10 @@ export const createShopifyConnector = (options: ShopifyOptions): Connector => ({
       query.recordNumber === null
         ? own.orders
         : await byNumber(session, query, own.orders, query.recordNumber);
+    if (matches.length === 0 && own.truncated) {
+      // Not "no orders": there is more than was read.
+      throw new ConnectionError('response_too_large');
+    }
     const ids = newest(matches, Math.min(query.limit, PAGE));
     const details =
       ids.length === 0
@@ -506,6 +579,7 @@ export const createShopifyConnector = (options: ShopifyOptions): Connector => ({
     const records: FoundRecord[] = details.map((order) => ({
       record: toRecord(order, origin),
       owner: ownerOf(order),
+      numbers: [String(order.number)],
     }));
     return { records, resolved: own.resolved, windowDays: session.windowDays() };
   },

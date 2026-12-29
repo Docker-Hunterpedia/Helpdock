@@ -49,6 +49,8 @@ export const MOCK_APPROVAL_STORAGE = 'helpdock.mock.approval';
 export type MockApproval = ConnectionApprovalState['state'];
 export const MOCK_REFUSED_KEY = `ck_${'0'.repeat(8)}`;
 export const MOCK_SHOP_NAME = 'Helpdock Shop';
+/** A Zid authorization token that does not say what it may do. */
+export const MOCK_UNCHECKED_TOKEN = 'unchecked-authorization';
 /** A Zid authorization token the mock refuses, and one whose check cannot reach Zid. */
 export const MOCK_REFUSED_TOKEN = 'refused-authorization';
 export const MOCK_UNREACHABLE_TOKEN = 'unreachable-authorization';
@@ -323,7 +325,12 @@ export class MockConnectionsApi implements ConnectionsApi {
       }
       return key === MOCK_REFUSED_TOKEN
         ? { outcome: 'error', code: 'auth_failed' }
-        : { outcome: 'ok', name: MOCK_SHOP_NAME, revision };
+        : {
+            outcome: 'ok',
+            name: MOCK_SHOP_NAME,
+            revision,
+            ...(key === MOCK_UNCHECKED_TOKEN ? { accessUnchecked: true } : {}),
+          };
     }
     return key === null || key.startsWith(MOCK_REFUSED_KEY)
       ? { outcome: 'error', code: 'auth_failed' }

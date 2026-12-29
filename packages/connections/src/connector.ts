@@ -35,6 +35,8 @@ export interface RecordOwner {
 export interface FoundRecord {
   readonly record: CustomerRecord;
   readonly owner: RecordOwner | null;
+  /** Other forms of its number a customer may name, beside its id and title. */
+  readonly numbers?: readonly string[];
 }
 
 /**

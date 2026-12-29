@@ -58,6 +58,15 @@ const failureFor = (error: unknown, signal: AbortSignal): unknown => {
   return signal.aborted ? new ConnectionError('timeout') : error;
 };
 
+/** `undefined` when the body is not JSON. */
+const parsed = (body: Buffer): unknown => {
+  try {
+    return JSON.parse(body.toString('utf8')) as unknown;
+  } catch {
+    return undefined;
+  }
+};
+
 /** The parsed JSON of a 2xx answer. @throws {ConnectionError} */
 export const requestJson = async (
   url: string,
@@ -67,15 +76,18 @@ export const requestJson = async (
     maxBodyBytes,
     signal,
     timeoutMs = LOOKUP_TIMEOUT_MS,
-    statusCodes = {},
+    errorFor,
   }: {
     readonly transport: ConnectionTransport;
     readonly maxBodyBytes: number;
     readonly signal: AbortSignal;
     /** A token refresh has longer than a look-up (`REFRESH_TIMEOUT_MS`). */
     readonly timeoutMs?: number;
-    /** What a status means here, where a vendor differs: a token endpoint's `400`. */
-    readonly statusCodes?: Readonly<Record<number, ConnectionErrorCode>>;
+    /**
+     * What a failed answer means here, where a vendor differs. Reads the status
+     * and the parsed body, of which nothing may be kept or logged.
+     */
+    readonly errorFor?: (status: number, body: unknown) => ConnectionErrorCode | undefined;
   },
 ): Promise<unknown> => {
   if (URL.parse(url)?.protocol !== 'https:') {
@@ -94,11 +106,13 @@ export const requestJson = async (
   }
 
   if (response.status < 200 || response.status >= 300) {
-    throw new ConnectionError(statusCodes[response.status] ?? errorForStatus(response.status));
+    throw new ConnectionError(
+      errorFor?.(response.status, parsed(response.body)) ?? errorForStatus(response.status),
+    );
   }
-  try {
-    return JSON.parse(response.body.toString('utf8')) as unknown;
-  } catch {
+  const body = parsed(response.body);
+  if (body === undefined) {
     throw new ConnectionError('invalid_response');
   }
+  return body;
 };

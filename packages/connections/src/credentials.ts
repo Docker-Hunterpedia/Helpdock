@@ -7,6 +7,8 @@ export interface Credentials {
   /** Opaque to everything but the connector: a key, or its own encoding of tokens. */
   readonly secret: string;
   readonly expiresAt: Date | null;
+  /** The admin has been asked to connect again: do not spend a single-use token. */
+  readonly needsAuth?: boolean;
 }
 
 /** How long one refresh may take. It is not the look-up's time budget. */

@@ -333,7 +333,9 @@
         "response_too_large": "Zid sent more than Helpdock accepts.",
         "no_identifier": "There was nothing to search by. Zid is searched by phone number or customer id.",
         "unsupported": "This store cannot be searched that way."
-      }
+      },
+      "isYours": "Is this your shop? Helpdock reads its orders. It cannot change them.",
+      "isYoursUnchecked": "Is this your shop? Helpdock could not check what these tokens can do. Make sure the app can only read."
     }
   }
 }

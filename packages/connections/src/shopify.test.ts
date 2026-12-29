@@ -25,6 +25,7 @@ interface StubOrder {
   email?: string | null;
   customer?: { id: string; email: string | null } | null;
   cancelled?: boolean;
+  lines?: { name: string; currentQuantity: number }[];
   fulfillments?: { status: string; company?: string; number?: string; url?: string }[];
 }
 
@@ -83,10 +84,10 @@ const node = (order: StubOrder) => ({
   customer: order.customer ? customerNode(order.customer) : null,
   cancelledAt: order.cancelled ? order.date : null,
   displayFulfillmentStatus: 'IN_PROGRESS',
-  totalPriceSet: { presentmentMoney: { amount: '12.5', currencyCode: 'KWD' } },
+  currentTotalPriceSet: { presentmentMoney: { amount: '12.5', currencyCode: 'KWD' } },
   totalRefundedSet: { presentmentMoney: { amount: '0.0', currencyCode: 'KWD' } },
   lineItems: {
-    nodes: [{ name: 'Canvas backpack', quantity: 2 }],
+    nodes: order.lines ?? [{ name: 'Canvas backpack', currentQuantity: 2 }],
     pageInfo: { hasNextPage: false },
   },
   fulfillments: (order.fulfillments ?? []).map(({ status, company, number, url }) => ({
@@ -104,7 +105,12 @@ interface Sent {
 
 interface GraphQl {
   readonly query: string;
-  readonly variables: { search?: string | null; email?: string; ids?: string[] };
+  readonly variables: {
+    search?: string | null;
+    after?: string | null;
+    email?: string;
+    ids?: string[];
+  };
 }
 
 interface ShopOptions {
@@ -163,7 +169,8 @@ const shop = ({
       });
     }
     if (operation === 'Orders') {
-      return answer(href, { data: { orders: { nodes: orders.map(node) } } });
+      const pageInfo = { hasNextPage: false, endCursor: null };
+      return answer(href, { data: { orders: { nodes: orders.map(node), pageInfo } } });
     }
     if (operation === 'Details') {
       const wanted = request.variables.ids ?? [];
@@ -214,7 +221,10 @@ const connect = (stub: ReturnType<typeof shop>, credentials = store()) =>
 const signal = () => AbortSignal.timeout(2000);
 
 const numbers = async (stub: ReturnType<typeof shop>, asked: LookupQuery) =>
-  (await lookUpRecords(connect(stub), asked, signal())).map((record) => record.id);
+  // The stand-in's `legacyResourceId` is 9000 more than the order's number.
+  (await lookUpRecords(connect(stub), asked, signal())).map((record) =>
+    String(Number(record.id) - 9000),
+  );
 
 describe('whose order it is', () => {
   it('keeps the orders of the account and the guest orders of exactly that address', async () => {
@@ -254,7 +264,7 @@ describe('the record', () => {
     );
 
     expect(records[0]).toMatchObject({
-      id: '1001',
+      id: '10001',
       title: '#1001',
       status: 'In progress',
       url: 'https://acme.myshopify.com/admin/orders/10001',
@@ -268,6 +278,42 @@ describe('the record', () => {
     });
   });
 
+  it('lists what is left of an edited or refunded order, without the removed lines', async () => {
+    const lines = [
+      { name: 'Canvas backpack', currentQuantity: 1 },
+      { name: 'Returned mug', currentQuantity: 0 },
+    ];
+    const stub = shop({ orders: [{ ...(ORDERS[0] as StubOrder), lines }] });
+
+    const [record] = await lookUpRecords(connect(stub), query(byEmail), signal());
+
+    expect(record?.fields.find(({ key }) => key === 'items')?.value).toBe('Canvas backpack × 1');
+    const asked = stub.sent.find(({ body }) => body.includes('query Details'))?.body;
+    expect(asked).toContain('currentTotalPriceSet');
+    expect(asked).toContain('currentQuantity');
+  });
+
+  it('keeps two orders that share a number apart', async () => {
+    const [first, second] = ORDERS as [StubOrder, StubOrder];
+    const stub = shop({
+      orders: [first, { ...second, number: 1001 }],
+      graphql: (request) =>
+        request.query.startsWith('query Details')
+          ? {
+              body: {
+                data: {
+                  nodes: [node(first), { ...node(second), number: 1001, name: '#1001' }],
+                },
+              },
+            }
+          : undefined,
+    });
+
+    const records = await lookUpRecords(connect(stub), query(byEmail), signal());
+
+    expect(new Set(records.map(({ id }) => id)).size).toBe(2);
+  });
+
   it('says it only saw 60 days, and not when the app may read every order', async () => {
     const limited = await connect(shop()).find(query(byEmail), signal());
     const all = await connect(
@@ -277,6 +323,46 @@ describe('the record', () => {
 
     expect(limited.windowDays).toBe(60);
     expect(all.windowDays).toBeUndefined();
+  });
+});
+
+describe('a search by email that runs over many pages', () => {
+  const [mine] = ORDERS as [StubOrder];
+  const theirs: StubOrder = {
+    number: 2000,
+    date: '2026-12-20T10:00:00Z',
+    email: 'xsara@example.com',
+    customer: null,
+  };
+  /** Pages of somebody else's orders, with the customer's own on the page given, if any. */
+  const paged = (ownPage: number | null) =>
+    shop({
+      orders: [mine, theirs],
+      graphql: ({ query: document, variables }) => {
+        if (document.startsWith('query Customer')) {
+          return { body: { data: { customerByIdentifier: null } } };
+        }
+        if (!document.startsWith('query Orders')) {
+          return undefined;
+        }
+        const page = Number(variables.after ?? 0);
+        const nodes = [node(page === ownPage ? { ...mine, customer: null } : theirs)];
+        const pageInfo = { hasNextPage: true, endCursor: String(page + 1) };
+        return { body: { data: { orders: { nodes, pageInfo } } } };
+      },
+    });
+
+  it('reads on past other people’s orders', async () => {
+    expect(await numbers(paged(2), query(byEmail))).toEqual(['1001']);
+  });
+
+  it('never answers that there are none when it stopped before the end', async () => {
+    const stub = paged(null);
+
+    await expect(connect(stub).find(query(byEmail), signal())).rejects.toMatchObject({
+      code: 'response_too_large',
+    });
+    expect(stub.sent.filter(({ body }) => body.includes('query Orders'))).toHaveLength(3);
   });
 });
 
@@ -456,6 +542,17 @@ describe('answers that are not to be used', () => {
     });
 
     await expect(connector.find(query(byEmail), signal())).rejects.toMatchObject({ code });
+  });
+});
+
+describe('a shop that is forbidden', () => {
+  it('is not read as a refused secret, and asks for no new token', async () => {
+    const stub = shop({ graphql: () => ({ status: 403, body: {} }) });
+
+    await expect(connect(stub).find(query(byEmail), signal())).rejects.toMatchObject({
+      code: 'server_error',
+    });
+    expect(stub.tokenRequests()).toBe(0);
   });
 });
 

@@ -66,8 +66,8 @@ const knownIdentifiers = (
 
 const comparableNumber = (value: string): string => value.trim().replace(/^#/, '').toLowerCase();
 
-const hasNumber = (record: CustomerRecord, number: string): boolean =>
-  [record.id, record.title].some(
+const hasNumber = ({ record, numbers = [] }: FoundRecord, number: string): boolean =>
+  [record.id, record.title, ...numbers].some(
     (candidate) => comparableNumber(candidate) === comparableNumber(number),
   );
 
@@ -138,7 +138,7 @@ export const acceptedRecords = (
   const known = knownIdentifiers(query.customer, resolved);
   return records
     .flatMap((entry) => {
-      if (query.recordNumber !== null && !hasNumber(entry.record, query.recordNumber)) {
+      if (query.recordNumber !== null && !hasNumber(entry, query.recordNumber)) {
         return [];
       }
       const ownership = ownershipIfKept(entry, query, known, attributesRecords);

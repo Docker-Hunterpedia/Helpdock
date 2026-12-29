@@ -185,6 +185,7 @@ export function ShopConfirm({
       shopName={answer.name}
       revision={answer.revision}
       recentOnlyDays={answer.recentOnlyDays}
+      accessUnchecked={answer.accessUnchecked === true}
       trail={trail}
       changed={changed}
       notMine={notMine}
@@ -202,6 +203,7 @@ function ConfirmForm({
   shopName,
   revision,
   recentOnlyDays,
+  accessUnchecked,
   trail,
   changed,
   notMine,
@@ -213,6 +215,8 @@ function ConfirmForm({
   readonly revision: number;
   /** Set when the key reaches only recent orders. */
   readonly recentOnlyDays: number | undefined;
+  /** The vendor did not say what the key may do. */
+  readonly accessUnchecked: boolean;
   readonly trail: ReactNode;
   /** The key changed since this was last shown. */
   readonly changed: boolean;
@@ -289,7 +293,14 @@ function ConfirmForm({
               </>
             )}
           </Box>
-          {t('connections:settings.shop.isYours')}
+          {/* Zid is read for orders only, so customers are not mentioned. */}
+          {connection.kind !== 'zid'
+            ? t('connections:settings.shop.isYours')
+            : t(
+                accessUnchecked
+                  ? 'connections:settings.zid.isYoursUnchecked'
+                  : 'connections:settings.zid.isYours',
+              )}
         </AlertBanner>
         {recentOnlyDays === undefined ? null : (
           <AlertBanner tone="warning">

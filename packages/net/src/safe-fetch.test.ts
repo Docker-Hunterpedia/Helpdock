@@ -6,7 +6,7 @@
  * allow-lists `127.0.0.0/8` the way an operator would allow an internal proxy.
  */
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
-import type { AddressInfo, Socket } from 'node:net';
+import { type AddressInfo, createServer as createTcpServer, type Socket } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SafeFetchError } from './errors.js';
 import type { LookupAddress, SafeFetchPolicy } from './policy.js';
@@ -68,6 +68,13 @@ beforeAll(async () => {
         headers: request.headers,
         body: Buffer.concat(chunks).toString('utf8'),
       });
+
+      if (path.startsWith('/to-port/')) {
+        const location = `https://primary.test:${path.slice('/to-port/'.length)}/`;
+        response.writeHead(307, { location });
+        response.end();
+        return;
+      }
 
       switch (path) {
         case '/hello':
@@ -362,6 +369,20 @@ describe('safeFetch, budgets', () => {
     await expect(pending).rejects.toBe(reason);
   });
 
+  it('says nothing was sent when the caller gives up during name resolution', async () => {
+    const controller = new AbortController();
+    const reason = new Error('caller changed its mind');
+    const hanging = vi.fn(() => new Promise<never>(() => {}));
+    setTimeout(() => controller.abort(reason), 20);
+
+    const error = await caught(
+      safeFetch(url('/hello'), { signal: controller.signal }, localPolicy({ lookup: hanging })),
+    );
+
+    expect([error.code, error.unsent, error.cause]).toEqual(['timeout', true, reason]);
+    expect(requests).toHaveLength(0);
+  });
+
   it('refuses to start when the caller signal is already aborted', async () => {
     const controller = new AbortController();
     controller.abort();
@@ -395,6 +416,53 @@ describe('safeFetch, network failures', () => {
     expect(error.code).toBe('network-error');
     expect(error.host).toBe('primary.test');
     expect(error.address).toBe('127.0.0.1');
+  });
+
+  it('says nothing was sent when no connection was made', async () => {
+    const failingLookup = vi.fn(async () => {
+      throw new Error('ENOTFOUND');
+    });
+    const tls = `https://primary.test:${port}/hello`;
+
+    const unresolved = await caught(
+      safeFetch(url('/hello'), {}, localPolicy({ lookup: failingLookup })),
+    );
+    // A plain HTTP server cannot finish the TLS handshake.
+    const unshaken = await caught(safeFetch(tls, { method: 'POST', body: 'x' }, localPolicy()));
+
+    expect([unresolved.code, unresolved.unsent]).toEqual(['dns-failure', true]);
+    expect([unshaken.code, unshaken.unsent]).toEqual(['network-error', true]);
+    expect(requests).toHaveLength(0);
+  });
+
+  it('does not say so when a redirect led to a server that never answers', async () => {
+    // Accepts the connection and never completes the TLS handshake.
+    const silent = createTcpServer((socket) => sockets.add(socket));
+    await new Promise<void>((resolve) => {
+      silent.listen(0, '127.0.0.1', resolve);
+    });
+    const silentPort = (silent.address() as AddressInfo).port;
+
+    const error = await caught(
+      safeFetch(
+        url(`/to-port/${silentPort}`),
+        { method: 'POST', body: 'x' },
+        localPolicy({ allowedPorts: [port, silentPort], connectTimeoutMs: 100 }),
+      ),
+    );
+    silent.close();
+
+    expect([error.code, error.unsent]).toEqual(['timeout', false]);
+    expect(requests).toHaveLength(1);
+  });
+
+  it.each([
+    ['cut mid-body', '/truncated', {}],
+    ['never answered', '/stall', { totalTimeoutMs: 150 }],
+  ])('does not say so once the request was %s', async (_name, path, extra) => {
+    const error = await caught(safeFetch(url(path), {}, localPolicy(extra)));
+
+    expect(error.unsent).toBe(false);
   });
 
   it('reports a connection cut mid-body as a network error', async () => {

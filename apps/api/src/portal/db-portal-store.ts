@@ -180,7 +180,11 @@ export class DbPortalStore implements PortalStore {
     reference: TicketReference,
     locale: HcLocale,
   ): Promise<TicketLookup> {
-    return readTicket(this.#db, scopeOf(session), reference, { locale });
+    return readTicket(this.#db, scopeOf(session), reference, {
+      locale,
+      keyring: this.#keyring,
+      identityId: session.identityId,
+    });
   }
 
   reply: PortalWrites['reply'] = (session, reference, input) =>

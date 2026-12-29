@@ -19,13 +19,13 @@ issues are created (PRD §3). The open questions of all of them are in
 | [M18-sign-in-options.md](M18-sign-in-options.md) | M18 Sign-in options | 1.1 | about 32.5 |
 | [M19-customer-surfaces-polish.md](M19-customer-surfaces-polish.md) | M19 Customer surfaces polish | 1.2 | about 47 |
 | [M20-native-clients-and-sdks.md](M20-native-clients-and-sdks.md) | M20 Native clients and SDKs | later 1.x | 45–57 |
-| [M24-connected-systems.md](M24-connected-systems.md) | M24 Connected systems | next minor release, ahead of M12 and M13 | not estimated |
 
 M0 Skeleton shipped on 2026-09-19, M1 Ticketing core on 2026-09-25, M2
 Email channel, M3 Automation and SLAs, M4 Widget and realtime and M5 Help
 center on 2026-09-27, M6 Telegram, M7 AI and M8 API, webhooks, reports
 on 2026-10-07, M10 Meta channels on 2026-10-13, M11 SSO and migration on
-2026-10-18, M9 Hardening and 1.0 on 2026-10-20, and M14 Inbox productivity on 2026-11-01; their documents are in
+2026-10-18, M9 Hardening and 1.0 on 2026-10-20, M14 Inbox productivity on 2026-11-01, M21 Customer portal on 2026-12-22, M23
+Contact fields on 2026-12-24 and M24 Connected systems on 2026-12-29; their documents are in
 [`../completed/`](../completed/README.md).
 
 When a milestone starts, add a file here named `M<n>-<slug>.md` using this template:

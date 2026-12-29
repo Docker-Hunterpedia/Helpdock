@@ -133,22 +133,22 @@ function tooLarge(request: HopRequest, size: number): SafeFetchError {
   );
 }
 
-function networkError(request: HopRequest, cause: unknown): SafeFetchError {
+function networkError(request: HopRequest, cause: unknown, unsent = false): SafeFetchError {
   const reason = cause instanceof Error ? cause.message : String(cause);
   return new SafeFetchError(
     'network-error',
     `request to ${describeDestination(request)} failed: ${reason}`,
-    errorDetails(request),
+    { ...errorDetails(request), unsent },
     { cause },
   );
 }
 
 /** Translates a socket failure, taking an abort to mean the deadline or the caller. */
-function failureFor(request: HopRequest, error: unknown): unknown {
+function failureFor(request: HopRequest, error: unknown, unsent = false): unknown {
   if (request.signal.aborted) {
-    return request.abortError(errorDetails(request));
+    return request.abortError({ ...errorDetails(request), unsent });
   }
-  return error instanceof SafeFetchError ? error : networkError(request, error);
+  return error instanceof SafeFetchError ? error : networkError(request, error, unsent);
 }
 
 function readBody(
@@ -219,7 +219,11 @@ function handleResponse(
  * Aborts the request if the handshake outlasts its budget. For HTTPS the budget
  * covers the TLS handshake too, which is where a stalling peer usually hides.
  */
-function armConnectTimeout(clientRequest: ClientRequest, request: HopRequest): () => void {
+function armConnectTimeout(
+  clientRequest: ClientRequest,
+  request: HopRequest,
+  onEstablished: () => void,
+): () => void {
   let timer: NodeJS.Timeout | undefined;
   const clear = (): void => {
     if (timer !== undefined) {
@@ -233,15 +237,19 @@ function armConnectTimeout(clientRequest: ClientRequest, request: HopRequest): (
 
   clientRequest.on('socket', (socket) => {
     if (!socket.connecting) {
+      onEstablished();
       return;
     }
-    socket.once(established, clear);
+    socket.once(established, () => {
+      clear();
+      onEstablished();
+    });
     timer = setTimeout(() => {
       clientRequest.destroy(
         new SafeFetchError(
           'timeout',
           `connect to ${describeDestination(request)} timed out after ${request.policy.connectTimeoutMs} ms`,
-          errorDetails(request),
+          { ...errorDetails(request), unsent: request.hop === 0 },
         ),
       );
     }, request.policy.connectTimeoutMs);
@@ -255,7 +263,11 @@ export async function performHop(request: HopRequest): Promise<HopResult> {
 
   return await new Promise<HopResult>((resolve, reject) => {
     const clientRequest = transport.request(requestOptions(request));
-    const clearConnectTimeout = armConnectTimeout(clientRequest, request);
+    // Until the connection is made, nothing of the request has left.
+    let connected = false;
+    const clearConnectTimeout = armConnectTimeout(clientRequest, request, () => {
+      connected = true;
+    });
 
     const settlement: Settlement = {
       resolve: (result) => {
@@ -269,7 +281,8 @@ export async function performHop(request: HopRequest): Promise<HopResult> {
     };
 
     clientRequest.on('error', (error: unknown) => {
-      settlement.reject(failureFor(request, error));
+      // Only the first hop: a redirect means an earlier request did arrive.
+      settlement.reject(failureFor(request, error, !connected && request.hop === 0));
     });
 
     clientRequest.on('response', (response) => {

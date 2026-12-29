@@ -25,6 +25,7 @@ import {
   publicNameOf,
 } from '@helpdock/schemas';
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, ne, sql } from 'drizzle-orm';
+import { mayShowMessage } from '../ai/auto-reply/record-visibility.js';
 import { readPrimaryDomain } from '../help-center/site/site-url.js';
 import { findEmailOwner, readPortalSettings } from '../portal/portal-store.js';
 
@@ -132,6 +133,8 @@ export interface TranscriptLine {
   /** The agent's public name; null for the visitor. */
   readonly agentName: string | null;
   readonly text: string;
+  /** M24-09: a record answer, which a transcript never carries; `text` is empty. */
+  readonly withheld?: true;
   readonly at: Date;
 }
 
@@ -600,6 +603,8 @@ export class EmailRepository {
     const rows = await tx
       .select({
         authorType: ticketMessages.authorType,
+        id: ticketMessages.id,
+        aiMeta: ticketMessages.aiMeta,
         bodyText: ticketMessages.bodyText,
         createdAt: ticketMessages.createdAt,
         staffName: users.name,
@@ -624,7 +629,10 @@ export class EmailRepository {
         row.authorType === 'staff' && row.staffName !== null
           ? publicNameOf({ fullName: row.staffName, publicName: row.staffPublicName }) || null
           : null,
-      text: row.bodyText,
+      // M24-09: the address a transcript goes to is typed, so it proves nobody.
+      ...(mayShowMessage(row, new Set())
+        ? { text: row.bodyText }
+        : { text: '', withheld: true as const }),
       at: row.createdAt,
     }));
   }

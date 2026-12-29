@@ -41,6 +41,53 @@ describe('CI workspace selection', () => {
       run_integration: true,
     });
   });
+  it('runs only the plugin job for the WordPress plugin', () => {
+    expect(scope('integrations/wordpress/includes/class-helpdock-identity.php')).toMatchObject({
+      run_wordpress: true,
+      run_full: false,
+      run_api: false,
+      run_image: false,
+      run_unit: false,
+    });
+    expect(scope('apps/api/src/auth/auth.service.ts')).toMatchObject({ run_wordpress: false });
+  });
+  it('also runs the api suite when the shared identity vectors change', () => {
+    expect(scope('integrations/wordpress/tests/vectors/identity.json')).toMatchObject({
+      run_wordpress: true,
+      run_api: true,
+    });
+  });
+  it('also runs the widget suite when the WordPress loader changes', () => {
+    expect(scope('integrations/wordpress/assets/loader.js')).toMatchObject({
+      run_wordpress: true,
+      run_widget: true,
+      run_unit: true,
+    });
+  });
+  it('runs the real-shop suite for its own files and for what the connector is built from', () => {
+    expect(scope('scripts/woocommerce/shop.live.ts')).toMatchObject({
+      run_woocommerce: true,
+      run_full: false,
+      run_api: false,
+    });
+    expect(scope('packages/connections/src/woocommerce.ts')).toMatchObject({
+      run_woocommerce: true,
+      run_api: true,
+    });
+    expect(scope('apps/admin/src/main.tsx')).toMatchObject({ run_woocommerce: false });
+  });
+  it('runs the real-shop job for the plugin and for its browser suite', () => {
+    expect(scope('integrations/wordpress/assets/loader.js')).toMatchObject({
+      run_woocommerce: true,
+    });
+    expect(scope('apps/admin/e2e/shop/shop.shop.spec.ts')).toMatchObject({
+      run_woocommerce: true,
+      run_admin: true,
+    });
+    expect(scope('apps/admin/playwright.shop.config.ts')).toMatchObject({
+      run_woocommerce: true,
+    });
+  });
   it('does not start heavy jobs for documentation', () => {
     expect(scope('docs/design/artboards/AdminImport.dc.html')).toMatchObject({
       run_full: false,

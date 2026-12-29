@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { WidgetMessage } from '../transport/types.js';
+import type { AiPart, WidgetMessage } from '../transport/types.js';
 import {
   addPending,
   applyCatchUp,
   applyLive,
   applyReadReceipt,
+  assistantAnswering,
+  catchUpCursor,
   deliveryOf,
+  emailStepHost,
   emptyThread,
+  hiddenCursor,
   type PendingMessage,
   setPendingStatus,
   type ThreadState,
@@ -116,5 +120,75 @@ describe('read receipts', () => {
     expect(read.readSeq).toBe(1);
     expect(deliveryOf(read, message(1, 'a'))).toBe('seen');
     expect(deliveryOf(read, message(2, 'b'))).toBe('sent');
+  });
+});
+
+describe('an answer still to be loaded', () => {
+  const at = (seq: number, ai?: WidgetMessage['ai']): WidgetMessage => ({
+    id: `m${String(seq)}`,
+    conversation_id: 'c',
+    seq,
+    client_id: null,
+    author: { kind: 'ai' },
+    body: ai?.unloaded === true ? '' : 'Shipped.',
+    attachments: [],
+    system: null,
+    ...(ai === undefined ? {} : { ai }),
+    created_at: '2026-12-29T10:00:00.000Z',
+  });
+  const waiting = applyCatchUp(emptyThread, [
+    at(1),
+    at(2, { kind: 'answer', citations: [], feedback: null, unloaded: true }),
+    at(3),
+  ]).state;
+
+  it('is asked for again by the next catch-up, and replaced by what it answers', () => {
+    expect(catchUpCursor(waiting)).toBe(1);
+
+    const loaded = applyCatchUp(waiting, [at(2), at(3)]).state;
+
+    expect(loaded.confirmed.map((entry) => entry.body)).toEqual([
+      'Shipped.',
+      'Shipped.',
+      'Shipped.',
+    ]);
+    expect(catchUpCursor(loaded)).toBe(3);
+  });
+});
+
+describe('the email step (M24-13)', () => {
+  const ai = (seq: number, part: Partial<AiPart> = {}): WidgetMessage => ({
+    ...message(seq),
+    author: { kind: 'ai' },
+    ai: { kind: 'answer', citations: [], feedback: null, ...part },
+  });
+  const confirmed = (seq: number): WidgetMessage => ({
+    ...message(seq),
+    system: { code: 'email_confirmed', name: null },
+  });
+  const thread = (...messages: WidgetMessage[]) => applyCatchUp(emptyThread, messages).state;
+  const hidden = { hidden: true, confirmEmail: true } as const;
+
+  it.each([
+    ['an offer', [ai(1, { kind: 'email_offer' })], 1],
+    ['nothing found', [ai(1, { kind: 'email_offer' }), ai(2, { kind: 'email_no_records' })], 2],
+    ['a confirmed offer', [ai(1, { kind: 'email_offer' }), confirmed(2)], undefined],
+    ['a hidden answer', [ai(1, hidden)], 1],
+    ['a hidden answer after an older confirmation', [confirmed(1), ai(2, hidden)], 2],
+    ['an ordinary answer', [ai(1)], undefined],
+  ])('is drawn under %s', (_, messages, seq) => {
+    expect(emailStepHost(thread(...messages))?.seq).toBe(seq);
+  });
+
+  it('reads again from before the first hidden answer, or from the cursor', () => {
+    expect(hiddenCursor(thread(ai(1), ai(2, hidden), ai(3, hidden)))).toBe(1);
+    expect(hiddenCursor(thread(ai(1), ai(2)))).toBe(2);
+  });
+
+  it('keeps "Talk to a human" at every step, and not after a handoff', () => {
+    expect(assistantAnswering(thread(ai(1, { kind: 'email_offer' })), false)).toBe(true);
+    expect(assistantAnswering(thread(ai(1, { kind: 'email_no_records' })), false)).toBe(true);
+    expect(assistantAnswering(thread(ai(1), confirmed(2)), false)).toBe(true);
+    expect(assistantAnswering(thread(ai(1, { kind: 'handoff' })), false)).toBe(false);
   });
 });

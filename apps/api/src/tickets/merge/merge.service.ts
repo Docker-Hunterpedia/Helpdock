@@ -575,6 +575,8 @@ export class MergeService {
         authorId: message.authorId,
         authorDisplay: message.authorDisplay,
         importDetails: message.importDetails,
+        // M24-09: who may read a record answer travels with its text.
+        aiMeta: message.aiMeta,
         bodyHtml: message.bodyHtml,
         bodyText: message.bodyText,
         channel: message.channel,

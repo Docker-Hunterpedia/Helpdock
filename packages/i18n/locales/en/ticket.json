@@ -14,9 +14,20 @@
       "invalid_citation": "Handed off to a person · the answer cited a source it was not given",
       "customer_request": "Assistant paused · the customer asked for a person",
       "staff_reply": "Assistant paused · a staff member replied",
-      "staff_assigned": "Assistant paused · a staff member took the ticket"
+      "staff_assigned": "Assistant paused · a staff member took the ticket",
+      "needs_records": "Handed off to a person · the question needs the customer’s records",
+      "records_unavailable": "Handed off to a person · a connected system could not be checked"
     },
     "aiResumed": "Returned the conversation to the assistant",
-    "aiSources": "Sources"
+    "aiSources": "Sources",
+    "aiEmailOffer": "To look up your order, confirm your email. We will send you a code.",
+    "emailConfirmed": "Email confirmed",
+    "aiNoOrdersForEmail": "I found no orders for this email.",
+    "aiNoRecordsForEmail": "I found no records for this email.",
+    "aiNoRecentOrdersForEmail": "I found no orders from the last {{days}} days for this email. I cannot see older ones.",
+    "aiNoRecentRecordsForEmail": "I found no records from the last {{days}} days for this email. I cannot see older ones.",
+    "aiBasedOnOrder": "Based on your order {{number}}",
+    "aiBasedOnRecord": "Based on your {{type}} {{number}}",
+    "aiRecordsUnavailable": "We could not check your order just now. A person will reply here."
   }
 }

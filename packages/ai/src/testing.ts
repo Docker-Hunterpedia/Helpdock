@@ -49,6 +49,8 @@ export interface FakeModel {
   readonly sent: readonly SentRequest[];
   /** Queues answers; a string is a plain text answer. */
   reply(...answers: readonly (string | FauxResponseStep)[]): void;
+  /** Forgets answers queued and not asked for. */
+  reset(): void;
   unregister(): void;
 }
 
@@ -73,6 +75,7 @@ export const createFakeModel = (): FakeModel => {
         ),
       );
     },
+    reset: () => registration.setResponses([]),
     unregister: () => registration.unregister(),
   };
 };

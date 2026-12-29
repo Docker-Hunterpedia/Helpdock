@@ -64,7 +64,8 @@
     "endedAnonymous": "La conversation est terminée",
     "talkingTo": "Vous échangez avec {{team}}. Nous répondrons ici et à {{email}}.",
     "replyAfterOpening": "Merci. Nous répondrons à {{email}} dès l’ouverture.",
-    "typing": "{{name}} est en train d’écrire…"
+    "typing": "{{name}} est en train d’écrire…",
+    "emailConfirmed": "Adresse e-mail confirmée"
   },
   "message": {
     "sending": "Envoi…",
@@ -183,13 +184,20 @@
     "connecting": "Mise en relation avec l’équipe…",
     "steppedBack": "L’assistant s’est retiré. Une personne vous répondra ici.",
     "steppedBackEmail": "L’assistant s’est retiré. Une personne vous répondra ici et à {{email}}.",
+    "basedOnOrder": "D’après votre commande",
+    "basedOnRecord": "D’après vos données : {{type}}",
+    "recordsUnavailable": "Nous n’avons pas pu vérifier votre commande pour le moment. Une personne vous répondra ici.",
+    "recordsNotChecked": "Nous n’avons pas pu vérifier votre commande pour le moment.",
+    "answerHidden": "Connectez-vous pour voir cette réponse.",
+    "answerNotLoaded": "Impossible de charger cette réponse.",
     "awayToday": "L’équipe est absente jusqu’à {{time}} aujourd’hui ({{zone}})",
     "awayTomorrow": "L’équipe est absente jusqu’à demain à {{time}} ({{zone}})",
     "awayWeekday": "L’équipe est absente jusqu’à {{day}} à {{time}} ({{zone}})",
     "awayDate": "L’équipe est absente jusqu’au {{date}} à {{time}} ({{zone}})",
     "awayNow": "L’équipe est absente pour le moment",
     "awaySaved": "Votre message est enregistré. Une personne vous répondra ici au retour de l’équipe.",
-    "awaySavedEmail": "Votre message est enregistré. Une personne vous répondra ici et à {{email}} au retour de l’équipe."
+    "awaySavedEmail": "Votre message est enregistré. Une personne vous répondra ici et à {{email}} au retour de l’équipe.",
+    "confirmToSee": "Confirmez à nouveau votre adresse e-mail pour voir cette réponse."
   },
   "csat": {
     "question": "Comment s’est passée cette conversation ?",
@@ -214,5 +222,23 @@
     "skipped": "Vous n’avez pas noté la conversation",
     "closedTitle": "Cette évaluation est close",
     "closedBody": "Les évaluations restent ouvertes 30 jours après la fin d’une conversation."
+  },
+  "emailStep": {
+    "emailLabel": "E-mail",
+    "send": "Envoyer le code",
+    "onItsWay": "Si {{email}} peut recevoir des e-mails, un code à 6 chiffres est en route.",
+    "codeLabel": "Code",
+    "confirm": "Confirmer",
+    "another": "Utiliser une autre adresse",
+    "wrong_one": "Ce code n'est pas correct. Il reste {{count}} essai.",
+    "wrong_other": "Ce code n'est pas correct. Il reste {{count}} essais.",
+    "invalidEmail": "Saisissez une adresse e-mail valide.",
+    "invalidCode": "Saisissez les 6 chiffres reçus par e-mail.",
+    "exhausted": "Ce code n'est plus utilisable. Demandez-en un nouveau.",
+    "expired": "Ce code a expiré. Demandez-en un nouveau.",
+    "limited": "Trop de codes demandés. Réessayez plus tard.",
+    "noMore": "Aucun autre code ne peut être envoyé dans cette conversation.",
+    "failed": "La demande n'a pas abouti. Réessayez.",
+    "wrong_many": "Ce code n'est pas correct. Il reste {{count}} essais."
   }
 }

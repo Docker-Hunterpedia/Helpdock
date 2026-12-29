@@ -33,6 +33,7 @@ import {
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../../bootstrap.js';
 import { SettingsInstallSmtp } from '../../email/transport.js';
@@ -141,6 +142,7 @@ describe.skipIf(!hasDocker)('auto-reply (M7-06)', () => {
   let postgres: StartedPostgreSqlContainer;
   let redisContainer: StartedRedisContainer;
   let runtime: Runtime;
+  let redis: Redis;
   let app: ApiApp;
   let owner: DbHandle;
   let seeded: SeededInstall;
@@ -370,6 +372,7 @@ describe.skipIf(!hasDocker)('auto-reply (M7-06)', () => {
 
     bucket = await mkdtemp(path.join(tmpdir(), 'helpdock-auto-reply-'));
     storage = new FakeStorage(bucket);
+    redis = new Redis(redisContainer.getConnectionUrl(), { maxRetriesPerRequest: null });
     runtime = await createRuntime({
       env: envFor(),
       logger: createLogger({ env: { APP_ROLE: 'api', NODE_ENV: 'test', LOG_LEVEL: 'silent' } }),
@@ -467,6 +470,8 @@ describe.skipIf(!hasDocker)('auto-reply (M7-06)', () => {
         ai: ai(),
         installSmtp: new SettingsInstallSmtp(runtime.settings),
         log: silentJobLogger,
+        redis,
+        env: envFor(),
       }),
     };
   }, 400_000);
@@ -494,6 +499,7 @@ describe.skipIf(!hasDocker)('auto-reply (M7-06)', () => {
     fake?.unregister();
     await app?.close();
     await runtime?.close();
+    redis?.disconnect();
     await owner?.close();
     await Promise.all([postgres?.stop(), redisContainer?.stop()]);
     if (bucket !== undefined) {

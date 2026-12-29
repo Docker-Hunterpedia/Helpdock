@@ -13,6 +13,8 @@ import type { AutomationApi } from '../automation/api.js';
 import { MockAutomationApi } from '../automation/mock-api.js';
 import type { ChannelsApi } from '../channels/api.js';
 import { MockChannelsApi } from '../channels/mock-api.js';
+import type { ConnectionsApi } from '../connections/api.js';
+import { MockConnectionsApi } from '../connections/mock-api.js';
 import type { ContactsApi } from '../contacts/api.js';
 import { MockContactsApi } from '../contacts/mock-api.js';
 import type { DevelopersApi } from '../developers/api.js';
@@ -84,6 +86,7 @@ export interface RenderAppOptions {
   readonly metaApi?: MetaApi;
   readonly assistApi?: AssistApi;
   readonly developersApi?: DevelopersApi;
+  readonly connectionsApi?: ConnectionsApi;
   readonly keyboardApi?: KeyboardApi;
   /** Defaults to a fixture reading the tickets, contacts and help center above. */
   readonly quickSearchApi?: QuickSearchApi;
@@ -115,6 +118,7 @@ export interface RenderedApp extends RenderResult {
   readonly metaApi: MetaApi;
   readonly assistApi: AssistApi;
   readonly developersApi: DevelopersApi;
+  readonly connectionsApi: ConnectionsApi;
   readonly keyboardApi: KeyboardApi;
   readonly quickSearchApi: QuickSearchApi;
 }
@@ -151,6 +155,7 @@ export function renderApp(ui: ReactNode, options: RenderAppOptions = {}): Render
   const assistApi =
     options.assistApi ?? new MockAssistApi({ tickets: ticketsApi, helpCenter: helpCenterApi });
   const developersApi = options.developersApi ?? new MockDevelopersApi();
+  const connectionsApi = options.connectionsApi ?? new MockConnectionsApi();
   const keyboardApi =
     options.keyboardApi ??
     new MockKeyboardApi(authApi instanceof MockAuthApi ? authApi : undefined);
@@ -190,6 +195,7 @@ export function renderApp(ui: ReactNode, options: RenderAppOptions = {}): Render
       metaApi={metaApi}
       assistApi={assistApi}
       developersApi={developersApi}
+      connectionsApi={connectionsApi}
       keyboardApi={keyboardApi}
       quickSearchApi={quickSearchApi}
       queryClient={queryClient}
@@ -229,6 +235,7 @@ export function renderApp(ui: ReactNode, options: RenderAppOptions = {}): Render
     metaApi,
     assistApi,
     developersApi,
+    connectionsApi,
     keyboardApi,
     quickSearchApi,
   };

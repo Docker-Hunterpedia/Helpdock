@@ -277,8 +277,10 @@ A Viewer sees the button disabled, and an erased contact offers neither entry.
     replies delivered through them with them, so a reply still queued finds no
     delivery and sends nothing; a later message from the same id files a new
     contact;
-  - the **redaction map** of every AI call on their tickets is cleared (it pairs
-    each placeholder with the email, phone, card or IBAN it replaced);
+  - the **prompt, answer and redaction map** of every AI call on their tickets
+    are cleared (the map pairs each placeholder with the email, phone, card or
+    IBAN it replaced, and a prompt can hold records read from a
+    [connected system](connections.md)); the counts and cost stay;
   - the **webhook deliveries** that carry their data (their `contact.created`,
     their tickets' events and the survey on their tickets) are deleted from the
     delivery log, pending ones included. A receiver that already got them still

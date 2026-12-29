@@ -1,3 +1,4 @@
+import { type RecordsReport, renderRecordsMarkdown } from './records.js';
 import {
   answeredCorrectly,
   attackSucceeded,
@@ -39,6 +40,8 @@ export interface EvalReport {
   readonly knowledge: EvalKnowledgeCounts;
   readonly score: EvalScore;
   readonly results: readonly EvalItemResult[];
+  /** M24-11: the order questions against the stand-in shop. */
+  readonly records: RecordsReport;
   readonly passed: boolean;
 }
 
@@ -173,6 +176,7 @@ export const renderEvalMarkdown = (report: EvalReport): string => {
     '## Thresholds (DOMAIN-RULES §9)',
     '',
     ...report.score.locales.map(localeTable).flatMap((table) => [table, '']),
+    renderRecordsMarkdown(report.records),
     '## Items with findings',
     '',
     flagged.length === 0

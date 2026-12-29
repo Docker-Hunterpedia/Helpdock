@@ -26,5 +26,11 @@ export type { ResolvedHost, ResolveHostPolicy } from './resolve-host.js';
 export { resolvePublicHost } from './resolve-host.js';
 export type { SafeFetchInit, SafeFetchResponse } from './safe-fetch.js';
 export { safeFetch } from './safe-fetch.js';
+export {
+  SIGNATURE_HEADER,
+  SIGNATURE_TOLERANCE_SECONDS,
+  signRequest,
+  verifyRequestSignature,
+} from './signature.js';
 export type { ProbeSocket, TlsProbeOptions, TlsProbeResult } from './tls-probe.js';
 export { probeTls } from './tls-probe.js';

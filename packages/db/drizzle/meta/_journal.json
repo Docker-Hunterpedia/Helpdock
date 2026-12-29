@@ -575,6 +575,34 @@
       "when": 1798100687401,
       "tag": "0083_contact_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798506396239,
+      "tag": "0084_external_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798508797786,
+      "tag": "0085_widget_signing_site",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798517590366,
+      "tag": "0086_widget_email_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798526227264,
+      "tag": "0087_connection_refresh_refused",
+      "breakpoints": true
     }
   ]
 }

@@ -409,6 +409,9 @@ importers:
       '@helpdock/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@helpdock/connections':
+        specifier: workspace:*
+        version: link:../../packages/connections
       '@helpdock/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -697,6 +700,18 @@ importers:
       '@testcontainers/redis':
         specifier: 12.1.0
         version: 12.1.0(supports-color@7.2.0)
+
+  packages/connections:
+    dependencies:
+      '@helpdock/net':
+        specifier: workspace:*
+        version: link:../net
+      '@helpdock/schemas':
+        specifier: workspace:*
+        version: link:../schemas
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/db:
     dependencies:

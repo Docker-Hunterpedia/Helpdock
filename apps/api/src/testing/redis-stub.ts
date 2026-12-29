@@ -289,6 +289,24 @@ export class RedisStub {
     return entry?.data.kind === 'zset' ? entry.data.value.size : 0;
   }
 
+  /** Bounds are inclusive unless written `(n`; `+inf` is read as Redis reads it. */
+  async zcount(key: string, min: number | string, max: number | string): Promise<number> {
+    const entry = this.#live(key);
+    if (entry?.data.kind !== 'zset') return 0;
+    const bound = (value: number | string): [number, boolean] => {
+      const text = String(value);
+      const exclusive = text.startsWith('(');
+      const number = exclusive ? text.slice(1) : text;
+      return [number === '+inf' ? Number.POSITIVE_INFINITY : Number(number), exclusive];
+    };
+    const [from, fromExclusive] = bound(min);
+    const [to, toExclusive] = bound(max);
+    return [...entry.data.value.values()].filter(
+      (score) =>
+        (fromExclusive ? score > from : score >= from) && (toExclusive ? score < to : score <= to),
+    ).length;
+  }
+
   async zrem(key: string, member: string): Promise<number> {
     const entry = this.#live(key);
     return entry?.data.kind === 'zset' && entry.data.value.delete(member) ? 1 : 0;

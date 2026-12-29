@@ -3,6 +3,7 @@ import type {
   AssistRefusal,
   AuthErrorBody,
   ChannelsRefusal,
+  ConnectionsRefusal,
   ContactRefusal,
   DomainsRefusal,
   HcRefusal,
@@ -22,6 +23,7 @@ import { authSessionResponseSchema, errorResponseSchema } from '@helpdock/schema
 import { AiError } from '../ai/api.js';
 import { AssistError } from '../assist/api.js';
 import { ChannelsError } from '../channels/api.js';
+import { ConnectionsError } from '../connections/api.js';
 import { ContactError } from '../contacts/api.js';
 import { WebhooksError } from '../developers/api.js';
 import { DomainsError } from '../domains/api.js';
@@ -273,6 +275,7 @@ const toError = async (
   | TicketLifecycleError
   | ReplyTargetError
   | WebhooksError
+  | ConnectionsError
   | FieldValidationError
 > => {
   let auth: AuthErrorBody | undefined;
@@ -295,6 +298,7 @@ const toError = async (
   let meta: { reason: MetaRefusal; details?: MetaRefusalDetails | undefined } | undefined;
   let assist: AssistRefusal | undefined;
   let webhooks: { reason: WebhooksRefusal; address?: string | undefined } | undefined;
+  let connections: { reason: ConnectionsRefusal; address?: string | undefined } | undefined;
   let sso: { reason: SsoRefusal; domains?: string[] | undefined } | undefined;
   let smtpPasswordRequired = false;
   let invalidFields: readonly FieldIssue[] | undefined;
@@ -316,6 +320,7 @@ const toError = async (
     meta = body.meta;
     assist = body.assist?.reason;
     webhooks = body.webhooks;
+    connections = body.connections;
     sso = body.sso;
     smtpPasswordRequired = body.setup?.reason === 'smtp-password-required';
     invalidFields = body.code === 'validation_failed' ? body.fields : undefined;
@@ -378,6 +383,10 @@ const toError = async (
 
   if (webhooks !== undefined) {
     return new WebhooksError(webhooks.reason, webhooks.address);
+  }
+
+  if (connections !== undefined) {
+    return new ConnectionsError(connections.reason, connections.address);
   }
 
   if (smtpPasswordRequired) {

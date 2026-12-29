@@ -20,6 +20,23 @@ const MARKER = /\[(\d+(?:,\s*\d+)*)\]/g;
 
 const sourceId = (messageId: string, marker: number): string => `hd-source-${messageId}-${marker}`;
 
+/**
+ * A spaced tracking number keeps its order in an Arabic answer. The pattern is
+ * `DIGIT_GROUPS` of `@helpdock/schemas`, repeated because the widget imports
+ * only types from that package.
+ */
+const DIGIT_GROUPS = /(\p{Nd}+(?:[ \u00a0]\p{Nd}+)+)/u;
+const isolateDigitGroups = (text: string): ComponentChildren =>
+  text.split(DIGIT_GROUPS).map((part, index) =>
+    index % 2 === 0 ? (
+      part
+    ) : (
+      <bdi key={index} dir="ltr">
+        {part}
+      </bdi>
+    ),
+  );
+
 /** The answer's text with each `[n]` a link to its source in the list below. */
 function CitedText({
   message,
@@ -33,7 +50,7 @@ function CitedText({
   let last = 0;
   for (const match of message.body.matchAll(MARKER)) {
     const index = match.index;
-    parts.push(message.body.slice(last, index));
+    parts.push(isolateDigitGroups(message.body.slice(last, index)));
     for (const number of (match[1] ?? '').split(',').map((value) => Number(value.trim()))) {
       const citation = citations.find((entry) => entry.marker === number);
       parts.push(
@@ -58,7 +75,7 @@ function CitedText({
     }
     last = index + match[0].length;
   }
-  parts.push(message.body.slice(last));
+  parts.push(isolateDigitGroups(message.body.slice(last)));
   return <>{parts}</>;
 }
 
@@ -152,18 +169,64 @@ function Feedback({ message, ai }: { message: WidgetMessage; ai: AiPart }) {
   );
 }
 
+/**
+ * M24-09 (`Widget/AI-Record-Answer`): which of the visitor's own records the
+ * answer is from. A line, never a link: the record is private and the shop's
+ * admin page is not theirs.
+ */
+function BasedOn({ citation }: { citation: AiCitation }) {
+  const { t } = useWidget();
+  const record = citation.record;
+  if (record === undefined) {
+    return null;
+  }
+  return (
+    <div class="hd-based-on">
+      <Icon name="package" size={16} />
+      <span>
+        {record.order ? t('ai.basedOnOrder') : t('ai.basedOnRecord', { type: record.type })}{' '}
+        <bdi class="hd-mono">{citation.title}</bdi>
+      </span>
+    </div>
+  );
+}
+
+/** A record answer that was pushed but could not be read: said, with a way to ask again. */
+function NotLoaded({ message }: { message: WidgetMessage }) {
+  const { controller, t } = useWidget();
+  return (
+    <>
+      <span class="hd-answer-hidden">{t('ai.answerNotLoaded')}</span>
+      <div>
+        <button
+          type="button"
+          class="hd-button hd-button-secondary hd-button-small"
+          onClick={() => void controller.reloadMessage(message.seq)}
+        >
+          <Icon name="retry" size={16} />
+          {t('message.retry')}
+        </button>
+      </div>
+    </>
+  );
+}
+
 /** One assistant message: the answer with its sources and feedback, or the handoff text. */
 export function AssistantMessage({
   message,
   onOpenArticle,
+  emailStep = null,
 }: {
   message: WidgetMessage;
   onOpenArticle: OpenArticle;
+  /** M24-13: the email step, which takes over the bubble's words. */
+  emailStep?: ComponentChildren;
 }) {
   const { t } = useWidget();
   const { config } = useWidgetState();
   const ai = message.ai ?? { kind: 'answer', citations: [], feedback: null };
-  const citations = ai.kind === 'answer' ? ai.citations : [];
+  const cited = ai.kind === 'answer' ? ai.citations : [];
+  const citations = cited.filter((citation) => citation.record === undefined);
   return (
     <li class="hd-row hd-row-agent hd-row-ai">
       <span class="hd-avatar hd-avatar-md hd-avatar-ai" aria-hidden="true">
@@ -178,12 +241,27 @@ export function AssistantMessage({
           </span>
         </span>
         <div class="hd-bubble hd-bubble-agent hd-bubble-ai">
-          <CitedText message={message} citations={citations} />
+          {emailStep !== null ? (
+            emailStep
+          ) : ai.unloaded === true ? (
+            <NotLoaded message={message} />
+          ) : ai.hidden === true ? (
+            <span class="hd-answer-hidden">
+              {t(ai.confirmEmail === true ? 'ai.confirmToSee' : 'ai.answerHidden')}
+            </span>
+          ) : (
+            <CitedText message={message} citations={citations} />
+          )}
+          {cited.map((citation) =>
+            citation.record === undefined ? null : (
+              <BasedOn key={citation.marker} citation={citation} />
+            ),
+          )}
           {citations.length > 0 ? (
             <Sources message={message} citations={citations} onOpenArticle={onOpenArticle} />
           ) : null}
         </div>
-        {ai.kind === 'answer' ? <Feedback message={message} ai={ai} /> : null}
+        {ai.kind === 'answer' && ai.hidden !== true ? <Feedback message={message} ai={ai} /> : null}
       </div>
     </li>
   );
@@ -199,11 +277,21 @@ const AWAY_TITLE = {
 /**
  * The handoff line (DESIGN §6.6): who answers now, and where. A log entry, so
  * it is read once. With a `closure` (M7-06) the team that answers is away: the
- * moon, when it opens in its own zone, and that the message is saved.
+ * moon, when it opens in its own zone, and that the message is saved. With
+ * `recordsUnavailable` (M24-09) it stands for the handoff message itself and
+ * says the visitor's order could not be checked.
  */
-export function HandoffLine({ closure }: { closure: Closure | null }) {
+export function HandoffLine({
+  closure,
+  recordsUnavailable = false,
+}: {
+  closure: Closure | null;
+  recordsUnavailable?: boolean;
+}) {
   const { t, locale } = useWidget();
-  const { visitorEmail } = useWidgetState();
+  const { visitorEmail, conversation } = useWidgetState();
+  // M24-13: why a person is taking over, when it is that the codes ran out.
+  const noMoreCodes = conversation?.email_codes_spent ? `${t('emailStep.noMore')} ` : null;
 
   if (closure === null) {
     return (
@@ -212,7 +300,10 @@ export function HandoffLine({ closure }: { closure: Closure | null }) {
         <span>
           <strong class="hd-handoff-title">{t('ai.connecting')}</strong>
           <br />
-          {visitorEmail ? (
+          {noMoreCodes}
+          {recordsUnavailable ? (
+            t('ai.recordsUnavailable')
+          ) : visitorEmail ? (
             <Sentence id="ai.steppedBackEmail" vars={{ email: visitorEmail }} isolate={['email']} />
           ) : (
             t('ai.steppedBack')
@@ -247,6 +338,8 @@ export function HandoffLine({ closure }: { closure: Closure | null }) {
           )}
         </strong>
         <br />
+        {noMoreCodes}
+        {recordsUnavailable ? `${t('ai.recordsNotChecked')} ` : null}
         {visitorEmail ? (
           <Sentence id="ai.awaySavedEmail" vars={{ email: visitorEmail }} isolate={['email']} />
         ) : (

@@ -120,6 +120,72 @@ class AssistedTickets extends MockTicketsApi {
   }
 }
 
+/** The same ticket, its answer based on the customer's own order (M24-09). */
+class RecordAnswered extends AssistedTickets {
+  override async ticket(brandId: string, ticketId: string): Promise<TicketDetail> {
+    const detail = await super.ticket(brandId, ticketId);
+    const { messages } = detail.messages;
+    return {
+      ...detail,
+      messages: {
+        ...detail.messages,
+        messages: messages.map((message) =>
+          message.id === answer.id && message.ai !== undefined
+            ? {
+                ...message,
+                ai: {
+                  ...message.ai,
+                  citations: [
+                    {
+                      marker: 1,
+                      title: '#2041',
+                      url: null,
+                      visibility: 'public' as const,
+                      record: { connection: 'Our shop', type: 'Order', ownConnector: true },
+                    },
+                  ],
+                },
+              }
+            : message,
+        ),
+      },
+    };
+  }
+}
+
+/** A chat that asked for an email, had it confirmed and found nothing (M24-13). */
+class EmailStepTickets extends AssistedTickets {
+  override async ticket(brandId: string, ticketId: string): Promise<TicketDetail> {
+    const detail = await super.ticket(brandId, ticketId);
+    const step = (seq: number, kind: 'email_offer' | 'email_no_records', text: string) =>
+      aiMessage(seq, {
+        bodyText: text,
+        ai: { ...paused.ai, kind, answer: text, reason: null, confidence: null } as NonNullable<
+          TicketMessage['ai']
+        >,
+      });
+    return {
+      ...detail,
+      messages: {
+        ...detail.messages,
+        messages: [
+          ...detail.messages.messages,
+          step(102, 'email_offer', 'Confirm your email and I will look.'),
+          aiMessage(103, {
+            kind: 'system',
+            authorType: 'system',
+            bodyText: 'Email confirmed',
+            ai: { ...paused.ai, kind: 'email_confirmed', reason: null } as NonNullable<
+              TicketMessage['ai']
+            >,
+          }),
+          step(104, 'email_no_records', 'I found no records for this email.'),
+        ],
+      },
+    };
+  }
+}
+
 const open = async (tickets: AssistedTickets) => {
   tickets.seedAiCalls(MOCK_TICKET_REFUND, [call]);
   const apis = await signedInMockApis();
@@ -162,6 +228,53 @@ describe('auto-reply in the ticket view (M7-06, Admin/Ticket-AI)', () => {
     );
     expect(within(thread).getByText('1842 in · 236 out')).toBeInTheDocument();
     expect(within(thread).getByText('0.86 · threshold 0.70')).toBeInTheDocument();
+  });
+
+  it('labels each part of the email step in the staff thread', async () => {
+    await open(new EmailStepTickets());
+    const thread = screen.getByRole('list', { name: 'Conversation' });
+
+    expect(within(thread).getByText(/asked for the customer’s email/)).toBeVisible();
+    expect(within(thread).getByText(/found no records for the email/)).toBeVisible();
+    expect(within(thread).getByText('Email confirmed')).toBeVisible();
+  });
+
+  it('names the system and the number of a record the answer is from, with no link', async () => {
+    await open(new RecordAnswered());
+    const sources = within(screen.getByRole('list', { name: 'Conversation' })).getByRole('list', {
+      name: 'Sources',
+    });
+
+    expect(sources).toHaveTextContent('Our shop');
+    expect(sources).toHaveTextContent('Order #2041');
+    expect(within(sources).queryByRole('link')).toBeNull();
+  });
+
+  it('keeps a spaced tracking number together, left to right', async () => {
+    class Tracked extends AssistedTickets {
+      override async ticket(brandId: string, ticketId: string): Promise<TicketDetail> {
+        const detail = await super.ticket(brandId, ticketId);
+        return {
+          ...detail,
+          messages: {
+            ...detail.messages,
+            messages: detail.messages.messages.map((message) =>
+              message.id === answer.id && message.ai !== undefined
+                ? { ...message, ai: { ...message.ai, answer: 'رقم التتبع 3401 7725 90 [1].' } }
+                : message,
+            ),
+          },
+        };
+      }
+    }
+    await open(new Tracked());
+
+    const number = within(screen.getByRole('list', { name: 'Conversation' })).getByText(
+      '3401 7725 90',
+    );
+
+    expect(number.tagName).toBe('BDI');
+    expect(number).toHaveAttribute('dir', 'ltr');
   });
 
   it('says why the assistant handed off as a System event', async () => {

@@ -129,14 +129,26 @@ test.describe('Channels › Widget', () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test('shows a new signing secret once', async ({ page, appLocale: locale }) => {
+  test('asks before replacing the signing secret, then shows it once', async ({
+    page,
+    appLocale: locale,
+  }) => {
     const t = strings(locale);
     await signIn(page, locale);
     await openWidget(page, locale);
     const signed = page.getByRole('region', { name: t('channels:widget.signed.heading') });
+    const signsFor = signed.getByText('shop.helpdock.sa/store');
+    await expect(signsFor).toBeVisible();
 
     await signed.getByRole('button', { name: t('channels:widget.signed.replace') }).click();
+    const dialog = page.getByRole('dialog', { name: t('channels:widget.signed.confirmTitle') });
+    await expect(dialog).toContainText(t('channels:widget.signed.confirmSameInstall'));
+    await expect(dialog).toContainText('shop.helpdock.sa/store');
+    expect(await violations(page)).toEqual([]);
+    await dialog.getByRole('button', { name: t('channels:widget.signed.replace') }).click();
+
     await expect(signed.getByLabel(t('channels:widget.signed.newSecret'))).toHaveValue(/^hdws_/);
+    await expect(signsFor).toHaveCount(0);
     expect(await violations(page)).toEqual([]);
 
     await signed.getByRole('button', { name: t('channels:widget.signed.done') }).click();

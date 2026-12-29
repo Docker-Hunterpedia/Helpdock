@@ -350,6 +350,12 @@ export const emailMessageMetaSchema = z.object({
   /** An SPF or DKIM failure was reported for it (M2-07). */
   authFailed: z.boolean(),
   /**
+   * M24-09. Whether the receiving server's report supported the `From` address
+   * (DOMAIN-RULES §4.3); only `aligned` proves a sender for a record look-up.
+   * Absent on mail stored before it, which proves nothing.
+   */
+  senderCheck: z.enum(['aligned', 'unknown', 'misaligned']).optional().catch(undefined),
+  /**
    * On the system note of DOMAIN-RULES §4.3: the ticket the sender referenced
    * but is not a participant of.
    */

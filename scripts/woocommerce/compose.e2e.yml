@@ -1,0 +1,5 @@
+# Added for e2e.sh: the browser reaches Helpdock through the same Caddy, by the
+# name WordPress knows it under.
+services:
+  tls:
+    ports: ['127.0.0.1:8444:443']

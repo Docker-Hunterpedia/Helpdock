@@ -293,8 +293,49 @@ export class RateLimiter {
     if (attempt.email !== undefined) await this.reset(SIGN_IN_EMAIL_RULE, attempt.email);
   }
 
+  /**
+   * {@link consume} with the slot handed back: for counting failures, where the
+   * slot is taken before the check and returned when the check passes, so
+   * parallel attempts cannot all pass below the limit. Null when refused.
+   */
+  async reserve(rule: RateLimitRule, subject: string): Promise<(() => Promise<void>) | null> {
+    const member = randomUUID();
+    if (!(await this.#add(rule, subject, member))) {
+      return null;
+    }
+    return async () => {
+      await this.#redis.zrem(rateLimitKey(rule.bucket, hashSubject(subject)), member);
+    };
+  }
+
+  /** Whether the window holds as many as the rule allows. Counts nothing. */
+  async full(rule: RateLimitRule, subject: string): Promise<boolean> {
+    const used = await this.#redis.zcount(
+      rateLimitKey(rule.bucket, hashSubject(subject)),
+      `(${Date.now() - rule.windowSeconds * 1000}`,
+      '+inf',
+    );
+    return used >= rule.limit;
+  }
+
+  /** True for the first caller in each window: once-per-window log lines. */
+  async first(name: string, subject: string, windowSeconds: number): Promise<boolean> {
+    const set = await this.#redis.set(
+      rateLimitKey(name, hashSubject(subject)),
+      '1',
+      'EX',
+      windowSeconds,
+      'NX',
+    );
+    return set === 'OK';
+  }
+
   /** True when the attempt is allowed and has been counted. */
   async consume(rule: RateLimitRule, subject: string): Promise<boolean> {
+    return this.#add(rule, subject, randomUUID());
+  }
+
+  async #add(rule: RateLimitRule, subject: string, member: string): Promise<boolean> {
     const now = Date.now();
     const windowMs = rule.windowSeconds * 1000;
 
@@ -308,7 +349,7 @@ export class RateLimiter {
       String(windowMs),
       // A member has to be unique or two attempts in the same millisecond
       // would count as one.
-      randomUUID(),
+      member,
     );
 
     if (allowed !== 1) {

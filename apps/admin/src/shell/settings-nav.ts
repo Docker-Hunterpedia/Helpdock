@@ -5,6 +5,7 @@ import {
   Bell,
   BookMarked,
   Bot,
+  Cable,
   CircleDot,
   CircleUser,
   ClipboardList,
@@ -134,6 +135,7 @@ const ICON_OF: Readonly<Record<string, LucideIcon>> = {
   accountSignature: PenLine,
   brandGeneral: SlidersHorizontal,
   brandDomains: Globe,
+  brandConnections: Cable,
   brandRetention: Archive,
   brandDanger: TriangleAlert,
   ticketingDepartments: Network,
@@ -243,6 +245,13 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
 
   entry('brandGeneral', 'brand', brandRoute('general'), 'brand:tabs.general', offeredBy('brand')),
   entry('brandDomains', 'brand', brandRoute('domains'), 'brand:tabs.domains', offeredBy('brand')),
+  entry(
+    'brandConnections',
+    'brand',
+    brandRoute('connections'),
+    'brand:tabs.connections',
+    offeredBy('brand'),
+  ),
   entry(
     'brandRetention',
     'brand',

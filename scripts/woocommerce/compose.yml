@@ -1,0 +1,47 @@
+# A real WordPress with WooCommerce for scripts/woocommerce/run.sh, and nothing else.
+# Test passwords only: the database is reachable from this compose network alone,
+# and the one published port listens on the loopback address.
+services:
+  db:
+    image: ${HUB_PREFIX:-}mariadb:11.8@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
+    environment:
+      MARIADB_DATABASE: wp
+      MARIADB_USER: wp
+      MARIADB_PASSWORD: wp
+      MARIADB_ROOT_PASSWORD: root
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 3s
+      retries: 40
+  wp:
+    image: ${HUB_PREFIX:-}wordpress:7.2-php8.5-apache@sha256:3c32072a5633d6bb7ecaa3ed81f55c340c591523ea72622e53a1c8ab9b4f0f07
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &wordpress
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp
+      WORDPRESS_DB_NAME: wp
+    volumes: &files
+      - wp:/var/www/html
+  cli:
+    image: ${HUB_PREFIX:-}wordpress:cli-3.0.1-php8.3@sha256:50ab25a2d8495c847057edad73787e26b8246c984d238090efe0cc001e93897c
+    user: '33:33'
+    depends_on: [wp]
+    environment: *wordpress
+    volumes: *files
+    entrypoint: ['sleep', 'infinity']
+  tls:
+    image: ${HUB_PREFIX:-}caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    ports: ['127.0.0.1:8443:8443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${WOO_CERTS:?set by run.sh}:/certs:ro
+    # Where WordPress posts the keys: the receiver the suite runs on the host.
+    extra_hosts: ['host.docker.internal:host-gateway']
+    networks:
+      default:
+        aliases: [helpdock.test]
+volumes:
+  wp: {}

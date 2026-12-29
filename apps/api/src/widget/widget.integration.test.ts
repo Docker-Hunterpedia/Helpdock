@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { CaptchaTransport } from '@helpdock/channels';
-import { decodeMasterKey, type Env } from '@helpdock/config';
+import { createKeyring, decodeMasterKey, type Env, encryptSecret } from '@helpdock/config';
 import {
   auditLog,
   brands,
@@ -57,7 +57,7 @@ import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redi
 import { and, eq, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { io, type Socket } from 'socket.io-client';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PasswordHasher } from '../auth/password.js';
 import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../bootstrap.js';
 import { registerContactEventHandlers } from '../contacts/contact-events.js';
@@ -82,6 +82,7 @@ import {
   WIDGET_VISITOR_WRITE_RULE,
 } from './widget-gate.js';
 import { RedisWidgetBroadcast } from './widget-relay.js';
+import { WidgetSettingsRepository } from './widget-settings.repository.js';
 
 /**
  * M4-02, M4-03 and M4-04 against real Postgres and Redis, over real HTTP, a
@@ -1166,6 +1167,277 @@ describe.skipIf(!hasDocker)('the chat widget', () => {
           'bad_signature',
           'expired',
         ]);
+      });
+
+      describe('the signing site', () => {
+        const SHOP_A = 'shop.example.com';
+        const SHOP_B = 'other.example.com/store';
+
+        const replaceSecret = async (): Promise<string> => {
+          const made = await staff<WidgetSigningSecret>(
+            'POST',
+            `/api/brands/${seeded.brandId}/widget/signing-secret`,
+            ada,
+          );
+          expect(made.status).toBe(201);
+          return made.body.secret;
+        };
+
+        const pinned = async (brandId = seeded.brandId): Promise<string | null | undefined> => {
+          const [row] = await withSystem(runtime.db, brandId, (tx) =>
+            tx.select().from(widgetSettings).where(eq(widgetSettings.brandId, brandId)),
+          );
+          return row?.signingSite;
+        };
+
+        /** A signed-in user of `site`, on a browser of their own. */
+        const signedIn = async (userId: string, site: string | undefined, ip: string) => {
+          const visitor = await newVisitor({}, ip);
+          const response = await widget<WidgetSession>('POST', '/session', {
+            visitor,
+            ip,
+            payload: {
+              identity: sign(
+                { user_id: userId, ts: Math.floor(Date.now() / 1000), ...(site && { site }) },
+                secret,
+              ),
+            },
+          });
+          expect(response.status).toBe(200);
+          return { visitor, verified: response.body.verified };
+        };
+
+        const contactsOf = async (userId: string): Promise<number> => {
+          const rows = await withSystem(runtime.db, seeded.brandId, (tx) =>
+            tx.select().from(contacts).where(eq(contacts.externalId, userId)),
+          );
+          return rows.length;
+        };
+
+        beforeAll(async () => {
+          secret = await replaceSecret();
+        });
+
+        it('gives the same user id of another site no contact and no conversations', async () => {
+          const first = await signedIn('site-5', SHOP_A, '198.51.100.40');
+          expect(first.verified).toBe(true);
+          const opened = await start(first.visitor);
+          expect(await pinned()).toBe(SHOP_A);
+
+          const intruder = await signedIn('site-5', SHOP_B, '198.51.100.40');
+          const stranger = await signedIn('site-6', SHOP_B, '198.51.100.40');
+
+          expect(intruder.verified).toBe(false);
+          const seen = await widget('GET', `/conversations/${opened.body.conversation.id}`, {
+            visitor: intruder.visitor,
+          });
+          expect(seen.status).toBe(404);
+          expect(stranger.verified).toBe(false);
+          expect(await contactsOf('site-6')).toBe(0);
+          const audits = await withSystem(runtime.db, seeded.brandId, (tx) =>
+            tx.select().from(auditLog).where(eq(auditLog.targetId, intruder.visitor.id)),
+          );
+          expect(audits.map((row) => row.meta)).toEqual([
+            { reason: 'other_site', userId: 'site-5', site: SHOP_B },
+          ]);
+        });
+
+        it('still verifies the pinned site, and an identity that names no site', async () => {
+          expect((await signedIn('site-5', SHOP_A, '198.51.100.41')).verified).toBe(true);
+          expect((await signedIn('own-code-9', undefined, '198.51.100.41')).verified).toBe(true);
+          expect(await pinned()).toBe(SHOP_A);
+        });
+
+        it('forgets the site with the secret, so the next one to sign is pinned', async () => {
+          secret = await replaceSecret();
+          expect(await pinned()).toBeNull();
+
+          expect((await signedIn('moved-1', SHOP_B, '198.51.100.42')).verified).toBe(true);
+
+          expect(await pinned()).toBe(SHOP_B);
+          expect((await signedIn('moved-1', SHOP_A, '198.51.100.42')).verified).toBe(false);
+        });
+
+        it('lets exactly one of two sites arriving at once be the signing site', async () => {
+          for (let round = 0; round < 5; round += 1) {
+            secret = await replaceSecret();
+            const ip = `198.51.100.${50 + round}`;
+
+            const both = await Promise.all([
+              signedIn(`race-a-${round}`, SHOP_A, ip),
+              signedIn(`race-b-${round}`, SHOP_B, ip),
+            ]);
+
+            expect(both.map((one) => one.verified).filter(Boolean)).toHaveLength(1);
+            expect(await pinned()).toBe(both[0].verified ? SHOP_A : SHOP_B);
+            expect(
+              (await contactsOf(`race-a-${round}`)) + (await contactsOf(`race-b-${round}`)),
+            ).toBe(1);
+          }
+        });
+
+        it('pins each brand on its own', async () => {
+          secret = await replaceSecret();
+          await signedIn('brand-one', SHOP_A, '198.51.100.60');
+          // Written directly: the suite's Admin holds no role at the second brand.
+          const otherSecret = 'hdws_the-other-brands-secret';
+          const theirs = {
+            allowedOrigins: [SHOP],
+            signedIdentityEnabled: true,
+            signingSecret: encryptSecret(otherSecret, createKeyring(envFor())),
+            signingSite: null,
+          };
+          await withSystem(runtime.db, otherBrandId, (tx) =>
+            tx
+              .insert(widgetSettings)
+              .values({ brandId: otherBrandId, ...theirs })
+              .onConflictDoUpdate({ target: widgetSettings.brandId, set: theirs }),
+          );
+
+          const there = await widget<WidgetSession>('POST', '/session', {
+            brandId: otherBrandId,
+            ip: '198.51.100.60',
+            payload: {
+              identity: sign(
+                { user_id: 'brand-two', ts: Math.floor(Date.now() / 1000), site: SHOP_B },
+                otherSecret,
+              ),
+            },
+          });
+
+          expect(there.body.verified).toBe(true);
+          expect(await pinned()).toBe(SHOP_A);
+          expect(await pinned(otherBrandId)).toBe(SHOP_B);
+        });
+
+        it('pins nothing with a secret replaced while the request was in flight', async () => {
+          secret = await replaceSecret();
+          const claim = WidgetSettingsRepository.prototype.claimSigningSite;
+          const spy = vi
+            .spyOn(WidgetSettingsRepository.prototype, 'claimSigningSite')
+            .mockImplementationOnce(async function (this: WidgetSettingsRepository, ...args) {
+              // Committed between the signature check and the claim.
+              await replaceSecret();
+              return claim.apply(this, args);
+            });
+
+          const late = await signedIn('in-flight', SHOP_A, '198.51.100.62');
+          spy.mockRestore();
+
+          expect(late.verified).toBe(false);
+          expect(await pinned()).toBeNull();
+          expect(await contactsOf('in-flight')).toBe(0);
+          const audits = await withSystem(runtime.db, seeded.brandId, (tx) =>
+            tx.select().from(auditLog).where(eq(auditLog.targetId, late.visitor.id)),
+          );
+          expect(audits.map((row) => (row.meta as { reason: string }).reason)).toEqual([
+            'bad_signature',
+          ]);
+        });
+
+        it('shows an Admin the signing site', async () => {
+          secret = await replaceSecret();
+          const site = async () =>
+            (
+              await staff<WidgetSettings>(
+                'GET',
+                `/api/brands/${seeded.brandId}/widget/settings`,
+                ada,
+              )
+            ).body.signedIdentity?.signingSite;
+          expect(await site()).toBeNull();
+
+          await signedIn('shown', SHOP_A, '198.51.100.63');
+
+          expect(await site()).toBe(SHOP_A);
+        });
+
+        describe('identity/verify', () => {
+          let addresses = 0;
+          const verify = (
+            payload: Record<string, unknown>,
+            options: { key?: string; ip?: string; origin?: string; brandId?: string } = {},
+          ) => {
+            addresses += 1;
+            return widget<{ result: string }>('POST', '/identity/verify', {
+              ip: options.ip ?? `203.0.113.${addresses}`,
+              ...(options.origin === undefined ? {} : { origin: options.origin }),
+              ...(options.brandId === undefined ? {} : { brandId: options.brandId }),
+              payload: { identity: sign(payload, options.key ?? secret) },
+            });
+          };
+          const now = () => Math.floor(Date.now() / 1000);
+
+          /** Everything a session with a signed identity could have written. */
+          const written = () =>
+            withSystem(runtime.db, seeded.brandId, async (tx) => ({
+              contacts: (await tx.select().from(contacts)).length,
+              identities: (await tx.select().from(contactIdentities)).length,
+              visitors: (await tx.select().from(widgetVisitors)).length,
+              audits: (await tx.select().from(auditLog)).length,
+              outbox: (await tx.select().from(outbox)).length,
+              settings: await tx.select().from(widgetSettings),
+            }));
+
+          it('answers for each case and writes nothing, the pin included', async () => {
+            secret = await replaceSecret();
+            const before = await written();
+            const identity = { user_id: 'verify-only', ts: now(), site: SHOP_A };
+
+            expect((await verify(identity)).body).toEqual({ result: 'valid' });
+            expect((await verify(identity, { key: 'wrong' })).body).toEqual({
+              result: 'bad_signature',
+            });
+            expect((await verify({ ...identity, ts: now() - 600 })).body).toEqual({
+              result: 'expired',
+            });
+            expect((await verify({ ...identity, ts: now() - 600 }, { key: 'wrong' })).body).toEqual(
+              { result: 'bad_signature' },
+            );
+
+            expect(await written()).toEqual(before);
+            expect(await pinned()).toBeNull();
+          });
+
+          it('says another site signs only to somebody holding the secret', async () => {
+            secret = await replaceSecret();
+            await signedIn('verify-pin', SHOP_A, '198.51.100.61');
+            const elsewhere = { user_id: 'u', ts: now(), site: SHOP_B };
+
+            expect((await verify(elsewhere)).body).toEqual({ result: 'other_site' });
+            expect((await verify(elsewhere, { key: 'wrong' })).body).toEqual({
+              result: 'bad_signature',
+            });
+            expect((await verify({ user_id: 'u', ts: now() })).body).toEqual({ result: 'valid' });
+          });
+
+          it('answers disabled for a brand that accepts no signed identity', async () => {
+            const save = (enabled: boolean) =>
+              staff('PUT', `/api/brands/${seeded.brandId}/widget/signed-identity`, ada, {
+                enabled,
+                seesAllChannels: false,
+              });
+            await save(false);
+
+            expect((await verify({ user_id: 'u', ts: now() })).body).toEqual({
+              result: 'disabled',
+            });
+            await save(true);
+          });
+
+          it('refuses another origin, and an eleventh check from one address', async () => {
+            expect((await verify({ user_id: 'u', ts: now() }, { origin: STRANGER })).status).toBe(
+              403,
+            );
+            const ip = '203.0.113.200';
+            for (let attempt = 0; attempt < 10; attempt += 1) {
+              expect((await verify({ user_id: 'u', ts: now() }, { ip, key: 'guess' })).status).toBe(
+                200,
+              );
+            }
+            expect((await verify({ user_id: 'u', ts: now() }, { ip })).status).toBe(429);
+          });
+        });
       });
     });
   });

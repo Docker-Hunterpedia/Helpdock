@@ -11,6 +11,7 @@ import { currentBrand, useSession, useTicketingApi } from '../../../auth/session
 import { PageHeader } from '../../../shell/page-header.tsx';
 import { AlertBanner } from '../../../ui/alert-banner.tsx';
 import { useToast } from '../../../ui/toasts.tsx';
+import { ConnectionsTab } from '../connections/connections-tab.tsx';
 import { ImportOverview } from '../imports/import-overview.js';
 import { ImportRunPage } from '../imports/import-run-page.js';
 import { DeleteBrandCard, PendingDeletionBanner, useBrandDeletion } from './brand-deletion.tsx';
@@ -20,7 +21,8 @@ import { RetentionCard } from './retention-card.tsx';
 
 /**
  * `Admin/Brand`: **General** (artboard `AdminBrand`, the Identity card),
- * **Domains** (`AdminBrandDomains`, M5-07), **Data retention** (M1-14's card,
+ * **Domains** (`AdminBrandDomains`, M5-07), **Connected systems**
+ * (`Admin/Connections`, M24-07), **Data retention** (M1-14's card,
  * moved out of the Danger zone by `Admin/UX-Fixes-2026-11`) and **Danger zone**
  * (`AdminBrandDanger`: M8-07's "Delete this brand").
  *
@@ -33,6 +35,7 @@ import { RetentionCard } from './retention-card.tsx';
 export const BRAND_TABS = [
   { key: 'general', segment: 'general' },
   { key: 'domains', segment: 'domains' },
+  { key: 'connections', segment: 'connections' },
   { key: 'retention', segment: 'retention' },
   { key: 'danger', segment: 'danger' },
 ] as const;
@@ -61,14 +64,17 @@ export function BrandPage({ imports = false }: { readonly imports?: boolean } = 
 
   return (
     <>
-      <PageHeader
-        title={t(tab.key === 'import' ? 'imports:title' : 'brand:title')}
-        caption={
-          tab.key === 'import'
-            ? t('imports:brandCaption', { brand: brand.name })
-            : t(`brand:subtitles.${tab.key}`, { brand: brand.name })
-        }
-      />
+      {/* Connected systems draws its own header, whose button depends on its list. */}
+      {tab.key === 'connections' ? null : (
+        <PageHeader
+          title={t(tab.key === 'import' ? 'imports:title' : 'brand:title')}
+          caption={
+            tab.key === 'import'
+              ? t('imports:brandCaption', { brand: brand.name })
+              : t(`brand:subtitles.${tab.key}`, { brand: brand.name })
+          }
+        />
+      )}
 
       {deletion.data === undefined ? null : (
         <PendingDeletionBanner brand={brand} deletion={deletion.data} />
@@ -83,6 +89,7 @@ export function BrandPage({ imports = false }: { readonly imports?: boolean } = 
       >
         {tab.key === 'general' ? <GeneralTab /> : null}
         {tab.key === 'domains' ? <DomainsTab /> : null}
+        {tab.key === 'connections' ? <ConnectionsTab /> : null}
         {tab.key === 'import' ? (
           runId ? (
             <ImportRunPage key={`${brand.id}:${runId}`} runId={runId} />

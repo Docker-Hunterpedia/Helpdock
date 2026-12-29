@@ -12,6 +12,9 @@ import {
   type ConversationHours,
   type ConversationSummary,
   type CsatCard,
+  type EmailCodeOutcome,
+  type EmailCodeResult,
+  type PendingEmailCode,
   type SignedIdentity,
   type Subscription,
   TransportError,
@@ -228,6 +231,91 @@ export class MockTransport implements WidgetTransport {
     }
     this.#conversation = { ...this.#conversation, ai_handed_off: true };
     return this.#conversation;
+  }
+
+  /** The code the mock "emails". */
+  static readonly EMAIL_CODE = '123456';
+  #codeTries = 5;
+  #revealed = new Map<string, WidgetMessage>();
+  #codeFailure: TransportError | null = null;
+  #noCodesLeft = false;
+
+  async requestEmailCode(conversationId: string, email: string, locale: WidgetLocale) {
+    this.#record('requestEmailCode', conversationId, email, locale);
+    this.#assertOnline();
+    if (this.#codeFailure !== null) {
+      const failure = this.#codeFailure;
+      this.#codeFailure = null;
+      throw failure;
+    }
+    if (this.#noCodesLeft && this.#conversation) {
+      this.#conversation = { ...this.#conversation, ai_handed_off: true };
+      return this.#emailCode('handed_off', null);
+    }
+    this.#codeTries = 5;
+    return this.#emailCode('sent', {
+      email,
+      expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+      tries_left: this.#codeTries,
+    });
+  }
+
+  async confirmEmailCode(conversationId: string, code: string) {
+    this.#record('confirmEmailCode', conversationId, code);
+    this.#assertOnline();
+    const pending = this.#conversation?.email_code ?? null;
+    if (pending === null) {
+      return this.#emailCode('expired', null);
+    }
+    const digits = code
+      .replace(/\s/g, '')
+      .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660));
+    if (digits !== MockTransport.EMAIL_CODE) {
+      this.#codeTries -= 1;
+      return this.#codeTries === 0
+        ? this.#emailCode('exhausted', null)
+        : this.#emailCode('wrong', { ...pending, tries_left: this.#codeTries });
+    }
+    this.#messages = this.#messages.map((message) => this.#revealed.get(message.id) ?? message);
+    this.#store({
+      client_id: null,
+      author: { kind: 'system' },
+      body: '',
+      attachments: [],
+      system: { code: 'email_confirmed', name: null },
+    });
+    return this.#emailCode('confirmed', null);
+  }
+
+  #emailCode(outcome: EmailCodeOutcome, pending: PendingEmailCode | null): EmailCodeResult {
+    if (!this.#conversation) {
+      throw new TransportError('not_found');
+    }
+    this.#conversation = { ...this.#conversation, email_code: pending };
+    return { outcome, conversation: this.#conversation };
+  }
+
+  /** From now on the conversation has no codes left, so asking hands it off. */
+  spendEmailCodes(): void {
+    this.#noCodesLeft = true;
+  }
+
+  /** The next code request is refused, as a throttle or a dead network would. */
+  failNextEmailCode(code: 'rate_limited' | 'network' = 'rate_limited'): void {
+    this.#codeFailure = new TransportError(code);
+  }
+
+  /** A record answer this visitor may not read until they confirm their email again. */
+  hiddenAnswer(body: string, ai: AiPart): WidgetMessage {
+    const hidden = this.aiReply('', {
+      kind: ai.kind,
+      citations: [],
+      feedback: null,
+      hidden: true,
+      confirmEmail: true,
+    });
+    this.#revealed.set(hidden.id, { ...hidden, body, ai });
+    return hidden;
   }
 
   async sendFeedback(conversationId: string, messageId: string, feedback: AiFeedback) {

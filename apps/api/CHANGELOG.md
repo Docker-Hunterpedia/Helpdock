@@ -1,5 +1,15 @@
 # @helpdock/api
 
+## 1.10.0
+
+### Minor Changes
+
+- Connected systems (M24, [#503](https://github.com/Docker-Hunterpedia/Helpdock/issues/503) to [#515](https://github.com/Docker-Hunterpedia/Helpdock/issues/515)). Helpdock can look up a customer's orders in WooCommerce, Shopify, Zid, Salla or a brand's own system through one signed `https` address. It only reads. Nothing happens until an Admin adds a connection under Settings › Connected systems, up to five a brand. Agents see the records on the ticket and the contact. The assistant can answer from them, per connection, for a customer the conversation proves: a signed widget identity, an email that passes the sender check, or a 6-digit code emailed from the chat. A WordPress plugin adds the widget and signs the logged-in customer's identity; signed identity gains an optional `site` that keeps a brand to one website. **Shopify, Zid and Salla are built from their documentation and have not been tried on a real store.** Migrations `0084_external_connections`, `0085_widget_signing_site`, `0086_widget_email_codes` and `0087_connection_refresh_refused`.
+
+### Patch Changes
+
+- Erasing a contact now also clears the prompt and answer of the AI calls on their tickets, not only the redaction map.
+
 ## 1.9.0
 
 ### Minor Changes

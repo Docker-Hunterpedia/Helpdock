@@ -14,9 +14,20 @@
       "invalid_citation": "Transmis à une personne · la réponse citait une source qui ne lui avait pas été fournie",
       "customer_request": "Assistant en pause · le client a demandé une personne",
       "staff_reply": "Assistant en pause · un membre de l’équipe a répondu",
-      "staff_assigned": "Assistant en pause · un membre de l’équipe a pris le ticket"
+      "staff_assigned": "Assistant en pause · un membre de l’équipe a pris le ticket",
+      "needs_records": "Transférée à une personne · la question concerne les données du client",
+      "records_unavailable": "Transférée à une personne · un système connecté n’a pas pu être consulté"
     },
     "aiResumed": "Conversation rendue à l’assistant",
-    "aiSources": "Sources"
+    "aiSources": "Sources",
+    "aiEmailOffer": "Pour retrouver votre commande, confirmez votre adresse e-mail. Nous vous enverrons un code.",
+    "emailConfirmed": "Adresse e-mail confirmée",
+    "aiNoOrdersForEmail": "Je n'ai trouvé aucune commande pour cette adresse.",
+    "aiNoRecordsForEmail": "Je n'ai trouvé aucun enregistrement pour cette adresse.",
+    "aiNoRecentOrdersForEmail": "Je n'ai trouvé aucune commande des {{days}} derniers jours pour cette adresse. Je ne peux pas voir les plus anciennes.",
+    "aiNoRecentRecordsForEmail": "Je n'ai trouvé aucun enregistrement des {{days}} derniers jours pour cette adresse. Je ne peux pas voir les plus anciens.",
+    "aiBasedOnOrder": "D’après votre commande {{number}}",
+    "aiBasedOnRecord": "D’après vos données : {{type}} {{number}}",
+    "aiRecordsUnavailable": "Nous n’avons pas pu vérifier votre commande pour le moment. Une personne vous répondra ici."
   }
 }

@@ -96,7 +96,13 @@ describe('the groups', () => {
       'Security',
       'Email signature',
     ]);
-    expect(groupLinks('Brand')).toEqual(['General', 'Domains', 'Data retention', 'Danger zone']);
+    expect(groupLinks('Brand')).toEqual([
+      'General',
+      'Domains',
+      'Connected systems',
+      'Data retention',
+      'Danger zone',
+    ]);
     expect(groupLinks('Inbox')).toEqual([
       'Departments',
       'Statuses',

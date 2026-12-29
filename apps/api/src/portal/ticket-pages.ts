@@ -1,7 +1,7 @@
 import { type HcLocale, PORTAL_REPLY_MAX } from '@helpdock/schemas';
 import { icon } from '../help-center/site/render/icons.js';
 import { esc, formatDate, type Translate } from '../help-center/site/render/text.js';
-import { plainTextToHtml } from '../widget/plain-text.js';
+import { isolateDigitGroups, plainTextToHtml } from '../widget/plain-text.js';
 import { formatAgo, formatMessageTime } from './portal-format.js';
 import { heading } from './portal-pages.js';
 import type { ListScope, ListState } from './ticket-list-rules.js';
@@ -216,6 +216,15 @@ const authorLine = (
 
 const FILE_ICON = icon('file', 14);
 
+const body = (view: TicketView, entry: PortalMessage): string => {
+  if (entry.hidden) {
+    return `<p class="hd-pt-quiet">${esc(view.t('portal.ticket.answerHidden'))}</p>`;
+  }
+  const html = plainTextToHtml(entry.text);
+  // An assistant's answer may quote a spaced tracking number.
+  return entry.author.kind === 'brand' ? isolateDigitGroups(html) : html;
+};
+
 const message = (view: TicketView, entry: PortalMessage): string => {
   const { t } = view;
   const who = authorLine(view, entry.author);
@@ -230,7 +239,7 @@ const message = (view: TicketView, entry: PortalMessage): string => {
               `<li><a class="hd-pt-file" href="${esc(view.attachmentPath(view.ticket.reference, file.id))}">${FILE_ICON}<bdi dir="ltr">${esc(file.name)}</bdi></a></li>`,
           )
           .join('')}</ul>`;
-  return `<article class="hd-pt-msg" id="m-${esc(entry.id)}" tabindex="-1" aria-label="${esc(t('portal.ticket.articleLabel', { sender: who.name, time }))}"><div class="hd-pt-who"><strong>${who.shown}</strong>${who.tag === null ? '' : `<span class="hd-pt-tag">${esc(who.tag)}</span>`}<time datetime="${esc(entry.at)}">${esc(time)}</time></div><div class="hd-pt-bubble${team ? ' hd-pt-bubble-team' : ''}" dir="auto">${plainTextToHtml(entry.text)}${entry.truncated ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.truncated'))}</p>` : ''}${files}${entry.moreFiles > 0 ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.moreFiles', { count: entry.moreFiles }))}</p>` : ''}</div></article>`;
+  return `<article class="hd-pt-msg" id="m-${esc(entry.id)}" tabindex="-1" aria-label="${esc(t('portal.ticket.articleLabel', { sender: who.name, time }))}"><div class="hd-pt-who"><strong>${who.shown}</strong>${who.tag === null ? '' : `<span class="hd-pt-tag">${esc(who.tag)}</span>`}<time datetime="${esc(entry.at)}">${esc(time)}</time></div><div class="hd-pt-bubble${team ? ' hd-pt-bubble-team' : ''}" dir="auto">${body(view, entry)}${entry.truncated ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.truncated'))}</p>` : ''}${files}${entry.moreFiles > 0 ? `<p class="hd-pt-quiet">${esc(t('portal.ticket.moreFiles', { count: entry.moreFiles }))}</p>` : ''}</div></article>`;
 };
 
 const hiddenFields = (view: TicketView): string =>

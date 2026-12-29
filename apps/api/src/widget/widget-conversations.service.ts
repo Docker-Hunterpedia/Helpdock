@@ -1,3 +1,4 @@
+import type { Keyring } from '@helpdock/config';
 import type { DbTransaction, TicketMessage as TicketMessageRow, WidgetVisitor } from '@helpdock/db';
 import {
   type AiFeedback,
@@ -19,6 +20,11 @@ import type { z } from 'zod';
 import { readAiMeta } from '../ai/auto-reply/ai-meta.js';
 import { pauseAi } from '../ai/auto-reply/ai-pause.js';
 import { AutoReplyRepository } from '../ai/auto-reply/auto-reply.repository.js';
+import {
+  mayShowMessage,
+  type RecordViewer,
+  visibleRecordAnswers,
+} from '../ai/auto-reply/record-visibility.js';
 import type { AssignmentRepository } from '../assignment/assignment.repository.js';
 import { requestAutoAssign } from '../assignment/assignment-events.js';
 import { routesAutomatically } from '../assignment/ticket-assignment.js';
@@ -43,6 +49,7 @@ import { enqueueTicketEvent, TICKET_EVENTS } from '../tickets/ticket-events.js';
 import type { TicketRepository } from '../tickets/tickets.repository.js';
 import type { AgentCards } from './agent-cards.js';
 import { conversationAccess } from './conversation-access.js';
+import { pendingCodeViews } from './email-code.repository.js';
 import { hostnamesOf } from './origin.js';
 import { plainTextToHtml, subjectFrom } from './plain-text.js';
 import { canBeAskedInPrechat } from './prechat-fields.js';
@@ -84,6 +91,8 @@ export interface WidgetConversationsDependencies {
   readonly captcha: CaptchaVerifier;
   /** M7-06: whose hours a conversation's `hours` are judged by. */
   readonly businessHours: Pick<BusinessHoursService, 'calendarsFor'>;
+  /** M24-13: opens the address of a code in progress, and checks chat proofs. */
+  readonly keyring: Keyring;
 }
 
 type StartInput = z.input<typeof widgetStartRequestSchema>;
@@ -184,6 +193,25 @@ export class WidgetConversationsService {
     });
   }
 
+  /** A conversation of this visitor's that they may write to, for another widget route. */
+  async writable(scope: VisitorScope, conversationId: string): Promise<TicketWithStatus> {
+    const entry = await this.#require(scope, conversationId);
+    if (this.#access(scope, entry) !== 'write') {
+      throw new WidgetFailure('read_only');
+    }
+    return entry;
+  }
+
+  /** The conversation as it is now, re-read after another route changed it. */
+  async view(scope: VisitorScope, entry: TicketWithStatus, now: Date): Promise<WidgetConversation> {
+    const [view] = await this.#views(scope, [await this.#require(scope, entry.ticket.id)], now);
+    /* c8 ignore next 3 -- one entry in, one view out. */
+    if (view === undefined) {
+      throw new WidgetFailure('not_found');
+    }
+    return view;
+  }
+
   /** M7-06: "Was this helpful?" on one of the assistant's answers in this conversation. */
   feedback(
     brandId: string,
@@ -199,11 +227,19 @@ export class WidgetConversationsService {
       if (row === undefined || row.ticketId !== entry.ticket.id || meta?.kind !== 'answer') {
         throw new WidgetFailure('not_found');
       }
+      // M24-09: what a viewer may not read, they may not rate either.
+      const visible = await visibleRecordAnswers(scope.tx, [row], recordViewer(scope), {
+        keyring: this.#deps.keyring,
+      });
+      if (!mayShowMessage(row, visible)) {
+        throw new WidgetFailure('not_found');
+      }
       const updated = { ...meta, feedback };
       await autoReplies.saveFeedback(scope.tx, row.id, updated);
       return toWidgetMessage({ ...row, aiMeta: updated }, [], {
         agents: new Map(),
         showAgentIdentity: false,
+        visibleRecordAnswers: visible,
       });
     });
   }
@@ -764,7 +800,7 @@ export class WidgetConversationsService {
    * `now`. One read of the calendar rows serves the whole list.
    */
   async #views(
-    scope: Pick<VisitorScope, 'tx' | 'brand'>,
+    scope: Pick<VisitorScope, 'tx' | 'brand' | 'visitor'>,
     entries: readonly TicketWithStatus[],
     now: Date,
   ): Promise<WidgetConversation[]> {
@@ -772,6 +808,12 @@ export class WidgetConversationsService {
     const seqs = await this.#deps.widget.lastSeqs(scope.tx, ids);
     const continued = await this.#deps.widget.continuations(scope.tx, ids);
     const calendarOf = await this.#deps.businessHours.calendarsFor(scope.brand.id, scope.tx);
+    const codes = await pendingCodeViews(scope.tx, {
+      ticketIds: ids,
+      visitorId: scope.visitor.id,
+      keyring: this.#deps.keyring,
+      now,
+    });
 
     return entries.map((entry) =>
       toWidgetConversation(
@@ -779,6 +821,7 @@ export class WidgetConversationsService {
         seqs.get(entry.ticket.id) ?? 0,
         continued.get(entry.ticket.id) ?? null,
         calendarHours(calendarOf(entry.ticket.departmentId), now),
+        codes.get(entry.ticket.id),
       ),
     );
   }
@@ -802,14 +845,31 @@ export class WidgetConversationsService {
             await this.#deps.widget.ticketLanguage(scope.tx, rows[0].ticketId),
           );
 
+    const visible = await visibleRecordAnswers(scope.tx, rows, recordViewer(scope), {
+      keyring: this.#deps.keyring,
+    });
+
     return rows.map((row) =>
       toWidgetMessage(row, files.get(row.id) ?? [], {
         agents,
         showAgentIdentity: scope.settings.conversation.showAgentIdentity,
+        visibleRecordAnswers: visible,
+        visitorId: scope.visitor.id,
       }),
     );
   }
 }
+
+/**
+ * M24-09: who is proven to be reading. The signed identity's contact only,
+ * never `contactId`, which outlives a sign-out; M24-13's emailed codes are this
+ * visitor's.
+ */
+const recordViewer = (scope: VisitorScope): RecordViewer => ({
+  surface: 'widget',
+  signedContactId: scope.settings.signedIdentityEnabled ? scope.visitor.verifiedContactId : null,
+  visitorId: scope.visitor.id,
+});
 
 /** The visitor, as `ticket_activity` and the lifecycle record them. */
 export const actorFor = (visitor: Pick<WidgetVisitor, 'id'>): ActivityActor => ({

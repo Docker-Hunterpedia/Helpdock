@@ -104,6 +104,8 @@ export interface MemoryTicket {
       | { readonly kind: 'brand' };
     readonly at: Date;
     readonly text: string;
+    /** M24-09: an answer from this contact's records; anybody else sees that there is one. */
+    readonly recordsForContact?: string;
     readonly files?: readonly {
       readonly id: string;
       readonly name: string;
@@ -272,6 +274,8 @@ export class MemoryPortalStore implements PortalStore, PortalWrites {
       id: found.id,
       brandId: found.brandId,
       contactId: found.contactId,
+      // This store holds no identity rows and draws no record answer.
+      identityId: found.contactId,
       address: found.address,
       companyName: customer?.companyName ?? null,
       touched,
@@ -405,7 +409,9 @@ export class MemoryPortalStore implements PortalStore, PortalWrites {
               ? { kind: 'you' }
               : { kind: 'coworker', name: message.by.name },
       at: message.at.toISOString(),
-      text: message.text,
+      ...(message.recordsForContact === undefined || message.recordsForContact === session.contactId
+        ? { text: message.text, hidden: false }
+        : { text: '', hidden: true }),
       truncated: false,
       moreFiles: 0,
       attachments: (message.files ?? []).map((file) => ({ ...file, kind: 'document' })),

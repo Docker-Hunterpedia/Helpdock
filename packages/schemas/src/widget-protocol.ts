@@ -351,6 +351,29 @@ export type CaptchaChallenge = z.infer<typeof captchaChallengeSchema>;
 
 // --------------------------------------------------------------- session
 
+/** A signed `site`: a host, then an optional port and path. */
+const SIGNED_SITE =
+  /^(?:\[[0-9a-f:.]+\]|[\p{L}\p{M}\p{N}_.-]+)(?::\d{1,5})?(?:\/[^/\s\p{Cc}?#\\]+)*$/u;
+
+export const SIGNED_SITE_MAX_LENGTH = 255;
+
+/**
+ * Which website signed an identity, so that two sites numbering their users
+ * alike cannot reach each other's contacts. Refused rather than normalised:
+ * the signature is over the bytes the signer wrote.
+ */
+export const signedSiteSchema = z
+  .string()
+  .max(SIGNED_SITE_MAX_LENGTH)
+  .regex(
+    SIGNED_SITE,
+    'must be a host with an optional port and path, without a scheme or a trailing slash',
+  )
+  .refine((site) => {
+    const host = site.split('/', 1)[0] ?? '';
+    return host === host.toLowerCase();
+  }, 'the host must be lower-case');
+
 /**
  * What the host site signs (§4.2). The widget passes it through untouched; the
  * signature is over {@link canonicalIdentityJson} of `payload`.
@@ -361,6 +384,7 @@ export const signedIdentityPayloadSchema = z.object({
   name: z.string().trim().max(200).optional(),
   /** Seconds since the epoch. Valid within five minutes either way. */
   ts: z.int().nonnegative(),
+  site: signedSiteSchema.optional(),
 });
 export type SignedIdentityPayload = z.infer<typeof signedIdentityPayloadSchema>;
 
@@ -376,7 +400,7 @@ export const SIGNED_IDENTITY_WINDOW_SECONDS = 5 * 60;
 
 /**
  * The bytes a host site signs: the payload's keys in a fixed order
- * (`user_id`, `email`, `name`, `ts`), absent keys left out, no whitespace.
+ * (`user_id`, `email`, `name`, `ts`, `site`), absent keys left out, no whitespace.
  * Written out rather than `JSON.stringify(payload)`, whose key order is the
  * order the object was built in — which is the signer's, not ours.
  */
@@ -389,6 +413,9 @@ export const canonicalIdentityJson = (payload: SignedIdentityPayload): string =>
     ordered.name = payload.name;
   }
   ordered.ts = payload.ts;
+  if (payload.site !== undefined) {
+    ordered.site = payload.site;
+  }
 
   return JSON.stringify(ordered);
 };
@@ -413,6 +440,15 @@ export const widgetSessionSchema = z.object({
   verified: z.boolean(),
 });
 export type WidgetSession = z.infer<typeof widgetSessionSchema>;
+
+/** `POST /api/widget/:brandId/identity/verify`: would the session route believe this identity? */
+export const widgetIdentityVerifyRequestSchema = z.object({ identity: signedIdentitySchema });
+export type WidgetIdentityVerifyRequest = z.infer<typeof widgetIdentityVerifyRequestSchema>;
+
+export const widgetIdentityVerifySchema = z.object({
+  result: z.enum(['valid', 'bad_signature', 'expired', 'disabled', 'other_site']),
+});
+export type WidgetIdentityVerify = z.infer<typeof widgetIdentityVerifySchema>;
 
 // ---------------------------------------------------------- conversations
 
@@ -459,6 +495,19 @@ export const widgetConversationSchema = z.object({
    * never opens. Optional for clients built before this change.
    */
   hours: widgetConversationHoursSchema.optional(),
+  /**
+   * M24-13: the code this visitor is being asked to enter here, so a reload or
+   * a second tab shows the same step. `email` is the address this visitor
+   * typed. Absent on pushed conversations, which changes nothing.
+   */
+  emailCode: z
+    .object({
+      email: z.string(),
+      /** Seconds the code has left: a duration, so a wrong browser clock changes nothing. */
+      expiresIn: z.int().nonnegative(),
+      triesLeft: z.int().nonnegative(),
+    })
+    .optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -515,8 +564,12 @@ export const widgetMessageSchema = z.object({
   /** M7-06: on the assistant's messages only. */
   ai: z
     .object({
-      /** `handoff`: the brand's handoff text, after which the team takes over. */
-      kind: z.enum(['answer', 'handoff']),
+      /**
+       * `handoff`: the brand's handoff text, after which the team takes over.
+       * M24-13: `email_offer` asks for the visitor's email to look their
+       * records up; `email_no_records` says none were found for it.
+       */
+      kind: z.enum(['answer', 'handoff', 'email_offer', 'email_no_records']),
       /** Public help center articles and sources only (DOMAIN-RULES §5). */
       citations: z.array(
         z.object({
@@ -525,11 +578,29 @@ export const widgetMessageSchema = z.object({
           url: z.string().nullable(),
           /** A help center article, which the widget opens in place (M5-10). */
           articleId: z.uuid().nullable(),
+          /**
+           * M24-09: the visitor's own record, drawn as a line with no link;
+           * `title` is its number. `order` when one of Helpdock's connectors
+           * calls it an order, so the widget words it in the visitor's language.
+           */
+          record: z.object({ type: z.string(), order: z.boolean() }).optional(),
         }),
       ),
       feedback: aiFeedbackSchema.nullable(),
+      /**
+       * M24-09: an answer from somebody's records that this viewer is not
+       * proven to be. `text` is empty and nothing else of it is sent. A live
+       * push always says so; who may read it asks over REST.
+       */
+      hidden: z.boolean().optional(),
+      /** M24-09: a handoff because a connected system could not be asked. */
+      recordsUnavailable: z.boolean().optional(),
+      /** M24-13: with `hidden`, a new emailed code would show this answer again. */
+      confirmEmail: z.boolean().optional(),
     })
     .optional(),
+  /** M24-13: a system line the widget words itself. */
+  event: z.literal('email_confirmed').optional(),
   createdAt: z.iso.datetime(),
 });
 export type WidgetMessage = z.infer<typeof widgetMessageSchema>;
@@ -638,6 +709,29 @@ export type WidgetFeedbackRequest = z.infer<typeof widgetFeedbackRequestSchema>;
 
 export const widgetTypingRequestSchema = z.object({ typing: z.boolean() });
 export type WidgetTypingRequest = z.infer<typeof widgetTypingRequestSchema>;
+
+/** M24-13: `POST …/email-code`. `locale` is the widget's, and the email's. */
+export const widgetEmailCodeRequestSchema = z.object({
+  email: z.string().trim().min(3).max(320),
+  locale: z.enum(['en', 'ar']),
+});
+export type WidgetEmailCodeRequest = z.infer<typeof widgetEmailCodeRequestSchema>;
+
+/** M24-13: `POST …/email-code/confirm`. Spaces and Arabic digits are accepted. */
+export const widgetEmailCodeConfirmSchema = z.object({ code: z.string().min(1).max(32) });
+export type WidgetEmailCodeConfirm = z.infer<typeof widgetEmailCodeConfirmSchema>;
+
+/**
+ * M24-13: what became of a code request or an entry. `sent` answers every
+ * well-formed address alike and says nothing about it. `exhausted`: this code
+ * has no tries left; `expired`: it can no longer be used; `handed_off`: this
+ * conversation has no codes left, and a person will answer.
+ */
+export const widgetEmailCodeResultSchema = z.object({
+  outcome: z.enum(['sent', 'confirmed', 'wrong', 'exhausted', 'expired', 'handed_off']),
+  conversation: widgetConversationSchema,
+});
+export type WidgetEmailCodeResult = z.infer<typeof widgetEmailCodeResultSchema>;
 
 /** `POST …/transcript`: this conversation only, to the address typed (§4.1). */
 export const widgetTranscriptRequestSchema = z.object({

@@ -152,7 +152,7 @@ Plan: [M21-customer-portal.md](../completed/M21-customer-portal.md).
 
 ## M24 Connected systems
 
-Plan: [M24-connected-systems.md](../in-development/M24-connected-systems.md).
+Plan: [M24-connected-systems.md](../completed/M24-connected-systems.md).
 
 | Id | Question | Recommendation | Source | Answer |
 |---|---|---|---|---|

@@ -251,7 +251,14 @@ export class WidgetRepository {
         and(
           eq(ticketMessages.ticketId, ticketId),
           gt(ticketMessages.seq, after),
-          inArray(ticketMessages.kind, [...VISITOR_KINDS]),
+          or(
+            inArray(ticketMessages.kind, [...VISITOR_KINDS]),
+            // M24-13: the one system line a visitor reads, "Email confirmed".
+            and(
+              eq(ticketMessages.kind, 'system'),
+              sql`${ticketMessages.aiMeta} ->> 'kind' = 'email_confirmed'`,
+            ),
+          ),
         ),
       )
       .orderBy(asc(ticketMessages.seq))

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canonicalIdentityJson,
   signedIdentitySchema,
+  signedSiteSchema,
   WIDGET_CSAT_COMMENT_MAX,
   WIDGET_EVENT_PAYLOADS,
   WIDGET_EVENTS,
@@ -24,6 +25,40 @@ describe('canonicalIdentityJson', () => {
       '{"user_id":"u-1","email":"m@x.io","name":"Mona","ts":1}',
     );
     expect(canonicalIdentityJson({ ts: 1, user_id: 'u-1' })).toBe('{"user_id":"u-1","ts":1}');
+  });
+
+  it('writes the signing site last', () => {
+    expect(canonicalIdentityJson({ site: 'shop.example.com', ts: 1, user_id: 'u-1' })).toBe(
+      '{"user_id":"u-1","ts":1,"site":"shop.example.com"}',
+    );
+  });
+});
+
+describe('signedSiteSchema', () => {
+  it.each([
+    'shop.example.com',
+    'localhost:8443',
+    'example.com/blog/Shop',
+    'example.com:8080/متجر',
+    'متجر.example.com',
+    '[2001:db8::1]:8080/shop',
+  ])('takes %s', (site) => {
+    expect(signedSiteSchema.safeParse(site).success).toBe(true);
+  });
+
+  it.each([
+    ['nothing', ''],
+    ['a scheme', 'https://shop.example.com'],
+    ['a trailing slash', 'shop.example.com/'],
+    ['an upper-case host', 'Shop.example.com'],
+    ['a space', 'shop.example.com/my shop'],
+    ['surrounding space', ' shop.example.com'],
+    ['credentials', 'a@shop.example.com'],
+    ['a query', 'shop.example.com/a?b=1'],
+    ['an empty segment', 'shop.example.com//blog'],
+    ['more than 255 characters', `shop.example.com/${'a'.repeat(240)}`],
+  ])('refuses %s', (_, site) => {
+    expect(signedSiteSchema.safeParse(site).success).toBe(false);
   });
 });
 

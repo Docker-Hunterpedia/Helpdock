@@ -303,6 +303,54 @@ export const FEATURES: Feature[] = [
     channels: ['live-chat', 'email', 'telegram'],
   },
   {
+    slug: 'connected-systems',
+    icon: 'link',
+    name: 'Connected shops',
+    card: 'A customer’s orders beside the ticket, and in the answer.',
+    title: 'Order look-up for WooCommerce, Shopify, Zid and Salla · Helpdock',
+    description:
+      'Connect WooCommerce, Shopify, Zid, Salla or your own system so agents see a customer’s orders and the assistant answers order questions for a proven customer.',
+    lead: 'Helpdock reads a customer’s orders from your shop or your own system, shows them to agents, and lets the assistant answer from them. It changes nothing there.',
+    sections: [
+      {
+        heading: 'What connects',
+        points: [
+          'WooCommerce, by approving on your own site or pasting a read-only key.',
+          'Shopify, with an app you create in your own organisation; Zid and Salla, with a private app.',
+          'Your own system, through one signed https address.',
+          'Up to five connections a brand, each switched on for agents and for the assistant, and limited to departments if you like.',
+          'A WordPress plugin adds the chat widget and signs the logged-in customer’s identity.',
+        ],
+      },
+      {
+        heading: 'For agents',
+        points: [
+          'A card on the ticket and on the contact with order number, status, items, total and tracking where the system gives them.',
+          'A system that is down is said to be down, never shown as no orders.',
+        ],
+      },
+      {
+        heading: 'For the assistant',
+        points: [
+          'Only for a customer the conversation proves: a signed widget identity, an email that passes the sender check, or a 6-digit code emailed from the chat.',
+          'A record answer is shown again only to the customer it was written for.',
+          'No tools: Helpdock looks the records up and the model reads them as sources.',
+        ],
+      },
+    ],
+    limits: [
+      'Shopify, Zid and Salla are built from their documentation and have not been tried on a real store.',
+      'Helpdock cannot cancel, refund or change an order.',
+      'Zid cannot be searched by email, so it offers no emailed code.',
+      'Shopify may show only the last 60 days of orders, depending on the app’s scopes.',
+    ],
+    guides: [
+      { label: 'Connected systems', href: '/docs/connections/' },
+      { label: 'WordPress', href: '/docs/wordpress/' },
+    ],
+    channels: ['live-chat', 'email'],
+  },
+  {
     slug: 'sso-and-passkeys',
     icon: 'key-round',
     name: 'SSO, 2FA and passkeys',

@@ -274,7 +274,8 @@
       "brandRetention": "retention, purge, delete old tickets, keep data, privacy, search log",
       "systemQueues": "queues, jobs, background jobs, bullmq, retry, failed jobs",
       "contactsAccounts": "companies, organisations, domains, customer accounts",
-      "channelsPortal": "customer portal, sign in, my tickets, customers log in, portal, self service"
+      "channelsPortal": "customer portal, sign in, my tickets, customers log in, portal, self service",
+      "brandConnections": "connected systems, shop, orders, integration, own system, woocommerce, shopify, zid, salla"
     }
   },
   "setupChecklist": {

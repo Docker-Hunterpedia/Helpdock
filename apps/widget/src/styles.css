@@ -664,6 +664,16 @@ button:disabled {
   color: var(--hd-text-secondary);
 }
 
+.hd-system-icon {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hd-log-list > li {
+  scroll-margin-block-end: 16px;
+}
+
 .hd-divider {
   display: flex;
   align-items: center;
@@ -1083,6 +1093,19 @@ button:disabled {
   border-block-start: 1px solid var(--hd-border-default);
 }
 
+.hd-based-on {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--hd-border-default);
+  color: var(--hd-text-secondary);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: normal;
+}
+
 .hd-source-number {
   font-size: 12px;
   color: var(--hd-text-secondary);
@@ -1392,4 +1415,26 @@ button:disabled {
   .hd-pow-checking .hd-pow-icon {
     animation: none;
   }
+}
+
+.hd-answer-hidden {
+  color: var(--hd-text-secondary);
+}
+
+/* M24-13: the email step inside the assistant's bubble (DESIGN §6.6). */
+.hd-email-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hd-email-step form {
+  align-items: stretch;
+  gap: 8px;
+}
+
+.hd-input-code {
+  font-family: var(--hd-font-mono);
+  font-size: 16px;
+  letter-spacing: 4px;
 }

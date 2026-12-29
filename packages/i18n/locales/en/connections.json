@@ -1,0 +1,388 @@
+{
+  "card": {
+    "orders": "Orders",
+    "records": "Records",
+    "refresh": "Refresh",
+    "loading": "Looking up records",
+    "failed": "The records could not be loaded. This does not mean there are none.",
+    "tryAgain": "Try again",
+    "unverified": "This person has not proved that {{value}} is theirs. Check before you share details.",
+    "typeOrder": "Order",
+    "noOrders": "No orders found.",
+    "noRecords": "No records found.",
+    "noOrdersFor": "No orders found for {{value}}.",
+    "noRecordsFor": "No records found for {{value}}.",
+    "noOrderNumber": "No order found with number {{number}}.",
+    "noRecordNumber": "No record found with number {{number}}.",
+    "noIdentifier": "No email or phone number to search with.",
+    "reason": {
+      "timeout": "The system did not answer in time.",
+      "unreachable": "The system could not be reached.",
+      "blocked_destination": "Helpdock may not connect to the system's address. An admin needs to check it.",
+      "auth_failed": "The system refused Helpdock's key. An admin needs to reconnect it in Settings.",
+      "rate_limited": "Too many look-ups just now. Try again in a minute.",
+      "server_error": "The system answered with an error.",
+      "invalid_response": "The system sent an answer Helpdock cannot read.",
+      "response_too_large": "The system sent more than Helpdock accepts.",
+      "too_many_to_search": "There are too many orders to search. Check the shop itself.",
+      "no_identifier": "No email or phone number to search with.",
+      "unsupported": "This system cannot do this look-up.",
+      "key_can_write": "The key can change the shop, so Helpdock does not use it. An admin needs to connect it again with a read-only one.",
+      "missing_access": "The system does not let this key read what a look-up needs. An admin needs to check it in Settings."
+    },
+    "notNoOrders": "This does not mean there are no orders.",
+    "notNoRecords": "This does not mean there are no records.",
+    "notMatched": "Not matched to this customer. It may belong to someone else.",
+    "newTab": "(opens in a new tab)",
+    "more": "Showing the {{shown}} newest of {{total}}.",
+    "findOrder": "Find by order number",
+    "findRecord": "Find by number",
+    "orderNumber": "Order number",
+    "recordNumber": "Record number",
+    "search": "Search",
+    "back": "Back to this customer’s records",
+    "numberLimit": "Too many look-ups by number. Wait a minute, then try again.",
+    "numberFailed": "The look-up did not work. Try again.",
+    "stale": "The records could not be read again. What is below may be out of date.",
+    "ordersShown_one": "{{count}} order shown",
+    "ordersShown_other": "{{count}} orders shown",
+    "recordsShown_one": "{{count}} record shown",
+    "recordsShown_other": "{{count}} records shown",
+    "field": {
+      "items": "Items",
+      "total": "Total",
+      "refunded": "Refunded",
+      "tracking": "Tracking number",
+      "trackingLink": "Tracking link"
+    },
+    "recentOnly": {
+      "none": "No orders in the last {{days}} days. Older orders may exist; Helpdock cannot see them.",
+      "noNumber": "No order {{number}} in the last {{days}} days. It may be older; Helpdock cannot see older orders.",
+      "shown": "Only orders from the last {{days}} days are shown."
+    }
+  },
+  "refusals": {
+    "connection-limit": "A brand can connect at most 5 systems. Disconnect one first.",
+    "connection-https-required": "Use an address that starts with https://.",
+    "connection-destination-blocked": "That address points to a private network ({{address}}). Use a public address.",
+    "connection-destination-blocked-unknown": "That address points to a private network. Use a public address.",
+    "connection-secret-required": "A new address needs a new secret.",
+    "connection-department-unknown": "One of those departments no longer exists. Choose again.",
+    "connection-contact-anonymised": "This contact was anonymised, so records cannot be looked up.",
+    "connection-changed": "The connection changed since the shop was shown. Look at it again, then connect.",
+    "connection-reconnect": "To change a shop’s address or key, disconnect it and connect it again.",
+    "connection-approval-unavailable": "This needs Helpdock to be on https. For WooCommerce you can paste a key instead."
+  },
+  "settings": {
+    "add": "Connect a system",
+    "atLimit": "A brand can connect at most {{limit}} systems. Disconnect one first.",
+    "loadFailed": "The connected systems could not be loaded.",
+    "failed": "That did not work. Try again.",
+    "table": {
+      "label": "Connected systems",
+      "system": "System",
+      "agents": "Agents see it",
+      "assistant": "Assistant uses it",
+      "status": "Status",
+      "actions": "Actions",
+      "actionsFor": "Actions for {{name}}",
+      "allDepartments": "All departments",
+      "noDepartment": "No department: choose again",
+      "on": "On",
+      "off": "Off",
+      "lastLookup": "Last look-up {{when}}",
+      "noLookup": "No look-up yet",
+      "notConfirmed": "Nothing is looked up until you connect it."
+    },
+    "status": {
+      "connected": "Connected",
+      "pending": "Not connected yet",
+      "needs_auth": "Needs attention",
+      "error": "Needs attention"
+    },
+    "menu": {
+      "setUp": "Set up",
+      "edit": "Edit",
+      "test": "Test",
+      "disconnect": "Disconnect"
+    },
+    "empty": {
+      "heading": "No systems connected yet",
+      "body": "Connect your shop, and agents will see what a customer bought without leaving the ticket."
+    },
+    "choose": {
+      "title": "Connect a system",
+      "legend": "System",
+      "continue": "Continue"
+    },
+    "kinds": {
+      "woocommerce": "WooCommerce",
+      "shopify": "Shopify",
+      "zid": "Zid",
+      "salla": "Salla",
+      "custom": "Your own system"
+    },
+    "kindHints": {
+      "custom": "Your developer adds one address that Helpdock calls.",
+      "woocommerce": "Connects your shop in a few clicks.",
+      "shopify": "Orders and tracking from your Shopify store.",
+      "zid": "Orders and shipping from your Zid store.",
+      "salla": "Orders from your Salla store."
+    },
+    "setup": {
+      "title": "Connect your own system",
+      "name": "Name in Helpdock",
+      "address": "Address Helpdock calls",
+      "addressHint": "Must start with https.",
+      "showToAgents": "Show records to agents",
+      "showToAgentsHint": "Beside tickets and on contacts.",
+      "useInAssistant": "Let the assistant use records",
+      "useInAssistantHint": "Only for customers who proved who they are. Sends record details to your AI provider.",
+      "create": "Continue",
+      "secret": "Signing secret",
+      "secretHint": "Shown once. Your system uses it to check a request came from Helpdock.",
+      "secretGone": "The signing secret is shown only once, when it is made. If it is lost, make a new one under Edit.",
+      "tryIt": "Try it",
+      "finishLater": "Finish later",
+      "connect": "Connect",
+      "testFirst": "Run a test that succeeds, then you can connect.",
+      "showToAgentsNewHint": "Beside tickets and on contacts, in every department."
+    },
+    "test": {
+      "title": "Test {{name}}",
+      "run": "Test",
+      "close": "Close",
+      "kind": "Look up by",
+      "kinds": {
+        "email": "Email",
+        "phone": "Phone number",
+        "externalId": "Customer id"
+      },
+      "values": {
+        "email": "A customer’s email",
+        "phone": "A customer’s phone number",
+        "externalId": "A customer’s id"
+      },
+      "valueInvalid": {
+        "email": "Enter an email address.",
+        "phone": "Enter the number with its country code.",
+        "externalId": "Enter the customer id."
+      },
+      "found_one": "1 record found in {{seconds}} seconds.",
+      "found_other": "{{count}} records found in {{seconds}} seconds.",
+      "foundNone": "The system answered in {{seconds}} seconds and has no records for this.",
+      "foundNoneRecent": "The system answered in {{seconds}} seconds with no orders from the last {{days}} days. Older ones are not visible."
+    },
+    "problem": {
+      "timeout": "The system did not answer in 5 seconds.",
+      "unreachable": "The system could not be reached. Check the address.",
+      "blocked_destination": "Helpdock may not connect to this address.",
+      "auth_failed": "The system refused the signature. Check the secret your developer installed, or make a new one under Edit.",
+      "rate_limited": "Too many look-ups just now. Try again in a minute.",
+      "server_error": "The system answered with an error.",
+      "invalid_response": "The answer is not in the form Helpdock reads. Check it against the guide.",
+      "response_too_large": "The answer is larger than 64 KB.",
+      "too_many_to_search": "There are too many orders to search. Check the shop itself.",
+      "no_identifier": "There was nothing to search by.",
+      "unsupported": "This system cannot be searched that way.",
+      "key_can_write": "This key can change the shop. Give it read access only.",
+      "missing_access": "This key may not read what a look-up needs."
+    },
+    "edit": {
+      "title": "Edit {{name}}",
+      "save": "Save",
+      "externalId": "The signed customer id is this system’s customer id",
+      "externalIdHint": "Turn on if the user_id your site signs for the widget is the id this system knows the customer by.",
+      "departments": "Departments whose tickets use it",
+      "everyDepartment": "Every department",
+      "someDepartments": "Only these departments",
+      "departmentsGone": "The departments this was limited to were deleted. Choose who sees it.",
+      "departmentsRequired": "Choose at least one department.",
+      "newSecret": "Make a new signing secret",
+      "newSecretLabel": "New signing secret",
+      "newSecretHint": "Copy it now and give it to your developer. It is shown only here, and takes effect when you save.",
+      "movedHint": "A new address needs a new secret, and the connection waits to be connected again.",
+      "newSecretUnmovedHint": "Copy it now and give it to your developer. It is shown only here. Once you save, look-ups fail until your developer installs the new secret.",
+      "departmentsFailed": "The departments could not be loaded, so they stay as they are."
+    },
+    "secret": {
+      "copy": "Copy",
+      "copied": "Copied to the clipboard",
+      "copyFailed": "Could not copy. Select the secret and copy it."
+    },
+    "errors": {
+      "nameRequired": "Enter a name.",
+      "addressInvalid": "Enter a full address, without a user name, “?” or “#”."
+    },
+    "remove": {
+      "title": "Disconnect {{name}}?",
+      "body": "Helpdock deletes its key and stops looking records up there. To use it again you connect it again.",
+      "confirm": "Disconnect"
+    },
+    "toast": {
+      "connected": "{{name}} is connected.",
+      "saved": "{{name}} was saved.",
+      "removed": "{{name}} was disconnected."
+    },
+    "woocommerce": {
+      "title": "Connect WooCommerce",
+      "steps": {
+        "label": "Steps",
+        "done": "(done)",
+        "address": "Address",
+        "approve": "Approve",
+        "confirm": "Confirm"
+      },
+      "address": "Your shop’s address",
+      "addressHint": "The WordPress site WooCommerce runs on.",
+      "next": "Next, your site asks you to approve read-only access. Then you come back here.",
+      "pasteInstead": "Paste a key instead",
+      "approveInstead": "Approve on your site instead",
+      "continue": "Continue on your site",
+      "paste": {
+        "key": "Consumer key",
+        "secret": "Consumer secret",
+        "how": "In WooCommerce, open Settings, Advanced, REST API, add a key with the permission “Read”, and paste it here. Helpdock cannot tell if a pasted key can also write.",
+        "guide": "How to create the key",
+        "check": "Check the key",
+        "keyInvalid": "A consumer key starts with ck_ and has 43 characters.",
+        "secretInvalid": "A consumer secret starts with cs_ and has 43 characters."
+      },
+      "waiting": "Waiting for your approval on",
+      "valid": "The request is valid for 15 minutes. You can leave this open.",
+      "openAgain": "Open the page again",
+      "expired": "This request expired. Start again.",
+      "startAgain": "Start again",
+      "denied": "Access was not approved on your site. Open the page again to approve it.",
+      "problem": {
+        "timeout": "The shop did not answer in 5 seconds.",
+        "unreachable": "The shop could not be reached. Check the address.",
+        "blocked_destination": "Helpdock may not connect to this address.",
+        "auth_failed": "The shop refused the key. Check that the key still exists, can read, and that no security plugin blocks it.",
+        "rate_limited": "Too many look-ups just now. Try again in a minute.",
+        "server_error": "The shop answered with an error. Check the address, and that WordPress permalinks are not set to “Plain”.",
+        "invalid_response": "The answer was not from WooCommerce. Check the address.",
+        "response_too_large": "The shop’s answer is too large.",
+        "too_many_to_search": "There are too many orders to search. Check the shop itself.",
+        "no_identifier": "There was nothing to search by.",
+        "unsupported": "This shop cannot be searched that way.",
+        "key_can_write": "This key can change the shop. Give it read access only.",
+        "missing_access": "This key may not read what a look-up needs."
+      },
+      "live": {
+        "waiting": "Waiting for the shop’s owner to approve.",
+        "expired": "The request is no longer valid.",
+        "received": "Approved. Reading the shop.",
+        "shown": "The shop answered. Check that it is yours, then connect."
+      }
+    },
+    "notTested": "Not yet tested with a real store",
+    "shop": {
+      "notMine": "Not my shop",
+      "changed": "The connection changed. Check the shop again before you connect.",
+      "isYours": "Is this your shop? Helpdock can read its customers and orders. It cannot change them.",
+      "showOrders": "Show orders to agents",
+      "showOrdersHint": "Beside tickets, in every department.",
+      "useOrders": "Let the assistant use orders",
+      "useOrdersHint": "Only for customers who proved who they are. Sends order details to your AI provider.",
+      "recentOnly": "Helpdock sees orders from the last {{days}} days only. Older orders exist but are not shown. The guide says how to allow all orders.",
+      "isYoursShort": "Is this your shop?",
+      "unchecked": "Helpdock could not check what these tokens can do. Make sure the app can only read."
+    },
+    "shopify": {
+      "title": "Connect Shopify",
+      "address": "Store address",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "hint": "In Shopify, give the app read_customers and read_orders, then install it on this store.",
+      "guide": "Step-by-step guide",
+      "check": "Check and connect",
+      "addressInvalid": "Enter the store’s address that ends in .myshopify.com.",
+      "clientIdInvalid": "Paste the client ID from your app’s settings.",
+      "secretInvalid": "Paste the client secret from your app’s settings.",
+      "problem": {
+        "timeout": "Shopify did not answer in 5 seconds.",
+        "unreachable": "The store could not be reached. Check the address.",
+        "blocked_destination": "Helpdock may not connect to this address.",
+        "auth_failed": "Shopify refused this secret. Copy it again from your app’s settings.",
+        "key_can_write": "This app can change your store. Remove every write_ scope from it, release a new version and install that.",
+        "missing_access": "This app may not read customers and orders. Give it read_customers and read_orders, and request access to protected customer data.",
+        "rate_limited": "Too many look-ups just now. Try again in a minute.",
+        "server_error": "Shopify answered with an error. Check the store’s address.",
+        "invalid_response": "Shopify sent an answer Helpdock cannot read.",
+        "response_too_large": "Shopify sent more than Helpdock accepts.",
+        "too_many_to_search": "There are too many orders to search. Check the shop itself.",
+        "no_identifier": "There was nothing to search by.",
+        "unsupported": "This store cannot be searched that way."
+      }
+    },
+    "zid": {
+      "title": "Connect Zid",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "authorizationToken": "Authorization token",
+      "managerToken": "Manager token",
+      "refreshToken": "Refresh token",
+      "hint": "Paste the values of your private app for this store. Give it read access to orders and store details, and nothing that writes.",
+      "guide": "Step-by-step guide",
+      "check": "Check and connect",
+      "valueInvalid": "Paste this value on one line, with no spaces.",
+      "problem": {
+        "timeout": "Zid did not answer in 5 seconds.",
+        "unreachable": "Zid could not be reached. Try again.",
+        "blocked_destination": "Helpdock may not connect to this address.",
+        "auth_failed": "Zid refused these tokens. Get a new set for your app and paste all of them.",
+        "key_can_write": "This app can change your store. Set every permission to read or none, then get new tokens.",
+        "missing_access": "This app may not read this store. Give it read access to orders and store details, and check that your Zid plan includes the API.",
+        "rate_limited": "Too many look-ups just now. Try again in a minute.",
+        "server_error": "Zid answered with an error. Try again.",
+        "invalid_response": "Zid sent an answer Helpdock cannot read.",
+        "response_too_large": "Zid sent more than Helpdock accepts.",
+        "too_many_to_search": "There are too many orders to search. Check the shop itself.",
+        "no_identifier": "There was nothing to search by. Zid is searched by phone number or customer id.",
+        "unsupported": "This store cannot be searched that way."
+      },
+      "isYours": "Is this your shop? Helpdock reads its orders. It cannot change them."
+    },
+    "salla": {
+      "title": "Connect Salla",
+      "steps": {
+        "label": "Steps",
+        "done": "(done)",
+        "keys": "App keys",
+        "install": "Install",
+        "confirm": "Confirm"
+      },
+      "address": "Webhook address",
+      "addressHint": "Paste it into your private app as its webhook address, with the Signature strategy.",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "webhookSecret": "Webhook secret",
+      "hint": "Give the app read access to orders and customers, and nothing that writes. Helpdock keeps the three values encrypted.",
+      "guide": "Step-by-step guide",
+      "continue": "Continue",
+      "valueInvalid": "Paste this value on one line, with no spaces.",
+      "waiting": "Waiting for Salla to send its keys",
+      "waitingHint": "Install the app on your store. You can close this and come back with \"Set up\".",
+      "live": {
+        "waiting": "Waiting for the app to be installed.",
+        "received": "Salla sent its keys. Reading the store."
+      },
+      "problem": {
+        "timeout": "Salla did not answer in 5 seconds.",
+        "unreachable": "Salla could not be reached. Try again.",
+        "blocked_destination": "Helpdock may not connect to this address.",
+        "auth_failed": "Salla refused the keys. Reinstall the app in Salla. Disconnect only if the app’s keys are wrong, then paste the new address into the app.",
+        "key_can_write": "This app can change your store. Set every permission to read or none, then install it again.",
+        "missing_access": "This app may not read this store. Give it read access to orders and customers, then install it again.",
+        "rate_limited": "Too many look-ups just now. Try again in a minute.",
+        "server_error": "Salla answered with an error. Try again.",
+        "invalid_response": "Salla sent an answer Helpdock cannot read.",
+        "response_too_large": "Salla sent more than Helpdock accepts.",
+        "too_many_to_search": "There are too many orders to search. Check the shop itself.",
+        "no_identifier": "There was nothing to search by. Salla is searched by email, phone number or customer id.",
+        "unsupported": "This store cannot be searched that way."
+      }
+    }
+  }
+}

@@ -5,6 +5,7 @@ import {
   UnreadableAnswerError,
 } from '@helpdock/ai';
 import { describe, expect, it } from 'vitest';
+import { aiMeta } from '../ai/auto-reply/ai-meta.js';
 import type { AssistMessage } from './assist.repository.js';
 import { AssistFailure, assistFailureOf } from './assist-failure.js';
 import { resetsAt } from './assist-state.service.js';
@@ -17,6 +18,8 @@ const message = (overrides: Partial<AssistMessage>): AssistMessage => ({
   bodyText: 'Where is my refund?',
   ...overrides,
 });
+
+const CONTACT = '01900000-0000-7000-8000-00000000000c';
 
 describe('threadLines', () => {
   const messages = [
@@ -40,6 +43,19 @@ describe('threadLines', () => {
     expect(threadLines(messages, { publicOnly: true }).map((line) => line.role)).not.toContain(
       'note',
     );
+  });
+
+  // M24-09: what one customer's records said must not become an article.
+  it('leaves an answer from customer records out of anything others may read', () => {
+    const fromRecords = message({
+      kind: 'ai',
+      authorType: 'ai',
+      bodyText: 'Order #2041 was shipped.',
+      aiMeta: aiMeta('answer', { recordsFor: { contactId: CONTACT, identityId: CONTACT } }),
+    });
+
+    expect(threadLines([fromRecords], { publicOnly: true })).toEqual([]);
+    expect(threadLines([fromRecords], { publicOnly: false })).toHaveLength(1);
   });
 
   it('asks retrieval with the subject and what the customer said last', () => {

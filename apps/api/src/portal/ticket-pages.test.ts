@@ -10,6 +10,7 @@ const message = (over: Partial<PortalMessage>): PortalMessage => ({
   at: '2026-11-10T11:48:00.000Z',
   text: 'Hello',
   truncated: false,
+  hidden: false,
   attachments: [],
   moreFiles: 0,
   ...over,
@@ -66,5 +67,13 @@ describe('a long message and many files', () => {
     expect(page([message({ moreFiles: 2 })], 'ar')).toContain('و2 ملفين آخرين');
     expect(page([message({ moreFiles: 7 })], 'ar')).toContain('و7 ملفات أخرى');
     expect(page([message({ moreFiles: 0 })])).not.toContain('more file');
+  });
+});
+
+describe('a spaced number', () => {
+  it('keeps its order in what the assistant or the brand wrote', () => {
+    expect(
+      page([message({ author: { kind: 'brand' }, text: 'رقم التتبع 3401 7725 90' })], 'ar'),
+    ).toContain('<bdi dir="ltr">3401 7725 90</bdi>');
   });
 });

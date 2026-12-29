@@ -64,6 +64,7 @@ helpdock/
 │   ├── i18n/           # en/, ar/ catalogs for all apps + email templates
 │   ├── config/         # Config loader: .env + DB settings, Zod-validated, typed
 │   ├── net/            # SSRF-safe outbound HTTP client and URL policy
+│   ├── connections/    # Read-only look-ups in connected systems: record shape, connectors, filters (M24)
 │   └── jobs/           # Queue names, job schemas, outbox relay, idempotent consumers
 ├── docker/
 │   ├── Dockerfile      # single image (api + worker + built admin/helpcenter/widget)
@@ -158,6 +159,9 @@ meta_deliveries(brand_id, department_id /*denormalised for RLS*/, ticket_id, tic
                 sent_at, delivered_at, read_at, failed_at)
 api_keys(brand_id, hash, scopes[], rate_limit, last_used_at, expires_at)
 webhooks, webhook_deliveries
+external_connections(brand_id, kind: woocommerce|shopify|zid|salla|custom, name, base_url, secret_encrypted, token_expires_at, status: pending|connected|needs_auth|error,
+                     last_error_code, external_id_is_customer_id, show_to_agents, use_in_auto_reply, department_ids[])   -- M24-01, DOMAIN-RULES §22; no record is stored
+widget_email_codes(brand_id, ticket_id, visitor_id, visitor_contact_id, ticket_contact_id, code_digest, address_encrypted, address_digest, wrong_attempts, expires_at, confirmed_at, proof_expires_at, ended_at, created_at)   -- M24-13: a chat's one-time code and the proof it becomes (DOMAIN-RULES §22)
 hc_categories, hc_sections, hc_articles, hc_article_versions(locale, title, body, status, visibility, import_embedding_deferred), hc_settings, hc_media
 hc_search_documents(version_id, locale, title, body_text, search tsvector, title_normalized), hc_search_log, hc_article_views, hc_article_feedback
 knowledge_sources(kind: article|file|crawl|notion|gdrive, config_encrypted, sync_status)
@@ -191,7 +195,7 @@ Search: `tickets.search` and the help center index `hc_search_documents.search` 
 - **Staff:** email+password (argon2id, pepper from master key) · magic link (single-use, 10 min) · Google/GitHub OAuth (hand-written flows with `jose`, PKCE, no passport) and Microsoft Entra OAuth for one tenant (`openid-client`, M18-08; accounts bound by provider subject, [ADR 0051](../decisions/0051-oauth-identities-bound-by-subject.md)) · TOTP (otplib) with recovery codes; admin can enforce 2FA install-wide.
   Passkeys (WebAuthn, `@simplewebauthn/server`, 1.1/M18): one relying party per install, its RP ID the host of `APP_URL` and pinned in `auth.webauthn.rpId` by the first successful registration; credentials in the install-scope `webauthn_credentials`; ceremonies single-use and purpose-bound in Redis ([ADR 0050](../decisions/0050-passkeys-for-staff-over-webauthn.md)).
   Session = access JWT (jose, ES256, 10 min) in memory + refresh token (opaque, rotating, 30 days) in `httpOnly; Secure; SameSite=Lax` cookie; refresh family stored in Redis → revocation on logout/"log out everywhere"/password change. Reuse of a rotated refresh token kills the family.
-- **Visitors (widget):** `visitor_id` (UUIDv7) plus a server-issued `visitor_secret` (hashed at rest) on first load, stored in localStorage for the brand and sent as the credential on REST and the socket handshake; a visitor reaches only conversations created with their `visitor_id`. Optional signed identity `{user_id, email, name, ts}` + HMAC-SHA256 with brand secret, ts ≤ 5 min, links a verified `external_id` (DOMAIN-RULES §4.1–4.2). Origin allow-list enforced on the token issue endpoint and on Socket.IO handshake.
+- **Visitors (widget):** `visitor_id` (UUIDv7) plus a server-issued `visitor_secret` (hashed at rest) on first load, stored in localStorage for the brand and sent as the credential on REST and the socket handshake; a visitor reaches only conversations created with their `visitor_id`. Optional signed identity `{user_id, email, name, ts, site?}` + HMAC-SHA256 with brand secret, ts ≤ 5 min, links a verified `external_id` (DOMAIN-RULES §4.1–4.2). Origin allow-list enforced on the token issue endpoint and on Socket.IO handshake.
 - **Customers (portal, M21-02):** a link emailed to an address (single-use, 15 minutes, spent by a `POST`) starts an opaque 256-bit session in a `__Host-` cookie, hashed in `customer_sessions`, 30 days sliding, bound to the brand and the help center host; the portal's own guard sets the `customer` principal ([ADR 0059](../decisions/0059-customer-sessions-by-emailed-link.md), DOMAIN-RULES §4.9). No JWT and no refresh family: nothing for page scripts to hold.
 - **API keys:** `hd_live_<random>` shown once; stored as SHA-256 hash; scopes; per-key throttle; brand-bound.
 - **Internal endpoints** (`/internal/*`, e.g. domain-check, inbound-parse) require a shared secret header and are not exposed by Caddy publicly except where needed.
@@ -302,7 +306,7 @@ packages/ai
 | `outbox` | `outbox.relay` | LISTEN/NOTIFY + 500 ms poll; publishes with `jobId = outbox.id` |
 | `assignment` | `assignment.offline_unassign` (delayed) | M1-07's auto-unassign timer; a no-op if the agent came back or left again later |
 | `domains` | `domain.verify`, `domain.verify.schedule` (every 15 min) | M5-07's custom-domain DNS and TLS check; a request arrives through the `domain.check_requested` outbox event |
-| `maintenance` | `cleanup.tokens`, `maintenance.retention`, `stats.rollup`; `meta.health` (hourly per connected account: token, subscription, Instagram refresh) and `meta.health.schedule`, `meta.templates.sync` (daily per WhatsApp account, M10-09) | cron |
+| `maintenance` | `cleanup.tokens`, `maintenance.retention`, `stats.rollup`; `meta.health` (hourly per connected account: token, subscription, Instagram refresh) and `meta.health.schedule`, `meta.templates.sync` (daily per WhatsApp account, M10-09); `connections.renew` (daily per brand, one attempt, M24) and `connections.renew.schedule` | cron |
 
 Bull Board (auth-protected) mounted in admin System page for queue inspection.
 

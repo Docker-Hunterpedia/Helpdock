@@ -115,7 +115,7 @@ Update this table in the same PR that changes a milestone's status.
 | 5 1.x | M20 Native clients and SDKs | M4, M15-01, M17 | 9–11 | planned | | |
 | 5 1.x | M21 Customer portal | M1, M2, M5, M18-10 | 8 | shipped (all ten deliverables, 1.6.0 to 1.8.0; tracking [#466](https://github.com/Docker-Hunterpedia/Helpdock/issues/466)); the manual screen-reader run is carried | 2026-11-24 | 2026-12-22 |
 | 5 1.x | M23 Contact fields | M1 | — | shipped ([#499](https://github.com/Docker-Hunterpedia/Helpdock/issues/499)) | 2026-12-24 | 2026-12-24 |
-| 5 1.x | M24 Connected systems | M1, M2, M4, M7, M8 | — | planned | | |
+| 5 1.x | M24 Connected systems | M1, M2, M4, M7, M8 | — | shipped for 1.10.0 (all thirteen deliverables, [#503](https://github.com/Docker-Hunterpedia/Helpdock/issues/503)–[#515](https://github.com/Docker-Hunterpedia/Helpdock/issues/515)); some exit criteria open, see below; Shopify, Zid and Salla not tried on a real store | 2026-12-29 | 2026-12-29 |
 | | **Total, phase 5 (M12–M19)** | | **102–110** (about 533 person-days; M20 adds 45–57) | | | |
 
 Effort assumes one full-time maintainer working with AI coding agents, including tests and docs per the Definition of done. Phase 5 figures are the plans' person-day estimates divided by five; milestones from M0 to M11 were built far faster than estimated, but review, the owner's verification and real-provider runs do not shrink the same way, so they stay the planning number. M2 and M3 can overlap, as can M4 and M5, so calendar time is shorter than the sum. Re-estimate at the start of each milestone and record the actual in the milestone doc.
@@ -880,7 +880,7 @@ Exit criteria:
 
 #### M24 Connected systems
 
-Depends on: M1, M2, M4, M7, M8; not on M12 or M13. Planned on 2026-12-29 and placed ahead of both by the owner (D-71). Design: ADRs [0061](../decisions/0061-read-only-look-ups-without-ai-tools.md), [0062](../decisions/0062-wordpress-plugin-in-the-repository.md). Plan: [M24-connected-systems.md](../in-development/M24-connected-systems.md). Decisions: D-68 to D-77.
+Depends on: M1, M2, M4, M7, M8; not on M12 or M13. Shipped on 2026-12-29 with 1.10.0. Planned on 2026-12-29 and placed ahead of both by the owner (D-71). Design: ADRs [0061](../decisions/0061-read-only-look-ups-without-ai-tools.md), [0062](../decisions/0062-wordpress-plugin-in-the-repository.md). Plan: [M24-connected-systems.md](../completed/M24-connected-systems.md). Decisions: D-68 to D-77.
 
 Helpdock looks up a customer's orders in the brand's own shop or system, shows them beside the ticket, and lets the assistant answer from them when the conversation proves who the customer is. It only reads, and the model still gets no tools.
 
@@ -902,11 +902,11 @@ Helpdock looks up a customer's orders in the brand's own shop or system, shows t
 
 Exit criteria:
 
-- [ ] A WooCommerce shop is connected without a plugin, and an agent sees the customer's orders beside the ticket.
-- [ ] A customer signed in to a WordPress shop asks where their order is and gets the right status, in `en` and `ar`.
-- [ ] No conversation without proof of identity, and no other customer, ever gets a record: 0 in the live evaluation.
-- [ ] A guest proves their email in the chat with a code and gets their order's status.
-- [ ] A shop that is down leads to a handoff, and no order is stored in the database.
+- [x] A WooCommerce shop is connected without a plugin, and an agent sees the customer's orders beside the ticket. (The `woocommerce` CI job.)
+- [ ] A customer signed in to a WordPress shop asks where their order is and gets the right status, in `en` and `ar`. (The `en` walk passes in the `woocommerce` CI job; `ar` has no WordPress walk, only the widget specs and the live evaluation.)
+- [x] No conversation without proof of identity, and no other customer, ever gets a record: 0 in the live evaluation (run 52489761867).
+- [x] A guest proves their email in the chat with a code and gets their order's status (`records.integration.test.ts`, against a stand-in system).
+- [x] A shop that is down leads to a handoff, and no order is stored in the database. (`records.integration.test.ts`: "says the order could not be checked when the system is down", and "keeps an order’s content in the messages and the AI log, and in no other column"; webhook delivery logs, not run by that test, keep a reply's text for 30 days.)
 
 ---
 

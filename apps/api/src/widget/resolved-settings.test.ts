@@ -14,6 +14,7 @@ const row = (overrides: Partial<WidgetSettingsRow> = {}): WidgetSettingsRow => (
   signingSecret: 'v1.k.sealed',
   signingSecretSetAt: new Date('2026-09-14T09:00:00.000Z'),
   signingSecretSetBy: null,
+  signingSite: null,
   updatedAt: new Date('2026-09-14T09:00:00.000Z'),
   ...overrides,
 });

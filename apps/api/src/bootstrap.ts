@@ -31,6 +31,8 @@ import { SessionPrincipalResolver } from './auth/session/session-principal-resol
 import { loadOrCreateSigningKeys, type SigningKeys } from './auth/session/signing-keys.js';
 import { BrandAvailability } from './brands/brand-availability.js';
 import { INBOUND_PARSE_ROUTE, registerFormBodies } from './channels/inbound/inbound-parse-body.js';
+import { SALLA_WEBHOOK_ROUTE } from './connections/salla-webhook-route.js';
+import { WOOCOMMERCE_CALLBACK_ROUTE } from './connections/woocommerce-callback-body.js';
 import { registerClientFacts } from './context/client-facts.js';
 import { PORTAL_FORM_ROUTE } from './help-center/site/site.controller.js';
 import { registerJsonDisposition } from './http/json-disposition.js';
@@ -218,6 +220,8 @@ export interface CreateApiAppOptions {
   /** M10's Graph client and inbound services, for suites. */
   readonly meta?: AppModuleOptions['meta'];
   readonly imports?: AppModuleOptions['imports'];
+  /** M24's request to a connected system, for suites. */
+  readonly connections?: AppModuleOptions['connections'];
   /** M4's siteverify call and SSE timings, for suites. */
   readonly widget?: AppModuleOptions['widget'];
   /** M4-09's siteverify call, for suites. */
@@ -240,6 +244,7 @@ export const createApiApp = async ({
   telegram,
   meta,
   imports,
+  connections,
   widget,
   webForm,
   ai,
@@ -317,6 +322,7 @@ export const createApiApp = async ({
       ...(telegram === undefined ? {} : { telegram }),
       ...(meta === undefined ? {} : { meta }),
       ...(imports === undefined ? {} : { imports }),
+      ...(connections === undefined ? {} : { connections }),
       ...(widget === undefined ? {} : { widget }),
       ...(webForm === undefined ? {} : { webForm }),
       ...(ai === undefined ? {} : { ai }),
@@ -379,6 +385,7 @@ export const createApiApp = async ({
     PROFILE_PHOTO_ROUTE,
     UNSUBSCRIBE_ROUTE,
     PORTAL_FORM_ROUTE,
+    WOOCOMMERCE_CALLBACK_ROUTE,
   ]);
 
   // M18, #424. Passkey bodies are under 40 KB, so these routes take 64 KiB, not 1 MB.
@@ -388,7 +395,11 @@ export const createApiApp = async ({
   // parser checks it over them, and the address's budget, before it parses;
   // before `init()` for the reason above, and because Nest would otherwise
   // register the JSON parser that replaces it.
-  registerMetaWebhookBody(adapter, app.get(MetaWebhookService, { strict: false }));
+  registerMetaWebhookBody(
+    adapter,
+    app.get(MetaWebhookService, { strict: false }),
+    SALLA_WEBHOOK_ROUTE,
+  );
 
   // M8-05: Bull Board brings its own router, so it is a Fastify plugin behind
   // its own install-admin session check (`queue-board.ts`, ADR 0017).

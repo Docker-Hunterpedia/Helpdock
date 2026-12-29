@@ -13,6 +13,12 @@ describe('sanitizeMessageHtml', () => {
     expect(sanitizeMessageHtml(html)).toBe(html);
   });
 
+  it('keeps a left-to-right isolate, so a number survives an Arabic sentence', () => {
+    const html = '<p>رقم <bdi dir="ltr">3401 7725</bdi></p>';
+
+    expect(sanitizeMessageHtml(html)).toBe(html);
+  });
+
   it('drops a script element and its content rather than unwrapping it', () => {
     expect(sanitizeMessageHtml('<p>hi</p><script>alert(1)</script>')).toBe('<p>hi</p>');
   });

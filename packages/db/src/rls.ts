@@ -170,6 +170,9 @@ export const TENANT_TABLES: readonly TenantTable[] = [
   // reaches a department only through a ticket, whose own policy decides.
   { name: 'widget_settings', departmentScoped: false },
   { name: 'widget_visitors', departmentScoped: false },
+  // M24-13. A chat's emailed codes; a ticket's department is applied by the
+  // routes, which reach a row only through the conversation.
+  { name: 'widget_email_codes', departmentScoped: false },
   // M4-09. The hosted form's configuration is the Admin's, like
   // `email_outbound_settings`: it names a department to file into, which is
   // where tickets go, not who may read the row.
@@ -219,6 +222,9 @@ export const TENANT_TABLES: readonly TenantTable[] = [
   { name: 'api_idempotency_keys', departmentScoped: false },
   { name: 'webhooks', departmentScoped: false },
   { name: 'webhook_deliveries', departmentScoped: false },
+  // M24-01. A connected system is the brand's configuration; which departments
+  // may look in it is its own column, applied by the look-up.
+  { name: 'external_connections', departmentScoped: false },
   // M6-01, M6-02. A bot is configuration, like `mailboxes`; a chat names the
   // ticket it continues but holds none of it, like `notifications`. A reply's
   // delivery is a child of its ticket and follows the ticket's department, as

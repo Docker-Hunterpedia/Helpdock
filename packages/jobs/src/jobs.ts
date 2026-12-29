@@ -233,6 +233,42 @@ export const maintenanceRetentionScheduleJob = defineJob({
   schedule: { cron: RETENTION_CRON },
 });
 
+export const connectionsRenewPayloadSchema = z.object({
+  brandId: z.uuid(),
+  /** The day of the run, in UTC: one job per brand and day. */
+  runDate: z.iso.date(),
+});
+
+export type ConnectionsRenewPayload = z.infer<typeof connectionsRenewPayloadSchema>;
+
+/**
+ * Replaces the connected-system tokens of **one** brand that are about to end
+ * (M24). One attempt: a refresh token works once, so a failed run is not
+ * repeated until the next day's. The consumer is
+ * `apps/api/src/connections/renewal.job.ts`.
+ */
+export const connectionsRenewJob = defineJob({
+  name: 'connections.renew',
+  queue: QUEUE_NAMES.maintenance,
+  schema: connectionsRenewPayloadSchema,
+  options: { attempts: 1, removeOnComplete: { age: 7 * 86_400, count: 1_000 }, removeOnFail: 100 },
+});
+
+export const connectionsRenewJobId = ({ brandId, runDate }: ConnectionsRenewPayload): string =>
+  `connections.renew.${brandId}.${runDate}`;
+
+/** 02:40 UTC every day. */
+export const CONNECTIONS_RENEW_CRON = '40 2 * * *';
+
+/** The daily tick: adds one {@link connectionsRenewJob} per active brand. */
+export const connectionsRenewScheduleJob = defineJob({
+  name: 'connections.renew.schedule',
+  queue: QUEUE_NAMES.maintenance,
+  schema: z.object({}),
+  options: { attempts: 3, backoff: { type: 'exponential', delay: 60_000 }, removeOnFail: 100 },
+  schedule: { cron: CONNECTIONS_RENEW_CRON },
+});
+
 export const mediaProcessPayloadSchema = z.object({
   brandId: z.uuid(),
   /** The row the whole job is about, and the key every delivery dedupes on. */
@@ -904,6 +940,41 @@ export const portalSignInEmailJob = defineJob({
 export const portalSignInEmailJobId = (sourceOutboxId: string): string =>
   `portal.sign_in_email.${sourceOutboxId}`;
 
+export const widgetCodeEmailPayloadSchema = z.object({
+  brandId: z.uuid(),
+  /** The `widget.email_code_requested` outbox row. The job id and the receipt are built from it. */
+  sourceOutboxId: z.uuid(),
+  /** The widget's language, which is the email's (M24-13). */
+  locale: z.enum(['en', 'ar']),
+  /**
+   * `{ to, code, expiresAt }` sealed with AES-256-GCM under `APP_MASTER_KEY`:
+   * neither the outbox row nor Redis holds the address or the code in clear.
+   */
+  sealed: z.string().min(1),
+});
+export type WidgetCodeEmailPayload = z.infer<typeof widgetCodeEmailPayloadSchema>;
+
+/**
+ * A chat's one-time code (M24-13, DOMAIN-RULES §22). Like the sign-in link: a
+ * few close attempts, because the code lives ten minutes. A failed job is kept
+ * for a day only.
+ */
+export const widgetCodeEmailJob = defineJob({
+  name: 'widget.code_email',
+  queue: QUEUE_NAMES.notify,
+  schema: widgetCodeEmailPayloadSchema,
+  options: {
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 5_000 },
+    removeOnComplete: { age: 86_400, count: 1_000 },
+    removeOnFail: { age: 86_400 },
+  },
+  idempotencyKey: (payload) => `widget.code_email:${payload.sourceOutboxId}`,
+});
+
+export const widgetCodeEmailJobId = (sourceOutboxId: string): string =>
+  `widget.code_email.${sourceOutboxId}`;
+
 export const domainVerifyPayloadSchema = z.object({
   brandId: z.uuid(),
   /**
@@ -1488,6 +1559,11 @@ export const aiAutoReplyPayloadSchema = z.object({
   ticketId: z.uuid(),
   /** The customer message to answer. A newer one makes this job stand down. */
   messageId: z.uuid(),
+  /**
+   * M24-13: set on the second run for a message, after its writer confirmed an
+   * emailed code. Names the `widget_email_codes` row.
+   */
+  proofId: z.uuid().optional(),
 });
 export type AiAutoReplyPayload = z.infer<typeof aiAutoReplyPayloadSchema>;
 
@@ -1509,11 +1585,19 @@ export const aiAutoReplyJob = defineJob({
     removeOnComplete: { age: 86_400, count: 10_000 },
     removeOnFail: 1_000,
   },
-  idempotencyKey: ({ messageId }) => `ai.auto_reply:${messageId}`,
+  // The first run claimed the message's receipt, so the run after a confirmed
+  // code needs one of its own.
+  idempotencyKey: ({ messageId, proofId }) =>
+    proofId === undefined
+      ? `ai.auto_reply:${messageId}`
+      : `ai.auto_reply:${messageId}:proof:${proofId}`,
 });
 
 /** BullMQ refuses a custom job id with a colon. One job per customer message. */
 export const aiAutoReplyJobId = (messageId: string): string => `ai.auto_reply.${messageId}`;
+
+/** M24-13: one second run per confirmed code. */
+export const aiAutoReplyProofJobId = (proofId: string): string => `ai.auto_reply.proof.${proofId}`;
 
 // --------------------------------------------------------------------------
 // M10-03: the files a message named
@@ -1864,10 +1948,13 @@ export const JOB_DEFINITIONS = Object.freeze({
   [notifyEmailTestJob.name]: notifyEmailTestJob,
   [authEmailJob.name]: authEmailJob,
   [portalSignInEmailJob.name]: portalSignInEmailJob,
+  [widgetCodeEmailJob.name]: widgetCodeEmailJob,
   [domainVerifyJob.name]: domainVerifyJob,
   [domainVerifyScheduleJob.name]: domainVerifyScheduleJob,
   [helpCenterPublishDueJob.name]: helpCenterPublishDueJob,
   [helpCenterPublishDueSweepJob.name]: helpCenterPublishDueSweepJob,
+  [connectionsRenewJob.name]: connectionsRenewJob,
+  [connectionsRenewScheduleJob.name]: connectionsRenewScheduleJob,
   [helpCenterMediaProcessJob.name]: helpCenterMediaProcessJob,
   [helpCenterSearchReindexJob.name]: helpCenterSearchReindexJob,
   [helpCenterSearchReindexSweepJob.name]: helpCenterSearchReindexSweepJob,

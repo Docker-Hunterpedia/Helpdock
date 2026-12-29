@@ -240,6 +240,33 @@ describe('renderDelivery, a widget transcript (M4-08)', () => {
   });
 });
 
+describe('renderDelivery, a transcript with a record answer (M24-09)', () => {
+  it('says the answer is private in its place', () => {
+    const message = renderDelivery({
+      appUrl: 'https://desk.test',
+      delivery: deliveryRow({ kind: 'transcript', ticketMessageId: null, toName: null }),
+      facts: {
+        ...facts,
+        message: null,
+        author: null,
+        transcript: [
+          {
+            from: 'agent',
+            agentName: null,
+            text: '',
+            withheld: true,
+            at: new Date('2026-09-27T10:01:00Z'),
+          },
+        ],
+      },
+      thread: { inReplyTo: undefined, references: [] },
+      templates,
+    });
+
+    expect(message.text).toContain('This answer is private and is not included here.');
+  });
+});
+
 describe('renderDelivery, a reply aimed at one email (M14-31)', () => {
   const target = {
     messageId: 'msg-1205@mail.example.com',

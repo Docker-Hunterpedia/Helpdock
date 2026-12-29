@@ -51,6 +51,7 @@ import {
 import { applyCatchUp, buildThread } from '../../tickets/thread.js';
 import { AlertBanner } from '../../ui/alert-banner.tsx';
 import { useToast } from '../../ui/toasts.tsx';
+import { CustomerRecordsCard } from '../connections/customer-records-card.tsx';
 import { useTicketAi } from './ai/use-ticket-ai.tsx';
 import { useTicketAssist } from './assist/use-ticket-assist.tsx';
 import { TranscriptsProvider } from './assist/voice-transcript.tsx';
@@ -1004,6 +1005,20 @@ export function TicketView({
         ) : (
           <ChannelIdentityCard context={telegramChat} />
         )
+      }
+      records={
+        // Keyed, so a number looked up on one ticket is not shown on the next.
+        <CustomerRecordsCard
+          key={`${ticketId}:${ticket.departmentId}:${ticket.contactId}`}
+          brandId={brandId}
+          subject={{
+            kind: 'ticket',
+            id: ticketId,
+            departmentId: ticket.departmentId,
+            contactId: ticket.contactId,
+          }}
+          canFindByNumber={canWrite}
+        />
       }
       brandTags={directory.tags}
       customFields={ticketFieldsFor(

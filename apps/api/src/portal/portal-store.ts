@@ -371,6 +371,8 @@ export interface LiveSession {
   readonly touched: boolean;
   readonly brandId: string;
   readonly contactId: string;
+  /** The identity the session was signed in with (M24-09 reads it). */
+  readonly identityId: string;
   readonly address: string;
   readonly companyName: string | null;
 }
@@ -397,6 +399,7 @@ export const resolveSession = async (
       id: customerSessions.id,
       brandId: customerSessions.brandId,
       contactId: customerSessions.contactId,
+      identityId: customerSessions.contactIdentityId,
       host: customerSessions.host,
       tokenHash: customerSessions.tokenHash,
       lastSeenAt: customerSessions.lastSeenAt,
@@ -449,6 +452,7 @@ export const resolveSession = async (
     id: row.id,
     brandId: row.brandId,
     contactId: row.contactId,
+    identityId: row.identityId,
     address: row.address,
     companyName: account?.name ?? null,
     touched,

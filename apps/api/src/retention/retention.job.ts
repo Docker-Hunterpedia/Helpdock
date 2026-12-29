@@ -147,6 +147,14 @@ export const runBrandRetention = async ({
       ),
     batchSize,
   );
+  // M24-13. Not a category of the form either.
+  await drainInBatches(
+    () =>
+      inBrand((tx) =>
+        repository.purgeEmailCodesBatch(tx, brandId, cutoffs.emailCodes, now, batchSize),
+      ),
+    batchSize,
+  );
   counts.webhookDeliveries = await drainInBatches(
     () =>
       inBrand((tx) =>

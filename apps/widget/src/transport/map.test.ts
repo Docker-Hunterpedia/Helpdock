@@ -312,6 +312,37 @@ describe('toMessage', () => {
     });
     expect(toMessage(wireMessage({}), 'Acme').ai).toBeUndefined();
   });
+
+  it('carries a cited record, and that the records could not be checked (M24-09)', () => {
+    const record = { type: 'Order', order: true };
+    const message = toMessage(
+      wireMessage({
+        author: 'ai',
+        ai: {
+          kind: 'handoff',
+          citations: [{ marker: 1, title: '#2041', url: null, articleId: null, record }],
+          recordsUnavailable: true,
+          feedback: null,
+        },
+      }),
+      'Acme',
+    );
+
+    expect(message.ai).toEqual({
+      kind: 'handoff',
+      citations: [{ marker: 1, title: '#2041', url: null, article_id: null, record }],
+      recordsUnavailable: true,
+      feedback: null,
+    });
+  });
+});
+
+describe('a hidden answer (M24-09)', () => {
+  it('is marked, so the widget can say so in its place', () => {
+    const ai = { kind: 'answer' as const, citations: [], feedback: null, hidden: true };
+
+    expect(toMessage(wireMessage({ author: 'ai', ai }), 'Acme').ai).toEqual(ai);
+  });
 });
 
 describe('toConversation', () => {

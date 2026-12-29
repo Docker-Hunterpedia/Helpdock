@@ -1,4 +1,9 @@
-import type { AiCallView, TicketMessage, TicketMessageAi } from '@helpdock/schemas';
+import {
+  type AiCallView,
+  DIGIT_GROUPS,
+  type TicketMessage,
+  type TicketMessageAi,
+} from '@helpdock/schemas';
 import { tokens as designTokens } from '@helpdock/ui';
 import { Box, Link, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
@@ -18,6 +23,20 @@ import { CitationList } from './citation-list.tsx';
 
 const MARKER = /\[(\d+)\]/g;
 
+/** Spaced tracking numbers keep their order in an Arabic answer. */
+function DigitGroups({ text }: { readonly text: string }): ReactNode {
+  return text.split(DIGIT_GROUPS).map((part, index) =>
+    index % 2 === 0 ? (
+      part
+    ) : (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed string never reorder.
+      <bdi key={index} dir="ltr">
+        {part}
+      </bdi>
+    ),
+  );
+}
+
 function CitedText({
   text,
   citations,
@@ -33,7 +52,7 @@ function CitedText({
   for (const match of text.matchAll(MARKER)) {
     const marker = Number(match[1]);
     const citation = citations.find((entry) => entry.marker === marker);
-    parts.push(text.slice(last, match.index));
+    parts.push(<DigitGroups key={`text-${last}`} text={text.slice(last, match.index)} />);
     parts.push(
       citation === undefined ? (
         match[0]
@@ -52,7 +71,7 @@ function CitedText({
     );
     last = match.index + match[0].length;
   }
-  parts.push(text.slice(last));
+  parts.push(<DigitGroups key={`text-${last}`} text={text.slice(last)} />);
   return <>{parts}</>;
 }
 
@@ -72,7 +91,13 @@ export function AutoReplyMessage({
   const tokens = useSemanticTokens();
   const idPrefix = `ai-${message.id}`;
   const meta = t(
-    ai.kind === 'handoff' ? 'tickets:autoReply.handoffMeta' : 'tickets:autoReply.answerMeta',
+    ai.kind === 'handoff'
+      ? 'tickets:autoReply.handoffMeta'
+      : ai.kind === 'email_offer'
+        ? 'tickets:autoReply.emailOfferMeta'
+        : ai.kind === 'email_no_records'
+          ? 'tickets:autoReply.noRecordsMeta'
+          : 'tickets:autoReply.answerMeta',
   );
 
   return (

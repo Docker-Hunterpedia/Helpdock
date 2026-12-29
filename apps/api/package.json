@@ -1,6 +1,6 @@
 {
   "name": "@helpdock/api",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "private": true,
   "type": "module",
   "description": "NestJS REST API, WebSocket gateway, SSR host and worker.",
@@ -38,6 +38,7 @@
     "@helpdock/ai": "workspace:*",
     "@helpdock/channels": "workspace:*",
     "@helpdock/config": "workspace:*",
+    "@helpdock/connections": "workspace:*",
     "@helpdock/db": "workspace:*",
     "@helpdock/i18n": "workspace:*",
     "@helpdock/importers": "workspace:*",

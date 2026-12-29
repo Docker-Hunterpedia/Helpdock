@@ -88,6 +88,14 @@ Guide: [help center](docs/guides/help-center.md).
 
 Guide: [AI](docs/guides/ai.md).
 
+### Connected shops and systems
+
+- Look up a customer's orders in WooCommerce, Shopify, Zid, Salla or your own system. Helpdock only reads. Shopify, Zid and Salla have not yet been tried on a real store.
+- Agents see the records beside the ticket. The assistant answers "where is my order?" only for a customer the conversation proves.
+- A WordPress plugin adds the chat widget and signs the logged-in customer's identity.
+
+Guides: [connected systems](docs/guides/connections.md), [WordPress](docs/guides/wordpress.md).
+
 ### API, webhooks and reports
 
 - A public REST API with scoped API keys, idempotency keys, cursor pagination and an OpenAPI document generated from the same schemas that validate requests.
@@ -170,7 +178,7 @@ Next steps: the [install guide](docs/guides/install.md) explains every step, cus
 | Connect channels | [Channels](docs/guides/channels.md), [email](docs/guides/email.md), [outbound email](docs/guides/outbound-email.md), [Telegram](docs/guides/telegram.md), [Meta channels](docs/guides/meta-channels.md), [web form](docs/guides/web-form.md), [widget protocol](docs/guides/widget-protocol.md) |
 | Publish knowledge and turn on AI | [Help center](docs/guides/help-center.md), [AI](docs/guides/ai.md) |
 | Handle customer data | [Contacts](docs/guides/contacts.md), [attachments](docs/guides/attachments.md), [data retention](docs/guides/data-retention.md) |
-| Integrate | [API](docs/guides/api.md), [webhooks](docs/guides/webhooks.md), [reports](docs/guides/reports.md) |
+| Integrate | [API](docs/guides/api.md), [webhooks](docs/guides/webhooks.md), [connected systems](docs/guides/connections.md), [reports](docs/guides/reports.md) |
 | Move from another help desk | [Importing](docs/guides/importing.md) |
 | Review security | [Security](docs/guides/security.md), [security scanning](docs/guides/security-scanning.md), [ASVS L2 walk-through](docs/completed/asvs-l2.md) |
 | Work on the code | [Development](docs/guides/development.md), [realtime](docs/guides/realtime.md), [release](docs/guides/release.md), [website](docs/guides/website.md), [DESIGN.md](DESIGN.md), [docs/design/](docs/design/README.md) |

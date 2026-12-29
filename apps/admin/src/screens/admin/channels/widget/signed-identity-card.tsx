@@ -8,6 +8,7 @@ import { useT } from '../../../../app/i18n.js';
 import { usePreferences } from '../../../../app/providers.tsx';
 import { useSemanticTokens } from '../../../../app/tokens.js';
 import { useChannelsApi } from '../../../../auth/session.tsx';
+import { ConfirmDialog } from '../../../../ui/confirm-dialog.tsx';
 import { isDirty } from '../../../../ui/dirty.js';
 import { Field } from '../../../../ui/field.tsx';
 import { latinNumbering } from '../../../../ui/format.js';
@@ -28,8 +29,9 @@ type Signed = NonNullable<WidgetSettings['signedIdentity']>;
  * email and Telegram tickets.
  *
  * Replace makes a new secret and shows it once, inline, as the artboard draws
- * it — the old one stops verifying the moment the api answers, so there is
- * nothing to confirm that the panel does not already say.
+ * it. Over an existing secret it asks first (DESIGN §6, SecretField): the old
+ * one stops at once, the brand forgets which website signs for it, and another
+ * installation given the new one would reach this one's customers.
  */
 export function SignedIdentityCard({
   brandId,
@@ -53,6 +55,7 @@ export function SignedIdentityCard({
     seesAllChannels: signed.seesAllChannels,
   });
   const [revealed, setRevealed] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     setDraft({ enabled: signed.enabled, seesAllChannels: signed.seesAllChannels });
@@ -81,6 +84,8 @@ export function SignedIdentityCard({
   };
 
   const stamp = signed.secret;
+  // Isolated, so that a host and path keep their order inside an Arabic sentence.
+  const site = signed.signingSite === null ? null : `\u2066${signed.signingSite}\u2069`;
   const date = (iso: string): string =>
     new Intl.DateTimeFormat(latinNumbering(locale), { dateStyle: 'medium' }).format(new Date(iso));
   const secretHint =
@@ -139,11 +144,40 @@ export function SignedIdentityCard({
               htmlInput: { readOnly: true, dir: 'ltr', 'aria-describedby': `${id}-secret-hint` },
             }}
           />
-          <Button variant="outlined" disabled={replace.isPending} onClick={() => replace.mutate()}>
+          <Button
+            variant="outlined"
+            disabled={replace.isPending}
+            onClick={() => (stamp === null ? replace.mutate() : setConfirming(true))}
+          >
             {t('channels:widget.signed.replace')}
           </Button>
         </Box>
       </Field>
+
+      {site === null ? null : (
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          {t('channels:widget.signed.signsFor', { site })}
+        </Typography>
+      )}
+
+      <ConfirmDialog
+        open={confirming}
+        title={t('channels:widget.signed.confirmTitle')}
+        body={
+          site === null
+            ? t('channels:widget.signed.confirmForget')
+            : t('channels:widget.signed.confirmForgetSite', { site })
+        }
+        confirmLabel={t('channels:widget.signed.replace')}
+        destructive
+        onConfirm={() => {
+          setConfirming(false);
+          replace.mutate();
+        }}
+        onClose={() => setConfirming(false)}
+      >
+        <Typography variant="body2">{t('channels:widget.signed.confirmSameInstall')}</Typography>
+      </ConfirmDialog>
 
       {revealed === null ? null : (
         <Box

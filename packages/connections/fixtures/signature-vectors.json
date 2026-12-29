@@ -1,0 +1,23 @@
+{
+  "secret": "whsec_test_vector_secret_not_for_use",
+  "vectors": [
+    {
+      "name": "a look-up by email",
+      "timestamp": 1798761600,
+      "body": "{\"version\":1,\"purpose\":\"agent\",\"customer\":{\"email\":{\"value\":\"sara@example.com\",\"verified\":false}},\"recordNumber\":null}",
+      "header": "t=1798761600,v1=f20162bcc14c967500ae27a57c1564bb94a867cc0e4468259949e32f45868fd7"
+    },
+    {
+      "name": "an Arabic external id, unescaped UTF-8",
+      "timestamp": 1798761600,
+      "body": "{\"version\":1,\"purpose\":\"assistant\",\"customer\":{\"externalId\":{\"value\":\"عميل-٤٢\",\"verified\":true}},\"recordNumber\":\"#2041\"}",
+      "header": "t=1798761600,v1=d81668b104895321990d77a627bad7994fc956d56c8d4bc72aaa7cbdfb681ad9"
+    },
+    {
+      "name": "an empty body",
+      "timestamp": 0,
+      "body": "",
+      "header": "t=0,v1=3e2e2dbe48f09a1128d59fbcbc6297f827fa59601ef9c89122affa496d0999d7"
+    }
+  ]
+}

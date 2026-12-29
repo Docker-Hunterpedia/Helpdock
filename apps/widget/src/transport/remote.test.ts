@@ -148,6 +148,34 @@ describe('the remote transport', () => {
     expect(api.calls[1]?.auth).toBe(`Visitor ${SECRET}`);
   });
 
+  it('forwards the signing site of an identity unchanged', async () => {
+    const api = fakeApi({
+      'POST /session': () => ({ visitorId: BRAND, visitorSecret: SECRET, verified: true }),
+      'GET /conversations': () => ({ conversations: [] }),
+    });
+    const transport = createRemoteTransport({
+      apiOrigin: API,
+      brand: BRAND,
+      storage: memoryStore(),
+      fetch: api.fetch,
+      network: null,
+    });
+
+    await transport.startSession({
+      user_id: 'u1',
+      ts: 1,
+      site: 'shop.example.com/Store',
+      signature: 'f'.repeat(64),
+    });
+
+    expect(api.calls[0]?.body).toEqual({
+      identity: {
+        payload: { user_id: 'u1', ts: 1, site: 'shop.example.com/Store' },
+        signature: 'f'.repeat(64),
+      },
+    });
+  });
+
   it('opens a conversation without text, and repeats the same clientId when a start is retried', async () => {
     let attempts = 0;
     const api = fakeApi({
@@ -875,4 +903,178 @@ describe('the help center over the remote transport (M5-10)', () => {
       transport.getArticle('0192c3f0-1a2b-7c3d-8e4f-0000000000ff', 'en'),
     ).rejects.toMatchObject({ code: 'not_found' });
   });
+});
+
+describe('the SSE fallback’s own chunk', () => {
+  it('is downloaded again after a download that failed', async () => {
+    let downloads = 0;
+    vi.resetModules();
+    vi.doMock('./sse.js', () => {
+      downloads += 1;
+      if (downloads === 1) {
+        throw new Error('Failed to fetch dynamically imported module');
+      }
+      return {
+        openSseStream: ({ onOpen }: { onOpen: () => void }) => {
+          onOpen();
+          return () => {};
+        },
+      };
+    });
+    const { createRemoteTransport: freshTransport } = await import('./remote.js');
+    const live = fakeSocket();
+    const api = fakeApi({
+      'POST /conversations': () => ({
+        conversation: conversation(),
+        message: message(1),
+        position: null,
+      }),
+    });
+    const retries: (() => void)[] = [];
+    const transport = freshTransport({
+      apiOrigin: API,
+      brand: BRAND,
+      storage: memoryStore({ [secretKeyFor(BRAND)]: SECRET }),
+      fetch: api.fetch,
+      openSocket: () => live.socket as unknown as LiveSocket,
+      network: null,
+      socketAttemptsBeforeSse: 1,
+      setTimeout: (retry) => void retries.push(retry),
+    });
+    await transport.startConversation({});
+    const states: ConnectionState[] = [];
+    transport.subscribe(CONVERSATION, {
+      onEvent: () => {},
+      onConnection: (state) => states.push(state),
+    });
+
+    live.fire('connect_error', new Error('websocket error'));
+    await vi.waitFor(() => expect(retries).toHaveLength(1));
+    expect(states.at(-1)).toBe('reconnecting');
+    retries[0]?.();
+
+    await vi.waitFor(() => expect(states.at(-1)).toBe('online'));
+    vi.doUnmock('./sse.js');
+  });
+});
+
+describe('the email step over the remote transport (M24-13)', () => {
+  const emailCode = {
+    email: 'mona@example.com',
+    expiresIn: 600,
+    triesLeft: 5,
+  };
+
+  it('asks for a code and enters it, keeping what the server says is waiting', async () => {
+    const api = fakeApi({
+      [`POST /conversations/${CONVERSATION}/email-code`]: () => ({
+        outcome: 'sent',
+        conversation: conversation({ emailCode }),
+      }),
+      [`POST /conversations/${CONVERSATION}/email-code/confirm`]: () => ({
+        outcome: 'confirmed',
+        conversation: conversation(),
+      }),
+    });
+    const transport = createRemoteTransport({
+      apiOrigin: API,
+      brand: BRAND,
+      storage: memoryStore({ [secretKeyFor(BRAND)]: SECRET }),
+      fetch: api.fetch,
+      network: null,
+    });
+
+    // A browser whose clock is years ahead of the server's.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2031-05-01T10:00:00.000Z'));
+    const sent = await transport.requestEmailCode(CONVERSATION, 'mona@example.com', 'ar');
+    vi.useRealTimers();
+    const confirmed = await transport.confirmEmailCode(CONVERSATION, '123456');
+
+    expect(sent.conversation.email_code).toEqual({
+      email: 'mona@example.com',
+      expires_at: '2031-05-01T10:10:00.000Z',
+      tries_left: 5,
+    });
+    expect(confirmed).toMatchObject({ outcome: 'confirmed', conversation: { email_code: null } });
+    expect(api.calls.map(({ body, auth }) => [body, auth])).toEqual([
+      [{ email: 'mona@example.com', locale: 'ar' }, `Visitor ${SECRET}`],
+      [{ code: '123456' }, `Visitor ${SECRET}`],
+    ]);
+  });
+});
+
+describe('a pushed record answer (M24-09)', () => {
+  const hidden = message(3, {
+    author: 'ai',
+    text: '',
+    ai: { kind: 'answer', citations: [], feedback: null, hidden: true },
+  });
+
+  const pushed = async (read: Handler) => {
+    const live = fakeSocket();
+    const api = fakeApi({
+      'POST /conversations': () => ({ conversation: conversation(), message: null }),
+      [`GET /conversations/${CONVERSATION}/queue`]: () => ({
+        conversationId: CONVERSATION,
+        position: null,
+      }),
+      [`GET /conversations/${CONVERSATION}/messages`]: read,
+    });
+    const transport = createRemoteTransport({
+      apiOrigin: API,
+      brand: BRAND,
+      storage: memoryStore({ [secretKeyFor(BRAND)]: SECRET }),
+      fetch: api.fetch,
+      openSocket: () => live.socket as unknown as LiveSocket,
+      network: null,
+    });
+    await transport.startConversation({});
+    const events: WidgetEvent[] = [];
+    transport.subscribe(CONVERSATION, {
+      onEvent: (event) => events.push(event),
+      onConnection: () => undefined,
+    });
+    live.socket.connected = true;
+    live.fire('connect');
+    live.envelope('message', hidden, 3);
+    await vi.waitFor(() => expect(api.calls.at(-1)?.path).toContain('/messages'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return { events, api };
+  };
+
+  it('is shown as this visitor reads it, asked for with their credential', async () => {
+    const { events, api } = await pushed(() => ({
+      messages: [{ ...hidden, text: 'Your order was shipped.', ai: undefined }],
+      hasMore: false,
+    }));
+
+    await vi.waitFor(() =>
+      expect(events).toContainEqual({
+        type: 'message',
+        message: expect.objectContaining({ seq: 3, body: 'Your order was shipped.' }),
+      }),
+    );
+    expect(api.calls.at(-1)?.auth).toBe(`Visitor ${SECRET}`);
+  });
+
+  it('is drawn as one that can be asked for again once every read has failed', async () => {
+    const { events } = await pushed(() => {
+      throw new TypeError('Failed to fetch');
+    });
+    expect(events.filter((event) => event.type === 'message')).toEqual([]);
+
+    await vi.waitFor(
+      () =>
+        expect(events).toContainEqual({
+          type: 'message',
+          message: expect.objectContaining({
+            seq: 3,
+            body: '',
+            ai: { kind: 'answer', citations: [], feedback: null, unloaded: true },
+          }),
+        }),
+      { timeout: 6_000 },
+    );
+  }, 10_000);
 });

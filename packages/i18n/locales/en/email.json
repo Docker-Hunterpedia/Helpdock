@@ -329,7 +329,8 @@
     "intro": "Here is a copy of your chat with {{brandName}}, as you asked.",
     "you": "You",
     "agent": "{{brandName}} support",
-    "note": "This email holds this conversation only. Nothing in it opens your chat."
+    "note": "This email holds this conversation only. Nothing in it opens your chat.",
+    "withheld": "This answer is private and is not included here."
   },
   "csat": {
     "subject": "[{{reference}}] How did we do?",
@@ -353,5 +354,12 @@
     "body": "Someone asked to sign in to {{site}} with {{email}}. If it was you, use this link within 15 minutes:",
     "action": "Sign in to see your tickets",
     "ignore": "The link works once. If you did not ask for it, ignore this email; nobody can sign in without it."
+  },
+  "widgetCode": {
+    "subject": "Your {{brand}} code",
+    "title": "Your code",
+    "body": "Enter this code in the chat to look up your order.",
+    "expiry": "It works once, for 10 minutes. We will never ask you for it by phone or email.",
+    "ignore": "If you did not ask for this, you can ignore it. Nobody can use it without this email."
   }
 }

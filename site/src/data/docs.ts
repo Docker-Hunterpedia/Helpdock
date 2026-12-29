@@ -68,6 +68,7 @@ export const DOC_GROUPS: { title: string; guides: string[] }[] = [
     ],
   },
   { title: 'Knowledge and AI', guides: ['help-center', 'ai', 'importing'] },
+  { title: 'Shops and websites', guides: ['connections', 'wordpress'] },
   {
     title: 'Sign-in and security',
     guides: ['authentication', 'sign-in-providers', 'sso', 'security', 'audit-log'],

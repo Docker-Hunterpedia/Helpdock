@@ -6,7 +6,8 @@
     "domains": "Domains",
     "import": "Import",
     "danger": "Danger zone",
-    "retention": "Data retention"
+    "retention": "Data retention",
+    "connections": "Connected systems"
   },
   "general": {
     "heading": "Identity",
@@ -197,6 +198,7 @@
     "general": "{{brand}} · name, prefix, language and time zone of this brand",
     "domains": "{{brand}} · the addresses this brand's help center answers on",
     "retention": "{{brand}} · how long this brand keeps tickets, chats and logs before they are purged",
-    "danger": "{{brand}} · actions that cannot be undone"
+    "danger": "{{brand}} · actions that cannot be undone",
+    "connections": "Show a customer’s orders beside their tickets. Helpdock only reads. It never changes anything in your shop."
   }
 }

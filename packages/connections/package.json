@@ -1,0 +1,25 @@
+{
+  "name": "@helpdock/connections",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only look-ups of a customer's records in a brand's connected systems.",
+  "license": "AGPL-3.0-only",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "biome check .",
+    "test": "vitest run --config ../../vitest.config.ts --project @helpdock/connections"
+  },
+  "dependencies": {
+    "@helpdock/net": "workspace:*",
+    "@helpdock/schemas": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

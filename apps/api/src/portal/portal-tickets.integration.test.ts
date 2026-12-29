@@ -30,7 +30,7 @@ import { dockerAvailable } from '../testing/docker-available.js';
 import { FakeStorage } from '../testing/media.js';
 import { customerTenantContext, loadCustomerScope } from './customer-context.js';
 import { ccTicketIds, scopedTickets, stateWhere } from './db-ticket-reader.js';
-import { asSystem, insertSession } from './portal-store.js';
+import { asSystem, insertSession, resolveSigner } from './portal-store.js';
 import { hashToken, newToken, SESSION_TTL_MS } from './session-rules.js';
 
 /**
@@ -232,6 +232,7 @@ describe.skipIf(!hasDocker)('the customer portal ticket pages (M21-03)', () => {
       type: 'contact',
       id: null,
     },
+    aiMeta?: Record<string, unknown>,
   ): Promise<void> => {
     const id = uuidv7();
     t[key] = id;
@@ -246,6 +247,7 @@ describe.skipIf(!hasDocker)('the customer portal ticket pages (M21-03)', () => {
         kind,
         authorType: author.type,
         authorId: author.id,
+        ...(aiMeta === undefined ? {} : { aiMeta }),
         bodyHtml: `<p>${text}</p>`,
         bodyText: text,
         channel: 'email',
@@ -1151,6 +1153,104 @@ describe.skipIf(!hasDocker)('the customer portal ticket pages (M21-03)', () => {
         404,
       );
       expect((await get(HOST_A, fileUrl('chA', 'chBF'), await cookieFor('mona'))).status).toBe(303);
+    });
+  });
+
+  describe('an answer from one customer’s records (M24-09)', () => {
+    const ONLY = 'Only the customer who asked can see this answer.';
+
+    beforeAll(async () => {
+      await setVisibility('all');
+      const [identity] = await withSystem(runtime.db, brandA(), (tx) =>
+        tx
+          .select({ id: contactIdentities.id })
+          .from(contactIdentities)
+          .where(eq(contactIdentities.contactId, who.omar ?? '')),
+      );
+      const recordsFor = { contactId: who.omar, identityId: identity?.id };
+      const assistant = { type: 'ai' as const, id: null };
+      await seedTicket('records', { contactId: who.omar ?? null });
+      await seedMessage('recordsM', 'records', 'ai', 'RECORD-ANSWER-TEXT', assistant, {
+        recordsFor,
+      });
+      // And one that arrives through a merged ticket's thread.
+      await seedTicket('recordsMerged', {
+        contactId: who.omar ?? null,
+        mergedIntoId: t.records ?? null,
+        statusId: status.merged ?? '',
+        closedAt: new Date(),
+      });
+      await seedMessage('recordsMergedM', 'recordsMerged', 'ai', 'MERGED-ANSWER-TEXT', assistant, {
+        recordsFor,
+      });
+    });
+
+    const read = async (viewer: string) =>
+      mainOf(await get(HOST_A, `/tickets/${refs.records ?? ''}`, await cookieFor(viewer)));
+
+    it('is shown to the customer it was written for, merged tickets included', async () => {
+      const body = await read('omar');
+
+      expect(body).toContain('RECORD-ANSWER-TEXT');
+      expect(body).toContain('MERGED-ANSWER-TEXT');
+      expect(body).not.toContain(ONLY);
+    });
+
+    it('is replaced for a coworker who can read the ticket', async () => {
+      const body = await read('mona');
+
+      expect(body).not.toContain('RECORD-ANSWER-TEXT');
+      expect(body).not.toContain('MERGED-ANSWER-TEXT');
+      expect(body.split(ONLY)).toHaveLength(3);
+    });
+
+    /** A sign-in by the emailed link, as the link's page does it, for one of omar's addresses. */
+    const signInAs = async (email: string): Promise<Record<string, string>> => {
+      const token = newToken();
+      await asSystem(runtime.db, brandA(), async (tx) => {
+        const signer = await resolveSigner(tx, brandA(), email, { create: false, locale: 'en' });
+        await insertSession(tx, {
+          brandId: brandA(),
+          contactId: signer?.contactId ?? '',
+          identityId: signer?.identityId ?? '',
+          tokenHash: hashToken(token),
+          host: HOST_A,
+          userAgentFamily: null,
+          now: new Date(),
+        });
+      });
+      return { '__Host-hd_cs': token };
+    };
+
+    it('is hidden from whoever signs in with a mistyped address typed onto the contact', async () => {
+      const email = 'omar-mistyped@example.com';
+      await withSystem(runtime.db, brandA(), (tx) =>
+        tx.insert(contactIdentities).values({
+          brandId: brandA(),
+          contactId: who.omar ?? '',
+          kind: 'email',
+          value: email,
+          verified: false,
+          source: 'agent',
+        }),
+      );
+
+      const body = mainOf(
+        await get(HOST_A, `/tickets/${refs.records ?? ''}`, await signInAs(email)),
+      );
+
+      // They can read the ticket, which is the contact's, and not the records.
+      expect(body).toContain(ONLY);
+      expect(body).not.toContain('RECORD-ANSWER-TEXT');
+      expect(body).not.toContain('MERGED-ANSWER-TEXT');
+    });
+
+    it('is shown to a sign-in with the very address it was written for', async () => {
+      const body = mainOf(
+        await get(HOST_A, `/tickets/${refs.records ?? ''}`, await signInAs('omar@example.com')),
+      );
+
+      expect(body).toContain('RECORD-ANSWER-TEXT');
     });
   });
 

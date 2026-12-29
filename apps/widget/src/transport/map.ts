@@ -186,7 +186,7 @@ export const toMessage = (wire: WireMessage, brandName: string): WidgetMessage =
             },
   body: wire.text,
   attachments: wire.attachments.map(toAttachment),
-  system: null,
+  system: wire.event === 'email_confirmed' ? { code: 'email_confirmed', name: null } : null,
   ...(wire.ai === undefined
     ? {}
     : {
@@ -197,8 +197,12 @@ export const toMessage = (wire: WireMessage, brandName: string): WidgetMessage =
             title: citation.title,
             url: citation.url,
             article_id: citation.articleId,
+            ...(citation.record === undefined ? {} : { record: citation.record }),
           })),
           feedback: wire.ai.feedback,
+          ...(wire.ai.hidden === true ? { hidden: true } : {}),
+          ...(wire.ai.confirmEmail === true ? { confirmEmail: true } : {}),
+          ...(wire.ai.recordsUnavailable === true ? { recordsUnavailable: true } : {}),
         },
       }),
   created_at: wire.createdAt,
@@ -234,6 +238,17 @@ export const toConversation = (
   read_seq: 0,
   ai_handed_off: wire.aiHandedOff ?? false,
   ...(wire.hours === undefined ? {} : { hours: toHours(wire.hours) }),
+  ...(wire.emailCode === undefined
+    ? {}
+    : {
+        email_code: {
+          email: wire.emailCode.email,
+          // The server says how long is left; counted from this browser's clock, so a
+          // clock that is wrong does not end the code.
+          expires_at: new Date(Date.now() + wire.emailCode.expiresIn * 1000).toISOString(),
+          tries_left: wire.emailCode.triesLeft,
+        },
+      }),
 });
 
 /** M8-06: the satisfaction card, as the UI draws it. */

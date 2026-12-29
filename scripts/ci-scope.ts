@@ -63,6 +63,8 @@ export function classifyChanges(
   const affected = new Set<string>();
   let full = files.length === 0 || files.length !== expectedCount;
   let imports = false;
+  let wordpress = false;
+  let woocommerce = false;
   for (const file of files) {
     if (versionBumpOnly(file)) continue;
     for (const path of [file.filename, file.previous_filename].filter(Boolean) as string[]) {
@@ -74,6 +76,23 @@ export function classifyChanges(
       // Documentation and the website (`site/`, built, tested and deployed by pages.yml) do
       // not alter runtime contracts; unknown paths fail closed.
       if (path.startsWith('docs/') || path.startsWith('site/') || path.endsWith('.md')) continue;
+      // The PHP plugin has its own job. Its identity vectors are also read by an api test,
+      // and its loader by a widget test.
+      if (path.startsWith('integrations/wordpress/')) {
+        wordpress = true;
+        if (path.startsWith('integrations/wordpress/tests/vectors/')) affected.add('@helpdock/api');
+        if (path === 'integrations/wordpress/assets/loader.js') affected.add('@helpdock/widget');
+        continue;
+      }
+      // The suites against a real shop; nothing else reads these files.
+      if (path.startsWith('scripts/woocommerce/')) {
+        woocommerce = true;
+        continue;
+      }
+      // The browser suite of the same job, which is also the admin's to typecheck.
+      if (/^apps\/admin\/(e2e\/shop\/|playwright\.shop\.config\.ts$)/.test(path)) {
+        woocommerce = true;
+      }
       if (IMPORT_PATHS.some((pattern) => pattern.test(path))) imports = true;
       const workspace = workspaces.find((item) => path.startsWith(`${item.path}/`));
       if (workspace && !path.endsWith('/package.json')) affected.add(workspace.name);
@@ -109,6 +128,8 @@ export function classifyChanges(
     run_browser_api: has('api') || has('admin') || has('widget') || has('helpcenter'),
     run_image: code,
     run_semgrep: code,
+    run_wordpress: full || wordpress,
+    run_woocommerce: woocommerce || wordpress || has('connections'),
     typecheck_filters: JSON.stringify(
       workspaces.filter((item) => full || affected.has(item.name)).map((item) => item.name),
     ),

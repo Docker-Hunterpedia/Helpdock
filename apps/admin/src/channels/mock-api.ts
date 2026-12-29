@@ -255,6 +255,7 @@ export class MockChannelsApi implements ChannelsApi {
         enabled: false,
         seesAllChannels: false,
         secret: { setAt: '2026-09-14T09:00:00.000Z', setBy: 'Lina Haddad' },
+        signingSite: 'shop.helpdock.sa/store',
       },
       updatedAt: '2026-09-14T09:00:00.000Z',
     };
@@ -418,7 +419,11 @@ export class MockChannelsApi implements ChannelsApi {
     request: WidgetSignedIdentity,
   ): Promise<WidgetSettings> {
     return this.#saveWidget({
-      signedIdentity: { ...request, secret: this.#widget.signedIdentity?.secret ?? null },
+      signedIdentity: {
+        ...request,
+        secret: this.#widget.signedIdentity?.secret ?? null,
+        signingSite: this.#widget.signedIdentity?.signingSite ?? null,
+      },
     });
   }
 
@@ -429,6 +434,7 @@ export class MockChannelsApi implements ChannelsApi {
         enabled: this.#widget.signedIdentity?.enabled ?? false,
         seesAllChannels: this.#widget.signedIdentity?.seesAllChannels ?? false,
         secret: stamp,
+        signingSite: null,
       },
     });
     return { secret: 'hdws_mock-signing-secret-shown-once', stamp };

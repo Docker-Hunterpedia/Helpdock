@@ -1,12 +1,15 @@
 import {
   type AiAutoReplyPayload,
   aiAutoReplyJobId,
+  aiAutoReplyProofJobId,
   type OutboxDispatcher,
   type OutboxEventHandler,
   outboxEvents,
 } from '@helpdock/jobs';
+import { z } from 'zod';
 import { TICKET_EVENTS, ticketEventPayloadSchema } from '../../tickets/ticket-events.js';
 import { isAiPaused } from './ai-pause.js';
+import { handToTeam } from './auto-reply.job.js';
 import { AutoReplyRepository } from './auto-reply.repository.js';
 import type { AutoReplySettingsReader } from './auto-reply-settings.js';
 
@@ -24,6 +27,13 @@ import type { AutoReplySettingsReader } from './auto-reply-settings.js';
  */
 
 export const AUTO_REPLY_SUBSCRIBER = 'ai';
+
+/**
+ * M24-13: a visitor confirmed an emailed code, so the question that was waiting
+ * for it can be answered.
+ */
+export const EMAIL_CONFIRMED_EVENT = 'widget.email_confirmed';
+export const emailConfirmedPayloadSchema = z.object({ ticketId: z.uuid(), codeId: z.uuid() });
 
 export interface AutoReplyQueue {
   add(payload: AiAutoReplyPayload, jobId: string): Promise<void>;
@@ -60,6 +70,45 @@ export const createAutoReplyEventHandler =
     );
   };
 
+/**
+ * The waiting question, run again under the proof just made: the customer's
+ * latest message if nothing has replied to it, else the one that drew the
+ * request for an email. With the assistant switched off since the code was
+ * offered, the conversation goes to the team instead.
+ */
+export const createEmailConfirmedHandler =
+  (queue: AutoReplyQueue, settings: AutoReplySettingsReader): OutboxEventHandler =>
+  async ({ tx, brandId, payload }) => {
+    const { ticketId, codeId } = emailConfirmedPayloadSchema.parse(payload);
+    const conversation = await repository.conversation(tx, ticketId);
+    if (
+      conversation === undefined ||
+      conversation.status.systemState === 'closed' ||
+      isAiPaused(conversation.ticket, new Date())
+    ) {
+      return;
+    }
+    if ((await settings(tx, brandId, conversation.ticket.channel)) === null) {
+      await handToTeam(tx, { brandId, ticketId }, new Date());
+      return;
+    }
+    const latest = await repository.latestCustomerMessage(tx, ticketId);
+    if (latest === undefined) {
+      return;
+    }
+    const replied =
+      (await repository.answered(tx, ticketId, latest.id)) ||
+      (await repository.staffRepliedAfter(tx, ticketId, latest.seq));
+    const messageId = replied ? await repository.drewEmailOffer(tx, ticketId) : latest.id;
+    if (messageId === null) {
+      return;
+    }
+    await queue.add(
+      { brandId, ticketId, messageId, proofId: codeId },
+      aiAutoReplyProofJobId(codeId),
+    );
+  };
+
 /** Called by the worker's start-up with the other handlers (`worker/start-worker.ts`). */
 export const registerAutoReplyEventHandlers = (
   queue: AutoReplyQueue,
@@ -70,4 +119,9 @@ export const registerAutoReplyEventHandlers = (
   for (const event of [TICKET_EVENTS.created, TICKET_EVENTS.replied]) {
     dispatcher.register(event, handler, AUTO_REPLY_SUBSCRIBER);
   }
+  dispatcher.register(
+    EMAIL_CONFIRMED_EVENT,
+    createEmailConfirmedHandler(queue, settings),
+    AUTO_REPLY_SUBSCRIBER,
+  );
 };

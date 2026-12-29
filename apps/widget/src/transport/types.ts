@@ -169,6 +169,8 @@ export interface SignedIdentity {
   readonly email?: string;
   readonly name?: string;
   readonly ts: number;
+  /** The website that signed, when the signer names one. */
+  readonly site?: string;
   readonly signature: string;
 }
 
@@ -205,6 +207,10 @@ export interface ConversationSummary {
    * judged them; absent from a server before this change.
    */
   readonly hours?: ConversationHours;
+  /** M24-13: absent or null while no code is waiting to be entered. */
+  readonly email_code?: PendingEmailCode | null;
+  /** M24-13: set here once a code was refused because the conversation has none left. */
+  readonly email_codes_spent?: boolean;
 }
 
 export interface VisitorSession {
@@ -237,18 +243,29 @@ export interface AiCitation {
   readonly url: string | null;
   /** Opens in the widget when the article has no help center address. */
   readonly article_id: string | null;
+  /** M24-09: the visitor's own record, never a link; `title` is its number. */
+  readonly record?: { readonly type: string; readonly order: boolean };
 }
 
 /** M7-06: what the assistant wrote — an answer with sources, or the brand's handoff text. */
 export interface AiPart {
-  readonly kind: 'answer' | 'handoff';
+  /** M24-13: `email_offer` asks for the email; `email_no_records` says none were found. */
+  readonly kind: 'answer' | 'handoff' | 'email_offer' | 'email_no_records';
   readonly citations: readonly AiCitation[];
   readonly feedback: AiFeedback | null;
+  /** M24-09: an answer from somebody's records that this visitor may not read now. */
+  readonly hidden?: boolean;
+  /** M24-09: a handoff because the visitor's records could not be checked. */
+  readonly recordsUnavailable?: boolean;
+  /** M24-13: with `hidden`, a new code would show it again. */
+  readonly confirmEmail?: boolean;
+  /** A pushed record answer whose read failed; the bubble offers to try again. */
+  readonly unloaded?: boolean;
 }
 
 /** A system line the widget words itself, in the visitor's language. */
 export interface SystemEvent {
-  readonly code: 'agent_joined' | 'conversation_ended';
+  readonly code: 'agent_joined' | 'conversation_ended' | 'email_confirmed';
   readonly name: string | null;
 }
 
@@ -353,6 +370,26 @@ export class TransportError extends Error {
   }
 }
 
+/** M24-13: the code this visitor is being asked to enter. */
+export interface PendingEmailCode {
+  readonly email: string;
+  readonly expires_at: string;
+  readonly tries_left: number;
+}
+
+export type EmailCodeOutcome =
+  | 'sent'
+  | 'confirmed'
+  | 'wrong'
+  | 'exhausted'
+  | 'expired'
+  | 'handed_off';
+
+export interface EmailCodeResult {
+  readonly outcome: EmailCodeOutcome;
+  readonly conversation: ConversationSummary;
+}
+
 export interface WidgetTransport {
   getConfig(locale: WidgetLocale): Promise<WidgetConfig>;
   /** `GET …/captcha/challenge`: new work for the built-in check, each time. */
@@ -375,6 +412,13 @@ export interface WidgetTransport {
   requestTranscript(conversationId: string, email: string): Promise<void>;
   /** M7-06: "Talk to a human". The assistant steps back for the rest of the conversation. */
   handOff(conversationId: string): Promise<ConversationSummary>;
+  /** M24-13: emails a one-time code; answers the same for every address. */
+  requestEmailCode(
+    conversationId: string,
+    email: string,
+    locale: WidgetLocale,
+  ): Promise<EmailCodeResult>;
+  confirmEmailCode(conversationId: string, code: string): Promise<EmailCodeResult>;
   /** M7-06: "Was this helpful?" on one of the assistant's answers. */
   sendFeedback(conversationId: string, messageId: string, feedback: AiFeedback): Promise<void>;
   /** M8-06: the card of an ended conversation; null while there is none to offer. */

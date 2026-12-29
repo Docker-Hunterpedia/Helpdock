@@ -81,6 +81,8 @@ export interface RetentionCutoffs {
   /** M21-08. A portal session is gone at its expiry, a sign-in link a day after its own. */
   readonly portalSessions: Date;
   readonly signInLinks: Date;
+  /** M24-13. A chat's codes: long enough that its totals hold for a month. */
+  readonly emailCodes: Date;
 }
 
 /** The bell shows thirty days, and notifications are not a per-brand setting. */
@@ -96,6 +98,8 @@ export const DELIVERY_LOG_RETENTION_DAYS = 30;
 
 /** An expired or spent link is kept one more day, so its page can still say what happened. */
 const SIGN_IN_LINK_GRACE_HOURS = 24;
+
+const EMAIL_CODE_DAYS = 30;
 
 export const retentionCutoffs = (settings: RetentionSettings, now: Date): RetentionCutoffs => ({
   closedTickets:
@@ -115,6 +119,7 @@ export const retentionCutoffs = (settings: RetentionSettings, now: Date): Retent
   // Fixed by DOMAIN-RULES §11, like the outbox's.
   bulkOperations: retentionCutoff(RETENTION_DAYS, now),
   portalSessions: now,
+  emailCodes: retentionCutoff(EMAIL_CODE_DAYS, now),
   signInLinks: new Date(now.getTime() - SIGN_IN_LINK_GRACE_HOURS * 3_600_000),
 });
 

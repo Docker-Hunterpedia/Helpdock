@@ -183,6 +183,27 @@ test.describe('a member of a company that shows every ticket', () => {
     expect(await violations(page)).toEqual([]);
   });
 
+  // M24-09: the company view lets them read the ticket, not a coworker's records.
+  test('says only the customer who asked can see an answer from a coworker’s records', async ({
+    page,
+    pageLocale,
+  }) => {
+    const t = strings(pageLocale);
+    await page.goto(`${BASE}/tickets/${TICKET_COWORKER.reference}?lang=${pageLocale}`);
+
+    const answer = page.getByRole('article').nth(2);
+
+    await expect(answer).toContainText(t('portal.ticket.answerHidden'));
+    await expect(page.getByRole('main')).not.toContainText('2041');
+    expect(await violations(page)).toEqual([]);
+    if (process.env.HD_SHOTS !== undefined) {
+      await page.screenshot({
+        path: `${process.env.HD_SHOTS}/ai-hidden-portal-${pageLocale}.png`,
+        fullPage: true,
+      });
+    }
+  });
+
   test('splits Open and Solved, and searches by subject and reference without script', async ({
     page,
     pageLocale,

@@ -51,6 +51,7 @@ export function Pill({
   children,
   solid = false,
   dot = false,
+  wrap = false,
   icon,
 }: {
   readonly tone: Tone;
@@ -58,6 +59,8 @@ export function Pill({
   /** Urgent is the one badge drawn solid (DESIGN §6.2). */
   readonly solid?: boolean;
   readonly dot?: boolean;
+  /** For a word somebody else wrote, such as a shop's status, which may be long. */
+  readonly wrap?: boolean;
   readonly icon?: ReactNode;
 }): ReactNode {
   const tokens = useSemanticTokens();
@@ -82,14 +85,14 @@ export function Pill({
         display: 'inline-flex',
         alignItems: 'center',
         gap: 1,
-        height: 22,
+        ...(wrap ? { minHeight: 22, overflowWrap: 'anywhere' } : { height: 22 }),
         paddingInline: 2,
         borderRadius: '999px',
         backgroundColor: background,
         color,
         fontSize: 12,
         fontWeight: 500,
-        whiteSpace: 'nowrap',
+        whiteSpace: wrap ? 'normal' : 'nowrap',
         ...(tone === 'neutral' ? { border: `1px solid ${tokens['border.default']}` } : {}),
       }}
     >

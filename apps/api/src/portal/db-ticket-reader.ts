@@ -1,3 +1,4 @@
+import type { Keyring } from '@helpdock/config';
 import {
   attachments,
   contactIdentities,
@@ -17,6 +18,11 @@ import { publicNameOf } from '@helpdock/schemas';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import {
+  isRecordAnswer,
+  mayShowMessage,
+  visibleRecordAnswers,
+} from '../ai/auto-reply/record-visibility.js';
 import type { MediaService } from '../media/media.service.js';
 import { type CustomerScope, customerTenantContext } from './customer-context.js';
 import { ticketActions } from './db-ticket-actions.js';
@@ -454,6 +460,7 @@ export interface ThreadRow {
   readonly authorType: 'staff' | 'contact' | 'system' | 'ai';
   readonly authorId: string | null;
   readonly bodyText: string;
+  readonly aiMeta: unknown;
   readonly createdAt: Date;
   /** The requester of the ticket the message is on, for a customer's message with no contact id of its own. */
   readonly ticketContactId: string | null;
@@ -560,6 +567,7 @@ const mergedThread = (
         authorType: ticketMessages.authorType,
         authorId: ticketMessages.authorId,
         bodyText: ticketMessages.bodyText,
+        aiMeta: ticketMessages.aiMeta,
         createdAt: ticketMessages.createdAt,
         ticketContactId: tickets.contactId,
       })
@@ -646,7 +654,14 @@ export const readTicket = async (
   db: Db,
   scope: CustomerScope,
   reference: TicketReference,
-  options: { readonly locale: Locale; readonly now?: Date } = { locale: 'en' },
+  options: {
+    readonly locale: Locale;
+    readonly now?: Date;
+    /** M24-13: without it an answer proven by an emailed code is not shown. */
+    readonly keyring?: Keyring;
+    /** M24-09: the session's sign-in identity. Without it an answer proven by an identity is not shown. */
+    readonly identityId?: string;
+  } = { locale: 'en' },
 ): Promise<TicketLookup> => {
   const own = await withTenant(db, customerTenantContext(scope), async (tx) => {
     const [ticket] = await tx
@@ -683,6 +698,7 @@ export const readTicket = async (
         authorType: ticketMessages.authorType,
         authorId: ticketMessages.authorId,
         bodyText: ticketMessages.bodyText,
+        aiMeta: ticketMessages.aiMeta,
         createdAt: ticketMessages.createdAt,
       })
       .from(ticketMessages)
@@ -773,8 +789,24 @@ export const readTicket = async (
       filesOf.set(file.messageId, list);
     }
   }
+  // M24-09: a company-wide view or a CC lets somebody read the ticket, not another customer's records.
+  const visible = thread.some((row) => isRecordAnswer(row.aiMeta))
+    ? await asProjection(db, scope.brandId, (tx) =>
+        visibleRecordAnswers(
+          tx,
+          thread,
+          {
+            surface: 'portal',
+            contactId: scope.contactId,
+            identityId: options.identityId ?? null,
+          },
+          { keyring: options.keyring },
+        ),
+      )
+    : new Set<string>();
   const messages: PortalMessage[] = thread.map((row) => {
-    const text = clipText(row.bodyText, MESSAGE_TEXT_MAX);
+    const hidden = !mayShowMessage(row, visible);
+    const text = clipText(hidden ? '' : row.bodyText, MESSAGE_TEXT_MAX);
     const own = filesOf.get(row.id) ?? [];
     return portalMessageSchema.parse({
       id: row.id,
@@ -782,6 +814,7 @@ export const readTicket = async (
       at: row.createdAt.toISOString(),
       text: text.text,
       truncated: text.clipped,
+      hidden,
       attachments: own.slice(0, FILES_PER_MESSAGE_MAX).map((file) => toAttachmentDto(file)),
       moreFiles: Math.max(0, own.length - FILES_PER_MESSAGE_MAX),
     });

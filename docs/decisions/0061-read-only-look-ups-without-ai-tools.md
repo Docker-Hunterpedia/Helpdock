@@ -5,7 +5,7 @@ Date: 2026-12-29
 
 ## Context
 
-[M24](../in-development/M24-connected-systems.md) lets the assistant answer from
+[M24](../completed/M24-connected-systems.md) lets the assistant answer from
 a customer's orders in a connected shop. Today `assertNoTools` refuses any model
 call that offers a tool, and [ADR 0032](0032-ai-tools-reads-run-changes-wait-for-a-person.md)
 (proposed) replaces that rule in M13, which waits for M12.
@@ -31,7 +31,9 @@ connected system.
 - The email inside a signed identity is not proof. Only `external_id` is
   verified by it (DOMAIN-RULES §4.4).
 - Look-ups are reads through `safeFetch`, outside any transaction, and nothing
-  they return is stored in the database.
+  they return is stored in the database, except in the AI call log: the redacted
+  prompt, records included, and the model's answer are kept for the log's
+  retention period or until the contact is erased.
 
 ## Consequences
 

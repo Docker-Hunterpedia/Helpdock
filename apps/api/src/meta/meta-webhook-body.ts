@@ -70,7 +70,12 @@ const refusal = (statusCode: number, message: string): HttpException =>
  * `gate` is undefined when the install does not mount the Meta module: the
  * route does not exist then, and its path is parsed like any other.
  */
-export const registerMetaWebhookBody = (adapter: FastifyAdapter, gate?: MetaWebhookGate): void => {
+export const registerMetaWebhookBody = (
+  adapter: FastifyAdapter,
+  gate?: MetaWebhookGate,
+  /** A route that takes its body unparsed, to check a signature over it itself. */
+  raw?: { matches(url: string): boolean; readonly bodyLimit: number },
+): void => {
   const fastify = adapter.getInstance();
 
   adapter.registerParserMiddleware();
@@ -79,6 +84,8 @@ export const registerMetaWebhookBody = (adapter: FastifyAdapter, gate?: MetaWebh
   fastify.addHook('onRoute', (route) => {
     if (isMetaWebhook(route.url)) {
       route.bodyLimit = META_WEBHOOK_BODY_LIMIT;
+    } else if (raw?.matches(route.url.replace(/:\w+/g, 'x'))) {
+      route.bodyLimit = raw.bodyLimit;
     }
   });
 
@@ -100,6 +107,9 @@ export const registerMetaWebhookBody = (adapter: FastifyAdapter, gate?: MetaWebh
     JSON_TYPE,
     { parseAs: 'buffer', ...(bodyLimit === undefined ? {} : { bodyLimit }) },
     async (request: FastifyRequest, body: Buffer) => {
+      if (raw?.matches(request.url)) {
+        return body;
+      }
       if (gate === undefined || !isMetaWebhook(request.url)) {
         return parse(request, body);
       }

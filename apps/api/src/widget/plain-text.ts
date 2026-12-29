@@ -1,5 +1,6 @@
 import { escapeHtml } from '@helpdock/channels';
 import { createI18n, type Locale } from '@helpdock/i18n';
+import { DIGIT_GROUPS } from '@helpdock/schemas';
 
 /**
  * A visitor types plain text. The thread stores sanitised HTML beside the
@@ -13,6 +14,17 @@ export const plainTextToHtml = (text: string): string =>
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph !== '')
     .map((paragraph) => `<p>${paragraph.split(/\r?\n/).map(escapeHtml).join('<br>')}</p>`)
+    .join('');
+
+/** `<bdi dir="ltr">` round each run of spaced digits, in the text of already escaped HTML. */
+export const isolateDigitGroups = (html: string): string =>
+  html
+    .split(/(<[^>]*>)/)
+    .map((part) =>
+      part.startsWith('<')
+        ? part
+        : part.replace(new RegExp(DIGIT_GROUPS, 'gu'), '<bdi dir="ltr">$1</bdi>'),
+    )
     .join('');
 
 /** How much of the first message becomes the subject agents see in the queue. */

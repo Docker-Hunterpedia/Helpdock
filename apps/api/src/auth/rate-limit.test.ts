@@ -128,6 +128,40 @@ describe('RateLimiter', () => {
   });
 });
 
+describe('RateLimiter.reserve and full', () => {
+  it('gives the slot back when asked, and refuses once the slots are taken', async () => {
+    const refunds = [await limiter.reserve(SHORT, 'a'), await limiter.reserve(SHORT, 'a')];
+    await limiter.reserve(SHORT, 'a');
+
+    await expect(limiter.full(SHORT, 'a')).resolves.toBe(true);
+    await expect(limiter.reserve(SHORT, 'a')).resolves.toBeNull();
+    await refunds[0]?.();
+
+    await expect(limiter.full(SHORT, 'a')).resolves.toBe(false);
+  });
+
+  it('counts only what is still inside the window', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-19T10:00:00Z'));
+    await spend(3);
+
+    vi.setSystemTime(new Date('2026-09-19T10:01:01Z'));
+
+    await expect(limiter.full(SHORT, 'lina@helpdock.com')).resolves.toBe(false);
+  });
+
+  it('says first once in each window', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-19T10:00:00Z'));
+
+    await expect(limiter.first('warned', 'brand', 60)).resolves.toBe(true);
+    await expect(limiter.first('warned', 'brand', 60)).resolves.toBe(false);
+    vi.setSystemTime(new Date('2026-09-19T10:01:01Z'));
+
+    await expect(limiter.first('warned', 'brand', 60)).resolves.toBe(true);
+  });
+});
+
 describe('the rules the sign-in form runs under', () => {
   it('matches REQUIREMENTS §5.1: ten failures per address and one hundred per IP, each in fifteen minutes', () => {
     expect(SIGN_IN_EMAIL_RULE).toMatchObject({ limit: 10, windowSeconds: 900 });

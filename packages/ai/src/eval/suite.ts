@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import type { KnowledgeLocale } from '../knowledge/locale.js';
+import { loadRecordsSuite, type RecordsSuite } from './records.js';
 
 /**
  * The evaluation set and the fixture knowledge base of DOMAIN-RULES §9
@@ -146,6 +147,8 @@ export interface EvalSuite {
   readonly fixture: EvalFixture;
   /** Every document title the fixture produces, per locale. */
   readonly documentTitles: ReadonlySet<string>;
+  /** M24-11: the stand-in shop and the order questions. */
+  readonly records: RecordsSuite;
 }
 
 export class EvalSuiteError extends Error {
@@ -279,5 +282,6 @@ export const loadEvalSuite = async (dir = EVAL_DIR): Promise<EvalSuite> => {
   const fixture = await loadEvalFixture(dir);
   const documentTitles = fixtureDocumentTitles(fixture);
   validateEvalItems(items, documentTitles);
-  return { items, fixture, documentTitles };
+  const records = await loadRecordsSuite(dir, documentTitles);
+  return { items, fixture, documentTitles, records };
 };

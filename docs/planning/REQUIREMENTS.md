@@ -190,7 +190,7 @@ Embeddings: separate configurable OpenAI-compatible endpoint (OpenAI, Voyage, lo
 **Guardrails** (default on):
 - PII redaction before sending to LLM (emails, phones, card numbers, IBANs masked; reversible for agents).
 - Prompt-injection filter on crawled/imported content (strip instructions, mark suspicious chunks).
-- No tool/actions in v1 — the AI can only read knowledge and write text. This rule stands until PRD M13-01 replaces it (ADR 0032, proposed): in 1.x reads may run and changes are proposed and run only after a person approves them. M12 (the AI workspace: playground, saved tests, review queue, personas, guardrails, cost estimates, confidence-gated triage, a read-only staff assistant) stays inside the v1 rule.
+- No tool/actions in v1 — the AI reads knowledge and the records Helpdock looked up for the proven customer, and writes text; it cannot ask for a record itself (PRD M24, [ADR 0061](../decisions/0061-read-only-look-ups-without-ai-tools.md)). This rule stands until PRD M13-01 replaces it (ADR 0032, proposed): in 1.x reads may run and changes are proposed and run only after a person approves them. M12 (the AI workspace: playground, saved tests, review queue, personas, guardrails, cost estimates, confidence-gated triage, a read-only staff assistant) stays inside the v1 rule.
 - Per-brand token budget (daily/monthly) with alerts and hard stop.
 - Every AI output is logged with model, prompt hash, sources, cost; visible on the ticket.
 - System prompt per brand (tone, language policy, forbidden topics) editable by Team Leader.

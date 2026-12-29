@@ -161,7 +161,9 @@ The response is `widgetSessionSchema`:
   present **only in the response that issued it**. The api stores only a hash
   of it, so a lost secret cannot be recovered.
 - Store the secret per brand. The bundled widget uses `localStorage` key
-  `helpdock:<brandId>:visitor`; a native app uses its keychain. Send it on
+  `helpdock:<brandId>:visitor` (the [WordPress plugin](wordpress.md) removes that
+  key when the site's user signs out or changes, so renaming it is a change to the
+  plugin too); a native app uses its keychain. Send it on
   every later request as `Authorization: Visitor <secret>`.
 - Call `session` on every launch, with the header when you hold a secret. A
   secret the brand recognises returns `visitorSecret: null`. A secret it does
@@ -195,9 +197,10 @@ Secrets generated before 0.3.1 start with `whsec_` and keep working.
    | `email` | string, ≤ 320, optional | |
    | `name` | string, ≤ 200, optional | |
    | `ts` | integer | seconds since the epoch; accepted within **5 minutes** either way |
+   | `site` | string, ≤ 255, optional | the website that signs: `shop.example.com`, `example.com:8443/blog`. Lower-case host, no scheme, no trailing slash, no spaces, query or fragment. See [the signing site](#the-signing-site) |
 
 2. Serialise it canonically (`canonicalIdentityJson`). Put the keys in the
-   order `user_id`, `email`, `name`, `ts`. Leave absent keys out. Use no
+   order `user_id`, `email`, `name`, `ts`, `site`. Leave absent keys out. Use no
    whitespace, and use `JSON.stringify` escaping:
 
    ```json
@@ -237,6 +240,51 @@ anonymous (`verified: false`), and the api logs and audits a security event. A
 signs out of the host site loses the verified history on the next load, and
 any [socket](#realtime-the-widget-socket) that visitor still has open is
 closed.
+
+#### The signing site
+
+Helpdock finds the contact by `user_id`, so two websites that each number their
+users 1, 2, 3 must not sign for one brand. A signer that names its `site` is held
+to that:
+
+| The brand has seen | An identity arrives with | Result |
+|---|---|---|
+| no `site` yet | a valid signature and `site` A | verified; A becomes the brand's signing site |
+| signing site A | A | verified |
+| signing site A | B | `verified: false`, audited as `other_site`; no contact is found or created |
+| signing site A | no `site` | verified |
+
+Two different sites arriving at the same moment leave exactly one pinned.
+
+**Replacing the signing secret forgets the signing site** and stops the old
+secret everywhere it was used. Replace only for the **same installation, with the
+same users, at a new address**. A different website needs its own brand: if you
+replace for another installation, its users get the earlier site's
+conversations, because its user 5 becomes the contact the earlier user 5 made.
+
+The **Signed identity** card in Settings shows the signing site once there is one
+("Signs for shop.example.com"), and **Replace** over an existing secret asks
+first, naming the site it will forget.
+
+`site` is optional so that existing signers keep working. The limit that leaves:
+code of your own that signs without `site` must not sign for a brand whose user
+ids another website also uses.
+
+#### Checking a signature without signing anyone in
+
+`POST /api/widget/:brandId/identity/verify` takes `{ "identity": … }`, the same
+object as `session`, with an allowed `Origin`, and answers
+`{ "result": … }`:
+
+| `result` | Meaning |
+|---|---|
+| `valid` | a session would verify it |
+| `bad_signature` | not signed with the brand's current secret |
+| `expired` | rightly signed, `ts` more than 5 minutes from Helpdock's clock |
+| `other_site` | rightly signed, but another website signs for this brand |
+| `disabled` | Signed identity is off, or the brand has no signing secret |
+
+It writes nothing: no contact, visitor, audit entry or signing site.
 
 Never sign on the client. A signing secret that has been shipped in an app or
 a page can no longer be trusted.
@@ -488,9 +536,16 @@ messages arrive like any other, as `message` frames and in the catch-up, with
   `citations` lists the sources by that number. They are public, published
   sources only (DOMAIN-RULES §5). Open an article with `articleId` in the
   client, or `url` in a browser when there is one.
+- A citation may instead be one of the visitor's own records (M24-09): it has
+  `record: { "type": "Order", "order": true }`, `title` is the record's number,
+  `url` and `articleId` are `null`, and it is never a link. `order` says whether
+  to word it "Based on your order" rather than "Based on your {type}".
 - `kind: "handoff"` is the brand's handoff text: the assistant was not sure
   enough, and a person will answer. Draw it like an answer, without sources or
   feedback, then the handoff line.
+- `recordsUnavailable: true` on a handoff says the visitor's records could not
+  be checked. Draw its text as the handoff line itself, with no second line
+  after it.
 - `POST …/messages/:messageId/feedback` with `{ "feedback": "helpful" }` or
   `"not_helpful"` records "Was this helpful?" on an `answer`; the response is
   the message with `ai.feedback` set. Anything else is `not_found`.
@@ -519,6 +574,22 @@ A visitor is never told why the assistant is quiet: with auto-reply off, a
 spent AI budget or no model configured, the chat is the ordinary chat, with
 no `ai` messages and nothing marked as AI.
 
+#### Answers from the visitor's records
+
+An answer written from somebody's records is readable only while the visitor is
+proven to be that person (DOMAIN-RULES §22).
+
+- For anyone else the message arrives with `ai.hidden: true`, an empty `text`,
+  `html: null`, no citations and `feedback: null`. Say it cannot be shown.
+- **A realtime push never carries a record answer**: the `message` frame holds
+  the hidden form for everybody. On receiving it, read the message with your
+  own credential, `GET …/messages?after=<seq-1>&limit=1`, and draw what that
+  returns. If the read fails, keep the place in the thread and offer to try
+  again; a later catch-up does not return it unless you ask from before its
+  `seq`.
+- Feedback on an answer the visitor may not read is refused with `404`
+  (`not_found`).
+
 ### Satisfaction card
 
 M8-06. When an agent ends a `chat` conversation and the brand asks for ratings,
@@ -540,6 +611,33 @@ conversation's room as a `csat` event, so a card answered on one device is not
 offered on another. Read the card over REST when you load an ended
 conversation: the survey is created by the worker just after the close, so the
 `csat` event may arrive after the `conversation` event that ended it.
+
+#### Proving an email with a code
+
+For a visitor who is not signed in, the assistant may post a message with
+`ai.kind` `email_offer` (the widget draws the email field under its words) or,
+after a confirmed address with nothing to find, `email_no_records` (another
+email, or a person). Both are ordinary AI messages in the thread.
+
+| Route | Body | Answers |
+|---|---|---|
+| `POST …/conversations/:id/email-code` | `{ "email": "…", "locale": "en" \| "ar" }` | `sent` for every well-formed address, or `handed_off` when the conversation has no codes left |
+| `POST …/conversations/:id/email-code/confirm` | `{ "code": "123456" }` (spaces and Arabic-Indic digits accepted) | `confirmed`, `wrong`, `exhausted`, `expired` or `handed_off` |
+
+Both take the visitor's credential and answer `{ outcome, conversation }`. They
+answer `409` when no step is open, `429` over the visitor or IP limit and `404`
+for a conversation the visitor may not write to.
+
+- While a code waits, the conversation carries
+  `emailCode: { email, expiresIn, triesLeft }`, so a reload or a second tab
+  shows the code field. `expiresIn` is the seconds left when the answer was
+  written; count them on your own clock. A realtime `conversation` frame never carries it: keep
+  what you hold.
+- A confirmation is a system message with `event: "email_confirmed"`. It never
+  names the address. Read the thread again from before the first hidden answer.
+- An answer proven by a code, read without a live proof for that address, has
+  `ai.hidden: true` and `ai.confirmEmail: true`. Show "Confirm your email again
+  to see this answer." with the same two routes.
 
 ## Help center
 
@@ -714,6 +812,7 @@ to it after three failed connects.
 |---|---|---|
 | any widget request (REST, handshake) | 300 per 5 minutes | brand and client address |
 | new visitors (`session` without a known secret) | 30 per 10 minutes | brand and client address |
+| `identity/verify` | 10 per 10 minutes | brand and client address |
 | writes: start, send, upload, transcript | 30 per minute | visitor |
 | every event on the `/widget` socket | 120 per minute | visitor |
 | transcripts | 3 per hour | conversation |

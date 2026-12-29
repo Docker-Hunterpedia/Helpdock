@@ -1,6 +1,6 @@
 import type { TicketMessage, TicketMessageAi } from '@helpdock/schemas';
 import { Box, Typography } from '@mui/material';
-import { PauseCircle, RotateCcw, UserRound } from 'lucide-react';
+import { MailCheck, PauseCircle, RotateCcw, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useT } from '../../../app/i18n.js';
 
@@ -27,7 +27,11 @@ export function AiEventText({
   // reason of `aiPauseReasonSchema` has its sentence in both catalogs.
   const translate = t as unknown as (key: string, values?: Record<string, unknown>) => string;
   const name = staffName ?? t('tickets:autoReply.event.someone');
-  const handedOff = ai.reason === 'low_confidence' || ai.reason === 'invalid_citation';
+  const handedOff =
+    ai.reason === 'low_confidence' ||
+    ai.reason === 'invalid_citation' ||
+    ai.reason === 'needs_records' ||
+    ai.reason === 'records_unavailable';
   const sentence =
     ai.kind === 'resumed'
       ? t('tickets:autoReply.event.resumed', { name })
@@ -38,7 +42,14 @@ export function AiEventText({
             confidence: (ai.confidence ?? 0).toFixed(2),
             threshold: (ai.threshold ?? 0).toFixed(2),
           });
-  const Icon = ai.kind === 'resumed' ? RotateCcw : handedOff ? UserRound : PauseCircle;
+  const Icon =
+    ai.kind === 'resumed'
+      ? RotateCcw
+      : ai.kind === 'email_confirmed'
+        ? MailCheck
+        : handedOff
+          ? UserRound
+          : PauseCircle;
 
   return (
     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>

@@ -19,7 +19,12 @@ import {
   widgetConversationSettingsSchema,
   widgetCsatRequestSchema,
   widgetCsatResponseSchema,
+  widgetEmailCodeConfirmSchema,
+  widgetEmailCodeRequestSchema,
+  widgetEmailCodeResultSchema,
   widgetFeedbackRequestSchema,
+  widgetIdentityVerifyRequestSchema,
+  widgetIdentityVerifySchema,
   widgetMessagePageSchema,
   widgetMessageParamSchema,
   widgetMessageSchema,
@@ -68,6 +73,10 @@ export class WidgetAvailabilityDto extends createZodDto(widgetAvailabilitySchema
 export class CaptchaChallengeDto extends createZodDto(captchaChallengeSchema) {}
 export class WidgetSessionRequestDto extends createZodDto(widgetSessionRequestSchema) {}
 export class WidgetSessionDto extends createZodDto(widgetSessionSchema) {}
+export class WidgetIdentityVerifyRequestDto extends createZodDto(
+  widgetIdentityVerifyRequestSchema,
+) {}
+export class WidgetIdentityVerifyDto extends createZodDto(widgetIdentityVerifySchema) {}
 export class WidgetConversationDto extends createZodDto(widgetConversationSchema) {}
 export class WidgetConversationListDto extends createZodDto(widgetConversationListSchema) {}
 export class WidgetStartRequestDto extends createZodDto(widgetStartRequestSchema) {}
@@ -81,6 +90,9 @@ export class WidgetTypingRequestDto extends createZodDto(widgetTypingRequestSche
 export class WidgetMessageParamDto extends createZodDto(widgetMessageParamSchema) {}
 export class WidgetMessageDto extends createZodDto(widgetMessageSchema) {}
 export class WidgetFeedbackRequestDto extends createZodDto(widgetFeedbackRequestSchema) {}
+export class WidgetEmailCodeRequestDto extends createZodDto(widgetEmailCodeRequestSchema) {}
+export class WidgetEmailCodeConfirmDto extends createZodDto(widgetEmailCodeConfirmSchema) {}
+export class WidgetEmailCodeResultDto extends createZodDto(widgetEmailCodeResultSchema) {}
 export class WidgetTranscriptRequestDto extends createZodDto(widgetTranscriptRequestSchema) {}
 export class WidgetQueueDto extends createZodDto(widgetQueueSchema) {}
 export class WidgetCsatResponseDto extends createZodDto(widgetCsatResponseSchema) {}

@@ -112,6 +112,13 @@ export const portalTickets = (now: Date): MemoryTicket[] => [
         at: at('2026-11-22T11:02:00Z'),
         text: 'Yes, from 300 units a month. Which delivery terms do you need?',
       },
+      {
+        id: '0192c3f0-1a2b-7c3d-8e4f-000000000012',
+        by: { kind: 'brand' },
+        at: at('2026-11-22T11:05:00Z'),
+        text: 'Your order #2041 was shipped on 21 December.',
+        recordsForContact: OMAR.contactId,
+      },
     ],
   },
   {

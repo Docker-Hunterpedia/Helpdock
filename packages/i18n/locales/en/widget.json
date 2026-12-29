@@ -61,7 +61,8 @@
     "endedAnonymous": "The conversation ended",
     "talkingTo": "You are talking to {{team}}. We will reply here and at {{email}}.",
     "replyAfterOpening": "Thanks. We will reply to {{email}} after we open.",
-    "typing": "{{name}} is typing…"
+    "typing": "{{name}} is typing…",
+    "emailConfirmed": "Email confirmed"
   },
   "message": {
     "sending": "Sending…",
@@ -178,13 +179,20 @@
     "connecting": "Connecting you with the team…",
     "steppedBack": "The assistant has stepped back. A person will reply here.",
     "steppedBackEmail": "The assistant has stepped back. A person will reply here and at {{email}}.",
+    "basedOnOrder": "Based on your order",
+    "basedOnRecord": "Based on your {{type}}",
+    "recordsUnavailable": "We could not check your order just now. A person will reply here.",
+    "recordsNotChecked": "We could not check your order just now.",
+    "answerHidden": "Sign in to see this answer.",
+    "answerNotLoaded": "This answer could not be loaded.",
     "awayToday": "The team is away until {{time}} today ({{zone}})",
     "awayTomorrow": "The team is away until tomorrow at {{time}} ({{zone}})",
     "awayWeekday": "The team is away until {{day}} at {{time}} ({{zone}})",
     "awayDate": "The team is away until {{date}} at {{time}} ({{zone}})",
     "awayNow": "The team is away right now",
     "awaySaved": "Your message is saved. A person will reply here when the team is back.",
-    "awaySavedEmail": "Your message is saved. A person will reply here and at {{email}} when the team is back."
+    "awaySavedEmail": "Your message is saved. A person will reply here and at {{email}} when the team is back.",
+    "confirmToSee": "Confirm your email again to see this answer."
   },
   "csat": {
     "question": "How was this conversation?",
@@ -209,5 +217,22 @@
     "skipped": "You skipped the rating",
     "closedTitle": "This rating has closed",
     "closedBody": "Ratings stay open for 30 days after a conversation ends."
+  },
+  "emailStep": {
+    "emailLabel": "Email",
+    "send": "Send code",
+    "onItsWay": "If {{email}} can receive email, a 6-digit code is on its way.",
+    "codeLabel": "Code",
+    "confirm": "Confirm",
+    "another": "Use another email",
+    "wrong_one": "That code is not right. {{count}} try left.",
+    "wrong_other": "That code is not right. {{count}} tries left.",
+    "invalidEmail": "Enter a valid email address.",
+    "invalidCode": "Enter the 6 digits from the email.",
+    "exhausted": "That code can no longer be used. Ask for a new one.",
+    "expired": "That code has expired. Ask for a new one.",
+    "limited": "Too many codes were requested. Try again later.",
+    "noMore": "No more codes can be sent in this conversation.",
+    "failed": "That did not go through. Try again."
   }
 }

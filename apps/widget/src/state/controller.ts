@@ -7,6 +7,8 @@ import type {
   ConnectionState,
   ConversationSummary,
   CsatCard,
+  EmailCodeOutcome,
+  EmailCodeResult,
   SignedIdentity,
   StartConversationInput,
   WidgetConfig,
@@ -22,7 +24,9 @@ import {
   applyCatchUp,
   applyLive,
   applyReadReceipt,
+  catchUpCursor,
   emptyThread,
+  hiddenCursor,
   setFeedback,
   setPendingStatus,
   type ThreadState,
@@ -402,6 +406,20 @@ export class WidgetController {
     }
   }
 
+  /** Asks again for an answer whose first read failed. */
+  async reloadMessage(seq: number): Promise<void> {
+    const { conversation } = this.#state;
+    if (!conversation) {
+      return;
+    }
+    try {
+      const messages = await this.#transport.listMessages(conversation.id, seq - 1);
+      this.#set({ thread: applyCatchUp(this.#state.thread, messages).state });
+    } catch {
+      // The bubble still offers to try again.
+    }
+  }
+
   async #catchUp(announce: boolean): Promise<void> {
     const { conversation } = this.#state;
     if (!conversation) {
@@ -410,7 +428,7 @@ export class WidgetController {
     try {
       const messages = await this.#transport.listMessages(
         conversation.id,
-        this.#state.thread.lastSeq,
+        catchUpCursor(this.#state.thread),
       );
       const result = applyCatchUp(this.#state.thread, messages);
       const fresh = result.added.filter((entry) => entry.author.kind !== 'visitor');
@@ -469,6 +487,15 @@ export class WidgetController {
           event.conversation.status === 'ended' && this.#state.conversation?.status !== 'ended';
         this.#set({
           conversation: {
+            ...(this.#state.conversation?.id === event.conversation.id &&
+            this.#state.conversation.email_code !== undefined
+              ? { email_code: this.#state.conversation.email_code }
+              : {}),
+            // No later frame says the codes ran out, and they do not come back.
+            ...(this.#state.conversation?.id === event.conversation.id &&
+            this.#state.conversation.email_codes_spent === true
+              ? { email_codes_spent: true }
+              : {}),
             ...event.conversation,
             // A handoff is for good: a frame that predates it does not undo it.
             ai_handed_off:
@@ -537,6 +564,63 @@ export class WidgetController {
     } catch {
       this.#set({ conversation: { ...conversation, ai_handed_off: false } });
     }
+  }
+
+  /** M24-13: asks for a code. Throws so the step can say it was not sent. */
+  async requestEmailCode(email: string): Promise<EmailCodeOutcome> {
+    const { conversation, locale } = this.#state;
+    if (!conversation) {
+      return 'expired';
+    }
+    const result = await this.#transport.requestEmailCode(conversation.id, email, locale);
+    this.#keepEmailCode(result);
+    return result.outcome;
+  }
+
+  /** M24-13: enters the code; a right one brings the confirmation and what was hidden. */
+  async confirmEmailCode(code: string): Promise<EmailCodeOutcome> {
+    const { conversation } = this.#state;
+    if (!conversation) {
+      return 'expired';
+    }
+    const result = await this.#transport.confirmEmailCode(conversation.id, code);
+    this.#keepEmailCode(result);
+    if (result.outcome === 'confirmed') {
+      try {
+        const messages = await this.#transport.listMessages(
+          conversation.id,
+          hiddenCursor(this.#state.thread),
+        );
+        this.#set({ thread: applyCatchUp(this.#state.thread, messages).state });
+      } catch {
+        // Confirmed all the same; the answer's push brings the rest.
+      }
+    }
+    return result.outcome;
+  }
+
+  /** M24-13: the waiting code ran out while the widget was open. */
+  forgetEmailCode(): void {
+    const { conversation } = this.#state;
+    if (conversation) {
+      this.#set({ conversation: { ...conversation, email_code: null } });
+    }
+  }
+
+  /** Only what these routes change: the rest of the summary is not theirs to overwrite. */
+  #keepEmailCode({ outcome, conversation: updated }: EmailCodeResult): void {
+    const { conversation } = this.#state;
+    if (conversation?.id !== updated.id) {
+      return;
+    }
+    this.#set({
+      conversation: {
+        ...conversation,
+        email_code: updated.email_code ?? null,
+        ai_handed_off: conversation.ai_handed_off === true || updated.ai_handed_off === true,
+        ...(outcome === 'handed_off' ? { email_codes_spent: true } : {}),
+      },
+    });
   }
 
   /** M7-06: "Was this helpful?". Recorded once; the thanks line replaces the buttons. */

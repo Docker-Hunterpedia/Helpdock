@@ -57,7 +57,33 @@ export const assistantAnswering = (state: ThreadState, handedOff: boolean): bool
     return false;
   }
   const last = state.confirmed.findLast((message) => message.author.kind !== 'visitor');
-  return last?.author.kind === 'ai' && last.ai?.kind === 'answer';
+  // M24-13: the email step is the assistant's too, "Email confirmed" included.
+  return last?.system?.code === 'email_confirmed'
+    ? true
+    : last?.author.kind === 'ai' && last.ai?.kind !== 'handoff';
+};
+
+/**
+ * M24-13: the message the email step is drawn under: the latest one asking for
+ * an email, saying none of its records were found, or hidden until it is
+ * confirmed again, with no confirmation after it.
+ */
+export const emailStepHost = (state: ThreadState): WidgetMessage | undefined => {
+  const step = state.confirmed.findLast(
+    ({ ai, system }) =>
+      system?.code === 'email_confirmed' ||
+      ai?.kind === 'email_offer' ||
+      ai?.kind === 'email_no_records',
+  );
+  return step?.ai !== undefined && step.ai.hidden !== true
+    ? step
+    : state.confirmed.findLast(({ ai }) => ai?.confirmEmail === true);
+};
+
+/** Where to read again from after a confirmation, to fetch what was hidden. */
+export const hiddenCursor = (state: ThreadState): number => {
+  const hidden = state.confirmed.find((message) => message.ai?.confirmEmail === true);
+  return hidden === undefined ? state.lastSeq : Math.min(state.lastSeq, hidden.seq - 1);
 };
 
 export interface ApplyResult {
@@ -78,9 +104,15 @@ function merge(
   const added: WidgetMessage[] = [];
 
   for (const message of incoming) {
-    if (!bySeq.has(message.seq)) {
+    const held = bySeq.get(message.seq);
+    if (held === undefined) {
       bySeq.set(message.seq, message);
       added.push(message);
+    } else if (
+      held.ai?.unloaded === true ||
+      (held.ai?.hidden === true && message.ai?.hidden !== true)
+    ) {
+      bySeq.set(message.seq, message);
     }
   }
 
@@ -94,6 +126,12 @@ function merge(
     added,
   };
 }
+
+/** Where a catch-up starts: the cursor, or before the oldest answer still to be loaded. */
+export const catchUpCursor = (state: ThreadState): number => {
+  const unloaded = state.confirmed.find((message) => message.ai?.unloaded === true);
+  return unloaded === undefined ? state.lastSeq : Math.min(state.lastSeq, unloaded.seq - 1);
+};
 
 /** A socket event or a send response: one message whose neighbours may be missing. */
 export function applyLive(state: ThreadState, message: WidgetMessage): ApplyResult {

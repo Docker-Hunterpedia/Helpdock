@@ -17,6 +17,13 @@ export interface ConversationRow {
   readonly status: TicketStatusRow;
 }
 
+/** The `ai_meta` kinds that reply to a message. Asking for an email is not one. */
+const ANSWERS = ['answer', 'handoff'] as const;
+/** "No records" replies too, except to the run for another proven address. */
+const REPLIES = [...ANSWERS, 'email_no_records'] as const;
+
+const hasWords = sql`${ticketMessages.bodyText} ~ '\\S'`;
+
 export class AutoReplyRepository {
   async conversation(tx: DbTransaction, ticketId: string): Promise<ConversationRow | undefined> {
     const [row] = await tx
@@ -37,7 +44,10 @@ export class AutoReplyRepository {
     return row;
   }
 
-  /** The customer's newest public message, which is the one a new ticket's job answers. */
+  /**
+   * The customer's newest public message with words in it, which is the one a
+   * job can answer. A screenshot sent alone is nothing to reply to.
+   */
   async latestCustomerMessage(
     tx: DbTransaction,
     ticketId: string,
@@ -50,6 +60,7 @@ export class AutoReplyRepository {
           eq(ticketMessages.ticketId, ticketId),
           eq(ticketMessages.kind, 'public'),
           eq(ticketMessages.authorType, 'contact'),
+          hasWords,
         ),
       )
       .orderBy(desc(ticketMessages.seq))
@@ -58,8 +69,67 @@ export class AutoReplyRepository {
   }
 
   /**
+   * Whether the assistant has replied to this message: an answer or a handoff,
+   * and "no records" too unless `afresh`, which is the run for a newly proven
+   * address. Asking for an email is not a reply.
+   */
+  async answered(
+    tx: DbTransaction,
+    ticketId: string,
+    messageId: string,
+    { afresh = false }: { readonly afresh?: boolean } = {},
+  ): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: ticketMessages.id })
+      .from(ticketMessages)
+      .where(
+        and(
+          eq(ticketMessages.ticketId, ticketId),
+          sql`${ticketMessages.aiMeta} ->> 'answers' = ${messageId}`,
+          inArray(sql`${ticketMessages.aiMeta} ->> 'kind'`, afresh ? [...ANSWERS] : [...REPLIES]),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
+  /** Whether a person has replied to the customer since `seq`. */
+  async staffRepliedAfter(tx: DbTransaction, ticketId: string, seq: number): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: ticketMessages.id })
+      .from(ticketMessages)
+      .where(
+        and(
+          eq(ticketMessages.ticketId, ticketId),
+          gt(ticketMessages.seq, seq),
+          eq(ticketMessages.kind, 'public'),
+          eq(ticketMessages.authorType, 'staff'),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
+  /** M24-13: the message that drew the latest request for an email. */
+  async drewEmailOffer(tx: DbTransaction, ticketId: string): Promise<string | null> {
+    const [row] = await tx
+      .select({ answers: sql<string | null>`${ticketMessages.aiMeta} ->> 'answers'` })
+      .from(ticketMessages)
+      .where(
+        and(
+          eq(ticketMessages.ticketId, ticketId),
+          sql`${ticketMessages.aiMeta} ->> 'kind' = 'email_offer'`,
+        ),
+      )
+      .orderBy(desc(ticketMessages.seq))
+      .limit(1);
+    return row?.answers ?? null;
+  }
+
+  /**
    * Whether anything after `seq` makes this job's answer stale: a newer
-   * customer message (its own job answers it) or a person's public reply.
+   * customer message with words in it (its own job answers it) or a person's
+   * public reply.
    */
   async supersededAfter(tx: DbTransaction, ticketId: string, seq: number): Promise<boolean> {
     const [row] = await tx
@@ -70,7 +140,10 @@ export class AutoReplyRepository {
           eq(ticketMessages.ticketId, ticketId),
           gt(ticketMessages.seq, seq),
           eq(ticketMessages.kind, 'public'),
-          inArray(ticketMessages.authorType, ['contact', 'staff']),
+          or(
+            eq(ticketMessages.authorType, 'staff'),
+            and(eq(ticketMessages.authorType, 'contact'), hasWords),
+          ),
         ),
       )
       .limit(1);

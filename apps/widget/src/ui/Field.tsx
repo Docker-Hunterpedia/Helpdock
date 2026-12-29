@@ -11,6 +11,13 @@ export interface FieldProps {
   readonly optionalLabel?: string;
   readonly autocomplete?: string;
   readonly required?: boolean;
+  readonly inputMode?: 'numeric';
+  /** M24-13: a one-time code, spaced, left to right in either language. */
+  readonly code?: boolean;
+  /** Inside the thread's log, which announces the error itself. */
+  readonly quiet?: boolean;
+  /** A new value replaces the error line, so a log announces a repeated refusal. */
+  readonly errorKey?: string;
 }
 
 /** DESIGN §6.1 Input and Textarea at the widget's lg size, with a hint or an error below. */
@@ -25,6 +32,10 @@ export function Field({
   optionalLabel,
   autocomplete,
   required = false,
+  inputMode,
+  code = false,
+  quiet = false,
+  errorKey,
 }: FieldProps) {
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   const shared = {
@@ -47,14 +58,20 @@ export function Field({
       ) : (
         <input
           {...shared}
-          class="hd-input"
+          class={code ? 'hd-input hd-input-code' : 'hd-input'}
           type={type}
           autocomplete={autocomplete}
-          dir={type === 'email' ? 'ltr' : undefined}
+          inputMode={inputMode}
+          dir={code || type === 'email' ? 'ltr' : undefined}
         />
       )}
       {error ? (
-        <p id={`${id}-error`} class="hd-field-error" role="alert">
+        <p
+          key={errorKey}
+          id={`${id}-error`}
+          class="hd-field-error"
+          role={quiet ? undefined : 'alert'}
+        >
           <Icon name="alert" size={14} />
           {error}
         </p>

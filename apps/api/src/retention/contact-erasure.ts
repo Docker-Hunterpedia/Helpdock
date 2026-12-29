@@ -1,9 +1,15 @@
-import { attachments, type DbTransaction, ticketMessages } from '@helpdock/db';
+import {
+  attachments,
+  type DbTransaction,
+  ticketMessages,
+  tickets,
+  widgetEmailCodes,
+} from '@helpdock/db';
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { ContactErasureProvider, ContactErasureResult } from '../contacts/providers.js';
 import { enqueueObjectPurge } from '../media/object-purge.js';
 import {
-  eraseAiRedactions,
+  eraseAiCallBodies,
   eraseMetaConversations,
   eraseMetaLineKeys,
   eraseTelegramChats,
@@ -74,6 +80,24 @@ export class DbContactErasureProvider implements ContactErasureProvider {
         ),
       );
 
+    // M24-13: the codes of their chats, which hold their address sealed. An
+    // answer proven by one stays unreadable to every customer without it.
+    await tx
+      .delete(widgetEmailCodes)
+      .where(
+        and(
+          eq(widgetEmailCodes.brandId, brandId),
+          or(
+            eq(widgetEmailCodes.ticketContactId, contactId),
+            eq(widgetEmailCodes.visitorContactId, contactId),
+            inArray(
+              widgetEmailCodes.ticketId,
+              tx.select({ id: tickets.id }).from(tickets).where(eq(tickets.contactId, contactId)),
+            ),
+          ),
+        ),
+      );
+
     await enqueueObjectPurge(tx, brandId, sent);
     if (sent.length > 0) {
       await tx.delete(attachments).where(
@@ -107,7 +131,7 @@ export class DbContactErasureProvider implements ContactErasureProvider {
       messages: rewritten.length + metaLines,
       telegramChats: await eraseTelegramChats(tx, brandId, contactId),
       metaConversations: await eraseMetaConversations(tx, brandId, contactId),
-      aiCalls: await eraseAiRedactions(tx, brandId, contactId),
+      aiCalls: await eraseAiCallBodies(tx, brandId, contactId),
       webhookDeliveries: await eraseWebhookPayloads(tx, brandId, contactId),
     };
   }

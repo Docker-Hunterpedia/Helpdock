@@ -4,6 +4,7 @@ import type {
   AssistRefusal,
   AuthErrorBody,
   ChannelsRefusal,
+  ConnectionsRefusal,
   ContactRefusal,
   DomainsRefusal,
   ErrorCode,
@@ -34,6 +35,7 @@ import { AuthFailure } from '../auth/auth-failure.js';
 import { PasskeysFailure } from '../auth/passkeys/passkeys-failure.js';
 import { TicketingFailure } from '../brands/ticketing-failure.js';
 import { ChannelsFailure } from '../channels/channels-failure.js';
+import { ConnectionsFailure } from '../connections/connections-failure.js';
 import { ContactFailure } from '../contacts/contact-failure.js';
 import { IdentityContentionError } from '../contacts/identity.js';
 import { DomainsFailure } from '../domains/domains-failure.js';
@@ -104,6 +106,8 @@ export interface MappedError {
   readonly knowledge?: KnowledgeRefusal;
   /** Only on a refused webhook endpoint; see `webhooks/webhooks-failure.ts`. */
   readonly webhooks?: { readonly reason: WebhooksRefusal; readonly address?: string };
+  /** Only on a refused connected system change; see `connections/connections-failure.ts`. */
+  readonly connections?: { readonly reason: ConnectionsRefusal; readonly address?: string };
   /** Only on a refused SSO connection save; see `sso/sso-failure.ts`. */
   readonly sso?: { readonly reason: SsoRefusal; readonly domains?: readonly string[] };
   /** Only on a refused `replyToMessageId`; see `tickets/reply-target-failure.ts`. */
@@ -319,6 +323,19 @@ export const mapError = (error: unknown): MappedError => {
     };
   }
 
+  if (error instanceof ConnectionsFailure) {
+    return {
+      status: error.getStatus(),
+      code: CODE_BY_STATUS[error.getStatus()] ?? 'validation_failed',
+      message: error.message,
+      connections: {
+        reason: error.reason,
+        ...(error.address === undefined ? {} : { address: error.address }),
+      },
+      unexpected: false,
+    };
+  }
+
   if (error instanceof WebhooksFailure) {
     return {
       status: error.getStatus(),
@@ -485,6 +502,7 @@ export const errorBody = (mapped: MappedError, requestId: string): ErrorResponse
     ...(mapped.knowledge === undefined ? {} : { knowledge: { reason: mapped.knowledge } }),
     ...(mapped.assist === undefined ? {} : { assist: { reason: mapped.assist } }),
     ...(mapped.webhooks === undefined ? {} : { webhooks: mapped.webhooks }),
+    ...(mapped.connections === undefined ? {} : { connections: mapped.connections }),
     ...(mapped.replyTarget === undefined ? {} : { replyTarget: { reason: mapped.replyTarget } }),
     ...(mapped.sso === undefined
       ? {}

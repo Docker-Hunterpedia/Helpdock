@@ -265,6 +265,7 @@ describe('pagesFor', () => {
         'brandGeneral',
         'brandDomains',
         'brandImport',
+        'brandConnections',
         'brandRetention',
         'brandDanger',
       ]),

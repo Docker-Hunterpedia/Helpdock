@@ -16,7 +16,7 @@ import { LOOKUP_TIMEOUT_MS } from './lookup.js';
 /**
  * A WooCommerce shop through its REST API (M24-03), with a read-only key. The
  * facts this relies on were checked against a real shop; they are tabled in
- * `docs/in-development/M24-connected-systems.md` and re-checked by
+ * `docs/completed/M24-connected-systems.md` and re-checked by
  * `scripts/woocommerce/run.sh`.
  *
  * Only `GET` requests exist here, the key travels in the `Authorization` header

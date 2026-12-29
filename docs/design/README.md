@@ -903,7 +903,7 @@ Custom fields on contacts, the Country type, options with codes and a brand's ow
 
 ### M24 Connected systems
 
-A customer's shop orders beside their ticket and in the assistant's answers, the email code that proves an address in the chat, and the WordPress plugin ([M24 plan](../in-development/M24-connected-systems.md)). The WordPress board follows WordPress's own look, not DESIGN.md.
+A customer's shop orders beside their ticket and in the assistant's answers, the email code that proves an address in the chat, and the WordPress plugin ([M24 plan](../completed/M24-connected-systems.md)). The WordPress board follows WordPress's own look, not DESIGN.md.
 
 | Artboard | Deliverables | Screen | Source |
 |---|---|---|---|

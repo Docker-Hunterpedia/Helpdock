@@ -28,7 +28,7 @@ import type { ShopIdentity } from './registry.js';
  * A Salla store through the Admin API (M24-06), with the tokens Salla sends to
  * Helpdock's webhook when the merchant's private app is installed. The facts
  * this relies on are tabled with their sources in
- * `docs/in-development/M24-connected-systems.md`. **Built from documentation;
+ * `docs/completed/M24-connected-systems.md`. **Built from documentation;
  * not yet tested with a real store.**
  *
  * Only `GET` requests reach the store. A refresh token works once, and using a

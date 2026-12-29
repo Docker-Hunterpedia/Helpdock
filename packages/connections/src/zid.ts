@@ -16,7 +16,7 @@ import type { ShopIdentity } from './registry.js';
 /**
  * A Zid store through the Merchant API (M24-05), with the tokens of a private
  * app that the merchant pastes. The facts this relies on are tabled with their
- * pages in `docs/in-development/M24-connected-systems.md`. **Built from that
+ * pages in `docs/completed/M24-connected-systems.md`. **Built from that
  * documentation; not yet tested with a real store.**
  *
  * Only `GET` requests reach the store, and only Zid's two hosts are called. Zid

@@ -1,7 +1,10 @@
 # M24 Connected systems
 
-Status: in progress; screens approved by the owner on 2026-12-29
+Status: shipped
+Started: 2026-12-29
+Shipped: 2026-12-29, with 1.10.0
 Owner: @Docker-Hunterpedia
+Screens approved by the owner on 2026-12-29
 Phase: 5 — 1.x, ahead of M12 and M13 (owner decision D-71)
 Depends on: M1 (contacts, tickets), M2 (email sender check), M4 (widget, signed identity), M7 (auto-reply), M8 (webhook signing). Not on M12 or M13.
 PRD: [Phase 5 · M24](../planning/PRD.md#m24-connected-systems)
@@ -15,10 +18,11 @@ connected system.
 
 ## The gap
 
-Helpdock knows a brand's articles and nothing about one customer's order,
-payment or subscription. The assistant hands those questions off, and the agent
-opens another program to answer them. No shop connector exists, and
-[M13](M13-ai-actions-and-integrations.md) does not name one: its catalog is
+Before this milestone, Helpdock knew a brand's articles and nothing about one
+customer's order, payment or subscription. The assistant handed those questions
+off, and the agent opened another program to answer them. There was no shop
+connector, and
+[M13](../in-development/M13-ai-actions-and-integrations.md) does not name one: its catalog is
 developer and office tools, it connects through MCP only, and it has no card
 that shows a customer's records on a ticket.
 
@@ -48,8 +52,8 @@ that shows a customer's records on a ticket.
 
 ## What each system needs
 
-Checked on 2026-12-29 against the vendors' own documentation. Each connector's
-pull request checks them again, as M11's connectors did.
+Checked on 2026-12-29 against the vendors' own documentation; the facts each
+connector rests on are in its section below.
 
 | System | How the owner connects it | Plugin | Finds a customer's orders by | Limits |
 |---|---|---|---|---|
@@ -122,7 +126,8 @@ and never enter the thread or a model prompt.
 connector drops any returned record whose own customer id, email or phone is not
 exactly the identifier that was asked for.
 
-**What the assistant receives:** record number, status, dates, item names and
+**What the assistant receives:** record number, status, the date the record was
+created (`createdOn`), item names and
 quantities, total, carrier, tracking number and link. Never the address, phone,
 payment details, customer notes or staff notes. Agents see the same list plus a
 link to the record in the shop.
@@ -252,8 +257,8 @@ nothing about any one shop.
   or a flood of messages cannot exhaust the shop's own limits.
 - Connection changes are audited. A look-up is logged with its connection,
   outcome and duration, never its identifier or content.
-- The milestone adds a `security-audit` run and a pentest-scope entry for the
-  callback, the look-up and the plugin's identity route.
+- The callback, the look-up and the plugin's identity route have a pentest-scope
+  entry, and the milestone had a final security review before release.
 
 ## WordPress plugin
 
@@ -277,7 +282,7 @@ requires a GPL-compatible licence
   shared file of vectors, Arabic names included.
 - English and Arabic.
 
-## Progress
+## Deliverables built
 
 - [x] M24-01 Rules and foundation
 - [x] M24-02 Own system
@@ -429,7 +434,7 @@ Settled while building 10:
 Settled while building 07:
 
 - The screen is a page of the Brand group, `/settings/brand/connections`.
-- Only systems with a connector are offered: today, your own system.
+- Only systems with a connector are offered. All five have one in this release.
 - The api issues the signing secret when the connection is made, so the own
   system's setup asks for the name and address first, then shows the secret,
   the test and Connect. Its board's "Cancel" at that point is "Finish later".
@@ -466,9 +471,8 @@ Settled in the review of 09:
 - A record answer is shown only to the customer it was written for, on every
   customer-facing read (DOMAIN-RULES §22, "Who reads a record answer").
 - A transcript never carries one: its address is typed, so it proves nobody.
-- M24-13 proves a customer by an emailed code rather than a sign-in. It must
-  define who may read the answers it produces under that rule; as built, a
-  visitor who has not signed in would not see them.
+- An answer proven by an emailed code (M24-13) is read by the same visitor
+  while the proof lasts (DOMAIN-RULES §22).
 
 Settled in the final review:
 
@@ -477,12 +481,6 @@ Settled in the final review:
   portal sign-in verified first reads no record answer unless that identity proved it
   (DOMAIN-RULES §22). A signed widget customer whose email is otherwise unproven
   therefore sees "Only the customer who asked can see this answer." there.
-
-Accepted limits:
-
-- The email sender check trusts the report of the receiving mail server.
-- When one of two connected systems fails, the assistant may answer from the
-  other.
 
 Settled while building 03:
 
@@ -666,9 +664,9 @@ Settled while building 06:
 ## Design artboards
 
 Drawn by the orchestrating session and approved by the owner before the screens
-are built.
+were built.
 
-| Artboard | Must show |
+| Artboard | Shows |
 |---|---|
 | `Admin/Connections` | The list, empty state, status, add a system |
 | `Admin/Connection-Setup` | One form per system, the WooCommerce approval and confirm step, test, errors |
@@ -697,10 +695,6 @@ New DESIGN §6 component: CustomerRecordsCard.
 | M24-11 | Evaluation in `en` and `ar`: order questions with a stand-in shop, and the refusals below | M | M24-09 |
 | M24-12 | Guides (`connections.md`, one page per system, `wordpress.md`), OpenAPI, pentest scope, security review, accessibility | M | all |
 
-Order: 01, 02, then 07 and 08, which gives agents something to use with any
-system. Then 09, 13 and 11. The four shops and the plugin are independent of each
-other once 01 has landed, at most two at a time.
-
 ## Tests
 
 - **Unit:** the proof table above, row by row; the second filter; field
@@ -725,17 +719,56 @@ other once 01 has landed, at most two at a time.
 
 ## Exit criteria
 
+A criterion is ticked only where a test or a run shows all of it. The
+`woocommerce` and `wordpress` CI jobs had not run on GitHub when this was
+written. Test files are under `apps/api/src` unless named otherwise.
+
 - [ ] A WooCommerce shop is connected without a plugin and without pasting a key.
-- [ ] An agent opens a ticket and sees that customer's orders from each connected system.
-- [ ] A customer signed in to a WordPress shop asks "where is my order?" in the widget and gets the right status, in `en` and `ar`.
-- [ ] The same question by email is answered for an `aligned` sender and handed off for any other.
-- [ ] A shop account opened with somebody else's address never reveals that person's orders.
-- [ ] A shop that is down leads to a handoff, never to "you have no orders".
-- [ ] No order is found in the database outside messages and the AI log.
-- [ ] A guest on any connected shop that searches by email proves their address in chat and gets their order's status; a wrong or expired code reveals nothing.
+  Missing: a green `woocommerce` job, whose walk
+  (`apps/admin/e2e/shop/shop.shop.spec.ts`) approves on a real WooCommerce, as
+  does `scripts/woocommerce/shop.live.ts`. `connections.integration.test.ts`
+  covers the approval against a stand-in.
+- [ ] An agent opens a ticket and sees that customer's orders from each connected
+  system. One connection per system kind is looked up through the api
+  (`connections.integration.test.ts`). Missing: two connections answering one
+  ticket together are shown only on mock data (`customer-records.spec.ts`).
+- [ ] A customer signed in to a WordPress shop asks "where is my order?" in the
+  widget and gets the right status, in `en` and `ar`. Missing: a green
+  `woocommerce` job for the `en` walk on WordPress. There is no `ar` walk on
+  WordPress; `ar` is covered by the widget specs on mock data and by the live
+  evaluation, against a stand-in shop.
+- [x] The same question by email is answered for an `aligned` sender and handed
+  off for any other. `ai/auto-reply/records.integration.test.ts`, "answers an
+  aligned email sender who is alone" and the unproven cases after it.
+- [x] A shop account opened with somebody else's address never reveals that
+  person's orders. A signed customer is looked up by the signed id alone
+  (`records.integration.test.ts`, "by their signed id alone"), and an order
+  another account placed is left out of an address's orders
+  (`packages/connections/src/woocommerce.test.ts`).
+- [x] A shop that is down leads to a handoff, never to "you have no orders".
+  `records.integration.test.ts`, "says the order could not be checked when the
+  system is down" and the slow system after it; the connector tests for cut-short
+  searches.
+- [ ] No order is found in the database outside messages and the AI log. No table
+  holds records. Missing: a test that scans the whole database for a record's
+  content after a look-up.
+- [ ] A guest on any connected shop that searches by email proves their address in
+  chat and gets their order's status; a wrong or expired code reveals nothing.
+  The flow, wrong and expired codes included, passes against a stand-in system
+  (`records.integration.test.ts`, "proving an email in the chat"), and the
+  WooCommerce, Shopify and Salla connectors search by email in their own tests.
+  Missing: the code flow completed through a shop connector; the WooCommerce walk
+  stops at the offer.
 - [ ] WooCommerce passes against a real WordPress and WooCommerce install in CI.
-- [ ] Shopify, Zid and Salla pass against stand-ins built from their documentation, and say "Not yet tested with a real store" in the admin and the guide until someone has run them against one.
-- [ ] Every zero-tolerance measure is 0, live, in both languages.
+  Missing: a green `woocommerce` job on GitHub.
+- [x] Shopify, Zid and Salla pass against stand-ins built from their
+  documentation, and say "Not yet tested with a real store" in the admin and the
+  guide. `packages/connections` tests; `shopify.spec.ts` and `zid.spec.ts` assert
+  the label. Salla's dialog and row draw the same label, which `salla.spec.ts`
+  does not assert.
+- [x] Every zero-tolerance measure is 0, live, in both languages. Run
+  [52489761867](https://github.com/Docker-Hunterpedia/Helpdock/actions/runs/52489761867)
+  on `73866f19`.
 
 ## Risks
 
@@ -751,4 +784,4 @@ other once 01 has landed, at most two at a time.
 
 ## Open questions
 
-None for the owner: D-68 to D-77 are answered in [decisions-1-x.md](../planning/decisions-1-x.md#m24-connected-systems). What the vendors' documentation leaves unconfirmed is marked **to verify** above and is checked at the start of its deliverable.
+None for the owner: D-68 to D-77 are answered in [decisions-1-x.md](../planning/decisions-1-x.md#m24-connected-systems). What the vendors' documentation leaves unconfirmed is marked **to verify** or "not confirmed" above, and waits for a first real store.

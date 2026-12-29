@@ -5,7 +5,7 @@ Date: 2026-12-29
 
 ## Context
 
-[M24](../in-development/M24-connected-systems.md) includes a WordPress plugin
+[M24](../completed/M24-connected-systems.md) includes a WordPress plugin
 that adds the widget and signs the logged-in customer's identity on the server.
 It has to be PHP, which is not in the ARCHITECTURE §1 stack. The
 [WordPress plugin directory](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/)

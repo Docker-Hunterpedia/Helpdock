@@ -28,7 +28,7 @@ import type { ShopIdentity } from './registry.js';
  * A Shopify shop through the Admin GraphQL API (M24-04), with an app the
  * merchant made in their own organisation and the client credentials grant.
  * The facts this relies on are tabled with their pages in
- * `docs/in-development/M24-connected-systems.md`. **Built from that
+ * `docs/completed/M24-connected-systems.md`. **Built from that
  * documentation; not yet tested with a real store.**
  *
  * Only `query` documents exist here, a key that was granted any write scope is

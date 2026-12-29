@@ -171,7 +171,7 @@ connect again.
 ## Shopify
 
 > **Not yet tested with a real store.** The connector was built from Shopify's
-> documentation ([facts and pages](../in-development/M24-connected-systems.md#shopify-facts-m24-04))
+> documentation ([facts and pages](../completed/M24-connected-systems.md#shopify-facts-m24-04))
 > and tested against a stand-in.
 
 Helpdock reads orders and customers through the Admin GraphQL API (version
@@ -274,7 +274,7 @@ longer want it.
 ## Zid
 
 > **Not yet tested with a real store.** The connector was built from Zid's
-> documentation ([facts and pages](../in-development/M24-connected-systems.md#zid-facts-m24-05))
+> documentation ([facts and pages](../completed/M24-connected-systems.md#zid-facts-m24-05))
 > and tested against a stand-in.
 
 Helpdock reads orders through the Zid Merchant API with a **private app** that
@@ -372,7 +372,7 @@ stays on your store: remove it in Zid if you no longer want it.
 > [!NOTE]
 > Built from Salla's documentation. It has **not yet been tested with a real
 > store**. Much of that documentation was read through copies, not the live site:
-> the [facts table](../in-development/M24-connected-systems.md#salla-facts-m24-06)
+> the [facts table](../completed/M24-connected-systems.md#salla-facts-m24-06)
 > marks which. If something does not match what your store shows, please report
 > it.
 

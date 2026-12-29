@@ -170,6 +170,18 @@ describe('proofFrom (DOMAIN-RULES §22)', () => {
     expect(proofFrom(asking('email'), email(over))).toBeNull();
   });
 
+  it.each([
+    ['misaligned', { senderCheck: 'misaligned' }],
+    ['reported as failed', { authFailed: true }],
+  ])('proves nothing by email when an earlier message with this sender was %s', (_, over) => {
+    const customerMessages = [
+      { authorId: CONTACT, email: meta(over) },
+      { authorId: CONTACT, email: meta() },
+    ];
+
+    expect(proofFrom(asking('email'), email({ customerMessages }))).toBeNull();
+  });
+
   it.each(['telegram', 'whatsapp', 'messenger', 'instagram', 'web', 'portal'] as const)(
     'proves nothing on %s',
     (channel) => {

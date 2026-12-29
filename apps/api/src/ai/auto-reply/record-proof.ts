@@ -176,6 +176,9 @@ const fromSenderAlone = (
   const parsed = emailMessageMetaSchema.safeParse(meta);
   return (
     parsed.success &&
+    // Anybody can have written a message the server's report speaks against.
+    parsed.data.senderCheck !== 'misaligned' &&
+    !parsed.data.authFailed &&
     normalised(parsed.data.from.address) === sender &&
     parsed.data.cc.length === 0 &&
     parsed.data.to.every((to) => ownAddresses.has(to.address.trim().toLowerCase()))

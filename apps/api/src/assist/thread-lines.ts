@@ -1,5 +1,5 @@
 import { type AssistLocale, detectLocale, type ThreadLine } from '@helpdock/ai';
-import { readAiMeta } from '../ai/auto-reply/ai-meta.js';
+import { isRecordAnswer } from '../ai/auto-reply/record-visibility.js';
 import type { AssistMessage } from './assist.repository.js';
 
 /**
@@ -27,7 +27,7 @@ export const threadLines = (
     .filter((message) => message.bodyText.trim() !== '')
     .filter((message) => !(publicOnly && message.kind === 'note'))
     // M24-09: an answer from one customer's records never becomes an article.
-    .filter((message) => !(publicOnly && readAiMeta(message.aiMeta)?.recordsFor !== undefined))
+    .filter((message) => !(publicOnly && isRecordAnswer(message.aiMeta)))
     .map((message) => ({ role: roleOf(message), text: message.bodyText }));
 
 /**

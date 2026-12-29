@@ -49,6 +49,7 @@ import {
   type RecordLookups,
 } from './record-lookup.js';
 import { type CustomerProof, proveCustomer, sameCustomer } from './record-proof.js';
+import { isRecordAnswer } from './record-visibility.js';
 
 /**
  * `ai.auto_reply` (M7-06, REQUIREMENTS §4.7, DOMAIN-RULES §5 and §9): one
@@ -240,13 +241,13 @@ const prepare = async (
     })),
     connections,
     proof,
-    recordsInTurns: shown.some((turn) => readAiMeta(turn.aiMeta)?.recordsFor !== undefined),
+    recordsInTurns: shown.some((turn) => isRecordAnswer(turn.aiMeta)),
   };
 };
 
 const mayShow = (turn: TicketMessageRow, proof: CustomerProof | null): boolean => {
   const owner = readAiMeta(turn.aiMeta)?.recordsFor;
-  return owner === undefined || sameCustomer(owner, proof);
+  return !isRecordAnswer(turn.aiMeta) || (owner !== undefined && sameCustomer(owner, proof));
 };
 
 /**
@@ -265,6 +266,27 @@ const stillProven = async (
       ? null
       : await proveCustomer(tx, { ticket: conversation.ticket, message });
   return sameCustomer(now, proof) && now?.value === proof?.value;
+};
+
+/**
+ * Under the ticket's lock: whether every connection a record came from still
+ * serves the assistant for the ticket's department, unchanged by an admin.
+ * `config_version` moves on their changes, not on a look-up's status write.
+ */
+const stillServing = async (
+  tx: DbTransaction,
+  { ticket }: ConversationRow,
+  { connections }: Prepared,
+  { records }: Generated,
+): Promise<boolean> => {
+  if (records.length === 0) {
+    return true;
+  }
+  const now = new Map(
+    (await assistantConnections(tx, ticket.departmentId)).map((row) => [row.id, row.configVersion]),
+  );
+  const asked = new Map(connections.map((row) => [row.id, row.configVersion]));
+  return records.every(({ connectionId }) => now.get(connectionId) === asked.get(connectionId));
 };
 
 /** Whether anything only the proven customer may read went into the prompt. */
@@ -297,8 +319,8 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
   // Not sent, and nothing of it kept in the thread.
   const unproven =
     outcome.kind === 'answer' &&
-    fromRecords &&
-    !(await stillProven(tx, conversation, payload.messageId, prepared));
+    ((fromRecords && !(await stillProven(tx, conversation, payload.messageId, prepared))) ||
+      !(await stillServing(tx, conversation, prepared, generated)));
 
   if (outcome.kind === 'answer' && !unproven) {
     const citations = citationsOf(outcome.decision.citations, generated.chunks, generated.records);

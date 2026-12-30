@@ -580,13 +580,8 @@ export class WidgetConversationsService {
    * (DOMAIN-RULES §4.1). The first one to write keeps the mark.
    */
   async #markSigned({ tx, visitor }: VisitorScope, ticketId: string): Promise<boolean> {
-    if (visitor.verifiedContactId === null) {
-      return false;
-    }
-    // The one they signed in with: after a merge the contact may hold several.
-    const identityId =
-      visitor.verifiedIdentityId ??
-      (await this.#deps.widget.signedIdentityOf(tx, visitor.verifiedContactId));
+    // The gate keeps the identity current, so a signed-in visitor always has one.
+    const identityId = visitor.verifiedContactId === null ? null : visitor.verifiedIdentityId;
     return identityId !== null && this.#deps.widget.markSigned(tx, ticketId, identityId);
   }
 

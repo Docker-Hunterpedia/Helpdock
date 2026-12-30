@@ -16,12 +16,10 @@ import {
   hashVisitorSecret,
   issueVisitorSecret,
 } from './visitor-credential.js';
-import type { WidgetRepository } from './widget.repository.js';
+import type { VerifiedLink, WidgetRepository } from './widget.repository.js';
 import type { WidgetGate, WidgetRequestFacts, WidgetScope } from './widget-gate.js';
 import type { WidgetHub } from './widget-hub.js';
 import type { WidgetSettingsRepository } from './widget-settings.repository.js';
-
-type VerifiedLink = Pick<WidgetVisitor, 'verifiedContactId' | 'verifiedIdentityId'>;
 
 const NO_LINK: VerifiedLink = { verifiedContactId: null, verifiedIdentityId: null };
 
@@ -185,11 +183,13 @@ export class WidgetSessionService {
     const { site } = identity.payload;
     const check =
       signed === 'valid' ? await this.#judgeSite(scope, settings.signingSecret, site) : signed;
-    if (check === 'expired' && (await this.#namesLinkedContact(scope, visitor, identity))) {
-      // A page open longer than the window may send its identity again. It
-      // keeps the link it made and can make none: nothing is written from it.
-      const { verifiedContactId, verifiedIdentityId } = visitor;
-      return { verifiedContactId, verifiedIdentityId };
+    if (check === 'expired') {
+      const linked = await this.#linkNamedBy(scope, visitor, identity);
+      if (linked !== undefined) {
+        // A page open longer than the window may send its identity again. It
+        // keeps the link it made and can make none: nothing is written from it.
+        return linked;
+      }
     }
     if (check !== 'valid') {
       // §4.2: "the widget behaves as anonymous and logs a security event". The
@@ -251,17 +251,19 @@ export class WidgetSessionService {
     return { verifiedContactId: contact.id, verifiedIdentityId: signedId?.id ?? null };
   }
 
-  /** Whether a stale identity names the customer this visitor is signed in as already. */
-  async #namesLinkedContact(
+  /** The visitor's link, when a stale identity names the customer it is to already. */
+  async #linkNamedBy(
     { tx, settings }: WidgetScope,
-    { verifiedContactId }: WidgetVisitor,
+    visitor: WidgetVisitor,
     { payload }: SignedIdentity,
-  ): Promise<boolean> {
-    return (
+  ): Promise<VerifiedLink | undefined> {
+    const link = (await this.#widget.changedLink(tx, visitor)) ?? visitor;
+    const { verifiedContactId, verifiedIdentityId } = link;
+    const names =
       verifiedContactId !== null &&
       (payload.site === undefined || payload.site === settings.signingSite) &&
-      (await this.#widget.signedContact(tx, payload.user_id)) === verifiedContactId
-    );
+      (await this.#widget.signedContact(tx, payload.user_id)) === verifiedContactId;
+    return names ? { verifiedContactId, verifiedIdentityId } : undefined;
   }
 
   async #rememberLocale(

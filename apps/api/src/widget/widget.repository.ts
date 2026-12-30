@@ -82,6 +82,9 @@ export interface StaffIdentityRow {
   readonly photoKey: string | null;
 }
 
+/** Whom a visitor is signed in as: the contact, and the identity they signed in with. */
+export type VerifiedLink = Pick<WidgetVisitor, 'verifiedContactId' | 'verifiedIdentityId'>;
+
 /** A conversation with the holder of its signed mark, which access turns on (M24-14). */
 export type WidgetTicket = TicketWithStatus & { readonly signedContactId: string | null };
 
@@ -215,24 +218,38 @@ export class WidgetRepository {
   }
 
   /**
-   * The identity a signed-in customer's chat is marked with (M24-14), for a
-   * visitor linked before the link recorded one: the oldest a signed identity
-   * left on their contact.
+   * The signed link as it stands now (M24-14): a contact merge moves the
+   * identity it was made with, and staff may remove it, without touching the
+   * visitor. Answers what to write, or undefined while the link still holds.
+   * A visitor linked before the link recorded an identity gets the oldest a
+   * signed identity left on their contact.
    */
-  async signedIdentityOf(tx: DbTransaction, contactId: string): Promise<string | null> {
-    const [row] = await tx
-      .select({ id: contactIdentities.id })
+  async changedLink(tx: DbTransaction, visitor: VerifiedLink): Promise<VerifiedLink | undefined> {
+    const { verifiedContactId, verifiedIdentityId } = visitor;
+    if (verifiedContactId === null) {
+      return undefined;
+    }
+    const [identity] = await tx
+      .select({ id: contactIdentities.id, contactId: contactIdentities.contactId })
       .from(contactIdentities)
       .where(
-        and(
-          eq(contactIdentities.contactId, contactId),
-          eq(contactIdentities.kind, 'external'),
-          eq(contactIdentities.verified, true),
-        ),
+        verifiedIdentityId === null
+          ? and(
+              eq(contactIdentities.contactId, verifiedContactId),
+              eq(contactIdentities.kind, 'external'),
+              eq(contactIdentities.verified, true),
+            )
+          : eq(contactIdentities.id, verifiedIdentityId),
       )
       .orderBy(asc(contactIdentities.createdAt), asc(contactIdentities.id))
       .limit(1);
-    return row?.id ?? null;
+    if (identity?.contactId === verifiedContactId && identity.id === verifiedIdentityId) {
+      return undefined;
+    }
+    return {
+      verifiedContactId: identity?.contactId ?? null,
+      verifiedIdentityId: identity?.id ?? null,
+    };
   }
 
   /** The contact that a signed `user_id` names now, without writing anything. */

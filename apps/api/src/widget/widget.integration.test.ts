@@ -74,6 +74,7 @@ import { registerTicketEventHandlers } from '../tickets/ticket-events.js';
 import { registerWebhookEventHandlers } from '../webhooks/webhook-events.js';
 import { WebhooksRepository } from '../webhooks/webhooks.repository.js';
 import { AgentCards } from './agent-cards.js';
+import { WidgetRepository } from './widget.repository.js';
 import { WidgetConversationsService } from './widget-conversations.service.js';
 import { registerWidgetEventHandlers } from './widget-events.js';
 import {
@@ -1177,6 +1178,14 @@ describe.skipIf(!hasDocker)('the chat widget', () => {
         };
         const now = () => Math.floor(Date.now() / 1000);
         const fresh = () => newVisitor({}, ip());
+        // These tests call from the suite's loopback address, whose throttle
+        // budget the rest of the suite shares: what they spend is given back.
+        afterAll(async () => {
+          const spent = await worker.keys('*widget-ip*');
+          if (spent.length > 0) {
+            await worker.del(...spent);
+          }
+        });
         const signInAs = (visitor: Visitor, userId: string, ts = now()) =>
           identify(visitor, { user_id: userId, ts });
         const signOut = (visitor: Visitor) =>
@@ -1381,26 +1390,111 @@ describe.skipIf(!hasDocker)('the chat widget', () => {
           expect((await read(visitor, id)).status).toBe(404);
         });
 
-        it('marks what is written after the signed-in contact was merged away under an open page', async () => {
+        it('keeps a customer signed in, and their chats, after their contact is merged into another', async () => {
           const visitor = await fresh();
           await signInAs(visitor, 'd78-absorbed');
           const absorbed = await signedIdentity('d78-absorbed');
-          const other = await fresh();
-          await signInAs(other, 'd78-absorbing');
+          const before = (await start(visitor)).body.conversation.id;
+          await signInAs(await fresh(), 'd78-absorbing');
           const kept = await signedIdentity('d78-absorbing');
-          await staff(
+          const merged = await staff(
             'POST',
             `/api/brands/${seeded.brandId}/contacts/${kept?.contactId}/merge`,
             ada,
             { mergedContactId: absorbed?.contactId },
           );
+          expect(merged.status).toBeLessThan(300);
 
-          const id = (await start(visitor)).body.conversation.id;
+          const started = await start(visitor);
+          const id = started.body.conversation.id;
+          expect(started.status).toBe(201);
+          expect((await send(visitor, id, { clientId: uuidv7(), text: 'Still me' })).status).toBe(
+            201,
+          );
+          expect((await read(visitor, id)).status).toBe(200);
+          expect((await read(visitor, before)).status).toBe(200);
+          expect(await listed(visitor)).toEqual(expect.arrayContaining([id, before]));
+          const socket = await connect(visitor);
+          expect(
+            await socket.emitWithAck(WIDGET_EVENTS.join, { conversationId: id }),
+          ).toMatchObject({ ok: true });
+          expect(await row(id)).toMatchObject({
+            signedIdentityId: absorbed?.id,
+            contactId: kept?.contactId,
+          });
 
-          expect((await row(id))?.signedIdentityId).toBe(absorbed?.id);
           await signOut(visitor);
+          expect(await listed(visitor)).toEqual([]);
           expect((await read(visitor, id)).status).toBe(404);
+          expect((await read(visitor, before)).status).toBe(404);
         });
+
+        it('treats a visitor whose signed identity staff removed as anonymous', async () => {
+          const visitor = await fresh();
+          await identify(visitor, {
+            user_id: 'd78-removed',
+            email: 'd78-removed@example.test',
+            ts: now(),
+          });
+          const identity = await signedIdentity('d78-removed');
+          const old = (await start(visitor)).body.conversation.id;
+          const removed = await staff(
+            'DELETE',
+            `/api/brands/${seeded.brandId}/contacts/${identity?.contactId}/identities/${identity?.id}`,
+            ada,
+          );
+          expect(removed.status).toBeLessThan(300);
+
+          const started = await start(visitor);
+          const id = started.body.conversation.id;
+
+          expect((await read(visitor, id)).status).toBe(200);
+          expect((await row(id))?.signedIdentityId).toBeNull();
+          expect((await row(id))?.contactId).not.toBe(identity?.contactId);
+          expect((await read(visitor, old)).status).toBe(404);
+          expect(await listed(visitor)).toEqual([id]);
+        });
+
+        it.each([
+          ['its messages', 'visibleMessagesAfter', '/messages?after=0'],
+          ['the stream’s opening messages', 'visibleMessagesAfter', 'stream'],
+          ['the conversation itself', 'lastSeqs', ''],
+        ] as const)(
+          'withholds %s when the chat is marked between the check and the read',
+          async (_, method, suffix) => {
+            const browser = await fresh();
+            const id = (await start(browser)).body.conversation.id;
+            await signInAs(await fresh(), `d78-race-${method}-${suffix.length}`);
+            const other = await signedIdentity(`d78-race-${method}-${suffix.length}`);
+            const real = WidgetRepository.prototype[method] as (...args: unknown[]) => unknown;
+            const spy = vi
+              .spyOn(WidgetRepository.prototype, method)
+              .mockImplementationOnce(async function (this: WidgetRepository, ...args: unknown[]) {
+                await withSystem(runtime.db, seeded.brandId, (tx) =>
+                  tx.update(tickets).set({ signedIdentityId: other?.id }).where(eq(tickets.id, id)),
+                );
+                return (await real.apply(this, args)) as never;
+              });
+
+            const status =
+              suffix === 'stream'
+                ? (
+                    await fetch(
+                      `${url}/api/widget/${seeded.brandId}/stream?conversationId=${id}&after=0`,
+                      {
+                        headers: { origin: SHOP, authorization: `Visitor ${browser.secret}` },
+                        signal: AbortSignal.timeout(5_000),
+                      },
+                    )
+                  ).status
+                : (await widget('GET', `/conversations/${id}${suffix}`, { visitor: browser }))
+                    .status;
+
+            expect(spy).toHaveBeenCalled();
+            expect(status).toBe(404);
+            spy.mockRestore();
+          },
+        );
 
         it('neither answers nor repeats a retried start that would return a hidden chat', async () => {
           const visitor = await fresh();

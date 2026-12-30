@@ -1,5 +1,9 @@
 # Added for e2e.sh: the browser reaches Helpdock through the same Caddy, by the
-# name WordPress knows it under.
+# name WordPress knows it under, and Mailpit catches what Helpdock sends.
 services:
   tls:
     ports: ['127.0.0.1:8444:443']
+  # The tag the other suites use; CI pulls it ahead under this name.
+  mail:
+    image: axllent/mailpit:latest
+    ports: ['127.0.0.1:18025:1025', '127.0.0.1:18026:8025']

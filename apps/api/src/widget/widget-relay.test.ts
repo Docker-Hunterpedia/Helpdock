@@ -176,29 +176,50 @@ describe('WidgetHub', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it('cuts the visitor’s sockets and tells every replica to end their streams', async () => {
+  /** A `/widget` namespace that records which rooms' sockets this replica cut. */
+  const namespaceOf = () => {
+    const cut: string[] = [];
+    const namespace = {
+      local: { in: (room: string) => ({ disconnectSockets: () => cut.push(room) }) },
+    } as never;
+    return { namespace, cut };
+  };
+
+  it('cuts its own sockets and tells every replica to disconnect the visitor', async () => {
     const { redis, published } = publishing();
-    const disconnectSockets = vi.fn();
-    const inRoom = vi.fn(() => ({ disconnectSockets }));
+    const { namespace, cut } = namespaceOf();
     const hub = new WidgetHub(redis, silentLogger());
-    hub.bind({ in: inRoom } as never);
+    hub.bind(namespace);
 
     await hub.disconnectVisitor(VISITOR);
 
-    expect(inRoom).toHaveBeenCalledWith(`visitor:${VISITOR}`);
-    expect(disconnectSockets).toHaveBeenCalledWith(true);
+    expect(cut).toEqual([`visitor:${VISITOR}`]);
     expect(published).toEqual([
       { channel: WIDGET_EMIT_CHANNEL, message: disconnectVisitorMessage(VISITOR) },
     ]);
   });
 
-  it('logs, and does not throw, when the instruction cannot be published', async () => {
+  it('cuts its own sockets when another replica’s instruction arrives', () => {
+    const { namespace, cut } = namespaceOf();
+    const hub = new WidgetHub({} as Redis, silentLogger());
+    hub.bind(namespace);
+
+    hub.deliver(disconnectVisitorMessage(VISITOR));
+
+    expect(cut).toEqual([`visitor:${VISITOR}`]);
+  });
+
+  it('still cuts its own sockets, and logs, when the instruction cannot be published', async () => {
     const logger = silentLogger();
     const error = vi.spyOn(logger, 'error');
     const redis = { publish: vi.fn().mockRejectedValue(new Error('redis is down')) } as never;
+    const { namespace, cut } = namespaceOf();
+    const hub = new WidgetHub(redis, logger);
+    hub.bind(namespace);
 
-    await expect(new WidgetHub(redis, logger).disconnectVisitor(VISITOR)).resolves.toBeUndefined();
+    await expect(hub.disconnectVisitor(VISITOR)).resolves.toBeUndefined();
 
+    expect(cut).toEqual([`visitor:${VISITOR}`]);
     expect(error).toHaveBeenCalledOnce();
   });
 

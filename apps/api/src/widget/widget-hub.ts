@@ -69,6 +69,7 @@ export class WidgetHub {
       return;
     }
     if (parsed.kind === 'disconnect-visitor') {
+      this.#cutSockets(parsed.visitorId);
       for (const close of [...(this.#streamsOfVisitor.get(parsed.visitorId) ?? [])]) {
         close();
       }
@@ -89,18 +90,25 @@ export class WidgetHub {
    * client reconnects and each `conversation:join`, or stream open, is judged
    * afresh.
    *
-   * The sockets go through the socket.io adapter; the streams through the
-   * widget channel, because they live in this class and not in the adapter.
-   * A failure to publish is logged, not thrown: the caller has already
+   * This replica's sockets are cut at once; every replica then cuts its own
+   * sockets and streams on the message from the widget channel. Not through the
+   * socket.io adapter, whose publish fails in silence. A failure to publish is logged, not thrown: the caller has already
    * committed the change, and a retry would find nothing left to withdraw.
    */
   async disconnectVisitor(visitorId: string): Promise<void> {
-    this.#namespace?.in(visitorRoom(visitorId)).disconnectSockets(true);
+    this.#cutSockets(visitorId);
     try {
       await this.#redis.publish(WIDGET_EMIT_CHANNEL, disconnectVisitorMessage(visitorId));
     } catch (error) {
-      this.#logger.error({ err: error, visitorId }, 'Could not end a visitor’s SSE streams');
+      this.#logger.error(
+        { err: error, visitorId },
+        'Could not tell the other replicas to disconnect a visitor',
+      );
     }
+  }
+
+  #cutSockets(visitorId: string): void {
+    this.#namespace?.local.in(visitorRoom(visitorId)).disconnectSockets(true);
   }
 
   /**

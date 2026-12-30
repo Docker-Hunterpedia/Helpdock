@@ -136,7 +136,8 @@ const UNAWAITED_COMMANDS: ReadonlySet<PropertyKey> = new Set([
  * catch them, so the process ends in an unhandled rejection.
  *
  * This is the client with those commands made safe to leave unawaited. A lost
- * publish is a lost notification, which clients recover by catching up; the
+ * publish is a lost notification, which clients recover by catching up (no
+ * revocation relies on one: see `WidgetHub.disconnectVisitor`); the
  * connection's own `error` event is what logs the outage. Every other method is
  * handed through bound to the real client, so nothing about the connection
  * changes.

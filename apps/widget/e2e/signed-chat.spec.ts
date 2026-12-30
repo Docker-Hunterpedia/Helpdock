@@ -28,6 +28,15 @@ for (const locale of LOCALES) {
   test(`${locale}: identifying another customer starts from nothing`, async ({ page }) => {
     await openWidget(page, locale);
     const window = page.getByRole('region', { name: t('window.label') });
+    const identify = (userId: string) =>
+      page.evaluate((user_id) => {
+        (globalThis as unknown as { Helpdock: (...args: unknown[]) => void }).Helpdock('identify', {
+          user_id,
+          ts: 1,
+          signature: 'sig',
+        });
+      }, userId);
+    await identify('first-customer');
     await page.keyboard.type('Where is order 8841?');
     await page.keyboard.press('Enter');
     await expect(window.getByText('Where is order 8841?')).toBeVisible();
@@ -37,13 +46,7 @@ for (const locale of LOCALES) {
       page,
       `mock.startSession = async () => ({ visitor_id: 'visitor-1', conversation: null });`,
     );
-    await page.evaluate(() => {
-      (globalThis as unknown as { Helpdock: (...args: unknown[]) => void }).Helpdock('identify', {
-        user_id: 'second-customer',
-        ts: 1,
-        signature: 'sig',
-      });
-    });
+    await identify('second-customer');
 
     await expect(window.getByText('Where is order 8841?')).toHaveCount(0);
     await expect(window.getByRole('textbox', { name: t('composer.label') })).toBeVisible();

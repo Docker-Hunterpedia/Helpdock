@@ -32,9 +32,17 @@ export default function Recorder({ maxSeconds, t, onCancel, onDone }: RecorderPr
     const format = pickRecordingFormat((mime) => MediaRecorder.isTypeSupported(mime));
     let stream: MediaStream | null = null;
     let timer: ReturnType<typeof setInterval> | undefined;
+    let removed = false;
 
     navigator.mediaDevices.getUserMedia({ audio: true }).then(
       (media) => {
+        // Allowed only after the composer left: nothing may be recorded or sent.
+        if (removed) {
+          for (const track of media.getTracks()) {
+            track.stop();
+          }
+          return;
+        }
         stream = media;
         const chunks: Blob[] = [];
         const active = new MediaRecorder(media, format ? { mimeType: format.mime } : {});
@@ -64,6 +72,7 @@ export default function Recorder({ maxSeconds, t, onCancel, onDone }: RecorderPr
     );
 
     return () => {
+      removed = true;
       clearInterval(timer);
       if (recorder.current?.state === 'recording') {
         cancelled.current = true;

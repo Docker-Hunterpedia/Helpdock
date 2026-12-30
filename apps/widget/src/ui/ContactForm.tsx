@@ -101,12 +101,17 @@ export function ContactForm() {
       return;
     }
     setBusy(true);
+    const { generation } = controller.state;
     try {
       const uploaded = await Promise.all(
         files.map((file) =>
           controller.transport.uploadAttachment(file, file.name, kindOf(file.type)),
         ),
       );
+      // M24-14: another customer was identified while the files were read.
+      if (controller.state.generation !== generation) {
+        return;
+      }
       const result = await controller.transport.submitContactForm({
         name: name.trim(),
         email: email.trim(),

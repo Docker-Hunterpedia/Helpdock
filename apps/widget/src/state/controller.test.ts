@@ -508,20 +508,127 @@ describe('a conversation this browser may no longer see (M24-14)', () => {
     expect(controller.state.thread.confirmed).toEqual([]);
   });
 
-  it('drops an unsent message when another customer is identified on the page', async () => {
-    const { controller, mock } = await setup();
-    vi.spyOn(mock, 'startSession').mockResolvedValueOnce({
-      visitor_id: 'visitor-1',
-      conversation: null,
+  /** A call that answers when the test says so. */
+  const held = <T>() => {
+    let answer: (value: T) => void = () => undefined;
+    const promise = new Promise<T>((resolve) => {
+      answer = resolve;
     });
-    mock.failNextSends(1000);
+    return { promise, answer: (value: T) => answer(value) };
+  };
+  const NO_CHAT = { visitor_id: 'visitor-1', conversation: null };
+  const STARTED: ConversationSummary = {
+    id: 'conversation-9',
+    status: 'active',
+    agent: null,
+    department: null,
+    visitor_email: null,
+    read_seq: 0,
+  };
+
+  it('never sends a message queued before any conversation once another customer is identified', async () => {
+    const { controller, mock } = await setup();
+    await controller.identify(identity('first'));
+    mock.dropConnection();
     controller.send('for the first customer only');
-    await vi.waitFor(() => expect(controller.state.conversation).not.toBeNull());
 
     await controller.identify(identity('second'));
+    mock.restoreConnection();
+    await flush();
 
     expect(controller.state.thread.pending).toEqual([]);
+    expect(visitorMessages(mock)).toEqual([]);
+    expect(controller.state.generation).toBe(1);
+  });
+
+  it.each([
+    ['the start of the conversation', 'startConversation'],
+    ['the upload of the file', 'uploadAttachment'],
+  ] as const)('sends nothing when the customer changes during %s', async (_, method) => {
+    const { controller, mock } = await setup();
+    await controller.identify(identity('first'));
+    const call = held<never>();
+    const slow = vi.spyOn(mock, method).mockReturnValueOnce(call.promise);
+    const sendMessage = vi.spyOn(mock, 'sendMessage');
+    controller.sendFiles([new File(['x'], 'a.png', { type: 'image/png' })]);
+    await vi.waitFor(() => expect(slow).toHaveBeenCalled());
+    vi.spyOn(mock, 'startSession').mockResolvedValueOnce(NO_CHAT);
+
+    await controller.identify(identity('second'));
+    call.answer((method === 'startConversation' ? STARTED : { id: 'file-1' }) as never);
+    await flush();
+
+    expect(sendMessage).not.toHaveBeenCalled();
     expect(controller.state.conversation).toBeNull();
+    expect(controller.state.thread.pending).toEqual([]);
+  });
+
+  it('refuses a pre-chat start that another customer’s sign-in overtook', async () => {
+    const { controller, mock } = await setup();
+    await controller.identify(identity('first'));
+    const call = held<ConversationSummary>();
+    vi.spyOn(mock, 'startConversation').mockReturnValueOnce(call.promise);
+    const starting = controller.startConversation({ name: 'First', email: 'first@example.com' });
+
+    await controller.identify(identity('second'));
+    call.answer(STARTED);
+
+    await expect(starting).rejects.toMatchObject({ code: 'not_found' });
+    expect(controller.state.visitorEmail).toBeNull();
+  });
+
+  it('starts nothing for a new customer before the server knows who they are', async () => {
+    const { controller, mock } = await setup();
+    await controller.identify(identity('first'));
+    const session = held<typeof NO_CHAT>();
+    vi.spyOn(mock, 'startSession').mockReturnValueOnce(session.promise);
+    const startConversation = vi.spyOn(mock, 'startConversation');
+
+    const identifying = controller.identify(identity('second'));
+    await flush();
+    controller.send('hello from the second');
+    await flush();
+    expect(startConversation).not.toHaveBeenCalled();
+    session.answer(NO_CHAT);
+    await identifying;
+
+    await vi.waitFor(() => expect(controller.state.thread.confirmed).toHaveLength(1));
+  });
+
+  it('asks for the new customer’s session again before sending, when the first try failed', async () => {
+    const { controller, mock } = await setup();
+    await controller.identify(identity('first'));
+    const startSession = vi
+      .spyOn(mock, 'startSession')
+      .mockRejectedValueOnce(new TransportError('network'));
+    await expect(controller.identify(identity('second'))).rejects.toMatchObject({
+      code: 'network',
+    });
+
+    controller.send('hello');
+
+    await vi.waitFor(() => expect(controller.state.thread.confirmed).toHaveLength(1));
+    expect(startSession.mock.calls).toEqual([[identity('second')], [identity('second')]]);
+  });
+
+  it('keeps an ended chat on screen when the same customer is identified again', async () => {
+    const { controller, mock } = await setup();
+    await controller.identify(identity('same'));
+    controller.send('closed soon');
+    await vi.waitFor(() => expect(controller.state.thread.confirmed).toHaveLength(1));
+    mock.end();
+    await flush();
+    vi.spyOn(mock, 'startSession').mockResolvedValueOnce(NO_CHAT);
+
+    await controller.identify(identity('same'));
+    await flush();
+
+    expect(controller.state.conversation?.status).toBe('ended');
+    expect(controller.state.thread.confirmed.map((message) => message.body)).toContain(
+      'closed soon',
+    );
+    // The window's body is keyed by it: what was typed stays.
+    expect(controller.state.generation).toBe(0);
   });
 
   it('keeps the thread when the same customer is identified again', async () => {

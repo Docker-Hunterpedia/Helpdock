@@ -205,6 +205,16 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
   /** The contact form's ids, kept until the whole submission has landed. */
   let pendingForm: { readonly start: string; readonly message: string } | null = null;
   const uploads = new Map<string, HeldUpload>();
+  /** M24-14: the signed `user_id` last sent, and a count of the times all was dropped. */
+  let customer: string | null = null;
+  let epoch = 0;
+
+  /** Stops what was started before this browser dropped what it held. */
+  const assertKept = (held: number): void => {
+    if (held !== epoch) {
+      throw new TransportError('not_found', 'Another customer is signed in now');
+    }
+  };
 
   const report = (state: ConnectionState): void => {
     connection = state;
@@ -214,6 +224,7 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
 
   /** M24-14: nothing held for a conversation this browser may no longer see survives it. */
   const forget = (): void => {
+    epoch += 1;
     current = null;
     pendingStart = null;
     pendingForm = null;
@@ -553,8 +564,10 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
   const adopt = async (
     conversation: WireConversation,
     visitorEmail: string | null,
+    held = epoch,
   ): Promise<ConversationSummary> => {
     const position = await positionOf(conversation);
+    assertKept(held);
     current = {
       id: conversation.id,
       status: statusOf(conversation, position),
@@ -650,10 +663,12 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
     text: string,
     attachmentIds: readonly string[],
   ): Promise<WidgetSendResponse> => {
+    const held = epoch;
     const ids: string[] = [];
     for (const id of attachmentIds) {
       ids.push(await upload(conversationId, id));
     }
+    assertKept(held);
     const response = await http.post<WidgetSendResponse>(
       conversationPath(conversationId, '/messages'),
       { clientId, text, attachmentIds: ids },
@@ -678,6 +693,13 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
     },
 
     async startSession(identity) {
+      // M24-14: before anything is asked, so nothing under way outlives the change.
+      if (identity !== null) {
+        if (customer !== null && identity.user_id !== customer) {
+          forget();
+        }
+        customer = identity.user_id;
+      }
       const session = await http.post<WidgetSession>('/session', {
         ...(identity === null
           ? {}
@@ -698,9 +720,8 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
         store.setItem(key, session.visitorSecret);
       }
       const { conversations } = await http.get<WidgetConversationList>('/conversations');
-      // A start or an upload left over belongs to whoever this browser was before.
       if (current !== null && !conversations.some(({ id }) => id === current?.id)) {
-        forget();
+        gone(current.id);
       }
       // Newest first: the open chat this visitor may pick up again, if any.
       const resumable = conversations.find(
@@ -714,6 +735,7 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
 
     async startConversation(input) {
       pendingStart ??= uuidv7();
+      const held = epoch;
       const conversation = await start(pendingStart, input).catch((error: unknown) => {
         // The start under this id is another customer's now; the next one is new.
         if (isNotFound(error)) {
@@ -721,8 +743,9 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
         }
         throw error;
       });
+      assertKept(held);
       pendingStart = null;
-      return adopt(conversation, input.email ?? null);
+      return adopt(conversation, input.email ?? null, held);
     },
 
     async sendMessage(conversationId, input) {
@@ -877,6 +900,7 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
     async submitContactForm(input) {
       pendingForm ??= { start: uuidv7(), message: uuidv7() };
       const form = pendingForm;
+      const held = epoch;
       let conversation: WireConversation;
       try {
         conversation = await start(form.start, {
@@ -886,6 +910,7 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
           ...(input.captcha_token === undefined ? {} : { captcha_token: input.captcha_token }),
           ...(input.article_id === undefined ? {} : { article_id: input.article_id }),
         });
+        assertKept(held);
         await send(conversation.id, form.message, input.message, input.attachment_ids);
       } catch (error) {
         if (isNotFound(error)) {

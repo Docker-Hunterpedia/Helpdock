@@ -897,7 +897,10 @@ describe('the help center over the remote transport (M5-10)', () => {
   });
 
   it('turns a refused article into not_found', async () => {
-    const { transport } = articleTransport();
+    const { api, transport } = articleTransport();
+    api.fetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { widget: { reason: 'not_found' } } }), { status: 404 }),
+    );
 
     await expect(
       transport.getArticle('0192c3f0-1a2b-7c3d-8e4f-0000000000ff', 'en'),
@@ -1111,6 +1114,7 @@ describe('a conversation this browser may no longer see (M24-14)', () => {
       });
     return {
       live,
+      api,
       scheduled,
       transport,
       events,
@@ -1159,8 +1163,50 @@ describe('a conversation this browser may no longer see (M24-14)', () => {
     await transport.startSession(null);
 
     // A held file is read from memory; a forgotten one would be asked of the server.
+    // The fake api has no such route: the call reached it, and not the memory.
     await expect(transport.attachmentUrl(CONVERSATION, held.id)).rejects.toMatchObject({
-      code: 'not_found',
+      status: 404,
     });
+  });
+
+  it('says the conversation is gone when the same customer’s next session no longer lists it', async () => {
+    const { transport, events, subscribe, hide } = setup();
+    await transport.startSession(identity);
+    subscribe();
+    hide();
+
+    await transport.startSession(identity);
+
+    expect(events).toContainEqual({ type: 'gone', conversationId: CONVERSATION });
+  });
+
+  it('drops what it holds when another customer is identified, listed or not', async () => {
+    const { transport } = setup();
+    await transport.startSession(identity);
+    const held = await transport.uploadAttachment(new Blob(['x']), 'a.txt', 'file');
+
+    await transport.startSession({ ...identity, user_id: 'u2' });
+
+    await expect(transport.attachmentUrl(CONVERSATION, held.id)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('does not take up a conversation whose start another customer’s sign-in overtook', async () => {
+    const { transport, api } = setup();
+    await transport.startSession(identity);
+    let answer: (response: Response) => void = () => undefined;
+    api.fetch.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const starting = transport.startConversation({});
+
+    await transport.startSession({ ...identity, user_id: 'u2' });
+    answer(new Response(JSON.stringify({ conversation: conversation() }), { status: 200 }));
+
+    await expect(starting).rejects.toMatchObject({ code: 'not_found' });
   });
 });

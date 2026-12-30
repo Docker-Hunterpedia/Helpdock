@@ -920,5 +920,5 @@ Chat answers are never emailed, so a record answer reaches no typed address.
 | 2026-12-29 | §22: connecting a Zid store, with single-use refresh tokens and no search by email (M24-05). |
 | 2026-12-29 | §22: connecting a Salla store by signed webhook (M24-06); scheduled renewal for Zid and Salla, and a refused refresh that stays refused. |
 | 2026-12-29 | §22: connecting a Shopify shop, refusing keys that can write, and saying a 60-day limit (M24-04). |
-| 2026-12-31 | §4.1 and §4.2: a chat written signed in is hidden from a browser that is not signed in as that customer, and an expired identity keeps an existing link (M24-14, D-78). |
 | 2026-12-29 | §4.4 and §22 (M24-13 review): a code changes no contact; limits per source and address, per IP and per brand; an ignored request is not repeated; which message is answered. |
+| 2026-12-31 | §4.1 and §4.2: a chat written signed in is hidden from a browser that is not signed in as that customer, and an expired identity keeps an existing link (M24-14, D-78). |

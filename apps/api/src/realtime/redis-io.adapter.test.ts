@@ -1,11 +1,12 @@
 import type { Redis } from 'ioredis';
 import { describe, expect, it, vi } from 'vitest';
-import { isStaffOrigin, quietly, unawaitedUnsubscribeIsSafe } from './redis-io.adapter.js';
+import { isStaffOrigin, quietly, safeUnawaited } from './redis-io.adapter.js';
 
 /** A client whose commands fail the way ioredis's do once Redis has gone. */
 const goneRedis = (): Redis & { disconnected: number } => {
   const client = {
     disconnected: 0,
+    publish: () => Promise.reject(new Error('Connection is closed.')),
     unsubscribe: () => Promise.reject(new Error('Connection is closed.')),
     punsubscribe: () => Promise.reject(new Error('Connection is closed.')),
     subscribe: () => Promise.reject(new Error('Connection is closed.')),
@@ -20,24 +21,24 @@ const goneRedis = (): Redis & { disconnected: number } => {
   return client as any;
 };
 
-describe('unawaitedUnsubscribeIsSafe', () => {
-  it.each(['unsubscribe', 'punsubscribe'] as const)(
+describe('safeUnawaited', () => {
+  it.each(['publish', 'unsubscribe', 'punsubscribe'] as const)(
     'swallows a failed %s, which the adapter fires without awaiting',
     async (method) => {
-      const client = unawaitedUnsubscribeIsSafe(goneRedis());
+      const client = safeUnawaited(goneRedis());
 
-      await expect(client[method]('channel')).resolves.toBeUndefined();
+      await expect(client[method]('channel', 'message')).resolves.toBeUndefined();
     },
   );
 
   it('leaves every other command to reject as it would', async () => {
-    const client = unawaitedUnsubscribeIsSafe(goneRedis());
+    const client = safeUnawaited(goneRedis());
 
     await expect(client.subscribe('channel')).rejects.toThrow('Connection is closed.');
   });
 
   it('hands non-function properties through untouched', () => {
-    expect(unawaitedUnsubscribeIsSafe(goneRedis()).status).toBe('end');
+    expect(safeUnawaited(goneRedis()).status).toBe('end');
   });
 });
 

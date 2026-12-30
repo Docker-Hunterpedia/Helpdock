@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BUDGET, ENTRY, measure, overBudget, TRANSPORT_CHUNK } from './budget.ts';
 
 describe('overBudget', () => {
@@ -64,6 +64,8 @@ describe('the production build', () => {
 
   beforeAll(async () => {
     outDir = await mkdtemp(path.join(tmpdir(), 'helpdock-widget-'));
+    // Vitest's `test` would pick socket.io-client's debug build, 2 KB that never ships.
+    vi.stubEnv('NODE_ENV', 'production');
     await build({
       configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)),
       root: fileURLToPath(new URL('..', import.meta.url)),
@@ -73,6 +75,7 @@ describe('the production build', () => {
   }, 120_000);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await rm(outDir, { recursive: true, force: true });
   });
 

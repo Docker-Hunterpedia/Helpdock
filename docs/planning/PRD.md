@@ -520,6 +520,18 @@ Every milestone is useful on its own, so the phase can stop after any of them. E
 | Later 1.x | M20 Native clients and SDKs, once M17's installable admin has shown demand | 45–57 |
 | A minor of its own | M21 Customer portal, asked for by a team evaluating Helpdock (2026-11) | about 41 |
 
+**Order from 1.10.1 on** (owner decision [D-79](decisions-1-x.md#general), 2026-12-31). It replaces the 1.2 and 1.3 rows above, whose version numbers other work has used:
+
+| Release | Contents |
+|---|---|
+| 1.10.1 | M24 follow-ups (M24-14 to M24-16, [#518](https://github.com/Docker-Hunterpedia/Helpdock/issues/518)) |
+| 1.11 | Languages: M17-01 to M17-04 |
+| 1.12 | The installable app and its notifications: M17-06, M17-08 |
+| 1.13 | Phone layouts for agents: M17-07 |
+| 1.14 | Email design: M19-01, M19-10 |
+| 1.15 | The chat widget: M19-02 to M19-04, M19-07 |
+| Not scheduled | M12, M13, M15, M16, M20, and M17-05, M19-05, M19-06, M19-08 |
+
 #### M12 AI workspace
 
 Depends on: M7, M3 (rules), M4 (widget), M8 (reports, API keys). About 72 working days. Proposed for 1.1. Design: ADRs [0028](../decisions/0028-ai-workspace-runs-the-production-path-dry.md), [0029](../decisions/0029-staff-assistant-reads-through-validated-read-plans.md), [0030](../decisions/0030-ai-decisions-in-automation-are-confidence-gated.md), [0031](../decisions/0031-personas-change-the-voice-never-the-rules.md) (proposed). Plan: [M12-ai-workspace.md](../in-development/M12-ai-workspace.md). Decisions: D-04 to D-10.
@@ -899,6 +911,7 @@ Helpdock looks up a customer's orders in the brand's own shop or system, shows t
 | M24-11 | Evaluation of record answers in `en` and `ar` | D §9 |
 | M24-12 | Docs, security review and accessibility run | AGENTS.md DoD |
 | M24-13 | Proving an email in the chat with a one-time code | D §4.1, §4.4 |
+| M24-14 | A chat written signed in is hidden from a browser that is not signed in as that customer (1.10.1) | D §4.1, §4.2 |
 
 Exit criteria:
 

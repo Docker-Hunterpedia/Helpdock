@@ -22,14 +22,20 @@ const goneRedis = (): Redis & { disconnected: number } => {
 };
 
 describe('safeUnawaited', () => {
-  it.each(['publish', 'unsubscribe', 'punsubscribe'] as const)(
+  it.each(['unsubscribe', 'punsubscribe'] as const)(
     'swallows a failed %s, which the adapter fires without awaiting',
     async (method) => {
       const client = safeUnawaited(goneRedis());
 
-      await expect(client[method]('channel', 'message')).resolves.toBeUndefined();
+      await expect(client[method]('channel')).resolves.toBeUndefined();
     },
   );
+
+  it('swallows a failed publish, which every emit fires without awaiting', async () => {
+    const client = safeUnawaited(goneRedis());
+
+    await expect(client.publish('channel', 'message')).resolves.toBeUndefined();
+  });
 
   it('leaves every other command to reject as it would', async () => {
     const client = safeUnawaited(goneRedis());

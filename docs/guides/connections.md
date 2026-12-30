@@ -611,9 +611,11 @@ message stored before this release has none and is not looked up.
   its retention period, or until the contact is erased. An
   answer based on records is never used to draft a help center article.
 - **Who sees the answer again.** Only the customer it was written for. In the
-  widget that is somebody signed in on your site as that customer: after
-  signing out, or when another person signs in on the same browser, the answer
-  reads "Sign in to see this answer." In the customer portal, a coworker or
+  widget that is somebody signed in on your site as that customer. A chat they
+  wrote in while signed in is not shown at all after signing out, or to another
+  person who signs in on the same browser. Where the chat is still readable
+  without that customer's sign-in, the answer reads "Sign in to see this
+  answer." In the customer portal, a coworker or
   company manager who can read the ticket sees "Only the customer who asked can
   see this answer." So does a customer who signed in to the portal with an
   address that was first verified by a portal sign-in, unless the answer was proven

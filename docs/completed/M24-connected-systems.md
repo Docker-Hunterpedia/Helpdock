@@ -298,6 +298,9 @@ requires a GPL-compatible licence
 - [x] M24-11 Evaluation in `en` and `ar` (mock mode in CI; the live run passed, below)
 - [x] M24-12 Guides, pentest scope, security notes, changeset, accessibility and
       the security review
+- [x] M24-14 A chat written signed in is hidden from a browser that is not
+      signed in as that customer (D-78; 1.10.1, issue #518). Chats started
+      signed out and continued signed in before 1.10.1 are not recognised.
 
 Shopify, Zid and Salla were never tried on a real store: their tests run against
 stand-ins written from each vendor's documentation.
@@ -694,6 +697,7 @@ New DESIGN §6 component: CustomerRecordsCard.
 | M24-13 | Email code in the chat: `NEEDS_RECORDS`, the code and its limits, the widget step in a lazy chunk, the email in `en` and `ar` | M | M24-09 |
 | M24-11 | Evaluation in `en` and `ar`: order questions with a stand-in shop, and the refusals below | M | M24-09 |
 | M24-12 | Guides (`connections.md`, one page per system, `wordpress.md`), OpenAPI, pentest scope, security review, accessibility | M | all |
+| M24-14 | A chat written signed in is hidden from a browser that is not signed in as that customer (1.10.1) | M | M4-02 |
 
 ## Tests
 

@@ -241,6 +241,26 @@ signs out of the host site loses the verified history on the next load, and
 any [socket](#realtime-the-widget-socket) that visitor still has open is
 closed.
 
+One expired identity is not refused: rightly signed, and naming the customer
+the visitor is linked to already. It keeps the link and changes nothing else,
+so a page that sends its identity again after five minutes keeps its chats.
+
+#### Chats written signed in
+
+Once a visitor writes in a chat while signed in, or starts it signed in, the
+whole chat belongs to that customer. Without their signature it is absent from
+the conversation list and every route that names it answers `not_found` (404):
+reading, sending, the socket join, the stream, attachments, feedback, the
+transcript and the survey. That covers the same browser after sign-out and
+another customer signing in on it. It comes back when the customer signs in
+again. A chat written entirely signed out is unchanged. A retried start whose
+chat is now hidden also answers `not_found`; start with a new `clientId`.
+
+The widget learns of a sign-out from the next `session` call, so sign the
+identity on every page that shows the widget to a signed-in user, and load a
+new page when they sign out. A single-page site that signs a user out without
+one keeps the chat on screen until then.
+
 #### The signing site
 
 Helpdock finds the contact by `user_id`, so two websites that each number their
@@ -734,7 +754,12 @@ io('https://support.example.com/widget', {
   with another person's. Conversation rooms are judged once, at
   `conversation:join`, so without this a second tab of someone who signed out
   would keep receiving the replies. Reconnect and `conversation:join` again, or
-  open the stream again; the access is judged afresh.
+  open the stream again; the access is judged afresh. A `not_found` there means
+  the conversation is no longer this visitor's: the widget drops it from the
+  page and shows its start. It also disconnects the browser that opened a chat
+  when that chat's customer first writes in it signed in from another one.
+  Socket.IO does not reconnect after a server disconnect by itself; the widget
+  does so two seconds later.
 - Every client event takes an **acknowledgement**, `{ ok: true, data }` or
   `{ ok: false, error: { code, message } }`. A handler never throws. Every
   event goes through the checks again, so a brand that removes an origin

@@ -154,6 +154,10 @@ When the next page finds that person gone or replaced, the loader removes the
 widget's `helpdock:<brandId>:visitor` key before the widget loads. A chat started
 while signed out is kept when the same browser then signs in.
 
+Helpdock also keeps this itself, whatever the plugin does: once a customer has
+written in a chat while signed in, the chat is shown only to them
+([widget protocol](widget-protocol.md#chats-written-signed-in)).
+
 This happens on the next page that runs the loader. A browser that leaves the
 site signed in, with a session that later expires, keeps the key until then.
 

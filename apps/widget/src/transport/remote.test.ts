@@ -1078,3 +1078,89 @@ describe('a pushed record answer (M24-09)', () => {
     );
   }, 10_000);
 });
+
+describe('a conversation this browser may no longer see (M24-14)', () => {
+  const identity = { user_id: 'u1', ts: 1, signature: 'f'.repeat(64) };
+
+  const setup = () => {
+    const live = fakeSocket();
+    const scheduled: (() => void)[] = [];
+    let visible = [conversation()];
+    const api = fakeApi({
+      'POST /session': () => ({ visitorId: BRAND, visitorSecret: null, verified: true }),
+      'GET /conversations': () => ({ conversations: visible }),
+      [`GET /conversations/${CONVERSATION}/queue`]: () => ({
+        conversationId: CONVERSATION,
+        position: null,
+      }),
+    });
+    const transport = createRemoteTransport({
+      apiOrigin: API,
+      brand: BRAND,
+      storage: memoryStore({ [secretKeyFor(BRAND)]: SECRET }),
+      fetch: api.fetch,
+      openSocket: () => live.socket as unknown as LiveSocket,
+      network: null,
+      setTimeout: (fn) => scheduled.push(fn),
+    });
+    const events: WidgetEvent[] = [];
+    const subscribe = () =>
+      transport.subscribe(CONVERSATION, {
+        onEvent: (event) => events.push(event),
+        onConnection: () => undefined,
+      });
+    return {
+      live,
+      scheduled,
+      transport,
+      events,
+      subscribe,
+      hide: () => {
+        visible = [];
+      },
+    };
+  };
+
+  it('connects again after the server cuts the socket, and reports a refused join', async () => {
+    const { live, scheduled, transport, events, subscribe } = setup();
+    await transport.startSession(identity);
+    subscribe();
+
+    live.fire('disconnect', 'io server disconnect');
+    scheduled.at(-1)?.();
+    live.socket.emitWithAck.mockResolvedValueOnce({
+      ok: false,
+      error: { code: 'not_found', message: 'no' },
+    } as never);
+    live.fire('connect');
+
+    expect(live.socket.connect).toHaveBeenCalledOnce();
+    await vi.waitFor(() =>
+      expect(events).toContainEqual({ type: 'gone', conversationId: CONVERSATION }),
+    );
+  });
+
+  it('leaves reconnecting to Socket.IO when the network dropped', async () => {
+    const { live, scheduled, transport, subscribe } = setup();
+    await transport.startSession(identity);
+    subscribe();
+
+    live.fire('disconnect', 'transport close');
+
+    expect(scheduled).toEqual([]);
+  });
+
+  it('drops a file held for it when the next session no longer lists it', async () => {
+    const { transport, hide } = setup();
+    await transport.startSession(identity);
+    const held = await transport.uploadAttachment(new Blob(['x']), 'a.txt', 'file');
+    hide();
+
+    await transport.startSession(null);
+
+    // A held file is read from memory; a forgotten one would be asked of the server.
+    await expect(transport.attachmentUrl(CONVERSATION, held.id)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+  });
+});

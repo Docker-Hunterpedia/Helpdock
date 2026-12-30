@@ -41,6 +41,29 @@ describe('openSseStream', () => {
       { status, headers: { 'content-type': 'text/event-stream' } },
     );
 
+  it('stops for good when the conversation is not this visitor’s any more (M24-14)', async () => {
+    const http = new HttpClient({
+      apiUrl: 'https://api.example.com',
+      brandId: BRAND,
+      secret: () => 's',
+      fetch: vi.fn(async () => streamOf([], 404)),
+    });
+    const onGone = vi.fn();
+    const schedule = vi.fn();
+
+    openSseStream({
+      http,
+      conversationId: CONVERSATION,
+      after: () => 0,
+      onFrame: () => undefined,
+      onGone,
+      setTimeout: schedule,
+    });
+    await vi.waitFor(() => expect(onGone).toHaveBeenCalledOnce());
+
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
   it('hands every frame on, and reconnects from the cursor as it is then', async () => {
     const urls: string[] = [];
     const fetch = vi.fn(async (url: string) => {

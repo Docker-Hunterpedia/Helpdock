@@ -64,6 +64,8 @@ export interface SseStreamOptions {
   readonly onFrame: (frame: SseFrame) => void;
   readonly onOpen?: () => void;
   readonly onError?: (error: unknown) => void;
+  /** The conversation is not this visitor's to stream (M24-14); the stream stays closed. */
+  readonly onGone?: () => void;
   readonly setTimeout?: (fn: () => void, ms: number) => unknown;
 }
 
@@ -84,6 +86,11 @@ export const openSseStream = (options: SseStreamOptions): (() => void) => {
         `/stream?conversationId=${options.conversationId}&after=${String(options.after())}`,
         controller.signal,
       );
+      if (response.status === 404) {
+        closed = true;
+        options.onGone?.();
+        return;
+      }
       const reader = response.body?.getReader();
       if (!response.ok || reader === undefined) {
         throw new Error(`The stream answered ${String(response.status)}`);

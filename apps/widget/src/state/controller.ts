@@ -1,21 +1,22 @@
-import type {
-  AgentSummary,
-  AiFeedback,
-  Attachment,
-  AttachmentKind,
-  Availability,
-  ConnectionState,
-  ConversationSummary,
-  CsatCard,
-  EmailCodeOutcome,
-  EmailCodeResult,
-  SignedIdentity,
-  StartConversationInput,
-  WidgetConfig,
-  WidgetEvent,
-  WidgetLocale,
-  WidgetMessage,
-  WidgetTransport,
+import {
+  type AgentSummary,
+  type AiFeedback,
+  type Attachment,
+  type AttachmentKind,
+  type Availability,
+  type ConnectionState,
+  type ConversationSummary,
+  type CsatCard,
+  type EmailCodeOutcome,
+  type EmailCodeResult,
+  type SignedIdentity,
+  type StartConversationInput,
+  TransportError,
+  type WidgetConfig,
+  type WidgetEvent,
+  type WidgetLocale,
+  type WidgetMessage,
+  type WidgetTransport,
 } from '../transport/types.js';
 import { checkFile, checkFiles, type FileLike, kindOf, type PolicyProblem } from './policy.js';
 import { uuidv7, withRetries } from './send.js';
@@ -57,6 +58,11 @@ export interface WidgetState {
   readonly attachmentProblem: PolicyProblem | null;
   /** M8-06: the ended conversation's satisfaction card, once the survey job offered one. */
   readonly csat: CsatCard | null;
+  /**
+   * M24-14: counts the conversations taken off this browser. The window's body
+   * is keyed by it, so no component keeps what was typed for one of them.
+   */
+  readonly generation: number;
 }
 
 type Listener = (state: WidgetState) => void;
@@ -105,6 +111,7 @@ export class WidgetController {
       firstMessageNotice: null,
       attachmentProblem: null,
       csat: null,
+      generation: 0,
     };
   }
 
@@ -151,8 +158,36 @@ export class WidgetController {
     if (this.#state.status !== 'ready') {
       return;
     }
+    const shown = this.#state.conversation?.id;
     const session = await this.#transport.startSession(identity);
+    // M24-14: what was typed for one customer's conversation is not the next one's.
+    if (shown !== undefined && session.conversation?.id !== shown) {
+      this.#forget();
+    }
     await this.#attach(session.conversation);
+  }
+
+  /** Back to the normal start, keeping nothing of the conversation that was here (M24-14). */
+  #forget(): void {
+    this.#drafts.clear();
+    if (this.#typingTimer) {
+      clearTimeout(this.#typingTimer);
+      this.#typingTimer = null;
+    }
+    this.#set({
+      conversation: null,
+      thread: emptyThread,
+      visitorEmail: null,
+      firstMessageNotice: null,
+      attachmentProblem: null,
+      unread: 0,
+      csat: null,
+      generation: this.#state.generation + 1,
+    });
+  }
+
+  #shows(conversationId: string): boolean {
+    return this.#state.conversation?.id === conversationId;
   }
 
   async #attach(conversation: ConversationSummary | null): Promise<void> {
@@ -192,7 +227,9 @@ export class WidgetController {
     try {
       const csat = await this.#transport.getCsat(conversation.id);
       // A frame may have landed while this was in flight; it is as fresh.
-      this.#set({ csat: csat ?? this.#state.csat });
+      if (this.#shows(conversation.id)) {
+        this.#set({ csat: csat ?? this.#state.csat });
+      }
     } catch {
       // Without the card the conversation still ends; the next load asks again.
     }
@@ -367,6 +404,9 @@ export class WidgetController {
     this.#inFlight.add(clientId);
     try {
       const conversation = await withRetries(() => this.#ensureConversation());
+      if (!this.#drafts.has(clientId)) {
+        return;
+      }
       for (const file of draft.files.slice(draft.uploaded.length)) {
         draft.uploaded.push(
           await withRetries(() =>
@@ -381,8 +421,10 @@ export class WidgetController {
           attachment_ids: draft.uploaded.map((attachment) => attachment.id),
         }),
       );
-      this.#drafts.delete(clientId);
-      this.#applyLive(message);
+      // Gone meanwhile: its conversation was taken off this browser.
+      if (this.#drafts.delete(clientId)) {
+        this.#applyLive(message);
+      }
     } catch {
       this.#set({ thread: setPendingStatus(this.#state.thread, clientId, 'failed') });
     } finally {
@@ -414,6 +456,9 @@ export class WidgetController {
     }
     try {
       const messages = await this.#transport.listMessages(conversation.id, seq - 1);
+      if (!this.#shows(conversation.id)) {
+        return;
+      }
       this.#set({ thread: applyCatchUp(this.#state.thread, messages).state });
     } catch {
       // The bubble still offers to try again.
@@ -430,6 +475,9 @@ export class WidgetController {
         conversation.id,
         catchUpCursor(this.#state.thread),
       );
+      if (!this.#shows(conversation.id)) {
+        return;
+      }
       const result = applyCatchUp(this.#state.thread, messages);
       const fresh = result.added.filter((entry) => entry.author.kind !== 'visitor');
       this.#set({
@@ -442,8 +490,16 @@ export class WidgetController {
       if (this.#state.open) {
         this.#markRead();
       }
-    } catch {
-      // The next reconnect or gap tries again; REST stays the source of truth.
+    } catch (error) {
+      if (
+        error instanceof TransportError &&
+        error.code === 'not_found' &&
+        this.#shows(conversation.id)
+      ) {
+        this.#forget();
+        await this.#attach(null);
+      }
+      // Otherwise the next reconnect or gap tries again; REST stays the source of truth.
     }
   }
 
@@ -513,6 +569,12 @@ export class WidgetController {
       case 'csat':
         this.#set({ csat: event.csat });
         break;
+      case 'gone':
+        if (this.#shows(event.conversationId)) {
+          this.#forget();
+          void this.#attach(null);
+        }
+        break;
     }
   }
 
@@ -562,7 +624,9 @@ export class WidgetController {
         this.#set({ conversation: { ...this.#state.conversation, ...updated } });
       }
     } catch {
-      this.#set({ conversation: { ...conversation, ai_handed_off: false } });
+      if (this.#shows(conversation.id)) {
+        this.#set({ conversation: { ...conversation, ai_handed_off: false } });
+      }
     }
   }
 
@@ -591,7 +655,9 @@ export class WidgetController {
           conversation.id,
           hiddenCursor(this.#state.thread),
         );
-        this.#set({ thread: applyCatchUp(this.#state.thread, messages).state });
+        if (this.#shows(conversation.id)) {
+          this.#set({ thread: applyCatchUp(this.#state.thread, messages).state });
+        }
       } catch {
         // Confirmed all the same; the answer's push brings the rest.
       }

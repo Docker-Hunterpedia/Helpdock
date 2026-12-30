@@ -7,6 +7,7 @@ import type {
   WidgetCsatResponse,
   WidgetEmailCodeResult,
   WidgetEnvelope,
+  WidgetJoinAck,
   WidgetMessagePage,
   WidgetPresence,
   WidgetQueue,
@@ -42,18 +43,19 @@ import {
 import { EVENTS, NAMESPACE, PAGE_MAX, SOCKET_PATH } from './protocol.js';
 import type { SseFrame } from './sse.js';
 import { sseRetryUrl } from './sse-retry-url.js';
-import type {
-  Attachment,
-  AttachmentKind,
-  ConnectionState,
-  ConversationHours,
-  ConversationStatus,
-  ConversationSummary,
-  EmailCodeResult,
-  StartConversationInput,
-  Subscription,
-  WidgetEvent,
-  WidgetTransport,
+import {
+  type Attachment,
+  type AttachmentKind,
+  type ConnectionState,
+  type ConversationHours,
+  type ConversationStatus,
+  type ConversationSummary,
+  type EmailCodeResult,
+  type StartConversationInput,
+  type Subscription,
+  TransportError,
+  type WidgetEvent,
+  type WidgetTransport,
 } from './types.js';
 
 /**
@@ -115,6 +117,16 @@ const FINAL_HANDSHAKE_CODES = new Set(['origin_not_allowed', 'unauthenticated', 
 
 /** How long before a failed download of the SSE fallback is tried again. */
 const SSE_IMPORT_RETRY_MS = 3_000;
+
+/**
+ * How long after the server cuts the socket to connect again. It cuts it when
+ * the visitor's signed identity is withdrawn, which a page load still sending
+ * its identity also does for a moment.
+ */
+const SERVER_DISCONNECT_RETRY_MS = 2_000;
+
+const isNotFound = (error: unknown): boolean =>
+  error instanceof TransportError && error.code === 'not_found';
 
 const memoryStore = (): KeyValueStore => {
   const values = new Map<string, string>();
@@ -199,6 +211,23 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
     listener?.onConnection(state);
   };
   const emit = (event: WidgetEvent): void => listener?.onEvent(event);
+
+  /** M24-14: nothing held for a conversation this browser may no longer see survives it. */
+  const forget = (): void => {
+    current = null;
+    pendingStart = null;
+    pendingForm = null;
+    uploads.clear();
+    closeSse?.();
+    closeSse = null;
+  };
+
+  const gone = (conversationId: string): void => {
+    if (current?.id === conversationId) {
+      forget();
+      emit({ type: 'gone', conversationId });
+    }
+  };
 
   const summary = (): ConversationSummary | null =>
     current === null
@@ -371,7 +400,15 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
 
   const join = (live: LiveSocket): void => {
     if (current !== null) {
-      void live.emitWithAck(EVENTS.join, { conversationId: current.id }).catch(() => undefined);
+      const conversationId = current.id;
+      void live
+        .emitWithAck(EVENTS.join, { conversationId })
+        .then((ack: WidgetJoinAck) => {
+          if (!ack.ok && ack.error.code === 'not_found') {
+            gone(conversationId);
+          }
+        })
+        .catch(() => undefined);
     }
   };
 
@@ -409,6 +446,7 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
               },
               onOpen: () => report('online'),
               onError: () => report('reconnecting'),
+              onGone: () => gone(conversationId),
               setTimeout: later,
             });
           }
@@ -455,7 +493,17 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
       join(live);
       report('online');
     });
-    live.on('disconnect', () => report('reconnecting'));
+    live.on('disconnect', (reason: string) => {
+      report('reconnecting');
+      // Socket.IO does not come back by itself from a disconnect the server asked for.
+      if (reason === 'io server disconnect') {
+        (options.setTimeout ?? setTimeout)(() => {
+          if (socket === live) {
+            live.connect();
+          }
+        }, SERVER_DISCONNECT_RETRY_MS);
+      }
+    });
     live.on('connect_error', (error: Error & { data?: { code?: string } }) => {
       failedConnects += 1;
       if (FINAL_HANDSHAKE_CODES.has(error.data?.code ?? '')) {
@@ -650,6 +698,10 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
         store.setItem(key, session.visitorSecret);
       }
       const { conversations } = await http.get<WidgetConversationList>('/conversations');
+      // A start or an upload left over belongs to whoever this browser was before.
+      if (current !== null && !conversations.some(({ id }) => id === current?.id)) {
+        forget();
+      }
       // Newest first: the open chat this visitor may pick up again, if any.
       const resumable = conversations.find(
         (conversation) => conversation.state === 'open' && conversation.channel === 'chat',
@@ -662,7 +714,13 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
 
     async startConversation(input) {
       pendingStart ??= uuidv7();
-      const conversation = await start(pendingStart, input);
+      const conversation = await start(pendingStart, input).catch((error: unknown) => {
+        // The start under this id is another customer's now; the next one is new.
+        if (isNotFound(error)) {
+          pendingStart = null;
+        }
+        throw error;
+      });
       pendingStart = null;
       return adopt(conversation, input.email ?? null);
     },
@@ -819,14 +877,22 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
     async submitContactForm(input) {
       pendingForm ??= { start: uuidv7(), message: uuidv7() };
       const form = pendingForm;
-      const conversation = await start(form.start, {
-        name: input.name,
-        email: input.email,
-        fields: input.fields,
-        ...(input.captcha_token === undefined ? {} : { captcha_token: input.captcha_token }),
-        ...(input.article_id === undefined ? {} : { article_id: input.article_id }),
-      });
-      await send(conversation.id, form.message, input.message, input.attachment_ids);
+      let conversation: WireConversation;
+      try {
+        conversation = await start(form.start, {
+          name: input.name,
+          email: input.email,
+          fields: input.fields,
+          ...(input.captcha_token === undefined ? {} : { captcha_token: input.captcha_token }),
+          ...(input.article_id === undefined ? {} : { article_id: input.article_id }),
+        });
+        await send(conversation.id, form.message, input.message, input.attachment_ids);
+      } catch (error) {
+        if (isNotFound(error)) {
+          pendingForm = null;
+        }
+        throw error;
+      }
       pendingForm = null;
       return { ticket_ref: conversation.reference };
     },

@@ -6,7 +6,11 @@ import {
   sampleMockOptions,
 } from '../transport/fixtures.js';
 import { MockTransport } from '../transport/mock.js';
-import type { ConversationSummary, WidgetMessage } from '../transport/types.js';
+import {
+  type ConversationSummary,
+  TransportError,
+  type WidgetMessage,
+} from '../transport/types.js';
 import { WidgetController } from './controller.js';
 
 const settle = () => vi.waitFor(() => undefined);
@@ -459,5 +463,91 @@ describe('the codes a conversation has had', () => {
     mock.emit({ type: 'conversation', conversation: frame });
 
     expect(controller.state.conversation?.email_codes_spent).toBe(true);
+  });
+});
+
+describe('a conversation this browser may no longer see (M24-14)', () => {
+  const identity = (user: string) => ({ user_id: user, ts: 1, signature: 'sig' });
+
+  it('goes back to the start and keeps nothing of it', async () => {
+    const { controller, mock } = await setup();
+    controller.send('My order is late');
+    await vi.waitFor(() => expect(controller.state.thread.confirmed).toHaveLength(1));
+    mock.failNextSends(1000);
+    controller.send('unsent');
+
+    mock.hideConversation();
+    await flush();
+
+    expect(controller.state.conversation).toBeNull();
+    expect(controller.state.thread.confirmed).toEqual([]);
+    expect(controller.state.thread.pending).toEqual([]);
+    expect(controller.state.visitorEmail).toBeNull();
+    expect(controller.state.generation).toBe(1);
+  });
+
+  it('does not show a send that was answered after the conversation was taken away', async () => {
+    const { controller, mock } = await setup();
+    controller.send('first');
+    await vi.waitFor(() => expect(controller.state.thread.confirmed).toHaveLength(1));
+    let answer: () => void = () => undefined;
+    const stored = controller.state.thread.confirmed[0] as WidgetMessage;
+    const sending = vi.spyOn(mock, 'sendMessage').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve({ ...stored, id: 'late', seq: 2 });
+        }),
+    );
+    controller.send('late');
+    await vi.waitFor(() => expect(sending).toHaveBeenCalled());
+
+    mock.hideConversation();
+    answer();
+    await flush();
+
+    expect(controller.state.thread.confirmed).toEqual([]);
+  });
+
+  it('drops an unsent message when another customer is identified on the page', async () => {
+    const { controller, mock } = await setup();
+    vi.spyOn(mock, 'startSession').mockResolvedValueOnce({
+      visitor_id: 'visitor-1',
+      conversation: null,
+    });
+    mock.failNextSends(1000);
+    controller.send('for the first customer only');
+    await vi.waitFor(() => expect(controller.state.conversation).not.toBeNull());
+
+    await controller.identify(identity('second'));
+
+    expect(controller.state.thread.pending).toEqual([]);
+    expect(controller.state.conversation).toBeNull();
+  });
+
+  it('keeps the thread when the same customer is identified again', async () => {
+    const { controller } = await setup();
+    controller.send('still here');
+    await vi.waitFor(() => expect(controller.state.thread.confirmed).toHaveLength(1));
+
+    await controller.identify(identity('same'));
+    await flush();
+
+    expect(controller.state.thread.confirmed.map((message) => message.body)).toEqual([
+      'still here',
+    ]);
+    expect(controller.state.generation).toBe(0);
+  });
+
+  it('goes back to the start when the catch-up says the conversation is not found', async () => {
+    const { controller, mock } = await setup();
+    controller.send('hello');
+    await vi.waitFor(() => expect(controller.state.thread.confirmed).toHaveLength(1));
+    vi.spyOn(mock, 'listMessages').mockRejectedValue(new TransportError('not_found'));
+
+    mock.dropConnection();
+    mock.restoreConnection();
+    await vi.waitFor(() => expect(controller.state.conversation).toBeNull());
+
+    expect(controller.state.thread.confirmed).toEqual([]);
   });
 });

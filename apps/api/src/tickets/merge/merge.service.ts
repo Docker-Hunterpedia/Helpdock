@@ -531,6 +531,8 @@ export class MergeService {
       priority: request.priority ?? original.priority,
       channel: original.channel,
       splitFromId: original.id,
+      // M24-14: copies of a signed chat's messages stay as restricted as they were.
+      signedIdentityId: original.signedIdentityId,
       ...(original.contactId === null ? {} : { contactId: original.contactId }),
     });
 

@@ -46,6 +46,7 @@ const ticket = (n: number, links: Partial<TicketRow> = {}): TicketRow => ({
   mergedIntoId: null,
   visitorId: null,
   visitorClientId: null,
+  signedIdentityId: null,
   mergedAt: null,
   mergedById: null,
   preMergeStatusId: null,

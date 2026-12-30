@@ -21,6 +21,10 @@ import type { WidgetGate, WidgetRequestFacts, WidgetScope } from './widget-gate.
 import type { WidgetHub } from './widget-hub.js';
 import type { WidgetSettingsRepository } from './widget-settings.repository.js';
 
+type VerifiedLink = Pick<WidgetVisitor, 'verifiedContactId' | 'verifiedIdentityId'>;
+
+const NO_LINK: VerifiedLink = { verifiedContactId: null, verifiedIdentityId: null };
+
 /**
  * `POST /api/widget/:brandId/session` (M4-02; DOMAIN-RULES §4.1–4.2).
  *
@@ -36,6 +40,8 @@ import type { WidgetSettingsRepository } from './widget-settings.repository.js';
  * - **A signed `site`** → the first valid one becomes the brand's signing site
  *   until the secret is replaced. A valid identity naming another is treated
  *   as an invalid one, since its user ids count another site's people.
+ *   An expired but rightly signed one naming the customer the visitor is
+ *   already linked to keeps that link, and does nothing else.
  * - **No identity** → any earlier link is cleared, so a person who signed out
  *   of the host site is signed out of the verified history on the next load.
  *   Sockets the visitor still has open are cut then, since they joined their
@@ -87,12 +93,13 @@ export class WidgetSessionService {
         });
       }
 
-      const verifiedContactId = await this.#verifiedContact(scope, visitor, request.identity, now);
+      const link = await this.#verifiedLink(scope, visitor, request.identity, now);
+      const { verifiedContactId } = link;
       linkWithdrawn =
         visitor.verifiedContactId !== null && verifiedContactId !== visitor.verifiedContactId;
       if (verifiedContactId !== visitor.verifiedContactId || issued === null) {
         visitor = await this.#widget.updateVisitor(tx, visitor.id, {
-          verifiedContactId,
+          ...link,
           lastSeenAt: now,
         });
       }
@@ -155,19 +162,19 @@ export class WidgetSessionService {
     return claim === 'replaced' ? 'bad_signature' : claim;
   }
 
-  async #verifiedContact(
+  async #verifiedLink(
     scope: WidgetScope,
     visitor: WidgetVisitor,
     identity: SignedIdentity | undefined,
     now: Date,
-  ): Promise<string | null> {
+  ): Promise<VerifiedLink> {
     const { tx, brand, settings } = scope;
     if (
       identity === undefined ||
       !settings.signedIdentityEnabled ||
       settings.signingSecret === null
     ) {
-      return null;
+      return NO_LINK;
     }
 
     const signed = checkSignedIdentity(
@@ -178,6 +185,12 @@ export class WidgetSessionService {
     const { site } = identity.payload;
     const check =
       signed === 'valid' ? await this.#judgeSite(scope, settings.signingSecret, site) : signed;
+    if (check === 'expired' && (await this.#namesLinkedContact(scope, visitor, identity))) {
+      // A page open longer than the window may send its identity again. It
+      // keeps the link it made and can make none: nothing is written from it.
+      const { verifiedContactId, verifiedIdentityId } = visitor;
+      return { verifiedContactId, verifiedIdentityId };
+    }
     if (check !== 'valid') {
       // §4.2: "the widget behaves as anonymous and logs a security event". The
       // user id is the site's claim and is recorded; the signature is not.
@@ -199,11 +212,11 @@ export class WidgetSessionService {
           ...(check === 'other_site' ? { site } : {}),
         },
       });
-      return null;
+      return NO_LINK;
     }
 
     const { payload } = identity;
-    const { contact } = await findOrCreateContactByIdentity(
+    const { contact, identity: signedId } = await findOrCreateContactByIdentity(
       tx,
       brand.id,
       { kind: 'external', value: payload.user_id, source: 'widget.signed' },
@@ -235,7 +248,20 @@ export class WidgetSessionService {
       }
     }
 
-    return contact.id;
+    return { verifiedContactId: contact.id, verifiedIdentityId: signedId?.id ?? null };
+  }
+
+  /** Whether a stale identity names the customer this visitor is signed in as already. */
+  async #namesLinkedContact(
+    { tx, settings }: WidgetScope,
+    { verifiedContactId }: WidgetVisitor,
+    { payload }: SignedIdentity,
+  ): Promise<boolean> {
+    return (
+      verifiedContactId !== null &&
+      (payload.site === undefined || payload.site === settings.signingSite) &&
+      (await this.#widget.signedContact(tx, payload.user_id)) === verifiedContactId
+    );
   }
 
   async #rememberLocale(

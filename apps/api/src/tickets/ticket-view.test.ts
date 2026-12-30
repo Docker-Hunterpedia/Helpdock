@@ -71,6 +71,7 @@ const row = (contactId: string | null): TicketRow => ({
   mergedIntoId: null,
   visitorId: null,
   visitorClientId: null,
+  signedIdentityId: null,
   mergedAt: null,
   mergedById: null,
   preMergeStatusId: null,

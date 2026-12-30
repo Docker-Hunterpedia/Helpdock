@@ -5,12 +5,14 @@ import type { Ticket as TicketRow, WidgetVisitor } from '@helpdock/db';
  *
  * | The ticket is | The visitor may |
  * |---|---|
+ * | a chat written signed in (M24-14), and the visitor is not signed in as that customer | nothing |
  * | one they opened (`visitor_id` is theirs) | read and write |
  * | a widget conversation of the contact a valid signed identity names | read and write |
  * | another channel's ticket of that contact, on a brand that allows it | read only |
  * | anything else — including every ticket of a contact whose address they typed | nothing |
  *
- * The last row is the security property: an email typed into a pre-chat form
+ * The first row comes first because a browser is shared: the visitor id survives
+ * a sign-out. The last row is the security property: an email typed into a pre-chat form
  * is a hint, and a hint never opens history (§4.1). There is no path from an
  * address to a ticket here at all — only the server-issued visitor id and the
  * brand-signed contact.
@@ -21,11 +23,21 @@ import type { Ticket as TicketRow, WidgetVisitor } from '@helpdock/db';
 export type ConversationAccess = 'write' | 'read' | 'none';
 
 export const conversationAccess = (
-  ticket: Pick<TicketRow, 'visitorId' | 'contactId' | 'channel' | 'deletedAt'>,
+  ticket: Pick<TicketRow, 'visitorId' | 'contactId' | 'channel' | 'deletedAt' | 'signedIdentityId'>,
   visitor: Pick<WidgetVisitor, 'id' | 'verifiedContactId'>,
-  options: { readonly seesAllChannels: boolean },
+  options: {
+    readonly seesAllChannels: boolean;
+    /** The contact that holds `signedIdentityId` now; null when nobody does. */
+    readonly signedContactId: string | null;
+  },
 ): ConversationAccess => {
   if (ticket.deletedAt !== null) {
+    return 'none';
+  }
+  if (
+    ticket.signedIdentityId !== null &&
+    (options.signedContactId === null || options.signedContactId !== visitor.verifiedContactId)
+  ) {
     return 'none';
   }
   if (ticket.visitorId !== null && ticket.visitorId === visitor.id) {

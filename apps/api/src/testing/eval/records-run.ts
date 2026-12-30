@@ -220,6 +220,8 @@ const widgetAsk = (
     }
     if (turn.signedOut) {
       await load(false);
+      // M24-14: the signed chat is gone from this browser, so the widget starts anew.
+      ticketId = undefined;
     }
     const message = { clientId: uuidv7(), text: turn.text };
     const sent = await post<WidgetSendResponse>(

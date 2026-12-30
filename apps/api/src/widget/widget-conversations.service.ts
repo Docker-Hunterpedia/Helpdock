@@ -53,10 +53,11 @@ import { pendingCodeViews } from './email-code.repository.js';
 import { hostnamesOf } from './origin.js';
 import { plainTextToHtml, subjectFrom } from './plain-text.js';
 import { canBeAskedInPrechat } from './prechat-fields.js';
-import type { TicketWithStatus, WidgetRepository } from './widget.repository.js';
+import type { TicketWithStatus, WidgetRepository, WidgetTicket } from './widget.repository.js';
 import { WidgetFailure } from './widget-failure.js';
 import type { VisitorScope, WidgetGate, WidgetRequestFacts } from './widget-gate.js';
 import { calendarHours } from './widget-hours.js';
+import type { WidgetHub } from './widget-hub.js';
 import { toWidgetConversation, toWidgetMessage } from './widget-view.js';
 
 /**
@@ -93,6 +94,8 @@ export interface WidgetConversationsDependencies {
   readonly businessHours: Pick<BusinessHoursService, 'calendarsFor'>;
   /** M24-13: opens the address of a code in progress, and checks chat proofs. */
   readonly keyring: Keyring;
+  /** M24-14: cuts a browser's open sockets and streams when a chat of its becomes a signed one. */
+  readonly hub: Pick<WidgetHub, 'disconnectVisitor'>;
 }
 
 type StartInput = z.input<typeof widgetStartRequestSchema>;
@@ -194,7 +197,7 @@ export class WidgetConversationsService {
   }
 
   /** A conversation of this visitor's that they may write to, for another widget route. */
-  async writable(scope: VisitorScope, conversationId: string): Promise<TicketWithStatus> {
+  async writable(scope: VisitorScope, conversationId: string): Promise<WidgetTicket> {
     const entry = await this.#require(scope, conversationId);
     if (this.#access(scope, entry) !== 'write') {
       throw new WidgetFailure('read_only');
@@ -367,6 +370,7 @@ export class WidgetConversationsService {
         visitorClientId: body.clientId,
         ...(custom === undefined ? {} : { custom }),
       });
+      await this.#markSigned(scope, ticket.id);
 
       const message =
         body.text === ''
@@ -424,7 +428,7 @@ export class WidgetConversationsService {
   }
 
   /** `POST …/conversations/:id/messages`. */
-  send(
+  async send(
     brandId: string,
     facts: WidgetRequestFacts,
     conversationId: string,
@@ -433,93 +437,109 @@ export class WidgetConversationsService {
   ): Promise<WidgetSendResponse> {
     const body = widgetSendRequestSchema.parse(input);
 
-    return this.#deps.gate.visitor(brandId, facts, { write: true }, async (scope) => {
-      const { tx, visitor } = scope;
-      const entry = await this.#require(scope, conversationId);
-      const { ticket, status } = entry;
-      const repository = this.#deps.tickets;
+    /** M24-14: the browser that opened a chat which this send made a signed one. */
+    let lockedOut: string | null = null;
+    const response = await this.#deps.gate.visitor(
+      brandId,
+      facts,
+      { write: true },
+      async (scope) => {
+        const { tx, visitor } = scope;
+        await this.#require(scope, conversationId);
+        const repository = this.#deps.tickets;
 
-      // §7: the lock first, then the `clientId`, so a racing retry finds the row.
-      let seq = await repository.nextSeq(tx, ticket.id);
-      const existing =
-        (await repository.findMessageByClientId(tx, ticket.id, body.clientId)) ??
-        (await this.#deps.lifecycleReads.findContinuationMessage(tx, ticket.id, body.clientId));
-      if (existing !== undefined) {
-        const landed = await this.#deps.widget.conversation(tx, existing.ticketId);
-        /* c8 ignore next 3 -- the message was just read from that ticket. */
+        // §7: the lock first, then the `clientId`, so a racing retry finds the row.
+        let seq = await repository.nextSeq(tx, conversationId);
+        // Again under the lock: another send may have marked the chat as signed (M24-14).
+        const entry = await this.#require(scope, conversationId);
+        const { ticket, status } = entry;
+        const existing =
+          (await repository.findMessageByClientId(tx, ticket.id, body.clientId)) ??
+          (await this.#deps.lifecycleReads.findContinuationMessage(tx, ticket.id, body.clientId));
+        if (existing !== undefined) {
+          const landed = await this.#deps.widget.conversation(tx, existing.ticketId);
+          if (landed === undefined || this.#access(scope, landed) === 'none') {
+            throw new WidgetFailure('not_found');
+          }
+          return this.#response(scope, landed, existing, now);
+        }
+
+        if (this.#access(scope, entry) !== 'write') {
+          throw new WidgetFailure('read_only');
+        }
+        this.#checkText(scope, body.text);
+
+        const actor = actorFor(visitor);
+        const context: LifecycleContext = { tx, brandId, actor, now };
+        let landing: Awaited<ReturnType<TicketLifecycleService['onCustomerReply']>>;
+        try {
+          // §2.2 rows 1 and 5, and §2.3's reopen policy: a reply to a closed
+          // conversation reopens it or continues on a new one.
+          landing = status.isSpam
+            ? { ticket, status, continued: false }
+            : await this.#deps.lifecycle.onCustomerReply(context, ticket, status, WIDGET_ENTRY);
+        } catch (error) {
+          if (error instanceof TicketLifecycleFailure) {
+            throw new WidgetFailure('read_only');
+          }
+          /* c8 ignore next 2 -- the lifecycle throws nothing else. */
+          throw error;
+        }
+        const target = landing.ticket;
+        if (target.id !== ticket.id) {
+          seq = await repository.nextSeq(tx, target.id);
+        }
+
+        const marked = await this.#markSigned(scope, target.id);
+        if (marked && target.visitorId !== null && target.visitorId !== visitor.id) {
+          lockedOut = target.visitorId;
+        }
+        const contactId = target.contactId ?? visitor.contactId;
+        const subject = await this.#subjectOnFirstMessage(scope, target, body.text);
+        const message = await this.#insertVisitorMessage(tx, {
+          brandId,
+          ticket: target,
+          seq,
+          clientId: body.clientId,
+          text: body.text,
+          contactId,
+        });
+        await this.#link(scope, {
+          ticketId: ticket.id,
+          landingTicketId: target.id,
+          messageId: message.id,
+          attachmentIds: body.attachmentIds ?? [],
+        });
+
+        await writeTicketActivity(tx, {
+          brandId,
+          ticketId: target.id,
+          departmentId: target.departmentId,
+          actor,
+          action: 'ticket.replied',
+          to: { messageId: message.id, seq },
+        });
+        await repository.updateTicket(tx, target.id, subject === undefined ? {} : { subject });
+        await enqueueTicketEvent(tx, brandId, TICKET_EVENTS.replied, {
+          ticketId: target.id,
+          departmentId: target.departmentId,
+          messageId: message.id,
+          seq,
+          kind: 'public',
+        });
+
+        const landed = await this.#deps.widget.conversation(tx, target.id);
+        /* c8 ignore next 3 -- written in this transaction. */
         if (landed === undefined) {
           throw new WidgetFailure('not_found');
         }
-        return this.#response(scope, landed, existing, now);
-      }
-
-      if (this.#access(scope, entry) !== 'write') {
-        throw new WidgetFailure('read_only');
-      }
-      this.#checkText(scope, body.text);
-
-      const actor = actorFor(visitor);
-      const context: LifecycleContext = { tx, brandId, actor, now };
-      let landing: Awaited<ReturnType<TicketLifecycleService['onCustomerReply']>>;
-      try {
-        // §2.2 rows 1 and 5, and §2.3's reopen policy: a reply to a closed
-        // conversation reopens it or continues on a new one.
-        landing = status.isSpam
-          ? { ticket, status, continued: false }
-          : await this.#deps.lifecycle.onCustomerReply(context, ticket, status, WIDGET_ENTRY);
-      } catch (error) {
-        if (error instanceof TicketLifecycleFailure) {
-          throw new WidgetFailure('read_only');
-        }
-        /* c8 ignore next 2 -- the lifecycle throws nothing else. */
-        throw error;
-      }
-      const target = landing.ticket;
-      if (target.id !== ticket.id) {
-        seq = await repository.nextSeq(tx, target.id);
-      }
-
-      const contactId = target.contactId ?? visitor.contactId;
-      const subject = await this.#subjectOnFirstMessage(scope, target, body.text);
-      const message = await this.#insertVisitorMessage(tx, {
-        brandId,
-        ticket: target,
-        seq,
-        clientId: body.clientId,
-        text: body.text,
-        contactId,
-      });
-      await this.#link(scope, {
-        ticketId: ticket.id,
-        landingTicketId: target.id,
-        messageId: message.id,
-        attachmentIds: body.attachmentIds ?? [],
-      });
-
-      await writeTicketActivity(tx, {
-        brandId,
-        ticketId: target.id,
-        departmentId: target.departmentId,
-        actor,
-        action: 'ticket.replied',
-        to: { messageId: message.id, seq },
-      });
-      await repository.updateTicket(tx, target.id, subject === undefined ? {} : { subject });
-      await enqueueTicketEvent(tx, brandId, TICKET_EVENTS.replied, {
-        ticketId: target.id,
-        departmentId: target.departmentId,
-        messageId: message.id,
-        seq,
-        kind: 'public',
-      });
-
-      const landed = await this.#deps.widget.conversation(tx, target.id);
-      /* c8 ignore next 3 -- written in this transaction. */
-      if (landed === undefined) {
-        throw new WidgetFailure('not_found');
-      }
-      return this.#response(scope, landed, message, now);
-    });
+        return this.#response(scope, landed, message, now);
+      },
+    );
+    if (lockedOut !== null) {
+      await this.#deps.hub.disconnectVisitor(lockedOut);
+    }
+    return response;
   }
 
   /** The conversation's high-water mark, notes included: the cursor a join answers with. */
@@ -542,19 +562,35 @@ export class WidgetConversationsService {
   }
 
   /** The ticket, if this visitor may see it (§4.1–4.2); otherwise not found. */
-  async require(scope: VisitorScope, conversationId: string): Promise<TicketWithStatus> {
+  async require(scope: VisitorScope, conversationId: string): Promise<WidgetTicket> {
     return this.#require(scope, conversationId);
   }
 
   // ---------------------------------------------------------------- internals
 
-  #access(scope: VisitorScope, entry: TicketWithStatus) {
+  #access(scope: VisitorScope, entry: WidgetTicket) {
     return conversationAccess(entry.ticket, scope.visitor, {
       seesAllChannels: scope.settings.signedIdentitySeesAllChannels,
+      signedContactId: entry.signedContactId,
     });
   }
 
-  async #require(scope: VisitorScope, conversationId: string): Promise<TicketWithStatus> {
+  /**
+   * M24-14: a chat a signed-in customer writes in is theirs alone from then on
+   * (DOMAIN-RULES §4.1). The first one to write keeps the mark.
+   */
+  async #markSigned({ tx, visitor }: VisitorScope, ticketId: string): Promise<boolean> {
+    if (visitor.verifiedContactId === null) {
+      return false;
+    }
+    // The one they signed in with: after a merge the contact may hold several.
+    const identityId =
+      visitor.verifiedIdentityId ??
+      (await this.#deps.widget.signedIdentityOf(tx, visitor.verifiedContactId));
+    return identityId !== null && this.#deps.widget.markSigned(tx, ticketId, identityId);
+  }
+
+  async #require(scope: VisitorScope, conversationId: string): Promise<WidgetTicket> {
     const entry = await this.#deps.widget.conversation(scope.tx, conversationId);
     if (entry === undefined || this.#access(scope, entry) === 'none') {
       throw new WidgetFailure('not_found');
@@ -575,6 +611,10 @@ export class WidgetConversationsService {
     );
     if (entry === undefined) {
       return undefined;
+    }
+    // M24-14: not answered, and not started a second time under the same `clientId`.
+    if (this.#access(scope, entry) === 'none') {
+      throw new WidgetFailure('not_found');
     }
     const message = await this.#deps.tickets.findMessageByClientId(
       scope.tx,

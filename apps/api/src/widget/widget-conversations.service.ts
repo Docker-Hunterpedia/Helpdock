@@ -144,6 +144,8 @@ export class WidgetConversationsService {
       if (view === undefined) {
         throw new WidgetFailure('not_found');
       }
+      // Again after the reads: a chat marked meanwhile must not be answered (M24-14).
+      await this.#require(scope, conversationId);
       return view;
     });
   }
@@ -260,7 +262,12 @@ export class WidgetConversationsService {
     });
   }
 
-  /** Also the gateway's join answer and the SSE stream's opening catch-up. */
+  /**
+   * The catch-up's and the SSE stream's opening messages. Access is checked
+   * again after the read: a mark commits with the message that causes it, so
+   * whoever read the message sees the mark here (M24-14). Cheaper than locking
+   * the ticket on every read.
+   */
   async page(
     scope: VisitorScope,
     ticketId: string,
@@ -276,6 +283,7 @@ export class WidgetConversationsService {
     const page = rows.slice(0, query.limit);
     const lastSeq = (await this.#deps.widget.lastSeqs(tx, [ticketId])).get(ticketId) ?? 0;
     const hasMore = rows.length > query.limit;
+    await this.#require(scope, ticketId);
 
     return {
       messages: await this.#messageViews(scope, page),

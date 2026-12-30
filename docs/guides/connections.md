@@ -41,6 +41,9 @@ deletes the stored secret. A shop's address and key cannot be edited.
 | The signed customer id is this system's customer id (`externalIdIsCustomerId`) | Off | The `user_id` your site signs is your system's customer id, so send it |
 | Departments whose tickets use it (`departmentIds`) | Every department | The contact page uses only systems open to every department |
 
+For a WooCommerce shop, `externalIdIsCustomerId` is called **Recognise customers
+who are signed in to this shop**.
+
 The address may not have a query string or a fragment; authenticate requests by
 their signature. **A new address takes a new signing secret**, which Edit makes
 and shows once; the system then waits to be connected again. If you lose the
@@ -88,15 +91,16 @@ it is not, [paste a key](#paste-a-key-instead).
 4. Back in Helpdock, check the shop's name, give the connection a name, choose
    who reads orders, and **Connect**. **Not my shop** removes the key.
 
+The same step has **Recognise customers who are signed in to this shop**, off
+unless you turn it on. Turn it on if the shop's own site signs the widget's
+`user_id` with the WooCommerce customer id, as the
+[WordPress plugin](wordpress.md) does. Until then the assistant cannot look up a
+signed-in customer's orders. **Edit** changes it later.
+
 The request is valid for 15 minutes and works once. You can close the dialog: the
 shop stays **Not connected yet** and **Set up** in its row menu opens it where it
 was. Nothing is looked up before **Connect**. If you press **Deny** on the shop,
 Helpdock says so and you can open the page again.
-
-If your site signs the widget's `user_id` with the WooCommerce customer id, as
-the [WordPress plugin](wordpress.md) does, **Edit** the connection and turn on
-**The signed customer id is this system's customer id**. Until then the
-assistant cannot look up a signed-in customer's orders.
 
 ### Paste a key instead
 

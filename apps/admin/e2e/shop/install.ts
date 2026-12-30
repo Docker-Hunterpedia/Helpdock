@@ -24,6 +24,9 @@ import {
 const PORT = 18999;
 export const HELPDOCK = 'https://helpdock.test';
 
+/** The mail catcher's own API. */
+export const MAIL_API = 'http://127.0.0.1:18026';
+
 export interface ShopHelpdock {
   readonly brandId: string;
   stop(): Promise<void>;
@@ -52,10 +55,10 @@ export const startHelpdock = async (): Promise<ShopHelpdock> => {
     TRUST_PROXY: 'loopback,uniquelocal',
     // The shop and the model are both on loopback.
     OUTBOUND_ALLOW_CIDRS: '127.0.0.0/8',
-    // A server to send from, so a visitor may be offered an emailed code.
-    // Nothing listens there, and nothing is sent.
+    // The mail catcher of `compose.e2e.yml`: the emailed code goes there.
     HD_SMTP_HOST: '127.0.0.1',
-    HD_SMTP_PORT: '1025',
+    HD_SMTP_PORT: '18025',
+    HD_SMTP_TLS: 'none',
     HD_SMTP_FROM: 'help@example.com',
   };
 

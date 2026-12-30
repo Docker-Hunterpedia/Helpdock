@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # The WordPress plugin and WooCommerce orders together, in a browser (M24-10,
-# M24-09, M24-03): a shop with the built plugin, a real Helpdock api and worker,
-# and a scripted model. Needs Docker, openssl, zip, a built workspace
-# (`pnpm build`) and Playwright's Chromium; ports 8443, 8444 and 18999 must be
-# free. Removes everything it started.
+# M24-09, M24-03, M24-13): a shop with the built plugin, a real Helpdock api and
+# worker, a scripted model and a mail catcher. Needs Docker, openssl, zip, a built workspace
+# (`pnpm build`) and Playwright's Chromium; ports 8443, 8444, 18025, 18026 and 18999
+# must be free. Removes everything it started.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -25,6 +25,7 @@ wp option update woocommerce_coming_soon no
 # Nothing leaves this machine once the shop is installed.
 wp config set WP_HTTP_BLOCK_EXTERNAL true --raw
 wp config set WP_ACCESSIBLE_HOSTS helpdock.test,127.0.0.1,localhost
+"${compose[@]}" cp "$here/e2e-mu-plugin.php" wp:/var/www/html/wp-content/mu-plugins/helpdock-e2e.php
 "${compose[@]}" cp "$here/e2e-seed.php" cli:/tmp/seed.php
 wp eval-file /tmp/seed.php --user=admin | sed -n 's/^SEEDED //p' >"$work/seed.json"
 

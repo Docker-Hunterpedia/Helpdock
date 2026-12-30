@@ -3,9 +3,12 @@ import type { AddressInfo } from 'node:net';
 
 /**
  * A stand-in for the model, as an OpenAI-compatible server. It answers from the
- * one order it is given in the prompt, and asks for the records when it is given
- * none, so what it says shows what Helpdock let it see.
+ * one order it is given in the prompt, in Arabic when the question was, and asks
+ * for the records when it is given none, so what it says shows what Helpdock let
+ * it see.
  */
+
+export const ARABIC_QUESTION = 'أين طلبي؟';
 
 export interface FakeModelServer {
   readonly baseUrl: string;
@@ -20,9 +23,14 @@ const field = (body: string, name: string): string | undefined =>
 
 const answerTo = (body: string): string => {
   const number = field(body, 'number');
-  return number === undefined
-    ? 'NEEDS_RECORDS'
-    : `Your order ${number} is ${String(field(body, 'status'))} [1].\nCONFIDENCE: 0.95`;
+  if (number === undefined) {
+    return 'NEEDS_RECORDS';
+  }
+  const status = String(field(body, 'status'));
+  const answer = body.includes(ARABIC_QUESTION)
+    ? `طلبك ${number} حالته: ${status} [1].`
+    : `Your order ${number} is ${status} [1].`;
+  return `${answer}\nCONFIDENCE: 0.95`;
 };
 
 const chunk = (delta: object, finish: string | null = null): string =>
@@ -38,6 +46,8 @@ export const startFakeModel = async (): Promise<FakeModelServer> => {
   const prompts: string[] = [];
   const server = createServer((request, response) => {
     let body = '';
+    // Arabic is more than one byte a letter: a chunk may end inside one.
+    request.setEncoding('utf8');
     request.on('data', (part) => {
       body += part;
     });

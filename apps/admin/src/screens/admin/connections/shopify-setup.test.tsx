@@ -49,6 +49,8 @@ describe('ShopifySetup', () => {
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('Helpdock Shop')).toBeVisible();
     expect(within(dialog).getByText(/orders from the last 60 days only/)).toBeVisible();
+    // Only a WooCommerce shop is asked about its signed-in customers at setup.
+    expect(within(dialog).getAllByRole('switch')).toHaveLength(2);
     expect(await listed(connectionsApi)).toMatchObject([
       { status: 'pending', baseUrl: 'https://acme.myshopify.com' },
     ]);

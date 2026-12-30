@@ -251,8 +251,17 @@ export function EditConnectionDialog({
           />
           {connection.searchesBy.includes('externalId') ? (
             <SwitchRow
-              label={t('connections:settings.edit.externalId')}
-              hint={t('connections:settings.edit.externalIdHint')}
+              // One switch has one name: a WooCommerce shop's is the one its setup shows.
+              label={t(
+                connection.kind === 'woocommerce'
+                  ? 'connections:settings.woocommerce.signedIn'
+                  : 'connections:settings.edit.externalId',
+              )}
+              hint={t(
+                connection.kind === 'woocommerce'
+                  ? 'connections:settings.woocommerce.signedInHint'
+                  : 'connections:settings.edit.externalIdHint',
+              )}
               checked={externalId}
               onChange={setExternalId}
             />

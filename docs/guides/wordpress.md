@@ -122,10 +122,11 @@ With WooCommerce the page also links to **Settings › Connected systems**
 connected.
 
 For the assistant to answer a signed-in customer about their orders, connect
-[WooCommerce](connections.md#woocommerce) with **Let the assistant use orders**
-on, then **Edit** it and turn on **The signed customer id is this system's
-customer id**: the plugin signs the WordPress user id, which is WooCommerce's
-customer id. Without the second switch those questions are handed to the team.
+[WooCommerce](connections.md#woocommerce) and turn on both **Let the assistant
+use orders** and **Recognise customers who are signed in to this shop** before
+**Connect** (**Edit** changes them later): the plugin signs the WordPress user
+id, which is WooCommerce's customer id. Without the second switch those
+questions are handed to the team.
 
 ## Signed identity and page caches
 

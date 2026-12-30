@@ -109,6 +109,13 @@ export const tickets = pgTable(
      * the same id answers this ticket instead of opening a second one.
      */
     visitorClientId: uuid('visitor_client_id'),
+    /**
+     * M24-14 (DOMAIN-RULES §4.1). The `contact_identities.id` of the customer
+     * who first wrote in this chat signed in; only they may read it from the
+     * widget. No foreign key on purpose: a removed identity must keep the chat
+     * hidden, not open it.
+     */
+    signedIdentityId: uuid('signed_identity_id'),
     /** The closed ticket this one continues, set by the reopen policy (§2.3). */
     parentId: uuid('parent_id').references((): AnyPgColumn => tickets.id, {
       onDelete: 'set null',

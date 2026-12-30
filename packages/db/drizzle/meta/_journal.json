@@ -603,6 +603,13 @@
       "when": 1798526227264,
       "tag": "0087_connection_refresh_refused",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798672225593,
+      "tag": "0088_signed_chats",
+      "breakpoints": true
     }
   ]
 }

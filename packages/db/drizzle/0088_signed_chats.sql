@@ -11,17 +11,16 @@ ALTER TABLE "widget_visitors" ADD COLUMN "verified_identity_id" uuid;--> stateme
 ALTER TABLE "tickets" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "contact_identities" NO FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 UPDATE "tickets" AS t
-SET "signed_identity_id" = (
-  SELECT i."id"
-  FROM "contact_identities" AS i
-  WHERE i."brand_id" = t."brand_id"
-    AND i."contact_id" = t."contact_id"
-    AND i."kind" = 'external'
-    AND i."verified"
-  ORDER BY i."created_at", i."id"
-  LIMIT 1
-)
-WHERE t."channel" = 'chat'
+SET "signed_identity_id" = i."id"
+FROM (
+  SELECT DISTINCT ON ("brand_id", "contact_id") "id", "brand_id", "contact_id"
+  FROM "contact_identities"
+  WHERE "kind" = 'external' AND "verified"
+  ORDER BY "brand_id", "contact_id", "created_at", "id"
+) AS i
+WHERE t."brand_id" = i."brand_id"
+  AND t."contact_id" = i."contact_id"
+  AND t."channel" = 'chat'
   AND t."visitor_id" IS NOT NULL;--> statement-breakpoint
 ALTER TABLE "contact_identities" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "tickets" FORCE ROW LEVEL SECURITY;

@@ -22,10 +22,14 @@ asks about signed-in customers.
 - **Upgrade note.** One migration runs on start. `0088_signed_chats` adds two
   columns and marks the existing chats of customers who were signed in on your
   site. There is no new setting in `.env`. Take a database dump first, as always.
+  **With more than one api replica, stop the old ones before starting the new:**
+  an old replica writes chats without the mark, so they stay visible after
+  sign-out.
 - **Signing out hides the chat.** Once a customer writes in a chat while signed
   in on your site, only they can see it. After sign-out, or when another customer
   signs in on the same browser, the chat window starts empty. The chat comes back
-  when the same customer signs in again. Agents see everything as before. A chat
+  when the same customer signs in again, unless staff removed their signed-in
+  identity from the contact. Agents see everything as before. A chat
   that was started signed out and continued signed in before this release cannot
   be told apart and stays as it was.
 - **If you have a single-page site,** load a new page when a customer signs out.

@@ -253,7 +253,7 @@ the conversation list and every route that names it answers `not_found` (404):
 reading, sending, the socket join, the stream, attachments, feedback, the
 transcript and the survey. That covers the same browser after sign-out and
 another customer signing in on it. It comes back when the customer signs in
-again. A chat written entirely signed out is unchanged. A retried start whose
+again, unless staff removed their signed identity from the contact. A chat written entirely signed out is unchanged. A retried start whose
 chat is now hidden also answers `not_found`; start with a new `clientId`.
 
 The widget learns of a sign-out from the next `session` call, so sign the

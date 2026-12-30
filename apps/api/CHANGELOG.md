@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- A chat a customer wrote in while signed in on your site is no longer shown in that browser after they sign out, or to another customer who signs in on it (M24-14, [#518](https://github.com/Docker-Hunterpedia/Helpdock/issues/518)). It comes back when they sign in again. An expired identity that names the customer already signed in keeps their chat.
+- A chat a customer wrote in while signed in on your site is no longer shown in that browser after they sign out, or to another customer who signs in on it (M24-14, [#518](https://github.com/Docker-Hunterpedia/Helpdock/issues/518)). It comes back when they sign in again, unless staff removed their signed-in identity from the contact. An expired identity that names the customer already signed in keeps their chat. A contact merge keeps a signed-in customer signed in, and removing their identity signs that browser out. With more than one api replica, stop the old ones before starting the new.
 - Connecting a WooCommerce shop asks, on the confirmation step, whether to recognise customers who are signed in to the shop (M24-15, [#518](https://github.com/Docker-Hunterpedia/Helpdock/issues/518)).
 - The "AI reply" label, the AI badge and the Assist button are easier to read in the dark theme.
 - The api no longer stops with an error when it cannot send a live update because its Redis connection has closed.

@@ -14,6 +14,30 @@ is the procedure.
 Versions follow [semantic versioning](https://semver.org). Before 1.0 a minor
 bump may change behaviour; upgrade notes call it out when it does.
 
+## 1.10.1 — 2026-12-31
+
+Chats now stay private on a shared browser, and connecting a WooCommerce shop
+asks about signed-in customers.
+
+- **Upgrade note.** One migration runs on start. `0088_signed_chats` adds two
+  columns and marks the existing chats of customers who were signed in on your
+  site. There is no new setting in `.env`. Take a database dump first, as always.
+- **Signing out hides the chat.** Once a customer writes in a chat while signed
+  in on your site, only they can see it. After sign-out, or when another customer
+  signs in on the same browser, the chat window starts empty. The chat comes back
+  when the same customer signs in again. Agents see everything as before. A chat
+  that was started signed out and continued signed in before this release cannot
+  be told apart and stays as it was.
+- **If you have a single-page site,** load a new page when a customer signs out.
+  The widget cannot notice a sign-out by itself.
+- **WooCommerce setup.** The last step has a new switch, **Recognise customers who
+  are signed in to this shop**, off unless you turn it on. Edit uses the same
+  name. Shops already connected keep their setting.
+- **Fixes.** The AI labels and the Assist button are readable in the dark theme,
+  the chat reconnects by itself after the server closes its connection, and the
+  api no longer stops with an error when a live update finds Redis gone.
+- **Security updates** for two libraries, `minimatch` and `@grpc/grpc-js`.
+
 ## 1.10.0 — 2026-12-29
 
 Helpdock can now look up a customer's orders in your shop or your own system,

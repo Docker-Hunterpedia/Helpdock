@@ -252,7 +252,7 @@ describe.skipIf(!hasDocker)('the chat widget', () => {
   };
 
   const staff = <T>(
-    method: 'GET' | 'POST' | 'PUT' | 'PATCH',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
     who: Person,
     payload?: unknown,

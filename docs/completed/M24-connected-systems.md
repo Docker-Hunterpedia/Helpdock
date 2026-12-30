@@ -304,6 +304,8 @@ After the milestone, for 1.10.1:
 - [x] M24-14 A chat written signed in is hidden from a browser that is not
       signed in as that customer (D-78; 1.10.1, issue #518). Chats started
       signed out and continued signed in before 1.10.1 are not recognised.
+      An emailed transcript reads the chat when the worker sends it, so one
+      asked for signed out can hold what was written signed in before it left.
 - [x] M24-16 The two shop walks the exit criteria were missing: a customer in
       `ar`, and the emailed code through the WooCommerce connector
 - [x] M24-15 The signed-customer switch is on the WooCommerce confirmation step,

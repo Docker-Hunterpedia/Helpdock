@@ -92,8 +92,9 @@ export class WidgetHub {
    *
    * This replica's sockets are cut at once; every replica then cuts its own
    * sockets and streams on the message from the widget channel. Not through the
-   * socket.io adapter, whose publish fails in silence. A failure to publish is logged, not thrown: the caller has already
-   * committed the change, and a retry would find nothing left to withdraw.
+   * socket.io adapter, whose publish fails in silence. A failure to publish is
+   * logged, not thrown: the caller has already committed the change, and a retry
+   * would find nothing left to withdraw.
    */
   async disconnectVisitor(visitorId: string): Promise<void> {
     this.#cutSockets(visitorId);

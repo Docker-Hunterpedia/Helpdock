@@ -9,7 +9,7 @@
 - The "AI reply" label, the AI badge and the Assist button are easier to read in the dark theme.
 - The api no longer stops with an error when it cannot send a live update because its Redis connection has closed.
 - The chat widget reconnects by itself after the server closes its live connection.
-- Updated `minimatch` to 11.0.25 and `@grpc/grpc-js` to 1.14.6, which fix published security advisories.
+- Updated `ws` to 8.23.4 (two high-severity denial-of-service advisories, GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr), `minimatch` to 11.0.25 and `@grpc/grpc-js` to 1.14.6, which fix published security advisories.
 
 ## 1.10.0
 

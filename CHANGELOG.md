@@ -40,7 +40,10 @@ asks about signed-in customers.
 - **Fixes.** The AI labels and the Assist button are readable in the dark theme,
   the chat reconnects by itself after the server closes its connection, and the
   api no longer stops with an error when a live update finds Redis gone.
-- **Security updates** for two libraries, `minimatch` and `@grpc/grpc-js`.
+- **Security updates. Please upgrade.** `ws`, which carries the live connections
+  of the chat and the admin app, had two high-severity flaws that could let
+  somebody crash or overload the api (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr).
+  `minimatch` and `@grpc/grpc-js` are updated too.
 
 ## 1.10.0 — 2026-12-29
 

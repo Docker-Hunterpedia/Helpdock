@@ -2,7 +2,11 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locale } from '@helpdock/i18n';
 import type { Page } from '@playwright/test';
 import { MOCK_ROLE_STORAGE } from '../src/auth/mock-api.js';
-import { MOCK_CONNECTIONS_STORAGE, MOCK_UNANSWERED_EMAIL } from '../src/connections/mock-api.js';
+import {
+  MOCK_APPROVAL_STORAGE,
+  MOCK_CONNECTIONS_STORAGE,
+  MOCK_UNANSWERED_EMAIL,
+} from '../src/connections/mock-api.js';
 import { isolate } from '../src/screens/tickets/format.js';
 import { expect, test } from './fixtures.js';
 import { goInApp, submitPassword, submitTotp } from './flows.js';
@@ -94,6 +98,42 @@ test('adds the own system, tests it and connects it', async ({ page, appLocale: 
 
   await connect.click();
   await expect(page.getByRole('table')).toContainText(t('connections:settings.status.connected'));
+});
+
+test('asks at a WooCommerce shop’s confirmation about its signed-in customers', async ({
+  page,
+  appLocale: locale,
+}) => {
+  const t = strings(locale);
+  await page.addInitScript(
+    ([key]) => window.localStorage.setItem(key as string, 'received'),
+    [MOCK_APPROVAL_STORAGE],
+  );
+  // The shop's approval page: the mock stands in for what the shop does there.
+  await page.context().route('https://shop.example.com/**', (route) => route.abort());
+  await open(page, locale);
+  await page.getByRole('button', { name: t('connections:settings.add') }).click();
+  await page.getByRole('button', { name: t('connections:settings.choose.continue') }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog
+    .getByLabel(t('connections:settings.woocommerce.address'))
+    .fill('https://shop.example.com');
+  await dialog
+    .getByRole('button', { name: t('connections:settings.woocommerce.continue') })
+    .click();
+
+  const signedIn = dialog.getByRole('switch', {
+    name: t('connections:settings.woocommerce.signedIn'),
+  });
+  await expect(signedIn).not.toBeChecked();
+  expect(await violations(page)).toEqual([]);
+  await signedIn.check();
+  await dialog.getByRole('button', { name: t('connections:settings.setup.connect') }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('table').getByRole('button').last().click();
+  await page.getByRole('menuitem', { name: t('connections:settings.menu.edit') }).click();
+  await expect(signedIn).toBeChecked();
 });
 
 test('refuses a private address, naming it under the field', async ({

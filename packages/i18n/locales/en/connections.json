@@ -235,6 +235,8 @@
       },
       "address": "Your shop’s address",
       "addressHint": "The WordPress site WooCommerce runs on.",
+      "signedIn": "Recognise customers who are signed in to this shop",
+      "signedInHint": "Turn on if this shop’s own site signs its customers in to the chat, as the Helpdock WordPress plugin does. Their customer id then finds their orders.",
       "next": "Next, your site asks you to approve read-only access. Then you come back here.",
       "pasteInstead": "Paste a key instead",
       "approveInstead": "Approve on your site instead",

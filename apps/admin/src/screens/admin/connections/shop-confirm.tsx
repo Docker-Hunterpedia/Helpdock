@@ -246,6 +246,7 @@ function ConfirmForm({
   );
   const [showToAgents, setShowToAgents] = useState(connection.showToAgents);
   const [useInAutoReply, setUseInAutoReply] = useState(connection.useInAutoReply);
+  const [signedIn, setSignedIn] = useState(connection.externalIdIsCustomerId);
   const [nameError, setNameError] = useState<string | undefined>(undefined);
 
   const connect = useMutation({
@@ -256,6 +257,7 @@ function ConfirmForm({
         name: name.trim(),
         showToAgents,
         useInAutoReply,
+        ...(connection.kind === 'woocommerce' ? { externalIdIsCustomerId: signedIn } : {}),
       }),
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: connectionsKey(brand.id), exact: true });
@@ -338,6 +340,14 @@ function ConfirmForm({
           checked={useInAutoReply}
           onChange={setUseInAutoReply}
         />
+        {connection.kind === 'woocommerce' ? (
+          <SwitchRow
+            label={t('connections:settings.woocommerce.signedIn')}
+            hint={t('connections:settings.woocommerce.signedInHint')}
+            checked={signedIn}
+            onChange={setSignedIn}
+          />
+        ) : null}
       </FocusedContent>
       <DialogActions sx={actionsSx}>
         {notMine}

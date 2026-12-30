@@ -299,6 +299,13 @@ requires a GPL-compatible licence
 - [x] M24-12 Guides, pentest scope, security notes, changeset, accessibility and
       the security review
 
+After the milestone, for 1.10.1:
+
+- [x] M24-15 The signed-customer switch is on the WooCommerce confirmation step,
+      off by default, under the name **Recognise customers who are signed in to
+      this shop** there and in Edit (`woocommerce-setup.test.tsx`,
+      `connections.spec.ts` in `en` and `ar`)
+
 Shopify, Zid and Salla were never tried on a real store: their tests run against
 stand-ins written from each vendor's documentation.
 

@@ -47,6 +47,7 @@ describe.each(MODES)('AA contrast in %s mode', (mode) => {
     ['text.secondary', 'bg.surface'],
     ['action.primary.text', 'action.primary'],
     ['text.link', 'bg.canvas'],
+    ['action.primary.active', 'action.primary.tint'],
     ['text.inverse', 'bg.inverse'],
   ] as const)('%s on %s', (foreground, background) => {
     expect(contrastRatio(semantic[foreground], semantic[background])).toBeGreaterThanOrEqual(

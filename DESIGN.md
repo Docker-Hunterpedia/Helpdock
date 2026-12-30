@@ -69,7 +69,7 @@ Components reference semantic tokens only, never palette values.
 | `border.focus` | teal500 | teal300 | Focus ring |
 | `action.primary` | teal500 | teal300 | Primary buttons, active tab, selected row edge |
 | `action.primary.hover` | teal600 | teal200 | |
-| `action.primary.active` | teal700 | teal100 | |
+| `action.primary.active` | teal700 | teal100 | Also text on `action.primary.tint`: the AI labels and the Assist button |
 | `action.primary.text` | n0 | n900 | Text on primary |
 | `action.primary.tint` | teal50 | `#123331` | Selected list row, AI surfaces |
 | `status.<name>` | solid | solid lifted by +0.20 OKLCH lightness | Dots, borders, solid badges |

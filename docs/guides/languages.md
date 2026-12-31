@@ -50,6 +50,13 @@ stopped: make another language the default first.
 A missing word of Helpdock's falls back to English. A missing text of your own
 falls back to the default language, then English, then any language that has it.
 
+## Help center articles
+
+Each article can have one version per language on the list, written and
+published on its own ([help center](help-center.md#writing-in-more-than-one-language)).
+The assistant reads them, answers in the customer's language and ranks articles
+in that language first. The AI quality test covers English and Arabic only.
+
 ## Stopping a language
 
 **Stop offering** in the ⋯ menu hides the language from customers. Its articles

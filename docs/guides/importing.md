@@ -44,6 +44,25 @@ permanent dependency on an expiring vendor URL.
   runs out, the run waits 24 hours, or until the time Zoho sends in `Retry-After`,
   rather than retrying.
 
+## Languages
+
+Articles and contact languages are imported in the languages the brand offers
+([customer languages](languages.md)); English and Arabic are always accepted.
+Vendor spellings such as `fr-ca`, `pt-br` and `pt_BR` are read as the closest
+one. Turn the brand's languages on **before** the run.
+
+| Source | An article in a language the brand does not offer |
+|---|---|
+| Zoho Desk, file import | Skipped and counted |
+| Zendesk | Extraction stops |
+| Freshdesk | The knowledge base is not imported |
+
+Two source languages that become one Helpdock language in the same article (for
+example `fr-fr` and `fr-ca`) are not merged: Zendesk and Zoho Desk extraction
+stops, and Freshdesk imports no knowledge base. Remove one in the source.
+Category and section names are imported in English and Arabic only, so a
+category needs a name in one of them.
+
 ## Cutover runbook
 
 1. Record the source account, region, selected entities and expected active/archive

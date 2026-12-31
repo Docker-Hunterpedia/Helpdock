@@ -136,6 +136,7 @@ export function LinksCard({
             key={place}
             place={place}
             languages={columnLanguages}
+            fallback={brand.defaultLanguage}
             tabbed={tabbed}
             rows={draft[place]}
             canManage={canManage}
@@ -156,6 +157,7 @@ function LinkTable({
   place,
   rows,
   languages,
+  fallback,
   tabbed,
   canManage,
   onChange,
@@ -163,6 +165,8 @@ function LinkTable({
   readonly place: Place;
   /** A label column each; with tabs, the one the tab names. */
   readonly languages: readonly CustomerLocale[];
+  /** With tabs, whose label an empty box shows, as the help center does. */
+  readonly fallback: CustomerLocale;
   readonly tabbed: boolean;
   readonly rows: readonly HcLink[];
   readonly canManage: boolean;
@@ -300,6 +304,7 @@ function LinkTable({
                     size="small"
                     fullWidth
                     value={labelOf(row, language)}
+                    placeholder={tabbed ? labelOf(row, fallback) : undefined}
                     disabled={!canManage}
                     onChange={(event) =>
                       update(index, withLabel(row, language, event.target.value))

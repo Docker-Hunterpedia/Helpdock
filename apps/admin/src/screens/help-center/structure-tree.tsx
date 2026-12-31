@@ -513,7 +513,6 @@ export function StructureTree({
             ? 'helpCenter:tree.dialog.section'
             : 'helpCenter:tree.dialog.category',
         )}
-        body={t('helpCenter:tree.dialog.body')}
         busy={busy}
         onClose={() => {
           setNaming(null);

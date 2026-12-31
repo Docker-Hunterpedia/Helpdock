@@ -254,10 +254,9 @@ describe('brand texts in a third language', () => {
     );
     await user.click(await french(card));
     expect(card.getAllByRole('columnheader', { name: 'Label' })).not.toHaveLength(0);
-    await user.type(
-      card.getByRole('textbox', { name: 'Main site, French label' }),
-      'Site principal',
-    );
+    const label = card.getByRole('textbox', { name: 'Main site, French label' });
+    expect(label).toHaveAttribute('placeholder', 'Main site');
+    await user.type(label, 'Site principal');
     await user.click(card.getByRole('button', { name: /Save/u }));
 
     await waitFor(() => expect(save).toHaveBeenCalled());

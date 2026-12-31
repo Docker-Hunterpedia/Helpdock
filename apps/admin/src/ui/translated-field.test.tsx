@@ -208,12 +208,13 @@ describe('with three languages or more', () => {
     expect(screen.getByRole('button', { name: 'نسخ النص الإنجليزي' })).toBeInTheDocument();
   });
 
-  it('cannot copy a default text nobody has written', async () => {
+  it('says nothing about a default text nobody has written', async () => {
     const { user } = renderApp(<Greeting initial={{ fr: 'Bonjour' }} />);
 
     await user.click(tab('Türkçe · empty'));
 
-    expect(screen.getByRole('button', { name: 'Copy the English text' })).toBeDisabled();
+    expect(screen.queryByText(/until you write one/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Copy/ })).not.toBeInTheDocument();
   });
 
   it("puts the brand's default first and offers no copy on it", () => {

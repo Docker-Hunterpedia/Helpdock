@@ -206,11 +206,14 @@ function TabbedTexts<Name extends string>({
     }
   });
 
-  const unwritten =
-    shown === defaultLanguage ? [] : fields.filter((field) => !isWritten(field.value, shown));
-  const copyable = unwritten.filter(
-    (field) => !field.disabled && isWritten(field.value, defaultLanguage),
-  );
+  // A text the default language lacks too has nothing to show or to copy.
+  const borrowed =
+    shown === defaultLanguage
+      ? []
+      : fields.filter(
+          (field) => !isWritten(field.value, shown) && isWritten(field.value, defaultLanguage),
+        );
+  const copyable = borrowed.filter((field) => !field.disabled);
 
   const copyDefault = (): void => {
     onChange(
@@ -293,7 +296,7 @@ function TabbedTexts<Name extends string>({
           ))
         : inputFor(only)}
       {only?.below?.(shown)}
-      {unwritten.length === 0 ? null : (
+      {borrowed.length === 0 ? null : (
         <EmptyLanguageNote
           language={shown}
           defaultLanguage={defaultLanguage}

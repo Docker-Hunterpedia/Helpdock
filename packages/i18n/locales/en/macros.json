@@ -68,6 +68,8 @@
       "heading": "Reply",
       "caption": "The contact's language picks the variant; an empty Arabic variant falls back to English.",
       "captionMacro": "Optional for a macro. The contact's language picks the variant; an empty Arabic variant falls back to English.",
+      "captionTabs": "The contact's language picks the variant; an empty one falls back to your default language, then English.",
+      "captionMacroTabs": "Optional for a macro. The contact's language picks the variant; an empty one falls back to your default language, then English.",
       "en": "English",
       "enCaption": "default",
       "ar": "Arabic",
@@ -94,7 +96,7 @@
       "englishRequired": "A canned response needs its English text.",
       "nothingToDo": "A macro needs a reply, an action, or both.",
       "actionIncomplete": "Choose a value for every action, or remove it.",
-      "arabicWithoutEnglish": "English is the default variant; write it before the Arabic one.",
+      "arabicWithoutEnglish": "English is the default variant; write it before the other languages.",
       "shortcutInvalid": "A shortcut is one word: letters, digits, - and _.",
       "shortcutTaken": "Another saved reply or macro already uses that shortcut.",
       "placeholders": "Fix the placeholders listed under the reply."

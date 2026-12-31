@@ -56,7 +56,6 @@ export function EditNamesDialog({
       key={`${target.kind}:${target.id}`}
       open
       title={t(`helpCenter:tree.edit.${target.kind}`)}
-      body={t('helpCenter:tree.dialog.body')}
       busy={save.isPending}
       initial={{ names: found.names, descriptions: category?.descriptions }}
       withDescription={target.kind === 'category'}

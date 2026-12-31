@@ -76,6 +76,7 @@
       "category": "New category",
       "section": "New section",
       "body": "Name it in one language or both. A missing name shows the other language's.",
+      "bodyTabs": "Write the name in English or Arabic at least. A language you leave empty shows the default one.",
       "english": "English name",
       "arabic": "Arabic name",
       "create": "Create",

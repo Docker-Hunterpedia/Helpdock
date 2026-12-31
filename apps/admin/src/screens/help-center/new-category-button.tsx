@@ -28,7 +28,6 @@ export function NewCategoryButton(): ReactNode {
       <NamesDialog
         open={naming}
         title={t('helpCenter:tree.dialog.category')}
-        body={t('helpCenter:tree.dialog.body')}
         busy={create.isPending}
         onClose={() => {
           setNaming(false);

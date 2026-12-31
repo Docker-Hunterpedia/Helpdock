@@ -303,7 +303,7 @@ export const macroShapeProblem = (macro: {
   }
   const others = Object.values(macro.bodies.translations ?? {});
   if (macro.bodies.en.trim() === '' && (macro.bodies.ar.trim() !== '' || others.length > 0)) {
-    return 'English is the default variant; write it before the Arabic one';
+    return 'English is the default variant; write it before the other languages';
   }
 
   return null;

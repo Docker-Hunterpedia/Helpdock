@@ -52,7 +52,6 @@ const textOf = (value: TranslatedValue, stored: HcNames | HcDescriptions | undef
 export function NamesDialog({
   open,
   title,
-  body,
   busy,
   initial,
   withDescription = false,
@@ -62,7 +61,6 @@ export function NamesDialog({
 }: {
   readonly open: boolean;
   readonly title: string;
-  readonly body: string;
   readonly busy: boolean;
   /** What is being edited; left out while creating. */
   readonly initial?: EditedNames | undefined;
@@ -103,7 +101,7 @@ export function NamesDialog({
     <ConfirmDialog
       open={open}
       title={title}
-      body={body}
+      body={t(tabbed ? 'helpCenter:tree.dialog.bodyTabs' : 'helpCenter:tree.dialog.body')}
       busy={busy}
       confirmLabel={confirmLabel ?? t('helpCenter:tree.dialog.create')}
       // With tabs the English may be hidden, so confirming says what is missing.

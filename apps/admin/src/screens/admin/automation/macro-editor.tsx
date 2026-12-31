@@ -207,9 +207,16 @@ export function MacroEditor({
     </Button>
   );
 
+  let caption = t(isMacro ? 'macros:editor.reply.captionMacro' : 'macros:editor.reply.caption');
+  if (tabbed) {
+    caption = t(
+      isMacro ? 'macros:editor.reply.captionMacroTabs' : 'macros:editor.reply.captionTabs',
+    );
+  }
+
   const reply = (target: CustomerLocale): ReactNode => {
     const id = `${nameId}-${target}`;
-    const caption =
+    const variantCaption =
       target === 'en' || target === 'ar' ? t(`macros:editor.reply.${target}Caption`) : null;
 
     return (
@@ -220,9 +227,9 @@ export function MacroEditor({
               ? t(`macros:editor.reply.${target}`)
               : t(`common:translated.language.${target}`)}
           </Typography>
-          {caption === null ? null : (
+          {variantCaption === null ? null : (
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-              {caption}
+              {variantCaption}
             </Typography>
           )}
           {insertButton(target)}
@@ -428,7 +435,7 @@ export function MacroEditor({
             {t('macros:editor.reply.heading')}
           </Typography>
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            {t(isMacro ? 'macros:editor.reply.captionMacro' : 'macros:editor.reply.caption')}
+            {caption}
           </Typography>
         </Box>
         {tabbed ? (

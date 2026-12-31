@@ -1,4 +1,4 @@
-import { pickLocale } from './i18n/catalogs.js';
+import { localeCandidates, pickLocale } from './i18n/catalogs.js';
 import { type MountedWidget, mountWidget } from './mount.js';
 import type { SignedIdentity, WidgetTransport } from './transport/types.js';
 
@@ -20,8 +20,10 @@ type QueuedCommands = { q?: ArrayLike<unknown>[] };
 
 export interface EmbedOptions {
   readonly createTransport: (brand: string) => WidgetTransport;
-  /** The page's language, used when neither the element nor the script names one. */
+  /** The page's language, asked for after the one the element or the script names. */
   readonly pageLocale: () => string | null;
+  /** The browser's languages, asked for after the page's. */
+  readonly browserLocales?: () => readonly string[];
 }
 
 const mounted = new Set<MountedWidget>();
@@ -71,8 +73,21 @@ export function defineWidgetElement(options: EmbedOptions): void {
         if (!brand || this.#widget) {
           return;
         }
-        const locale = pickLocale(this.getAttribute('locale') ?? options.pageLocale(), 'en');
-        this.#widget = mountWidget(this, { transport: options.createTransport(brand), locale });
+        const candidates = localeCandidates([
+          this.getAttribute('locale'),
+          options.pageLocale(),
+          ...(options.browserLocales?.() ?? []),
+        ]);
+        // What a server older than 1.11 is asked for: it speaks `en` and `ar` only.
+        const locale = pickLocale(
+          candidates.find((code) => code === 'en' || code === 'ar'),
+          'en',
+        );
+        this.#widget = mountWidget(this, {
+          transport: options.createTransport(brand),
+          locale,
+          candidates,
+        });
         mounted.add(this.#widget);
         if (pendingIdentity) {
           void this.#widget.controller.identify(pendingIdentity).catch(() => undefined);

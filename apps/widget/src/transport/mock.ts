@@ -96,9 +96,13 @@ export class MockTransport implements WidgetTransport {
     }
   }
 
-  async getConfig(locale: WidgetLocale): Promise<WidgetConfig> {
-    this.#record('getConfig', locale);
-    return this.#options.config(locale);
+  /** Chooses as a brand with every language enabled would: the first candidate. */
+  async getConfig(
+    locale: WidgetLocale,
+    candidates?: readonly WidgetLocale[],
+  ): Promise<WidgetConfig> {
+    this.#record('getConfig', locale, ...(candidates?.length ? [candidates] : []));
+    return this.#options.config(candidates?.[0] ?? locale);
   }
 
   /**

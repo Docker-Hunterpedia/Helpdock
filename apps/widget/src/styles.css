@@ -145,6 +145,9 @@ button:disabled {
   justify-content: center;
   gap: 8px;
   min-inline-size: 56px;
+  /* 320 px pages: the label stays on one line and is cut, never wraps. */
+  max-inline-size: calc(100vw - 40px);
+  white-space: nowrap;
   block-size: 56px;
   padding-inline: 16px;
   border: 0;
@@ -159,6 +162,12 @@ button:disabled {
 
 .hd-launcher-icon {
   padding-inline: 0;
+}
+
+.hd-launcher-text {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hd-launcher:hover {

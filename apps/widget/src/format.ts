@@ -1,12 +1,14 @@
+import { LOCALE_REGISTRY } from '@helpdock/i18n/registry';
 import type { Translate } from './i18n/translator.js';
 import type { WidgetLocale } from './transport/types.js';
 
 /**
- * Dates and times in the visitor's language with Latin digits in both locales
- * (DESIGN §7: Arabic-Indic digits are a v1.1 setting) and a 24-hour clock, as
- * the boards draw them.
+ * Dates and times in the visitor's language with Latin digits (DESIGN §7:
+ * Arabic-Indic digits are a v1.1 setting) and a 24-hour clock, as the boards
+ * draw them. Persian keeps its own calendar, which the registry's tag asks for.
  */
-const intlLocale = (locale: WidgetLocale) => (locale === 'ar' ? 'ar-u-nu-latn' : 'en-GB');
+const intlLocale = (locale: WidgetLocale) =>
+  locale === 'en' ? 'en-GB' : locale === 'ar' ? 'ar-u-nu-latn' : LOCALE_REGISTRY[locale].intlLocale;
 
 export function formatTime(iso: string, locale: WidgetLocale, timeZone?: string): string {
   return new Intl.DateTimeFormat(intlLocale(locale), {
@@ -123,12 +125,22 @@ export function initials(name: string): string {
 
 /** "Lina, Karim and Sara" in English, "لينا وكريم وسارة" in Arabic. */
 export function listNames(names: readonly string[], locale: WidgetLocale): string {
-  return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names);
+  return new Intl.ListFormat(LOCALE_REGISTRY[locale].intlLocale, {
+    style: 'long',
+    type: 'conjunction',
+  }).format(names);
 }
 
-/** "2nd" in English; Arabic uses the bare number inside its own sentence. */
+/**
+ * "2nd" in English; Arabic uses the bare number inside its own sentence. The
+ * form follows the language the words are in, so a language that shows English
+ * words shows English ordinals.
+ */
 export function ordinal(position: number, locale: WidgetLocale, t: Translate): string {
-  const form = new Intl.PluralRules(locale, { type: 'ordinal' }).select(position);
+  const words = t.localeOf('queue.ordinal.other');
+  const form = new Intl.PluralRules(words === 'en' ? words : locale, { type: 'ordinal' }).select(
+    position,
+  );
   const key = form === 'one' || form === 'two' || form === 'few' ? form : 'other';
   return t(`queue.ordinal.${key}`, { n: position });
 }

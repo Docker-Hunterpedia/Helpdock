@@ -178,6 +178,21 @@ translator docs (M17-02) · French end to end (M17-03). A language other than
 French ships in the release after its catalogs pass 90 % and a native speaker
 has reviewed them.
 
+### Progress
+
+M17-01, registry, database and brand api (the screens follow):
+
+- [x] Registry, language negotiation and completeness in `@helpdock/i18n`; server catalogs include French.
+- [x] Migration 0089: locale enum, `brands.enabled_locales`, `hd_regconfig`, search columns written by triggers.
+- [x] Customer-side schemas accept every registry code; `GET /api/brands/:brandId/languages` and `enabledLocales` on the brand update.
+- [ ] Brand languages screen, widget, help center and other public pages.
+
+Left for later tasks by this one: help center addresses exist for `en` and `ar`
+only, so a brand that defaults to another language, or publishes an article in
+one, has no page for it until the help center task; knowledge chunk and Telegram
+language detection know `en` and `ar`; customer dates and brand texts in other
+languages still follow English outside the catalogs.
+
 ## Data model
 
 One migration, numbered with the next free number at implementation time

@@ -432,7 +432,8 @@ export function createHelpdockTheme({ mode, direction, brand }: CreateHelpdockTh
           // CssBaseline otherwise uses body1 (the content size), not the admin base.
           body: typeStyle('body'),
           // Match explicit language markers; inherited :lang(ar) would reset mono descendants.
-          ':lang(ar)[lang]': { fontFamily: 'var(--hd-font-arabic)' },
+          // Persian is set in the same face (D-49).
+          ':lang(ar)[lang], :lang(fa)[lang]': { fontFamily: 'var(--hd-font-arabic)' },
           // DESIGN §7: the shortcut for a directional icon element, beside the sx pattern.
           '[dir="rtl"] .mirror-in-rtl': { transform: 'scaleX(-1)' },
         },

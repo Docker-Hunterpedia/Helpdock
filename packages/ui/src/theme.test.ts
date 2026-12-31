@@ -45,7 +45,7 @@ describe('typography', () => {
           '--hd-font-arabic': tokens.typography.fontFamily.arabic,
           '--hd-font-mono': tokens.typography.fontFamily.mono,
         },
-        ':lang(ar)[lang]': { fontFamily: 'var(--hd-font-arabic)' },
+        ':lang(ar)[lang], :lang(fa)[lang]': { fontFamily: 'var(--hd-font-arabic)' },
         body: { fontSize: '14px', lineHeight: '20px' },
       });
     },

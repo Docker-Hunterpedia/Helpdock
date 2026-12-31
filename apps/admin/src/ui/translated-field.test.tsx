@@ -186,7 +186,7 @@ describe('with three languages or more', () => {
 
     await user.click(tab('Türkçe · empty'));
     expect(
-      screen.getByText('Turkish customers see the English text until you write one.'),
+      screen.getByText('Turkish-speaking customers see the English text until you write one.'),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Copy the English text' }));
 
@@ -203,7 +203,7 @@ describe('with three languages or more', () => {
     await user.click(tab('Türkçe · فارغة'));
 
     expect(
-      screen.getByText('يرى العملاء الأتراك النص الإنجليزي إلى أن تكتب نصًا.'),
+      screen.getByText('يرى العملاء الناطقون بالتركية النص الإنجليزي إلى أن تكتب نصًا.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'نسخ النص الإنجليزي' })).toBeInTheDocument();
   });

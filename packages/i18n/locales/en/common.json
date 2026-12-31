@@ -58,15 +58,15 @@
       "fa": "Persian"
     },
     "readers": {
-      "en": "English-language customers",
+      "en": "English-speaking customers",
       "ar": "Arabic-speaking customers",
-      "fr": "French customers",
-      "es": "Spanish customers",
-      "de": "German customers",
-      "pt-BR": "Brazilian customers",
-      "tr": "Turkish customers",
-      "id": "Indonesian customers",
-      "fa": "Persian customers"
+      "fr": "French-speaking customers",
+      "es": "Spanish-speaking customers",
+      "de": "German-speaking customers",
+      "pt-BR": "Portuguese-speaking customers",
+      "tr": "Turkish-speaking customers",
+      "id": "Indonesian-speaking customers",
+      "fa": "Persian-speaking customers"
     }
   }
 }

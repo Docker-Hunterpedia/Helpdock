@@ -9,7 +9,7 @@ A page where customers write to a brand without chat: every submission opens a t
 | `https://<help center host>/contact` | The brand has a verified help center domain (Brand › Domains). |
 | `<APP_URL>/contact/<brandId>` | Always, including before the brand has a domain. |
 
-**Channels › Web form** shows the address to copy or open. On a help center host, `/contact` is that brand's form and `/contact/<another brand>` is a 404: one brand's domain never serves another's form. `?lang=en` or `?lang=ar` picks the page's language; otherwise it is the brand's default. The page links to the other language.
+**Channels › Web form** shows the address to copy or open. On a help center host, `/contact` is that brand's form and `/contact/<another brand>` is a 404: one brand's domain never serves another's form. `?lang=` picks one of the brand's languages (M17-01). Without it, a brand with only English and Arabic uses its default; a brand with more languages takes the choice remembered by its help center, then the browser's language, then the default. Between two languages the page links to the other; from three it has a language menu. A thank-you message is written in English and Arabic: a reader in another language sees the one in the brand's default language, else the other, else the catalog's wording in their own language.
 
 `?article=<article id>` is "Still need help?" from a help center article (M5-08): the form carries the id in a hidden field, and the ticket's thread tells the agents which article the customer came from. It is recorded only for a published, public article of the brand; any other value is dropped, never refused.
 

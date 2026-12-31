@@ -10,6 +10,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { Public } from '../auth/route-declaration.js';
 import type { FormBodyRoute } from '../channels/inbound/inbound-parse-body.js';
+import { LANGUAGE_COOKIE } from '../help-center/site/site.js';
 import {
   type ChallengeAnswer,
   readFormBody,
@@ -18,6 +19,7 @@ import {
   WebFormPage,
   type WebFormPageResponse,
 } from './web-form-page.js';
+import type { LanguagePreference } from './web-form-public.service.js';
 
 /** For `registerFormBodies`: the form's two paths take multipart bodies up to its limit. */
 export const WEB_FORM_ROUTE: FormBodyRoute = {
@@ -56,7 +58,13 @@ export class WebFormPageController {
   ): Promise<void> {
     await send(
       reply,
-      await this.#page.handle({ host: request.headers.host, lang, article, ip: request.ip }),
+      await this.#page.handle({
+        host: request.headers.host,
+        lang,
+        article,
+        preference: preferenceOf(request),
+        ip: request.ip,
+      }),
     );
   }
 
@@ -72,6 +80,7 @@ export class WebFormPageController {
       await this.#page.handle({
         host: request.headers.host,
         lang,
+        preference: preferenceOf(request),
         ip: request.ip,
         body: await bodyOf(request),
       }),
@@ -117,6 +126,7 @@ export class WebFormPageController {
         brandId,
         lang,
         article,
+        preference: preferenceOf(request),
         ip: request.ip,
       }),
     );
@@ -136,12 +146,18 @@ export class WebFormPageController {
         host: request.headers.host,
         brandId,
         lang,
+        preference: preferenceOf(request),
         ip: request.ip,
         body: await bodyOf(request),
       }),
     );
   }
 }
+
+const preferenceOf = (request: FastifyRequest): LanguagePreference => ({
+  acceptLanguage: request.headers['accept-language'],
+  remembered: request.cookies?.[LANGUAGE_COOKIE],
+});
 
 /** An unreadable body is an empty one: the page then asks for every required field. */
 const bodyOf = async (request: FastifyRequest) =>

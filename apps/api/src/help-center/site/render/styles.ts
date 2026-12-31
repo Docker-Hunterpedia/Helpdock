@@ -1,4 +1,5 @@
 import { iconMask, LIGHTBULB_PATHS, TRIANGLE_ALERT_PATHS } from './icons.js';
+import { LANGUAGE_CSS } from './language-switcher.js';
 
 /**
  * The help center's stylesheet (DESIGN §6.7; artboards `HelpCenter/*`): the
@@ -103,24 +104,7 @@ h1, h2, h3 { text-wrap: pretty; }
 }
 .hd-menu-panel button:hover { background: var(--hd-bg-muted); }
 
-.hd-languages { position: relative; }
-.hd-languages summary {
-  min-block-size: 44px; padding-inline: 12px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none;
-  border-radius: var(--hd-radius-md); border: 1px solid var(--hd-border-strong); background: var(--hd-bg-surface); font-size: 14px;
-}
-.hd-languages summary::-webkit-details-marker { display: none; }
-.hd-languages[open] summary { border-color: var(--hd-action-primary); }
-.hd-languages-panel {
-  position: absolute; inset-block-start: 100%; inset-inline-end: 0; z-index: 2; margin: 4px 0 0; min-inline-size: 240px;
-  padding: 8px; list-style: none; border-radius: var(--hd-radius-lg); border: 1px solid var(--hd-border-default);
-  background: var(--hd-bg-surface); box-shadow: var(--hd-elevation-2); display: grid; gap: 4px;
-}
-.hd-languages-panel a {
-  min-block-size: 44px; padding-inline: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  border-radius: var(--hd-radius-md); color: var(--hd-text-primary); font-size: 14px;
-}
-.hd-languages-panel a:hover { background: var(--hd-bg-muted); text-decoration: none; }
-.hd-languages-panel a[aria-current="true"] { background: var(--hd-bg-muted); font-weight: 600; }
+${LANGUAGE_CSS}
 
 .hd-preview {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-block: 12px; padding-inline: 64px; font-size: 14px; line-height: 20px;
@@ -339,10 +323,6 @@ mark { background: var(--hd-status-warning-tint); color: var(--hd-text-primary);
   .hd-nav { margin-inline-start: 0; }
   /* The list opens across the header's width, in two columns. */
   .hd-header { position: relative; }
-  .hd-languages { position: static; }
-  .hd-languages-panel { inset-inline: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hd-languages-panel a { border: 1px solid var(--hd-border-default); }
-  .hd-languages-panel a[aria-current="true"] { border-color: var(--hd-action-primary); }
 }
 @media (prefers-reduced-motion: reduce) {
   .hd-button, .hd-button-secondary { transition: none; }

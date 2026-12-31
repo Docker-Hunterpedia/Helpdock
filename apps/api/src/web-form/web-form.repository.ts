@@ -18,6 +18,8 @@ export interface WebFormBrand {
   readonly id: string;
   readonly name: string;
   readonly defaultLocale: CustomerLocale;
+  /** The languages the brand offers (M17-01). */
+  readonly enabledLocales: readonly CustomerLocale[];
   readonly prefix: string;
   readonly active: boolean;
   readonly contentPolicy: unknown;
@@ -138,6 +140,7 @@ export class WebFormRepository {
         id: brands.id,
         name: brands.name,
         defaultLocale: brands.defaultLocale,
+        enabledLocales: brands.enabledLocales,
         prefix: brands.prefix,
         status: brands.status,
         deletedAt: brands.deletedAt,
@@ -155,6 +158,7 @@ export class WebFormRepository {
       id: row.id,
       name: row.name,
       defaultLocale: row.defaultLocale,
+      enabledLocales: row.enabledLocales,
       prefix: row.prefix,
       active: row.status === 'active' && row.deletedAt === null,
       contentPolicy: (row.settings as { contentPolicy?: unknown }).contentPolicy,

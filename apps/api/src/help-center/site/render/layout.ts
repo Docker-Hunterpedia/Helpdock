@@ -3,6 +3,7 @@ import type { HcLocale } from '@helpdock/schemas';
 import { CHOOSE_PARAM, type SiteLinks } from '../paths.js';
 import type { StaffReader } from '../staff-access.js';
 import { icon } from './icons.js';
+import { type LanguageLink, languageAttributes, languageMenu } from './language-switcher.js';
 import { PAGE_CSS } from './styles.js';
 import { esc, type Translate } from './text.js';
 
@@ -40,11 +41,6 @@ export interface HeadView {
     readonly image: string | null;
   } | null;
   readonly jsonLd: readonly object[];
-}
-
-export interface LanguageLink {
-  readonly locale: HcLocale;
-  readonly href: string;
 }
 
 export interface NavLink {
@@ -227,9 +223,6 @@ const portalLinks = (view: ChromeView): { before: string; after: string } => {
   };
 };
 
-const languageAttributes = (locale: HcLocale): string =>
-  ` lang="${locale}" hreflang="${locale}" dir="${dir(locale)}"`;
-
 /** The switcher's link, with the choice to be remembered. */
 const chooseHref = (href: string): string =>
   `${href}${href.includes('?') ? '&' : '?'}${CHOOSE_PARAM}=1`;
@@ -248,13 +241,11 @@ const languageSwitcher = (view: ChromeView): string => {
       ? ''
       : `<a class="hd-lang" href="${esc(other.href)}"${languageAttributes(other.locale)}>${esc(LOCALE_REGISTRY[other.locale].nativeName)}</a>`;
   }
-  const items = languages
-    .map(({ locale, href }) => {
-      const current = locale === view.locale;
-      return `<li><a href="${esc(chooseHref(href))}"${languageAttributes(locale)}${current ? ' aria-current="true"' : ''}><span>${esc(LOCALE_REGISTRY[locale].nativeName)}</span>${current ? icon('tick', 16) : ''}</a></li>`;
-    })
-    .join('');
-  return `<details class="hd-languages"><summary>${icon('globe', 16)}<span class="hd-sr">${esc(view.t('language.label'))}</span><span lang="${view.locale}">${esc(LOCALE_REGISTRY[view.locale].nativeName)}</span>${icon('chevronDown', 16)}</summary><ul class="hd-languages-panel">${items}</ul></details>`;
+  return languageMenu(
+    view.locale,
+    languages.map(({ locale, href }) => ({ locale, href: chooseHref(href) })),
+    view.t('language.label'),
+  );
 };
 
 const markedLang = (link: { readonly lang?: HcLocale }): string =>
@@ -320,6 +311,8 @@ const widgetScripts = (view: ChromeView): string => {
   return `<script type="module" src="/widget.js" data-brand="${esc(view.widget.brandId)}" data-locale="${view.locale}" nonce="${NONCE}"></script>
 <script nonce="${NONCE}">${opener}</script>`;
 };
+
+export type { LanguageLink };
 
 export const renderDocument = (view: ChromeView, main: string): string => {
   const theme = view.mode === 'auto' ? '' : ` data-theme="${view.mode}"`;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { customFieldKeySchema, customFieldTypeSchema } from './custom-fields.js';
+import { translationsOf, translationsSchema } from './translations.js';
 import { captchaProviderSchema } from './widget-settings.js';
 
 /**
@@ -65,6 +66,8 @@ export const webFormFieldSchema = z.object({
   /** A custom field's label; empty for a built-in field, which the screen names itself. */
   label: z.string(),
   labelAr: z.string().nullable(),
+  /** The custom field's label in the brand's other languages. */
+  translations: translationsSchema.optional(),
   type: webFormFieldTypeSchema,
   shown: z.boolean(),
   required: z.boolean(),
@@ -76,6 +79,7 @@ export type WebFormField = z.infer<typeof webFormFieldSchema>;
 export const webFormThankYouSchema = z.object({
   en: z.string().trim().min(1).max(WEB_FORM_THANK_YOU_MAX),
   ar: z.string().trim().min(1).max(WEB_FORM_THANK_YOU_MAX),
+  translations: translationsOf(z.string().trim().max(WEB_FORM_THANK_YOU_MAX)).optional(),
 });
 export type WebFormThankYou = z.infer<typeof webFormThankYouSchema>;
 

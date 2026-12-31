@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { customerIdLabelSchema } from './brand.js';
 import { isCountryCode } from './countries.js';
+import { translationsOf, translationsSchema } from './translations.js';
 
 /**
  * Custom fields (M1-06): the definitions a brand writes, and the Zod schema
@@ -147,6 +148,8 @@ export const customFieldDefSchema = z.object({
   key: z.string().min(1).max(CUSTOM_FIELD_KEY_MAX),
   label: z.string().min(1).max(CUSTOM_FIELD_LABEL_MAX),
   labelAr: z.string().min(1).max(CUSTOM_FIELD_LABEL_MAX).nullable(),
+  /** The label in the brand's other languages; absent when there is none. */
+  translations: translationsSchema.optional(),
   type: customFieldTypeSchema,
   /** Empty for every type but `select` and `multi_select`. */
   options: z.array(z.string()),
@@ -306,6 +309,7 @@ export const customFieldCreateRequestSchema = z
     key: customFieldKeySchema,
     label: customFieldLabelSchema,
     labelAr: customFieldLabelSchema.nullish(),
+    translations: translationsOf(customFieldLabelSchema).optional(),
     type: customFieldTypeSchema,
     options: customFieldOptionsSchema.default([]),
     optionCodes: customFieldOptionCodesSchema.default({}),
@@ -339,6 +343,7 @@ export const customFieldUpdateRequestSchema = z
   .object({
     label: customFieldLabelSchema.optional(),
     labelAr: customFieldLabelSchema.nullable().optional(),
+    translations: translationsOf(customFieldLabelSchema).optional(),
     type: customFieldTypeSchema.optional(),
     options: customFieldOptionsSchema.optional(),
     /** Replaces the codes. Left out, the options that remain keep theirs. */

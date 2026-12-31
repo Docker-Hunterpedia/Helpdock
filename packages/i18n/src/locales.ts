@@ -9,6 +9,13 @@ export const CUSTOMER_LOCALES = ['en', 'ar', 'fr', 'es', 'de', 'pt-BR', 'tr', 'i
 /** A language a brand may offer its customers. The staff app's `Locale` is `en | ar`. */
 export type CustomerLocale = (typeof CUSTOMER_LOCALES)[number];
 
+/** The customer languages a brand text stores in its `translations` (M17-10): the others have columns. */
+export type TranslationLocale = Exclude<CustomerLocale, 'en' | 'ar'>;
+
+export const TRANSLATION_LOCALES = CUSTOMER_LOCALES.filter(
+  (code): code is TranslationLocale => code !== 'en' && code !== 'ar',
+);
+
 export type TextDirection = 'ltr' | 'rtl';
 
 export interface LocaleEntry {
@@ -178,4 +185,49 @@ export const storedTextLocale = (
     return locale;
   }
   return defaultLocale === 'ar' ? 'ar' : 'en';
+};
+
+/**
+ * The stored translations a reader may see: strings, in languages the brand
+ * offers. A stopped language keeps its text and shows it to nobody (ADR 0063).
+ */
+export const offeredTexts = <T = string>(
+  translations: Readonly<Partial<Record<string, T>>> | null | undefined,
+  enabled: readonly CustomerLocale[],
+): Partial<Record<TranslationLocale, T>> =>
+  Object.fromEntries(
+    TRANSLATION_LOCALES.filter(
+      (locale) => enabled.includes(locale) && translations?.[locale] != null,
+    ).map((locale) => [locale, translations?.[locale]]),
+  ) as Partial<Record<TranslationLocale, T>>;
+
+/** A brand text as stored: its English and Arabic, and the other languages. */
+export interface StoredBrandText {
+  readonly en: string | null | undefined;
+  readonly ar: string | null | undefined;
+  readonly translations?: Readonly<Partial<Record<string, string>>> | null | undefined;
+}
+
+/**
+ * {@link resolveBrandText} for a stored text. An English or Arabic reader takes
+ * their own, else the brand's default when that is another language with a
+ * text, else `otherwise`: the fallback each surface had when there were only
+ * the two, which a brand with only those keeps.
+ */
+export const resolveStoredText = (
+  { en, ar, translations }: StoredBrandText,
+  locale: CustomerLocale,
+  brand: BrandLocales,
+  otherwise: () => string | null | undefined,
+): string | undefined => {
+  const offered = offeredTexts(translations, brand.enabledLocales);
+  if (locale !== 'en' && locale !== 'ar') {
+    return resolveBrandText({ ...offered, en, ar }, locale, brand.defaultLocale)?.text;
+  }
+  const own = locale === 'en' ? en : ar;
+  if (own?.trim()) {
+    return own;
+  }
+  const byDefault = offered[brand.defaultLocale as TranslationLocale];
+  return byDefault || (otherwise() ?? undefined);
 };

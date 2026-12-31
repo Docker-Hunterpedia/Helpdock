@@ -1,3 +1,4 @@
+import { TRANSLATION_LOCALES } from '@helpdock/i18n/registry';
 import { z } from 'zod';
 import { brandIdParamSchema, localeSchema } from './brand.js';
 import { emailSenderKeySchema } from './email-sender-key.js';
@@ -115,9 +116,26 @@ export const autoReplyTemplateSchema = z.object({
 });
 export type AutoReplyTemplate = z.infer<typeof autoReplyTemplateSchema>;
 
+/** Another language's subject and body are written together, or not at all. */
+const translatedTemplateSchema = z.preprocess((value) => {
+  const { subject, body } = (value ?? {}) as { subject?: unknown; body?: unknown };
+  const blank = (text: unknown) => typeof text !== 'string' || text.trim() === '';
+  return blank(subject) && blank(body) ? null : value;
+}, autoReplyTemplateSchema.nullable());
+
+const templateTranslationsSchema = z
+  .partialRecord(z.enum(TRANSLATION_LOCALES as [string, ...string[]]), translatedTemplateSchema)
+  .transform(
+    (value) =>
+      Object.fromEntries(
+        Object.entries(value).filter(([, template]) => template !== null),
+      ) as Partial<Record<string, AutoReplyTemplate>>,
+  );
+
 export const autoReplyTemplatesSchema = z.object({
   en: autoReplyTemplateSchema,
   ar: autoReplyTemplateSchema,
+  translations: templateTranslationsSchema.optional(),
 });
 export type AutoReplyTemplates = z.infer<typeof autoReplyTemplatesSchema>;
 
@@ -214,6 +232,7 @@ const signatureTextSchema = z
 export const emailSignatureSchema = z.object({
   en: signatureTextSchema,
   ar: signatureTextSchema,
+  translations: translationsOf(signatureTextSchema).optional(),
 });
 export type EmailSignature = z.infer<typeof emailSignatureSchema>;
 
@@ -237,6 +256,8 @@ export {
   emailSenderKeySchema,
   mailboxSenderKey,
 } from './email-sender-key.js';
+
+import { translationsOf } from './translations.js';
 
 export const ticketEmailContextSchema = z.object({
   /** Every sender the brand has, for the From select. */

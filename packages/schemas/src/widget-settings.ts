@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { customFieldKeySchema } from './custom-fields.js';
 import { contentPolicySchema } from './media.js';
+import { translationsOf } from './translations.js';
 
 /**
  * A brand's chat widget, as the admin's Channels › Widget tab edits it (M4-03,
@@ -81,6 +82,7 @@ export const widgetAppearanceSchema = z.object({
   greetingEn: z.string().trim().max(WIDGET_GREETING_MAX),
   /** Empty falls back to the English greeting. */
   greetingAr: z.string().trim().max(WIDGET_GREETING_MAX),
+  greetingTranslations: translationsOf(z.string().trim().max(WIDGET_GREETING_MAX)).optional(),
 });
 export type WidgetAppearance = z.infer<typeof widgetAppearanceSchema>;
 

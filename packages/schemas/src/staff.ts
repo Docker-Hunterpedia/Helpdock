@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { passwordSchema, staffRoleSchema } from './auth.js';
 import { localeSchema, timezoneSchema } from './brand.js';
 import { departmentSchema } from './ticketing.js';
+import { hasHiddenCharacters, translationsOf, translationsSchema } from './translations.js';
 
 /**
  * The wire contract for staff and roles (M0-06): the list an administrator
@@ -248,6 +249,7 @@ export const profileSchema = z.object({
   displayName: z.string().min(1),
   jobTitleEn: z.string().nullable(),
   jobTitleAr: z.string().nullable(),
+  jobTitleTranslations: translationsSchema.optional(),
   /** E.164. Shown to customers only where a signature uses `{{agent.phone}}`. */
   phone: z.string().nullable(),
   /** IANA name; null until the person (or their browser, on first visit) sets it. */
@@ -285,6 +287,16 @@ export const profileUpdateRequestSchema = z
     publicName: clearable(PUBLIC_NAME_MAX_LENGTH).optional(),
     jobTitleEn: clearable(JOB_TITLE_MAX_LENGTH).optional(),
     jobTitleAr: clearable(JOB_TITLE_MAX_LENGTH).optional(),
+    jobTitleTranslations: translationsOf(
+      z
+        .string()
+        .trim()
+        .max(JOB_TITLE_MAX_LENGTH)
+        .refine(
+          (value) => !hasHiddenCharacters(value),
+          'Control and format characters are not allowed here',
+        ),
+    ).optional(),
     phone: clearable(PUBLIC_PHONE_MAX_LENGTH).optional(),
     timeZone: timezoneSchema.nullable().optional(),
   })

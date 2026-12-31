@@ -178,6 +178,12 @@ translator docs (M17-02) · French end to end (M17-03). A language other than
 French ships in the release after its catalogs pass 90 % and a native speaker
 has reviewed them.
 
+**Brand texts (M17-10).** The admin's shared part is built:
+`apps/admin/src/ui/translated-field.tsx` (`TranslatedField`, `TranslatedGroup`)
+and the conversions in `translated-value.ts`. No form uses it yet, because the
+API does not accept the other languages, and it has component tests only: the
+Playwright tests come with the first form that adopts it.
+
 **Catalog checks (M17-02).** `pnpm check:catalogs` runs in CI on every change
 ([what it refuses](../guides/maintaining-translations.md#what-ci-checks)), with
 [translator](../guides/translating.md) and

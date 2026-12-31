@@ -26,5 +26,47 @@
     "chooseOption": "Choose an option",
     "optionCount_one": "{{count}} option",
     "optionCount_other": "{{count}} options"
+  },
+  "translated": {
+    "tabs": "Language",
+    "tabsFor": "{{field}}: language",
+    "pairLabel": "{{field}} · {{language}}",
+    "empty": "empty",
+    "hasError": "has an error",
+    "emptyHint": "{{readers}} see the {{text}} text until you write one.",
+    "copy": "Copy the {{text}} text",
+    "language": {
+      "en": "English",
+      "ar": "Arabic",
+      "fr": "French",
+      "es": "Spanish",
+      "de": "German",
+      "pt-BR": "Portuguese (Brazil)",
+      "tr": "Turkish",
+      "id": "Indonesian",
+      "fa": "Persian"
+    },
+    "textName": {
+      "en": "English",
+      "ar": "Arabic",
+      "fr": "French",
+      "es": "Spanish",
+      "de": "German",
+      "pt-BR": "Brazilian Portuguese",
+      "tr": "Turkish",
+      "id": "Indonesian",
+      "fa": "Persian"
+    },
+    "readers": {
+      "en": "English-language customers",
+      "ar": "Arabic-speaking customers",
+      "fr": "French customers",
+      "es": "Spanish customers",
+      "de": "German customers",
+      "pt-BR": "Brazilian customers",
+      "tr": "Turkish customers",
+      "id": "Indonesian customers",
+      "fa": "Persian customers"
+    }
   }
 }

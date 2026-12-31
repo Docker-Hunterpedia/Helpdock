@@ -116,6 +116,7 @@ describe('@helpdock/db', () => {
       'ticket-templates.ts',
       'ticket-time-entries.ts',
       'tickets.ts',
+      'translations.ts',
       'tsvector.ts',
       'user-brand-roles.ts',
       'users.ts',

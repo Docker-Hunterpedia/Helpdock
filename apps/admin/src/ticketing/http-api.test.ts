@@ -187,6 +187,8 @@ describe('the brand’s languages', () => {
       beta: false,
       aiEvaluated: true,
       publishedArticles: 3,
+      texts: { total: 0, missing: 0 },
+      missingTexts: [],
     };
     fetchMock.mockResolvedValue(
       json({ defaultLocale: 'en', totalArticles: 3, enabled: [english], available: [] }),

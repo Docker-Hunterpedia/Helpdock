@@ -178,6 +178,12 @@ translator docs (M17-02) · French end to end (M17-03). A language other than
 French ships in the release after its catalogs pass 90 % and a native speaker
 has reviewed them.
 
+**Catalog checks (M17-02).** `pnpm check:catalogs` runs in CI on every change
+([what it refuses](../guides/maintaining-translations.md#what-ci-checks)), with
+[translator](../guides/translating.md) and
+[maintainer](../guides/maintaining-translations.md) guides. The Weblate project
+itself is not set up, and no language has a second reviewer yet.
+
 ## Data model
 
 One migration, numbered with the next free number at implementation time

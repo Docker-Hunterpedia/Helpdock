@@ -185,14 +185,14 @@ describe('the widget length budget', () => {
   const english = { send: 'Send your message' };
   const limit = widgetBudget(english.send);
 
-  it('allows half as long again as English, plus 15 characters', () => {
-    expect(limit).toBe(41);
+  it('allows half as long again as English, plus 20 characters', () => {
+    expect(limit).toBe(46);
     expect(check('de', english, { send: 'x'.repeat(limit) }, 'widget')).toEqual([]);
   });
 
   it('rejects one character more', () => {
     expect(check('de', english, { send: 'x'.repeat(limit + 1) }, 'widget')).toEqual([
-      'send: shorten to 41 characters or fewer (now 42); the chat widget is narrow',
+      'send: shorten to 46 characters or fewer (now 47); the chat widget is narrow',
     ]);
   });
 

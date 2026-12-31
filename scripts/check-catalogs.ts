@@ -175,12 +175,11 @@ const visibleLength = (text: string): number =>
   [...text.replace(PLACEHOLDER, '').replace(INVISIBLE, '').normalize('NFC')].length;
 
 /**
- * Half as long again as English, plus 15 characters. The longest Arabic and
- * French widget strings need about 1.45 times a long English string (41 to 67
- * characters) and 12 characters more than a short one (5 to 17), so this passes
- * them with a little room for longer languages such as German.
+ * Half as long again as English, plus 20 characters. Short strings grow the
+ * most: the widest French one is 26 characters against 7, and the widest longer
+ * one is 59 against 33. Placeholders are not counted.
  */
-export const widgetBudget = (source: string): number => Math.ceil(visibleLength(source) * 1.5) + 15;
+export const widgetBudget = (source: string): number => Math.ceil(visibleLength(source) * 1.5) + 20;
 
 export interface FileInput {
   locale: string;

@@ -9,7 +9,7 @@ Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). For help
 - Read [REQUIREMENTS.md](docs/planning/REQUIREMENTS.md) and [ARCHITECTURE.md](docs/planning/ARCHITECTURE.md). They are the source of truth for scope and stack.
 - For anything larger than a small fix, open an issue first so we can agree on the approach. Use the [issue forms](https://github.com/Docker-Hunterpedia/Helpdock/issues/new/choose): bug report, feature request, accessibility barrier, translation or documentation. Questions and early ideas go to [GitHub Discussions](https://github.com/Docker-Hunterpedia/Helpdock/discussions).
 - Work maps to a deliverable in the PRD. An item on the [post-1.0 backlog](docs/planning/PRD.md#5-post-10-backlog-v11) is not scheduled and needs its own PRD section before it is built, and the [non-goals for 1.x](docs/planning/PRD.md#non-goals-for-1x) will not be merged.
-- Translations are pull requests to `packages/i18n/locales/` for now; Hosted Weblate is planned ([D-47](docs/planning/decisions-1-x.md#m17-apps-and-languages)).
+- To translate, read [docs/guides/translating.md](docs/guides/translating.md). Translations are pull requests to `packages/i18n/locales/` for now; a Hosted Weblate project is being set up ([ADR 0048](docs/decisions/0048-translations-through-hosted-weblate.md)).
 
 ## Workflow
 

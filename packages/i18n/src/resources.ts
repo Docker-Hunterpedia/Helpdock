@@ -61,7 +61,7 @@ import enWebform from '../locales/en/webform.json' with { type: 'json' };
 import enWidget from '../locales/en/widget.json' with { type: 'json' };
 import enWizard from '../locales/en/wizard.json' with { type: 'json' };
 
-/** DESIGN §7 and REQUIREMENTS: English and Modern Standard Arabic in v1. */
+/** The staff app's languages. Customers have more: `CUSTOMER_LOCALES` in `locales.ts`. */
 export const SUPPORTED_LNGS = ['en', 'ar'] as const;
 export type Locale = (typeof SUPPORTED_LNGS)[number];
 

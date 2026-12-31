@@ -1,5 +1,6 @@
 import { decryptSecret, type Keyring } from '@helpdock/config';
 import { auditLog, contacts, type DbTransaction, type WidgetVisitor } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   SignedIdentity,
   WidgetIdentityVerify,
@@ -102,7 +103,7 @@ export class WidgetSessionService {
         });
       }
 
-      if (request.locale !== undefined) {
+      if (request.locale !== undefined && scope.brand.enabledLocales.includes(request.locale)) {
         await this.#rememberLocale(tx, visitor, request.locale);
       }
 
@@ -269,7 +270,7 @@ export class WidgetSessionService {
   async #rememberLocale(
     tx: DbTransaction,
     visitor: WidgetVisitor,
-    locale: 'en' | 'ar',
+    locale: CustomerLocale,
   ): Promise<void> {
     const contactId = visitor.verifiedContactId ?? visitor.contactId;
     if (contactId === null) {

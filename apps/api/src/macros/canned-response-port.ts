@@ -1,3 +1,4 @@
+import { staffLocaleOf } from '@helpdock/i18n';
 import { NotFoundException } from '@nestjs/common';
 import type {
   CannedResponseCatalog,
@@ -26,7 +27,11 @@ export const cannedResponsePort = (
 ): CannedResponseRenderer & CannedResponseCatalog => ({
   async render(id, { locale, ticket, tx }): Promise<RenderedCannedResponse | null> {
     try {
-      const rendered = await service.render(id, { locale, ticket: { id: ticket.id }, tx });
+      const rendered = await service.render(id, {
+        locale: staffLocaleOf(locale),
+        ticket: { id: ticket.id },
+        tx,
+      });
       const bodyHtml = paragraphsFrom(rendered.text);
 
       return bodyHtml === '' ? null : { bodyHtml };

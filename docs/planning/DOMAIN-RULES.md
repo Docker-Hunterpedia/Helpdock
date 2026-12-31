@@ -538,6 +538,17 @@ M21-02, [ADR 0059](../decisions/0059-customer-sessions-by-emailed-link.md). Appl
 - The customer portal (M21-02, §4.9) adds pages of its own to the help center: `/sign-in`, `/sign-in/confirm`, `/tickets` and the sign-out forms are `private, no-store`, `noindex` and never stored. The header of a **public** page carries the same "My tickets" and "Sign in" links for every visitor when the brand has the portal on, so the cached page never depends on a session; the signed-in menu is drawn only on portal pages.
 - Agent assist (audience `staff`) may use internal sources, and its suggested replies show which citations are internal so the agent does not paste internal content to a customer without noticing. The "insert into reply" action strips internal citations.
 
+### 5.1 Customer languages (M17-01)
+
+A brand has one list of languages, `brands.enabled_locales`, for every customer surface. Staff screens and staff email stay English and Arabic. Rules 1 to 3 are enforced by the api and the database; rules 4 to 6 are the contract the widget, help center and brand-text tasks of release 1.11 build against, and are not yet implemented there.
+
+1. The default language is always in the list: a change that removes it is refused unless it names another default from the new list. The list is never empty, and a new brand starts with English and Arabic.
+2. A language can be **added** only while it is offered: at least 90 % of its customer catalogs are translated. Below 100 % it is marked beta. One already on a brand stays on whatever its catalogs become.
+3. Stopping a language hides its articles and texts and deletes nothing. A new article or a new language version is refused in a language the brand does not offer; an existing version can still be edited.
+4. The widget takes `data-locale`, then the page's `lang`, then the browser's languages, then the brand's default: the first one the brand offers.
+5. In the help center the address (`/fr/…`) wins. The plain address uses the remembered choice, then the browser, then the default. A language the brand has stopped redirects (302) to the same page in the default language.
+6. A missing catalog key falls back to English. A missing brand text falls back to the brand's default language, then English, then any language that has it.
+
 ---
 
 ## 6. Transactional outbox
@@ -923,3 +934,4 @@ Chat answers are never emailed, so a record answer reaches no typed address.
 | 2026-12-29 | §22: connecting a Shopify shop, refusing keys that can write, and saying a 60-day limit (M24-04). |
 | 2026-12-29 | §4.4 and §22 (M24-13 review): a code changes no contact; limits per source and address, per IP and per brand; an ignored request is not repeated; which message is answered. |
 | 2026-12-31 | §4.1 and §4.2: a chat written signed in is hidden from a browser that is not signed in as that customer, and an expired identity keeps an existing link (M24-14, D-78). |
+| 2026-12-31 | The new §5.1 Customer languages: one list per brand, what may be added, what stopping one does, and the order a visitor's language is chosen in (M17-01, D-80). |

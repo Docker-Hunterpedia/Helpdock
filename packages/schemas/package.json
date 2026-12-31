@@ -18,6 +18,7 @@
     "test": "vitest run --config ../../vitest.config.ts --project @helpdock/schemas"
   },
   "dependencies": {
+    "@helpdock/i18n": "workspace:*",
     "zod": "4.6.7"
   }
 }

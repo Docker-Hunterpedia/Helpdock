@@ -670,8 +670,7 @@ describe.skipIf(!hasDocker)('migrations', () => {
 
     /** A French version with its index row and a chunk, written after the upgrade. */
     const addFrench = async (owner: postgres.Sql, brandId: string): Promise<void> => {
-      const [article] =
-        await owner`INSERT INTO hc_articles(id,brand_id,section_id,slug)
+      const [article] = await owner`INSERT INTO hc_articles(id,brand_id,section_id,slug)
           SELECT gen_random_uuid(), ${brandId}, id, 'fr' FROM hc_sections LIMIT 1 RETURNING id`;
       const [version] =
         await owner`INSERT INTO hc_article_versions(id,brand_id,article_id,locale,title) VALUES(gen_random_uuid(),${brandId},${article?.id},'fr','Remboursements') RETURNING id`;

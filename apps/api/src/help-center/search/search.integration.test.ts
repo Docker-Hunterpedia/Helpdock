@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { decodeMasterKey, type Env } from '@helpdock/config';
 import {
+  brands,
   createDb,
   type Db,
   type DbHandle,
@@ -199,7 +200,7 @@ describe.skipIf(!hasDocker)(
 
     const write = async (
       sectionId: string,
-      locale: 'en' | 'ar',
+      locale: 'en' | 'ar' | 'fr',
       title: string,
       body: string,
       into?: HcArticle,
@@ -889,6 +890,36 @@ describe.skipIf(!hasDocker)(
             ),
         }));
         expect(left).toEqual({ log: [], views: [] });
+      });
+    });
+
+    describe('a brand language beyond English and Arabic (M17-01)', () => {
+      it('refuses to start an article in a language the brand does not offer', async () => {
+        const response = await staff('POST', hc('/articles'), tia, {
+          sectionId: refundTimelines.sectionId,
+          locale: 'fr',
+          title: 'Remboursements',
+        });
+
+        expect(response.status).toBe(400);
+      });
+
+      it('finds a French article by its stem once the brand offers French', async () => {
+        await owner.db
+          .update(brands)
+          .set({ enabledLocales: ['en', 'ar', 'fr'] })
+          .where(eq(brands.id, seeded.brandId));
+        await write(
+          refundTimelines.sectionId,
+          'fr',
+          'Remboursements des commandes',
+          'Les articles retournés sont remboursés.',
+        );
+        await runSubscriber();
+
+        const { hits } = await find('remboursement', { locale: 'fr' });
+
+        expect(hits[0]).toMatchObject({ locale: 'fr', title: 'Remboursements des commandes' });
       });
     });
   },

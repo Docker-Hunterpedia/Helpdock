@@ -1,5 +1,5 @@
 import { brands, type DbTransaction, type Ticket as TicketRow, tickets } from '@helpdock/db';
-import { createI18n } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import type { AiPauseReason, TicketAiState } from '@helpdock/schemas';
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { TicketRepository } from '../../tickets/tickets.repository.js';

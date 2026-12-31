@@ -88,7 +88,8 @@ export const toFields = (fields: readonly WireField[]): FieldDefinition[] =>
 export const toConfig = (wire: WireConfig): WidgetConfig => ({
   brand: { id: wire.brandId, name: wire.brandName },
   mode: wire.mode,
-  default_locale: wire.defaultLocale,
+  // The widget's own catalogs are English and Arabic.
+  default_locale: wire.defaultLocale === 'ar' ? 'ar' : 'en',
   theme: {
     mode: wire.theme.colorScheme,
     tokens: wire.theme.tokens,

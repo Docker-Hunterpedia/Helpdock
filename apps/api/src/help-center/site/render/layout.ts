@@ -104,7 +104,8 @@ export interface ChromeView {
   readonly scripts?: readonly string[];
 }
 
-const OTHER_LOCALE: Readonly<Record<HcLocale, HcLocale>> = { en: 'ar', ar: 'en' };
+/** The switch between the two languages the site is served in. */
+const otherLocale = (locale: HcLocale): HcLocale => (locale === 'ar' ? 'en' : 'ar');
 
 /** JSON in a `<script>`: `<` can never close the element. */
 const jsonForScript = (value: unknown): string => JSON.stringify(value).replaceAll('<', '\\u003c');
@@ -209,7 +210,7 @@ const portalLinks = (view: ChromeView): { before: string; after: string } => {
 
 const header = (view: ChromeView): string => {
   const portalPart = portalLinks(view);
-  const other = OTHER_LOCALE[view.locale];
+  const other = otherLocale(view.locale);
   const nav =
     view.nav.length + view.headerLinks.length === 0
       ? ''

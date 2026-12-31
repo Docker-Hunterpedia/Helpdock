@@ -5,7 +5,11 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { getTx } from '../context/request-context.js';
 import { writeBrandAudit } from './audit.js';
+import { changedLanguages, type Languages } from './brand-languages.js';
 import { brandSettingsValue } from './brand-settings-write.js';
+
+/** `changedLanguages`' result as the columns take it. */
+type BrandLanguageColumns = Pick<BrandRow, 'defaultLocale' | 'enabledLocales'>;
 
 /**
  * Reads and writes of the `brands` table. `brands` is a global table — it is
@@ -47,7 +51,7 @@ export class BrandsService {
   }
 
   /**
-   * The name, the default locale, the time zone and the ticketing settings.
+   * The name, the languages, the time zone and the ticketing settings.
    * Never the prefix: it is printed in every ticket number this brand has ever
    * issued, so REQUIREMENTS §3 makes it editable once, at creation. The input
    * schema has no field for it, and this method would not read one.
@@ -57,11 +61,12 @@ export class BrandsService {
     { brandId, actorId }: { readonly brandId: string; readonly actorId: string },
     request: BrandUpdateRequest,
   ): Promise<Brand> {
+    const languages = await this.#languageChange(tx, brandId, request);
     const updated = await tx
       .update(brands)
       .set({
         ...(request.name === undefined ? {} : { name: request.name }),
-        ...(request.defaultLocale === undefined ? {} : { defaultLocale: request.defaultLocale }),
+        ...languages?.after,
         ...(request.timezone === undefined ? {} : { timezone: request.timezone }),
         ...(request.settings === undefined
           ? {}
@@ -87,10 +92,38 @@ export class BrandsService {
       targetId: brandId,
       // The fields that changed, not their old values in full: a brand's name
       // and time zone are already visible to everyone who can read this row.
-      meta: { changed: Object.keys(request) },
+      meta: {
+        changed: Object.keys(request),
+        ...(languages === undefined
+          ? {}
+          : { languages: { from: languages.before, to: languages.after } }),
+      },
     });
 
     return toBrand(row);
+  }
+
+  /** What a request changes about the brand's languages, checked against the locked row. */
+  async #languageChange(
+    tx: DbTransaction,
+    brandId: string,
+    request: BrandUpdateRequest,
+  ): Promise<{ before: Languages; after: BrandLanguageColumns } | undefined> {
+    if (request.defaultLocale === undefined && request.enabledLocales === undefined) {
+      return undefined;
+    }
+    // Locked, so two admins cannot each remove what the other made the default.
+    const [before] = await tx
+      .select({ defaultLocale: brands.defaultLocale, enabledLocales: brands.enabledLocales })
+      .from(brands)
+      .where(eq(brands.id, brandId))
+      .for('update');
+    if (before === undefined) {
+      throw new NotFoundException('No such brand');
+    }
+    const { defaultLocale, enabledLocales } = changedLanguages(before, request);
+
+    return { before, after: { defaultLocale, enabledLocales: [...enabledLocales] } };
   }
 }
 

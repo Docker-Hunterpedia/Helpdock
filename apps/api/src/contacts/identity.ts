@@ -4,6 +4,7 @@ import type {
   DbTransaction,
 } from '@helpdock/db';
 import { contactDuplicateSuggestions, contactIdentities, contacts } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   ContactDuplicateReason,
   ContactIdentityKind,
@@ -64,7 +65,7 @@ export interface FindOrCreateOptions {
   readonly name?: string;
   readonly accountId?: string | null;
   /** The language the person was reading when they were first seen, kept on the new contact. */
-  readonly locale?: 'en' | 'ar';
+  readonly locale?: CustomerLocale;
 }
 
 export interface FindOrCreateResult {
@@ -602,7 +603,7 @@ export const insertContact = async (
     readonly brandId: string;
     readonly name: string;
     readonly accountId?: string | null;
-    readonly locale?: 'en' | 'ar' | null;
+    readonly locale?: CustomerLocale | null;
     readonly timezone?: string | null;
     readonly externalId?: string | null;
     readonly custom?: Record<string, unknown>;

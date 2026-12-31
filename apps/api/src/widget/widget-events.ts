@@ -1,4 +1,5 @@
 import type { DbTransaction } from '@helpdock/db';
+import { staffLocaleOf } from '@helpdock/i18n';
 import { type OutboxEventHandler, registerEventHandler } from '@helpdock/jobs';
 import { WIDGET_EVENTS } from '@helpdock/schemas';
 import type { DepartmentCalendars } from '../sla/business-hours.service.js';
@@ -50,7 +51,7 @@ export const createWidgetMessageHandler =
       row.authorType === 'staff' && row.authorId !== null && settings.conversation.showAgentIdentity
         ? await cards.of(
             await widget.staffIdentities(tx, [row.authorId]),
-            await widget.ticketLanguage(tx, row.ticketId),
+            staffLocaleOf(await widget.ticketLanguage(tx, row.ticketId)),
           )
         : new Map();
     const message = toWidgetMessage(row, files.get(row.id) ?? [], {

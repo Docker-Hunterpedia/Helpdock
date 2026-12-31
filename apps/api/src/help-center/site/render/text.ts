@@ -1,5 +1,5 @@
 import { escapeHtml } from '@helpdock/channels';
-import { createI18n } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import type { HcLocale } from '@helpdock/schemas';
 
 /**

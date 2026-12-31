@@ -1,3 +1,4 @@
+import { dir } from '@helpdock/i18n';
 import {
   HC_INSIGHTS_PERIODS,
   type HcArticleStats,
@@ -323,7 +324,7 @@ export function InsightsTab({ canManage }: { readonly canManage: boolean }): Rea
 /** A query in the language it was typed in, so an Arabic one reads right to left on an English page. */
 function SearchText({ query, locale }: { readonly query: string; readonly locale: HcLocale }) {
   return (
-    <bdi lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+    <bdi lang={locale} dir={dir(locale)}>
       {query}
     </bdi>
   );

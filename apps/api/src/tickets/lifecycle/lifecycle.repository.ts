@@ -11,7 +11,7 @@ import {
   ticketStatuses,
   tickets,
 } from '@helpdock/db';
-import type { Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { type BrandSettings, parseBrandSettings } from '@helpdock/schemas';
 import { and, asc, count, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import { brandSettingsValue } from '../../brands/brand-settings-write.js';
@@ -412,7 +412,7 @@ export class TicketLifecycleRepository {
     tx: DbTransaction,
     brandId: string,
     contactId: string | null,
-  ): Promise<Locale> {
+  ): Promise<CustomerLocale> {
     if (contactId !== null) {
       const rows = await tx
         .select({ locale: contacts.locale })

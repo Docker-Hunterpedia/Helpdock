@@ -1,3 +1,4 @@
+import { type CustomerLocale, LOCALE_REGISTRY } from '@helpdock/i18n';
 import type {
   Account,
   ContactDetail,
@@ -42,7 +43,7 @@ export const TYPEABLE_KINDS: readonly ContactIdentityKind[] =
 export interface ContactFormValue {
   readonly name: string;
   readonly accountId: string | null;
-  readonly locale: 'en' | 'ar' | null;
+  readonly locale: CustomerLocale | null;
   readonly timezone: string | null;
   readonly externalId: string | null;
   /** Only the create form collects one; editing manages identifiers separately. */
@@ -93,7 +94,7 @@ export function ContactForm({
   const [opened] = useState(contact);
   const [name, setName] = useState(opened?.name ?? '');
   const [accountId, setAccountId] = useState(opened?.account?.id ?? '');
-  const [locale, setLocale] = useState<'' | 'en' | 'ar'>(opened?.locale ?? '');
+  const [locale, setLocale] = useState<'' | CustomerLocale>(opened?.locale ?? '');
   const [timezone, setTimezone] = useState(opened?.timezone ?? '');
   const [externalId, setExternalId] = useState(opened?.externalId ?? '');
   const [kind, setKind] = useState<ContactIdentityKind>('email');
@@ -268,7 +269,7 @@ export function ContactForm({
             t('contacts:dialog.localeLabel'),
             locale,
             (next) => {
-              setLocale(next as '' | 'en' | 'ar');
+              setLocale(next as '' | CustomerLocale);
             },
             [
               <MenuItem key="" value="">
@@ -280,6 +281,14 @@ export function ContactForm({
               <MenuItem key="ar" value="ar">
                 العربية
               </MenuItem>,
+              // A contact set to another language keeps it, rather than losing it on save.
+              ...(opened?.locale && opened.locale !== 'en' && opened.locale !== 'ar'
+                ? [
+                    <MenuItem key={opened.locale} value={opened.locale}>
+                      {LOCALE_REGISTRY[opened.locale].nativeName}
+                    </MenuItem>,
+                  ]
+                : []),
             ],
           )}
           {textField('timezone', t('contacts:dialog.timezoneLabel'), timezone, setTimezone, {

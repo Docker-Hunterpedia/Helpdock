@@ -13,6 +13,7 @@ import {
   ticketStatuses,
   tickets,
 } from '@helpdock/db';
+import { staffLocaleOf } from '@helpdock/i18n';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 
 /**
@@ -79,7 +80,7 @@ export class AssistRepository {
       subject: row.subject,
       closed: row.systemState === 'closed',
       closedAt: row.closedAt,
-      locale: row.contactLocale ?? row.brandLocale,
+      locale: staffLocaleOf(row.contactLocale ?? row.brandLocale),
     };
   }
 

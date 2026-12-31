@@ -1,3 +1,4 @@
+import { staffLocaleOf } from '@helpdock/i18n';
 import type {
   HcAccess,
   HcArticleLookup,
@@ -218,13 +219,13 @@ export const memorySiteContent = (options: MemorySiteOptions = {}) => {
     const categories = CATEGORIES.map((category) => ({
       id: category.id,
       slug: category.slug,
-      name: category.names[locale],
-      description: category.descriptions[locale],
+      name: category.names[staffLocaleOf(locale)],
+      description: category.descriptions[staffLocaleOf(locale)],
       sections: category.sections
         .map((section) => ({
           id: section.id,
           slug: section.slug,
-          name: section.names[locale],
+          name: section.names[staffLocaleOf(locale)],
           articles: ARTICLES.filter((article) => article.sectionId === section.id).flatMap(
             (article) => {
               const version = pick(article, audience, state.access, locale);
@@ -289,8 +290,12 @@ export const memorySiteContent = (options: MemorySiteOptions = {}) => {
         locales: found.versions
           .filter((candidate) => readable(candidate, audience, state.access))
           .map((candidate) => candidate.locale),
-        section: { id: section.id, slug: section.slug, name: section.names[locale] },
-        category: { id: category.id, slug: category.slug, name: category.names[locale] },
+        section: { id: section.id, slug: section.slug, name: section.names[staffLocaleOf(locale)] },
+        category: {
+          id: category.id,
+          slug: category.slug,
+          name: category.names[staffLocaleOf(locale)],
+        },
       },
     });
   };
@@ -376,7 +381,7 @@ export const memorySiteContent = (options: MemorySiteOptions = {}) => {
                 locale: version.locale,
                 retiredAt: new Date('2026-09-03T10:00:00Z'),
                 sectionId: found.sectionId,
-                sectionName: sectionOf(found.sectionId).section.names[scope.locale],
+                sectionName: sectionOf(found.sectionId).section.names[staffLocaleOf(scope.locale)],
               },
         );
       },
@@ -404,8 +409,16 @@ export const memorySiteContent = (options: MemorySiteOptions = {}) => {
           scheduledAt: null,
           publishedAt: null,
           updatedAt: new Date('2026-09-20T08:00:00Z'),
-          section: { id: section.id, slug: section.slug, name: section.names[scope.locale] },
-          category: { id: category.id, slug: category.slug, name: category.names[scope.locale] },
+          section: {
+            id: section.id,
+            slug: section.slug,
+            name: section.names[staffLocaleOf(scope.locale)],
+          },
+          category: {
+            id: category.id,
+            slug: category.slug,
+            name: category.names[staffLocaleOf(scope.locale)],
+          },
         });
       },
     },

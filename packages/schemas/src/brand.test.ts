@@ -48,8 +48,9 @@ describe('brandSchema', () => {
     expect(parsed).toEqual(row);
   });
 
-  it('rejects a locale outside en and ar', () => {
-    expect(brandSchema.safeParse({ ...row, defaultLocale: 'fr' }).success).toBe(false);
+  it('accepts any customer language and rejects one outside the registry', () => {
+    expect(brandSchema.safeParse({ ...row, defaultLocale: 'fr' }).success).toBe(true);
+    expect(brandSchema.safeParse({ ...row, defaultLocale: 'he' }).success).toBe(false);
   });
 });
 

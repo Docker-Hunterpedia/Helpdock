@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PowChallenge } from '@helpdock/channels';
-import { createI18n } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import {
   captchaChallengeSchema,
   type HcLocale,

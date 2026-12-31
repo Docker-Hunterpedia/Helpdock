@@ -97,7 +97,8 @@ const RELATED_COUNT = 3;
 /** How many categories the header names before it would crowd the search. */
 const HEADER_CATEGORIES = 5;
 
-const OTHER: Readonly<Record<HcLocale, HcLocale>> = { en: 'ar', ar: 'en' };
+/** The switch between the two languages the site is served in. */
+const otherLocale = (locale: HcLocale): HcLocale => (locale === 'ar' ? 'en' : 'ar');
 
 const tOf = (context: PageContext): Translate => translator(context.locale);
 
@@ -295,7 +296,7 @@ export const renderHome = (context: PageContext, popular: readonly PopularArticl
             ]
           : [],
       },
-      otherLocaleHref: links.home(OTHER[locale]),
+      otherLocaleHref: links.home(otherLocale(locale)),
       headerSearch: false,
       nav: true,
       widget: true,
@@ -357,7 +358,7 @@ export const renderCategory = (context: PageContext, slug: string): Rendered | n
       head: listingHead(context, category.name, category.description, url, crumbs, (other) =>
         context.seo.category(other, slug),
       ),
-      otherLocaleHref: links.category(OTHER[locale], slug),
+      otherLocaleHref: links.category(otherLocale(locale), slug),
       headerSearch: true,
       nav: true,
       currentCategoryId: category.id,
@@ -402,7 +403,7 @@ export const renderSection = (context: PageContext, slug: string): Rendered | nu
       head: listingHead(context, section.name, category.description, url, crumbs, (other) =>
         context.seo.section(other, slug),
       ),
-      otherLocaleHref: links.section(OTHER[locale], slug),
+      otherLocaleHref: links.section(otherLocale(locale), slug),
       headerSearch: true,
       nav: true,
       currentCategoryId: category.id,
@@ -579,7 +580,7 @@ export const renderArticle = (
             ]
           : [],
       },
-      otherLocaleHref: links.article(OTHER[locale], article.slug),
+      otherLocaleHref: links.article(otherLocale(locale), article.slug),
       headerSearch: true,
       nav: true,
       currentCategoryId: article.category.id,
@@ -650,7 +651,7 @@ export const renderPreview = (context: PageContext, article: PreviewArticle): Re
         ...stateHead(context, 'preview.label'),
         title: `${t('preview.label')} · ${article.title}`,
       },
-      otherLocaleHref: `${links.article(OTHER[locale], article.slug)}?preview=1`,
+      otherLocaleHref: `${links.article(otherLocale(locale), article.slug)}?preview=1`,
       headerSearch: true,
       nav: true,
       currentCategoryId: article.category.id,
@@ -726,7 +727,7 @@ export const renderSearch = (
         ...stateHead(context, 'search.title'),
         title: `${query.q === '' ? t('search.title') : query.q} · ${siteName(context)}`,
       },
-      otherLocaleHref: links.search(OTHER[locale], { q: query.q }),
+      otherLocaleHref: links.search(otherLocale(locale), { q: query.q }),
       headerSearch: false,
       nav: true,
       widget: true,
@@ -772,7 +773,7 @@ export const renderNotFound = (
     context,
     {
       head: stateHead(context, 'states.notFound.title'),
-      otherLocaleHref: links.home(OTHER[locale]),
+      otherLocaleHref: links.home(otherLocale(locale)),
       headerSearch: false,
       nav: false,
       widget: false,
@@ -804,7 +805,7 @@ export const renderGone = (context: PageContext, gone: GoneArticle | null): Rend
     context,
     {
       head: stateHead(context, 'states.gone.title'),
-      otherLocaleHref: links.home(OTHER[locale]),
+      otherLocaleHref: links.home(otherLocale(locale)),
       headerSearch: false,
       nav: false,
       widget: false,
@@ -837,7 +838,7 @@ export const renderWall = (context: PageContext, returnPath: string): Rendered =
     context,
     {
       head: stateHead(context, 'states.wall.title'),
-      otherLocaleHref: links.home(OTHER[locale]),
+      otherLocaleHref: links.home(otherLocale(locale)),
       headerSearch: false,
       nav: false,
       widget: false,

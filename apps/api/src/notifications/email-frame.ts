@@ -1,4 +1,5 @@
-import { createI18n, dir, type Locale } from '@helpdock/i18n';
+import { dir, type Locale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import { fontFallbacks } from '@helpdock/ui/resolve';
 import { escapeHtml } from '../auth/email-templates.js';
 import type { UnsubscribeLinks } from './unsubscribe-tokens.js';

@@ -1,5 +1,6 @@
 import { auditLog, type DbTransaction, type WebFormSettingsRow } from '@helpdock/db';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { Locale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import {
   WEB_FORM_REFERENCE_PLACEHOLDER,
   type WebFormSettings,

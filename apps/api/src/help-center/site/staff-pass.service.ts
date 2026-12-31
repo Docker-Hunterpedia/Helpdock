@@ -1,4 +1,5 @@
 import { type DbTransaction, users } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import type { HcStaffPassRequest, HcStaffPassResponse } from '@helpdock/schemas';
 import { NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
@@ -49,7 +50,7 @@ export class HelpCenterStaffPassService {
   async #pathFor(
     tx: DbTransaction,
     request: HcStaffPassRequest,
-    defaultLocale: 'en' | 'ar',
+    defaultLocale: CustomerLocale,
   ): Promise<string> {
     if (request.preview !== undefined) {
       const slug = await readArticleSlug(tx, request.preview.articleId);

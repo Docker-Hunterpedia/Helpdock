@@ -7,6 +7,7 @@ import {
   tickets,
   ticketTags,
 } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import type { RuleTicketFacts } from '@helpdock/schemas';
 import { and, asc, desc, eq } from 'drizzle-orm';
 
@@ -20,7 +21,7 @@ export interface TicketFacts extends RuleTicketFacts {
   readonly id: string;
   readonly reference: string;
   readonly contactId: string | null;
-  readonly contactLocale: 'en' | 'ar' | null;
+  readonly contactLocale: CustomerLocale | null;
   /** M14-26. The mailbox later public replies leave from, when a rule set one. */
   readonly replyMailboxId?: string | null;
   /** Spam, merged, soft-deleted: no rule acts on these (DOMAIN-RULES §2.2). */
@@ -49,7 +50,7 @@ const newestContactMessage = async (tx: DbTransaction, ticketId: string): Promis
 const contactOf = async (
   tx: DbTransaction,
   contactId: string | null,
-): Promise<{ emails: string[]; locale: 'en' | 'ar' | null; accountId: string | null }> => {
+): Promise<{ emails: string[]; locale: CustomerLocale | null; accountId: string | null }> => {
   if (contactId === null) {
     return { emails: [], locale: null, accountId: null };
   }

@@ -1,5 +1,6 @@
 import type { EmailMessage } from '@helpdock/channels';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { Locale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import { escapeHtml } from '../auth/email-templates.js';
 import type { ActorLabel, BatchContent, BatchLine, TicketEvent } from './email-batch-content.js';
 import {

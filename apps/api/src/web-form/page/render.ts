@@ -1,5 +1,6 @@
 import { type CaptchaRenderConfig, escapeHtml, type PowChallenge } from '@helpdock/channels';
-import { createI18n, dir, type Locale } from '@helpdock/i18n';
+import { dir, type Locale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import {
   WEB_FORM_REFERENCE_PLACEHOLDER,
   type WebFormFieldError,

@@ -1,5 +1,6 @@
 import { escapeHtml, type SanitizedBody, sanitizeMessageBody } from '@helpdock/channels';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import { isolateDigitGroups, plainTextToHtml } from '../../widget/plain-text.js';
 import {
   type ArticleCitation,
@@ -20,7 +21,7 @@ import {
 export const answerBody = (
   answer: string,
   citations: readonly StoredCitation[],
-  locale: Locale,
+  locale: CustomerLocale,
 ): SanitizedBody => {
   const articles = citations.filter(
     (citation): citation is ArticleCitation =>

@@ -1,3 +1,4 @@
+import { staffLocaleOf } from '@helpdock/i18n';
 import {
   HC_DESCRIPTION_MAX,
   HC_SLUG_MAX,
@@ -119,15 +120,15 @@ export function SettingsPanel(props: SettingsPanelProps): ReactNode {
   const languageNote =
     version === undefined
       ? t('helpCenter:panel.language.missing', {
-          language: t(`helpCenter:languages.${props.locale}`),
-          fallback: t(`helpCenter:languages.${props.defaultLocale}`),
+          language: t(`helpCenter:languages.${staffLocaleOf(props.locale)}`),
+          fallback: t(`helpCenter:languages.${staffLocaleOf(props.defaultLocale)}`),
         })
       : props.locale === 'ar'
         ? t('helpCenter:panel.language.rtl')
         : waiting !== undefined && version.status === 'published'
           ? t('helpCenter:panel.language.fallback', {
-              language: t(`helpCenter:languages.${waiting.locale}`),
-              fallback: t(`helpCenter:languages.${props.locale}`),
+              language: t(`helpCenter:languages.${staffLocaleOf(waiting.locale)}`),
+              fallback: t(`helpCenter:languages.${staffLocaleOf(props.locale)}`),
             })
           : null;
 
@@ -183,7 +184,7 @@ export function SettingsPanel(props: SettingsPanelProps): ReactNode {
                   }}
                 >
                   <Box component="span" lang={candidate} sx={{ fontWeight: 500 }}>
-                    {t(`helpCenter:languages.native.${candidate}`)}
+                    {t(`helpCenter:languages.native.${staffLocaleOf(candidate)}`)}
                   </Box>
                   <Box
                     component="span"

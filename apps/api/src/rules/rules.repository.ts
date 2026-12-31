@@ -18,6 +18,7 @@ import {
   workflowRules,
   workflowRuns,
 } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import type { RuleKind, RuleRunResult, RuleTestTicket } from '@helpdock/schemas';
 import {
   and,
@@ -420,7 +421,7 @@ export class RulesRepository {
     return row;
   }
 
-  async brandLocale(tx: DbTransaction, brandId: string): Promise<'en' | 'ar'> {
+  async brandLocale(tx: DbTransaction, brandId: string): Promise<CustomerLocale> {
     const [row] = await tx
       .select({ locale: brands.defaultLocale })
       .from(brands)
@@ -429,7 +430,7 @@ export class RulesRepository {
     return row?.locale ?? 'en';
   }
 
-  async contactLocale(tx: DbTransaction, contactId: string): Promise<'en' | 'ar' | null> {
+  async contactLocale(tx: DbTransaction, contactId: string): Promise<CustomerLocale | null> {
     const [row] = await tx
       .select({ locale: contacts.locale })
       .from(contacts)

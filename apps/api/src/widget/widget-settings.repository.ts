@@ -6,6 +6,7 @@ import {
   type WidgetSettingsRow,
   widgetSettings,
 } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 /**
@@ -18,12 +19,23 @@ import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 export interface WidgetBrand {
   readonly id: string;
   readonly name: string;
-  readonly defaultLocale: 'en' | 'ar';
+  readonly defaultLocale: CustomerLocale;
+  /** The languages the brand offers (M17-01). */
+  readonly enabledLocales: readonly CustomerLocale[];
   readonly timezone: string;
   readonly status: 'active' | 'deleting' | 'deleted';
   /** `brands.settings.contentPolicy`, unparsed (M1-10). */
   readonly contentPolicy: unknown;
 }
+
+/** The language a visitor asked for if the brand offers it, else the brand's default. */
+export const offeredLocale = (
+  brand: Pick<WidgetBrand, 'defaultLocale' | 'enabledLocales'>,
+  requested: CustomerLocale | undefined,
+): CustomerLocale =>
+  requested !== undefined && brand.enabledLocales.includes(requested)
+    ? requested
+    : brand.defaultLocale;
 
 /** The `captcha.*` settings rows of a brand (ADR 0003), as stored. */
 export interface StoredCaptcha {
@@ -50,6 +62,7 @@ export class WidgetSettingsRepository {
         id: brands.id,
         name: brands.name,
         defaultLocale: brands.defaultLocale,
+        enabledLocales: brands.enabledLocales,
         timezone: brands.timezone,
         status: brands.status,
         settings: brands.settings,
@@ -64,6 +77,7 @@ export class WidgetSettingsRepository {
           id: row.id,
           name: row.name,
           defaultLocale: row.defaultLocale,
+          enabledLocales: row.enabledLocales,
           timezone: row.timezone,
           status: row.status,
           contentPolicy: (row.settings as { contentPolicy?: unknown }).contentPolicy,

@@ -6,7 +6,8 @@ import {
   SecretDecryptionError,
 } from '@helpdock/config';
 import { brands, type Db, type DbTransaction } from '@helpdock/db';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import { type CustomerLocale, dir } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import {
   createJobProcessor,
   enqueueOutbox,
@@ -18,6 +19,7 @@ import {
   portalSignInEmailJobId,
   silentLogger,
 } from '@helpdock/jobs';
+import { customerLocaleSchema } from '@helpdock/schemas';
 import { fontFallbacks } from '@helpdock/ui/resolve';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { eq } from 'drizzle-orm';
@@ -42,14 +44,14 @@ import { translator } from '../help-center/site/render/text.js';
 
 export const PORTAL_SIGN_IN_EVENT = 'portal.sign_in_requested';
 
-const eventSchema = z.object({ locale: z.enum(['en', 'ar']), sealed: z.string().min(1) });
+const eventSchema = z.object({ locale: customerLocaleSchema, sealed: z.string().min(1) });
 const sealedSchema = z.object({ to: z.string().min(3), url: z.string().min(10) });
 
 /** Queues the email in the caller's transaction. */
 export const queueSignInEmail = async (
   tx: DbTransaction,
   keyring: Keyring,
-  input: { brandId: string; to: string; url: string; locale: Locale },
+  input: { brandId: string; to: string; url: string; locale: CustomerLocale },
 ): Promise<void> => {
   await enqueueOutbox(tx, {
     brandId: input.brandId,
@@ -77,7 +79,7 @@ export const createSignInEmailEventHandler =
   };
 
 export interface SignInEmailCopy {
-  readonly locale: Locale;
+  readonly locale: CustomerLocale;
   readonly brandName: string;
   readonly address: string;
   readonly url: string;
@@ -91,7 +93,7 @@ export const renderSignInEmail = (
 ): Pick<EmailMessage, 'subject' | 'text' | 'html' | 'locale'> => {
   const t = createI18n({ lng: copy.locale }).getFixedT(copy.locale, 'email');
   const site = translator(copy.locale)('siteName.public', { brand: copy.brandName });
-  const dir = copy.locale === 'ar' ? 'rtl' : 'ltr';
+  const direction = dir(copy.locale);
   const values = { site, email: copy.address };
   const subject = t('portalSignIn.subject', values);
   const body = t('portalSignIn.body', values);
@@ -104,9 +106,9 @@ export const renderSignInEmail = (
   );
 
   const html = [
-    `<!doctype html><html lang="${copy.locale}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>`,
+    `<!doctype html><html lang="${copy.locale}" dir="${direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>`,
     `<body style="margin:0;padding:24px 0;background:${COLOURS.page};font-family:${fontFallbacks.sans};color:${COLOURS.text}">`,
-    `<table role="presentation" dir="${dir}" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;margin:0 auto;background:${COLOURS.surface};border:1px solid ${COLOURS.border};border-radius:10px;border-collapse:separate">`,
+    `<table role="presentation" dir="${direction}" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;margin:0 auto;background:${COLOURS.surface};border:1px solid ${COLOURS.border};border-radius:10px;border-collapse:separate">`,
     `<tr><td style="padding:20px 32px;border-bottom:1px solid ${COLOURS.divider}"><span style="display:inline-block;width:32px;height:32px;line-height:32px;border-radius:6px;background:${ACCENT};color:#FFFFFF;font-weight:600;text-align:center;vertical-align:middle">${initial}</span>&nbsp;&nbsp;<span style="font-weight:600;font-size:16px;vertical-align:middle">${escapeHtml(site)}</span></td></tr>`,
     `<tr><td style="padding:24px 32px;font-size:16px;line-height:24px"><p style="margin:0 0 20px 0">${bodyHtml}</p><p style="margin:0 0 20px 0"><a href="${escapeHtml(copy.url)}" style="display:inline-block;padding:12px 20px;border-radius:6px;background:${ACCENT};color:#FFFFFF;font-weight:500;text-decoration:none">${escapeHtml(action)}</a></p><p style="margin:0;font-size:13px;line-height:20px;color:${COLOURS.secondary}">${escapeHtml(ignore)}</p></td></tr>`,
     '</table></body></html>',

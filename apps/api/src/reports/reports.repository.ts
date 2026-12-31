@@ -1,4 +1,5 @@
 import type { DbTransaction } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import type { ReportQuery, TicketChannel, TicketPriority } from '@helpdock/schemas';
 import { type SQL, sql } from 'drizzle-orm';
 
@@ -174,7 +175,7 @@ export interface HourRow {
 
 export interface SearchRow {
   readonly query: string;
-  readonly locale: 'en' | 'ar';
+  readonly locale: CustomerLocale;
   readonly searches: number;
   readonly zeroResults: number;
   readonly opened: number;
@@ -574,7 +575,7 @@ export class ReportsRepository {
   ): Promise<SearchRow[]> {
     const rows = await tx.execute<{
       query: string;
-      locale: 'en' | 'ar';
+      locale: CustomerLocale;
       searches: Numeric;
       zero_results: Numeric;
       opened: Numeric;

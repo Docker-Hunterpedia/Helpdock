@@ -1,5 +1,6 @@
 import { outboundMessageId } from '@helpdock/channels';
 import { type DbTransaction, type EmailDelivery, uuidv7 } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { type EmailSenderKey, mailboxSenderKey } from '@helpdock/schemas';
 import type { EmailRepository, ReplyAddressing } from './email.repository.js';
 import { enqueueEmailSend } from './email-events.js';
@@ -147,7 +148,7 @@ export class OutboundEmailService {
       readonly brandId: string;
       readonly ticketId: string;
       readonly to: string;
-      readonly locale: 'en' | 'ar';
+      readonly locale: CustomerLocale;
     },
   ): Promise<EmailDelivery | undefined> {
     const addressing = await this.#repository.replyAddressing(tx, input.ticketId);

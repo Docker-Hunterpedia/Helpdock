@@ -1,3 +1,4 @@
+import { staffLocaleOf } from '@helpdock/i18n';
 import type { HcArticleStatus, HcLocale, HcVisibility } from '@helpdock/schemas';
 import { monoFontStyle } from '@helpdock/ui';
 import { Box } from '@mui/material';
@@ -128,7 +129,9 @@ export function LanguageChip({
     >
       <Box component="span" sx={visuallyHidden}>
         {t(
-          present ? `helpCenter:languages.${locale}` : `helpCenter:languages.missing.${locale}`,
+          present
+            ? `helpCenter:languages.${staffLocaleOf(locale)}`
+            : `helpCenter:languages.missing.${staffLocaleOf(locale)}`,
         )}{' '}
       </Box>
       {present ? null : <Plus size={10} aria-hidden="true" />}

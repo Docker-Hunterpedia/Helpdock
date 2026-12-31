@@ -1,4 +1,4 @@
-import type { Locale } from '@helpdock/i18n';
+import { type CustomerLocale, LOCALE_REGISTRY, type Locale } from '@helpdock/i18n';
 import type { Brand, BrandUpdateRequest } from '@helpdock/schemas';
 import { monoFontStyle } from '@helpdock/ui';
 import { Box, Button, TextField, Typography } from '@mui/material';
@@ -22,7 +22,7 @@ import { TimeZoneSelect } from '../ticketing/time-zone-select.tsx';
 
 interface Draft {
   readonly name: string;
-  readonly defaultLocale: Locale;
+  readonly defaultLocale: CustomerLocale;
   readonly timezone: string;
 }
 
@@ -191,7 +191,7 @@ export function GeneralTab(): ReactNode {
               size="small"
               value={draft.defaultLocale}
               onChange={(event) => {
-                set({ defaultLocale: event.target.value as Locale });
+                set({ defaultLocale: event.target.value as CustomerLocale });
               }}
               slotProps={{
                 select: { native: true },
@@ -207,6 +207,11 @@ export function GeneralTab(): ReactNode {
                   {t(`common:language.${locale}`)}
                 </option>
               ))}
+              {saved.defaultLocale === 'en' || saved.defaultLocale === 'ar' ? null : (
+                <option value={saved.defaultLocale}>
+                  {LOCALE_REGISTRY[saved.defaultLocale].nativeName}
+                </option>
+              )}
             </TextField>
           </Field>
           <TimeZoneSelect

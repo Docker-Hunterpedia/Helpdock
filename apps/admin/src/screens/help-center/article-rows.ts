@@ -1,3 +1,4 @@
+import { staffLocaleOf } from '@helpdock/i18n';
 import type {
   HcArticleStatus,
   HcArticleSummary,
@@ -38,7 +39,7 @@ export const HC_LOCALES: readonly HcLocale[] = ['en', 'ar'];
 export const nameIn = (
   names: { readonly en: string; readonly ar: string },
   locale: HcLocale,
-): string => names[locale] || names[locale === 'en' ? 'ar' : 'en'];
+): string => names[staffLocaleOf(locale)] || names[locale === 'ar' ? 'en' : 'ar'];
 
 /**
  * The version a row speaks for: the brand's default language when it has

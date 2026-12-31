@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localeSchema } from './brand.js';
+import { customerLocaleSchema } from './brand.js';
 import { HC_FEEDBACK_COMMENT_MAX } from './help-center-insights.js';
 
 /**
@@ -217,7 +217,7 @@ export const hcStaffPassRequestSchema = z.object({
   /** Where to land; the home page when left out. */
   path: hcSitePathSchema.optional(),
   /** Open this language of this article's working copy instead: the editor's Preview. */
-  preview: z.object({ articleId: z.uuid(), locale: localeSchema }).optional(),
+  preview: z.object({ articleId: z.uuid(), locale: customerLocaleSchema }).optional(),
 });
 export type HcStaffPassRequest = z.infer<typeof hcStaffPassRequestSchema>;
 
@@ -271,7 +271,7 @@ export type HcSiteQuery = z.infer<typeof hcSiteQuerySchema>;
 /** "Was this helpful?", as the article page's form posts it. */
 export const hcFeedbackFormSchema = z.object({
   article: z.uuid(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   slug: z.string().max(200),
   helpful: z.enum(['yes', 'no']),
   /**

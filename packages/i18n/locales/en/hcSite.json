@@ -4,6 +4,9 @@
     "internal": "{{brand}} Team KB"
   },
   "otherLanguage": "العربية",
+  "language": {
+    "label": "Language"
+  },
   "languageName": {
     "en": "English",
     "ar": "Arabic"

@@ -1,5 +1,6 @@
 import type { EmailMessage } from '@helpdock/channels';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { Locale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import { escapeHtml } from '../auth/email-templates.js';
 import { buttonHtml, COLOR, link, notificationFooter, renderFrame } from './email-frame.js';
 import { type UnsubscribeLinks, unsubscribeHeaders } from './unsubscribe-tokens.js';

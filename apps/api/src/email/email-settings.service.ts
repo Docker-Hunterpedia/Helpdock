@@ -1,6 +1,7 @@
 import { classifySmtpError, describeSmtpError } from '@helpdock/channels';
 import { encryptSecret, type Keyring } from '@helpdock/config';
 import { auditLog, type DbTransaction } from '@helpdock/db';
+import { staffLocaleOf } from '@helpdock/i18n';
 import {
   type AutoReplies,
   EMAIL_SEND_ATTEMPTS,
@@ -359,7 +360,7 @@ export class EmailSettingsService {
         brandName: brand?.name ?? '',
         departmentName: addressing.departmentName,
       }),
-      locale: addressing.locale,
+      locale: staffLocaleOf(addressing.locale),
       deliveries: deliveries.flatMap((delivery) =>
         delivery.ticketMessageId === null
           ? []

@@ -10,6 +10,7 @@ import {
   systemContext,
   withTenant,
 } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { type PortalSettings, parseBrandSettings } from '@helpdock/schemas';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import {
@@ -282,7 +283,7 @@ export const resolveSigner = async (
   tx: DbTransaction,
   brandId: string,
   email: string,
-  options: { readonly create: boolean; readonly locale: 'en' | 'ar' },
+  options: { readonly create: boolean; readonly locale: CustomerLocale },
 ): Promise<EmailOwner | null> => {
   const attach = async (contactId: string): Promise<EmailOwner> => {
     const { identity } = await attachVerifiedIdentity(tx, brandId, contactId, portalClaim(email));

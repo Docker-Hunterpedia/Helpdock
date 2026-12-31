@@ -1,5 +1,19 @@
 # @helpdock/api
 
+## 1.11.0
+
+### Minor Changes
+
+- Customer languages (M17-01, [#522](https://github.com/Docker-Hunterpedia/Helpdock/issues/522)). A brand has one list of languages it offers its customers, `enabledLocales`, changed on the new Settings › Brand › Languages page and read at `GET /api/brands/{brandId}/languages`; every existing brand keeps English and Arabic. The chat widget, help center, portal, web form, rating page, emails and Telegram bot use the customer's language and fall back to the brand's default. French is the first language offered beside English and Arabic, in beta. A contact's `locale`, in the public API and webhooks too, can be any of `en`, `ar`, `fr`, `es`, `de`, `pt-BR`, `tr`, `id` and `fa`. Migration `0089_customer_languages`.
+- Help center articles, search, AI retrieval and drafts, and the importers work in every language a brand has enabled (M17-04, [#522](https://github.com/Docker-Hunterpedia/Helpdock/issues/522)). Articles in a stopped language are no longer shown to customers.
+- A brand writes its own texts in every language it offers (M17-10, [#522](https://github.com/Docker-Hunterpedia/Helpdock/issues/522)): greetings, auto-replies, names and labels, help center names and links, canned replies, the handoff message, the Telegram welcome, signatures and job titles. From three languages on, forms have a tab per language, and the Languages page lists what is missing. A client that sends only `en` and `ar` leaves the other languages as they are. Help center categories and sections can be renamed. Migration `0090_brand_text_translations`.
+
+### Patch Changes
+
+- Help center and portal words that are not translated yet are marked as English for screen readers (M17-03).
+- Starting the Telegram bot saves the customer's Telegram language on the contact, when it has none and the brand offers that language.
+- Updated `glob` to 15.0.17 (GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3).
+
 ## 1.10.1
 
 ### Patch Changes

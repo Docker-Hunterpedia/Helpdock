@@ -14,6 +14,41 @@ is the procedure.
 Versions follow [semantic versioning](https://semver.org). Before 1.0 a minor
 bump may change behaviour; upgrade notes call it out when it does.
 
+## 1.11.0 — 2026-12-31
+
+A brand can now serve its customers in more languages than English and Arabic.
+French is the first, in beta. Nothing changes for a brand until an Admin adds a
+language under **Settings › Brand › Languages**.
+
+- **Upgrade note.** Two migrations run on start. `0089_customer_languages` adds
+  the list of languages to each brand, set to English and Arabic, and prepares
+  article search for the other languages; `0090_brand_text_translations` adds
+  columns for texts you write. Neither rewrites stored data. There is no new
+  setting in `.env`. Take a database dump first, as always. With more than one
+  api replica or worker, upgrade all of them before you add a language.
+- **French in beta.** 91 % of what customers read is translated: the chat, forms,
+  emails, Telegram, ratings and most of the help center. Some customer portal
+  texts and the assistant's own handoff message show in English until they are
+  translated, and a French speaker has not reviewed the wording yet.
+- **Where customers see it.** The chat, help center, portal, forms, emails, and
+  the bot follow the language of your site or of the customer's browser. The help
+  center has an address, search results and a menu entry per language.
+- **Your own texts.** From three languages on, forms such as the chat greeting,
+  automatic replies, saved replies, department names and signatures have a tab per
+  language. The Languages page counts what is missing and opens the form to write
+  it. Drop-down options stay in one language for now.
+- **Articles and the assistant.** Write an article in each language, or start from
+  the English text. The assistant answers in the customer's language; its quality
+  has been measured in English and Arabic only.
+- **Stopping a language** hides it from customers and deletes nothing.
+- **For API and webhook users.** A contact's `locale` can now be any of nine codes
+  (`en`, `ar`, `fr`, `es`, `de`, `pt-BR`, `tr`, `id`, `fa`), so do not assume
+  `en` or `ar`. Imports and customers who start the Telegram bot can set it.
+- **Help translate.** The project is on
+  [Hosted Weblate](https://hosted.weblate.org/projects/helpdock/).
+- **Security update.** `glob`, a build tool, is updated (GHSA-ph72-6qx5-m2gq,
+  GHSA-w4g8-mp59-hhc3).
+
 ## 1.10.1 — 2026-12-31
 
 Chats now stay private on a shared browser, and connecting a WooCommerce shop

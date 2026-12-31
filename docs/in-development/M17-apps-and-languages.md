@@ -188,7 +188,7 @@ M17-01, registry, database and brand api (the screens follow):
 - [x] Brand languages screen: Settings › Brand › Languages
       ([guide](../guides/languages.md)). The Default language field moved there
       from General.
-- [ ] Widget, help center and other public pages.
+- [x] Widget, help center and other public pages.
 
 On the languages screen, "… articles" opens the article list without a filter for the
 language. The api refuses a change with no reason code, so the screen works out

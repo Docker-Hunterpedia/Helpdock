@@ -2,7 +2,7 @@
 
 How the maintainer connects Hosted Weblate and merges what it sends. Contributors read [translating.md](translating.md).
 
-The project is not set up yet, and nothing here has been tried on a live one. Every setting is taken from the linked Weblate documentation or source, read on 2026-12-31. What could not be confirmed is listed at the end.
+The project exists at [hosted.weblate.org/projects/helpdock](https://hosted.weblate.org/projects/helpdock/), with nine components that read the `translations` branch. It is not connected to GitHub yet, so nothing translated there reaches the repository. The settings below are taken from the linked Weblate documentation or source, read on 2026-12-31; what could not be confirmed is listed at the end.
 
 ## Branches
 

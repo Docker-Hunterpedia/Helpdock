@@ -192,6 +192,19 @@ only, so a brand that defaults to another language, or publishes an article in
 one, has no page for it until the help center task; knowledge chunk and Telegram
 language detection know `en` and `ar`; customer dates and brand texts in other
 languages still follow English outside the catalogs.
+||||||| 576d38e2
+
+**Brand texts (M17-10).** The admin's shared part is built:
+`apps/admin/src/ui/translated-field.tsx` (`TranslatedField`, `TranslatedGroup`)
+and the conversions in `translated-value.ts`. No form uses it yet, because the
+API does not accept the other languages, and it has component tests only: the
+Playwright tests come with the first form that adopts it.
+
+**Catalog checks (M17-02).** `pnpm check:catalogs` runs in CI on every change
+([what it refuses](../guides/maintaining-translations.md#what-ci-checks)), with
+[translator](../guides/translating.md) and
+[maintainer](../guides/maintaining-translations.md) guides. The Weblate project
+itself is not set up, and no language has a second reviewer yet.
 
 ## Data model
 

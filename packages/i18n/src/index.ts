@@ -92,12 +92,13 @@ export {
   CUSTOMER_LOCALES,
   customerLocaleFor,
   dir,
-  resolveBrandText,
   firstEnabledLocale,
   isCustomerLocale,
   LOCALE_REGISTRY,
   negotiateLocale,
+  resolveBrandText,
   staffLocaleOf,
+  storedTextLocale,
 } from './locales.js';
 export type { CatalogShape, Locale, Namespace, Resources } from './resources.js';
 export {

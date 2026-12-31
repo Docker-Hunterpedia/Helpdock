@@ -16,7 +16,7 @@ import {
   type WidgetVisitor,
   widgetVisitors,
 } from '@helpdock/db';
-import type { CustomerLocale } from '@helpdock/i18n';
+import { customerLocaleFor, storedTextLocale } from '@helpdock/i18n';
 import {
   and,
   asc,
@@ -413,19 +413,25 @@ export class WidgetRepository {
   }
 
   /**
-   * The language a ticket's replies are written in, for the title under an
-   * agent's name: the contact's, then the brand's (as `readRenderTicket` does).
+   * Which of an agent's two job titles goes under their name on a ticket: the
+   * one for the contact's language, else the brand's default.
    */
-  async ticketLanguage(tx: DbTransaction, ticketId: string): Promise<CustomerLocale> {
+  async ticketLanguage(tx: DbTransaction, ticketId: string): Promise<'en' | 'ar'> {
     const [row] = await tx
-      .select({ contact: contacts.locale, brand: brands.defaultLocale })
+      .select({
+        contact: contacts.locale,
+        defaultLocale: brands.defaultLocale,
+        enabledLocales: brands.enabledLocales,
+      })
       .from(tickets)
       .innerJoin(brands, eq(brands.id, tickets.brandId))
       .leftJoin(contacts, eq(contacts.id, tickets.contactId))
       .where(eq(tickets.id, ticketId))
       .limit(1);
 
-    return (row?.contact ?? row?.brand) === 'ar' ? 'ar' : 'en';
+    return row === undefined
+      ? 'en'
+      : storedTextLocale(customerLocaleFor(row.contact, row), row.defaultLocale);
   }
 
   /** The department a new widget conversation is filed in: the brand's first. */

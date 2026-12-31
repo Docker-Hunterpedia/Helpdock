@@ -188,3 +188,19 @@ describe('classifyUpdate', () => {
     expect(() => classifyUpdate({ hello: 'world' })).toThrow(ZodError);
   });
 });
+
+it('takes a press for any language Helpdock speaks, and ignores another code (M17-01)', () => {
+  const press = (data: string) =>
+    classifyUpdate({
+      update_id: 9,
+      callback_query: {
+        id: 'cq',
+        from: { id: 7, is_bot: false, first_name: 'Mona' },
+        message: { message_id: 2, date: 0, chat: { id: 7, type: 'private' } },
+        data,
+      },
+    });
+
+  expect(press('lang:pt-BR')).toMatchObject({ kind: 'language', locale: 'pt-BR' });
+  expect(press('lang:nl')).toMatchObject({ kind: 'ignored', reason: 'unknown-callback' });
+});

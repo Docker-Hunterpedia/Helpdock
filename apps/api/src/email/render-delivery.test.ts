@@ -434,3 +434,27 @@ describe('renderDelivery, the portal link (M21-07)', () => {
     expect(message.text).not.toContain('View this ticket');
   });
 });
+
+describe('signatureFor a third language (M17-01)', () => {
+  const signed = (signatureEn: string | null, signatureAr: string | null): EmailAuthor => ({
+    name: 'Lina Haddad',
+    publicName: null,
+    jobTitleEn: null,
+    jobTitleAr: null,
+    publicPhone: null,
+    signatureEn,
+    signatureAr,
+  });
+  const context = { brandName: 'Helpdock', departmentName: 'Billing' };
+
+  it('takes the signature of the brand’s default language, else the English one', () => {
+    const both = signed('Lina', 'لينا');
+
+    expect(signatureFor(both, 'fr', { ...context, brandLocale: 'ar' })).toBe('لينا');
+    expect(signatureFor(both, 'fr', { ...context, brandLocale: 'de' })).toBe('Lina');
+  });
+
+  it('takes the only one written', () => {
+    expect(signatureFor(signed(null, 'لينا'), 'fr', context)).toBe('لينا');
+  });
+});

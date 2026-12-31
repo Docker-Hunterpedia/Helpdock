@@ -357,6 +357,7 @@ export class EmailSettingsService {
           : mailboxSenderKey(mailbox.id),
       to: addressing.contact,
       signature: signatureFor(author, addressing.locale, {
+        brandLocale: brand?.defaultLocale ?? 'en',
         brandName: brand?.name ?? '',
         departmentName: addressing.departmentName,
       }),

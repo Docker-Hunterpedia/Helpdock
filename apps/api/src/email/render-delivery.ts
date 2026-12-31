@@ -8,7 +8,12 @@ import {
   renderCustomerEmail,
 } from '@helpdock/channels';
 import type { EmailDelivery } from '@helpdock/db';
-import { type CustomerLocale, LOCALE_REGISTRY, staffLocaleOf } from '@helpdock/i18n';
+import {
+  type CustomerLocale,
+  LOCALE_REGISTRY,
+  resolveBrandText,
+  storedTextLocale,
+} from '@helpdock/i18n';
 import {
   type AutoReplyTemplates,
   agentPlaceholderValues,
@@ -72,6 +77,7 @@ const SURVEY_HEADERS: Readonly<Record<string, string>> = Object.freeze({
 
 /** What a signature's placeholders may name beyond the author. */
 export interface SignatureContext {
+  readonly brandLocale?: CustomerLocale;
   readonly brandName: string;
   readonly departmentName: string;
 }
@@ -91,9 +97,18 @@ export const signatureFor = (
   if (author === null) {
     return null;
   }
-  const preferred = locale === 'ar' ? author.signatureAr : author.signatureEn;
-  const chosen = preferred === null || preferred.trim() === '' ? author.signatureEn : preferred;
-  if (chosen === null || chosen.trim() === '') {
+  const defaultLocale = context.brandLocale ?? 'en';
+  const stored = storedTextLocale(locale, defaultLocale);
+  const preferred = stored === 'ar' ? author.signatureAr : author.signatureEn;
+  // English and Arabic keep their one-way fallback; any other language takes whatever exists.
+  const chosen =
+    locale !== 'en' && locale !== 'ar'
+      ? resolveBrandText({ en: author.signatureEn, ar: author.signatureAr }, locale, defaultLocale)
+          ?.text
+      : preferred === null || preferred.trim() === ''
+        ? author.signatureEn
+        : preferred;
+  if (chosen === undefined || chosen === null || chosen.trim() === '') {
     return null;
   }
 
@@ -108,7 +123,7 @@ export const signatureFor = (
           jobTitleAr: author.jobTitleAr,
           phone: author.publicPhone,
         },
-        staffLocaleOf(locale),
+        stored,
         context.departmentName,
       ),
       ['brand.name', context.brandName],
@@ -186,6 +201,7 @@ const renderMessage = (input: RenderInput): EmailMessage => {
     signature: auto
       ? null
       : signatureFor(facts.author, locale, {
+          brandLocale: facts.brandLocale ?? 'en',
           brandName: facts.brandName,
           departmentName: facts.departmentName,
         }),
@@ -311,7 +327,7 @@ const autoReplyContent = (
   templates: RenderInput['templates'],
 ): { subject: string; bodyHtml: string; bodyText: string } => {
   const kind = delivery.kind === 'out_of_hours' ? 'outOfHours' : 'acknowledgment';
-  const template = templates(kind)[staffLocaleOf(delivery.locale)];
+  const template = templates(kind)[storedTextLocale(delivery.locale, facts.brandLocale ?? 'en')];
   const values = {
     ticketNumber: facts.ticket.reference,
     contactFirstName: firstNameOf(delivery.toName ?? facts.contactName, delivery.locale),

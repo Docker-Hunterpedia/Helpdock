@@ -1,5 +1,5 @@
 import type { TelegramBot } from '@helpdock/db';
-import { type CustomerLocale, defaultLanguagePrompt } from '@helpdock/i18n';
+import { type CustomerLocale, defaultLanguagePrompt, resolveBrandText } from '@helpdock/i18n';
 import { createI18n } from '@helpdock/i18n/server';
 
 /**
@@ -23,16 +23,36 @@ const filled = (text: string | null): text is string => text !== null && text.tr
  * M6-04: what `/start` asks before the contact's language is known, so it
  * names both: the bot's own text when it has one, else the catalog's.
  */
-export const languagePromptText = (bot: Pick<TelegramBot, 'languagePrompt'>): string =>
-  filled(bot.languagePrompt) ? bot.languagePrompt : defaultLanguagePrompt();
+export const languagePromptText = (
+  bot: Pick<TelegramBot, 'languagePrompt'>,
+  locales: readonly CustomerLocale[] = ['en', 'ar'],
+): string => {
+  if (filled(bot.languagePrompt)) {
+    return bot.languagePrompt;
+  }
+  // A language whose catalog lacks the question answers in English, said once.
+  return locales.every((locale) => locale === 'en' || locale === 'ar')
+    ? defaultLanguagePrompt()
+    : [...new Set(locales.map((locale) => telegramText(locale)('bot.languagePrompt')))].join(' · ');
+};
 
-/** M6-04: the bot's own welcome for the language, else the catalog's in that language. */
+/**
+ * M6-04: the bot's own welcome for the language, else the catalog's in that
+ * language. The bot keeps an English and an Arabic one; a contact in another
+ * language reads the brand's default of the two (M17-01).
+ */
 export const welcomeText = (
   bot: Pick<TelegramBot, 'welcomeEn' | 'welcomeAr'>,
   locale: CustomerLocale,
+  defaultLocale: CustomerLocale = 'en',
 ): string => {
-  const own = locale === 'ar' ? bot.welcomeAr : bot.welcomeEn;
-  return filled(own) ? own : telegramText(locale)('bot.welcome');
+  const own =
+    locale === 'en' || locale === 'ar'
+      ? locale === 'ar'
+        ? bot.welcomeAr
+        : bot.welcomeEn
+      : resolveBrandText({ en: bot.welcomeEn, ar: bot.welcomeAr }, locale, defaultLocale)?.text;
+  return own !== undefined && filled(own) ? own : telegramText(locale)('bot.welcome');
 };
 
 /** M6-04: "Language: English" in the chosen language, what the prompt is rewritten to. */

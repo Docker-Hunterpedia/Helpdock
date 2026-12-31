@@ -1,3 +1,4 @@
+import { customerLocaleSchema } from '@helpdock/schemas';
 import { z } from 'zod';
 
 /**
@@ -118,7 +119,7 @@ export type TelegramEvent =
       readonly updateId: number;
       readonly sender: TelegramSender;
       readonly callbackQueryId: string;
-      readonly locale: 'en' | 'ar';
+      readonly locale: z.infer<typeof customerLocaleSchema>;
       /** The language prompt the button is under. */
       readonly messageId: string;
     }
@@ -286,8 +287,8 @@ export const classifyUpdate = (raw: unknown): TelegramEvent => {
         sender,
       };
     }
-    const match = /^lang:(en|ar)$/.exec(query.data ?? '');
-    if (match === null) {
+    const chosen = customerLocaleSchema.safeParse(/^lang:(.+)$/.exec(query.data ?? '')?.[1]);
+    if (!chosen.success) {
       return { kind: 'ignored', updateId, reason: 'unknown-callback' };
     }
 
@@ -295,7 +296,7 @@ export const classifyUpdate = (raw: unknown): TelegramEvent => {
       kind: 'language',
       updateId,
       callbackQueryId: query.id,
-      locale: match[1] === 'ar' ? 'ar' : 'en',
+      locale: chosen.data,
       messageId: String(under.message_id),
       sender,
     };

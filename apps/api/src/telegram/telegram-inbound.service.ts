@@ -20,8 +20,10 @@ import {
   ticketMessages,
 } from '@helpdock/db';
 import type { CustomerLocale } from '@helpdock/i18n';
+import { customerLocaleFor, firstEnabledLocale } from '@helpdock/i18n';
 import { TELEGRAM_ERROR_MAX_LENGTH } from '@helpdock/schemas';
 import { and, eq } from 'drizzle-orm';
+import { readBrandLocales } from '../brands/brand-locales.js';
 import type { StorageAttachmentSink } from '../channels/inbound/attachment-sink.js';
 import type { InboundLog } from '../channels/inbound/inbound-email.service.js';
 import { isUniqueViolation } from '../channels/pg-errors.js';
@@ -237,14 +239,25 @@ export class TelegramInboundService {
         return { outcome: 'ignored', reason: 'blocked-sender' };
       }
       const { contact } = await this.#chatContact(tx, bot, event.sender, now);
+      const brand = await readBrandLocales(tx, bot.brandId);
+      const guessed = firstEnabledLocale([event.sender.languageCode], brand.enabledLocales);
+      // Telegram's own language is learned once, and only one the brand offers (M17-01).
+      if (contact.locale === null && guessed !== undefined) {
+        await withContactProfileChange(tx, contact.id, async () => {
+          await tx
+            .update(contacts)
+            .set({ locale: guessed, updatedAt: now })
+            .where(eq(contacts.id, contact.id));
+        });
+      }
       await enqueueTelegramNotice(tx, bot.brandId, {
         botId: bot.id,
         chatId: event.sender.chatId,
         notice: bot.languagePick ? 'language_prompt' : 'welcome',
-        locale:
-          contact.locale ??
-          guessLocale(event.sender.languageCode) ??
-          (await this.#options.lifecycleReads.localeForContact(tx, bot.brandId, null)),
+        locale: customerLocaleFor(
+          firstEnabledLocale([contact.locale, guessed], brand.enabledLocales),
+          brand,
+        ),
       });
       return { outcome: 'welcomed' };
     });
@@ -260,18 +273,21 @@ export class TelegramInboundService {
         return { outcome: 'ignored', reason: 'blocked-sender' };
       }
       const { contact, chat } = await this.#chatContact(tx, bot, event.sender, now);
+      // A button pressed after the brand stopped its language changes nothing.
+      const brand = await readBrandLocales(tx, bot.brandId);
+      const locale = customerLocaleFor(event.locale, brand);
       await this.#options.repository.markLanguageChosen(tx, chat.id, now);
       await withContactProfileChange(tx, contact.id, async () => {
         await tx
           .update(contacts)
-          .set({ locale: event.locale, updatedAt: now })
+          .set({ locale, updatedAt: now })
           .where(eq(contacts.id, contact.id));
       });
       await enqueueTelegramNotice(tx, bot.brandId, {
         botId: bot.id,
         chatId: event.sender.chatId,
         notice: 'language_set',
-        locale: event.locale,
+        locale,
         callbackQueryId: event.callbackQueryId,
         promptMessageId: event.messageId,
       });
@@ -402,15 +418,6 @@ export class TelegramInboundService {
     }
   }
 }
-
-/** Telegram's `language_code` for a contact who has not chosen yet. */
-const guessLocale = (languageCode: string | null): CustomerLocale | undefined => {
-  if (languageCode === null) {
-    return undefined;
-  }
-  const primary = languageCode.toLowerCase().split('-')[0];
-  return primary === 'ar' || primary === 'en' ? primary : undefined;
-};
 
 /** A pipeline failure's class and message, for the bot's health line. Never a body. */
 const describe = (error: unknown): string =>

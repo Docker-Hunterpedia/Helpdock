@@ -458,3 +458,55 @@ describe('signatureFor a third language (M17-01)', () => {
     expect(signatureFor(signed(null, 'لينا'), 'fr', context)).toBe('لينا');
   });
 });
+
+describe('the brand’s wording in other languages (M17-10)', () => {
+  const French = '<img src=x onerror=alert(1)>';
+  const authored: EmailAuthor = { ...LINA, signatureTranslations: { fr: French } };
+  const offering = {
+    ...facts,
+    author: authored,
+    enabledLocales: ['en', 'ar', 'fr'] as const,
+    brandLocale: 'en' as const,
+  };
+  const reply = () =>
+    renderDelivery({
+      appUrl: 'https://desk.test',
+      delivery: deliveryRow({ locale: 'fr' }),
+      facts: offering,
+      thread,
+      templates,
+    });
+
+  it('signs a French reply with the French signature, escaped', () => {
+    const message = reply();
+
+    expect(message.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(message.html).not.toContain('<img src=x');
+  });
+
+  it('skips the French signature once the brand stops French', () => {
+    const signature = signatureFor(authored, 'fr', {
+      brandName: 'Helpdock',
+      departmentName: 'Billing',
+      enabledLocales: ['en', 'ar'],
+    });
+
+    expect(signature).toBe('Lina Haddad\nBilling team');
+  });
+
+  it('sends the French auto-reply wording, escaped', () => {
+    const rendered = renderDelivery({
+      appUrl: 'https://desk.test',
+      delivery: deliveryRow({ kind: 'acknowledgment', ticketMessageId: null, locale: 'fr' }),
+      facts: offering,
+      thread: { inReplyTo: undefined, references: [] },
+      templates: (kind) => ({
+        ...templatesFor(undefined, kind),
+        translations: { fr: { subject: 'Reçu', body: French } },
+      }),
+    });
+
+    expect(rendered.subject).toBe('Reçu');
+    expect(rendered.html).not.toContain('<img src=x');
+  });
+});

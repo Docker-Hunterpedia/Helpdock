@@ -12,6 +12,7 @@ import {
   type HcStructure,
 } from '@helpdock/schemas';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { enabledFor, joinLocalized } from '../brands/translations.js';
 import { writeHcAudit } from './audit.js';
 import { enqueueArticleChanged, enqueueStructureChanged } from './events.js';
 import type { HelpCenterRepository } from './help-center.repository.js';
@@ -82,8 +83,12 @@ export class HelpCenterStructureService {
     const row = await this.#repository.insertCategory(tx, {
       brandId,
       slug,
-      names: request.names,
-      descriptions: request.descriptions ?? { en: '', ar: '' },
+      names: joinLocalized({}, request.names, await enabledFor(tx, brandId, request.names)),
+      descriptions: joinLocalized(
+        {},
+        request.descriptions ?? { en: '', ar: '' },
+        await enabledFor(tx, brandId, request.descriptions),
+      ),
       position: await this.#repository.nextPosition(tx, 'categories', null),
     });
 
@@ -100,7 +105,8 @@ export class HelpCenterStructureService {
     request: HcCategoryUpdateRequest,
   ): Promise<HcCategory> {
     const { tx } = context;
-    await this.#requireCategory(tx, id);
+    const current = await this.#requireCategory(tx, id);
+    const enabled = await enabledFor(tx, context.brandId, request.names, request.descriptions);
     const slug =
       request.slug === undefined
         ? undefined
@@ -111,8 +117,12 @@ export class HelpCenterStructureService {
             exceptId: id,
           });
     const row = await this.#repository.updateCategory(tx, id, {
-      ...(request.names === undefined ? {} : { names: request.names }),
-      ...(request.descriptions === undefined ? {} : { descriptions: request.descriptions }),
+      ...(request.names === undefined
+        ? {}
+        : { names: joinLocalized(current.names, request.names, enabled) }),
+      ...(request.descriptions === undefined
+        ? {}
+        : { descriptions: joinLocalized(current.descriptions, request.descriptions, enabled) }),
       ...(slug === undefined ? {} : { slug }),
     });
 
@@ -148,7 +158,7 @@ export class HelpCenterStructureService {
       brandId,
       categoryId: request.categoryId,
       slug,
-      names: request.names,
+      names: joinLocalized({}, request.names, await enabledFor(tx, brandId, request.names)),
       position: await this.#repository.nextPosition(tx, 'sections', request.categoryId),
     });
 
@@ -165,7 +175,7 @@ export class HelpCenterStructureService {
     request: HcSectionUpdateRequest,
   ): Promise<HcSection> {
     const { tx } = context;
-    await this.#requireSection(tx, id);
+    const current = await this.#requireSection(tx, id);
     const slug =
       request.slug === undefined
         ? undefined
@@ -176,7 +186,15 @@ export class HelpCenterStructureService {
             exceptId: id,
           });
     const row = await this.#repository.updateSection(tx, id, {
-      ...(request.names === undefined ? {} : { names: request.names }),
+      ...(request.names === undefined
+        ? {}
+        : {
+            names: joinLocalized(
+              current.names,
+              request.names,
+              await enabledFor(tx, context.brandId, request.names),
+            ),
+          }),
       ...(slug === undefined ? {} : { slug }),
     });
 

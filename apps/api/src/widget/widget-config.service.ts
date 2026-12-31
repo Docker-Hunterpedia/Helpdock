@@ -1,5 +1,5 @@
 import { brandDomains, customFieldDefs, type DbTransaction } from '@helpdock/db';
-import { storedTextLocale } from '@helpdock/i18n';
+import type { BrandLocales } from '@helpdock/i18n';
 import type {
   CaptchaChallenge,
   WidgetAvailability,
@@ -9,6 +9,7 @@ import type {
   WidgetPresence,
 } from '@helpdock/schemas';
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { nameFor } from '../brands/brand-locales.js';
 import type { BrandCaptchaKeys, CaptchaKeysReader } from '../captcha/captcha-keys.js';
 import type { PowCaptcha } from '../captcha/pow-captcha.js';
 import type { HelpCenterFeedback } from '../help-center/ports.js';
@@ -97,7 +98,7 @@ export class WidgetConfigService {
       const { tx, brand, settings } = scope;
       const keys = settings.captchaEnabled ? await this.#captcha.forBrand(brandId, tx) : null;
       const locale = widgetConfigLocale(brand, requestedLocale, wantedLocales);
-      const fields = await prechatFields(tx, settings, locale, brand.defaultLocale);
+      const fields = await prechatFields(tx, settings, locale, brand);
 
       return {
         brandId,
@@ -105,9 +106,15 @@ export class WidgetConfigService {
         defaultLocale: brand.defaultLocale,
         locale,
         mode: settings.appearance.mode,
-        appearance: settings.appearance,
+        // The other languages stay here: a visitor gets the one greeting that is theirs.
+        appearance: { ...settings.appearance, greetingTranslations: undefined },
         theme: widgetThemeOf(settings.appearance, this.#assetOrigin),
-        greeting: greetingIn(settings.appearance, locale, brand.defaultLocale),
+        greeting: greetingIn(
+          settings.appearance,
+          locale,
+          brand.defaultLocale,
+          brand.enabledLocales,
+        ),
         prechat: {
           enabled: settings.conversation.prechatEnabled,
           fields,
@@ -173,7 +180,7 @@ const prechatFields = async (
   tx: DbTransaction,
   settings: ResolvedWidgetSettings,
   locale: WidgetLocale,
-  defaultLocale: WidgetLocale,
+  brand: BrandLocales,
 ): Promise<WidgetPrechatFieldView[]> => {
   const keys = settings.conversation.prechatFields.flatMap((field) =>
     field.kind === 'custom' ? [field.key] : [],
@@ -210,10 +217,11 @@ const prechatFields = async (
             key: def.key,
             kind: 'custom',
             required: field.required,
-            label:
-              storedTextLocale(locale, defaultLocale) === 'ar' && def.labelAr
-                ? def.labelAr
-                : def.label,
+            label: nameFor(
+              { en: def.label, ar: def.labelAr, translations: def.translations },
+              locale,
+              brand,
+            ),
             type: def.type,
             options: def.options,
           },

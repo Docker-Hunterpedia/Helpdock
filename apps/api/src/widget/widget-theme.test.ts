@@ -59,3 +59,15 @@ describe('greetingIn', () => {
     expect(greetingIn({ ...appearance, greetingEn: '' }, 'en')).toBeNull();
   });
 });
+
+describe('greetingIn another language (M17-10)', () => {
+  const written = { ...appearance, greetingTranslations: { fr: 'Bonjour' } };
+
+  it('reads the language’s own greeting while the brand offers it', () => {
+    expect(greetingIn(written, 'fr', 'en', ['en', 'fr'])).toBe('Bonjour');
+  });
+
+  it('skips it once the brand stops the language', () => {
+    expect(greetingIn(written, 'fr', 'en', ['en'])).toBe(appearance.greetingEn);
+  });
+});

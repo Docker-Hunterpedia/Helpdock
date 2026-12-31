@@ -3787,6 +3787,22 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
       visibility: 'internal',
       publishedTitle: 'Updated source title',
     });
+    // M17-10: a source knows English and Arabic only; a changed one keeps the rest.
+    await owner.db
+      .update(hcCategories)
+      .set({
+        names: { en: 'Knowledge', ar: 'المعرفة', fr: 'Savoir' },
+        descriptions: { en: '', ar: '', fr: 'Guides' },
+      })
+      .where(eq(hcCategories.id, category.id));
+    categoryInput.record.names = { en: 'Library' };
+    await withSystem(app.db, BRAND, (tx) => writer.category(tx, categoryInput));
+    const [renamed] = await owner.db
+      .select()
+      .from(hcCategories)
+      .where(eq(hcCategories.id, category.id));
+    expect(renamed?.names).toEqual({ en: 'Library', ar: '', fr: 'Savoir' });
+    expect(renamed?.descriptions).toMatchObject({ fr: 'Guides' });
     expect(await owner.db.select().from(outbox)).toEqual([]);
     expect(await redis.dbsize()).toBe(0);
   });

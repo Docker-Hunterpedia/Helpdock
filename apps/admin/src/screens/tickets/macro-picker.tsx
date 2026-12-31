@@ -1,3 +1,4 @@
+import { LOCALE_REGISTRY } from '@helpdock/i18n';
 import type { Macro, MacroKind, RenderedMacro, Ticket } from '@helpdock/schemas';
 import { monoFontStyle } from '@helpdock/ui';
 import { Box, Button, Paper, TextField, Typography } from '@mui/material';
@@ -85,6 +86,9 @@ export function MacroPicker({
     queryFn: () => ticketsApi.renderMacro(brandId, ticket.id, selected?.id ?? '', locale),
     enabled: hasReply,
   });
+
+  // The server may answer in the contact's own language, which is not a staff one.
+  const variant = rendered.data?.locale ?? locale;
 
   const apply = (): void => {
     if (selected !== undefined && (!hasReply || rendered.data !== undefined)) {
@@ -235,7 +239,9 @@ export function MacroPicker({
             <>
               <Box sx={{ display: 'flex', gap: 2, alignItems: 'baseline', flexWrap: 'wrap' }}>
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {t(`macros:picker.variant.${rendered.data?.locale ?? locale}`)}
+                  {variant === 'en' || variant === 'ar'
+                    ? t(`macros:picker.variant.${variant}`)
+                    : LOCALE_REGISTRY[variant].nativeName}
                 </Typography>
                 <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                   {rendered.data?.fellBack === true
@@ -256,8 +262,8 @@ export function MacroPicker({
                 </Button>
               </Box>
               <Box
-                lang={rendered.data?.locale ?? locale}
-                dir={(rendered.data?.locale ?? locale) === 'ar' ? 'rtl' : 'ltr'}
+                lang={variant}
+                dir={LOCALE_REGISTRY[variant].dir}
                 aria-live="polite"
                 sx={{
                   whiteSpace: 'pre-line',

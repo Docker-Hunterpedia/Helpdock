@@ -1,6 +1,12 @@
 import type { KnowledgeLocale } from '@helpdock/ai';
 import { aiSettings, type DbTransaction } from '@helpdock/db';
 import {
+  type BrandLocales,
+  type CustomerLocale,
+  offeredTexts,
+  resolveBrandText,
+} from '@helpdock/i18n';
+import {
   type AiAutoReplyChannel,
   parseAiAssistantModes,
   type TicketChannel,
@@ -15,8 +21,15 @@ import { eq } from 'drizzle-orm';
  */
 export interface AutoReplySettings {
   readonly threshold: number;
-  /** The brand's handoff wording in that language, or the built-in one. */
-  handoffMessage(locale: KnowledgeLocale): string;
+  /**
+   * The brand’s handoff wording, or the built-in one.
+   * `locale` is the language the message was written in; `reader` the ticket's
+   * customer language and brand, for a brand that wrote the handoff in others.
+   */
+  handoffMessage(
+    locale: KnowledgeLocale,
+    reader?: BrandLocales & { readonly locale: CustomerLocale },
+  ): string;
 }
 
 export type AutoReplySettingsReader = (
@@ -55,9 +68,19 @@ export const readAutoReplySettings: AutoReplySettingsReader = async (tx, brandId
   }
   return {
     threshold,
-    handoffMessage: (locale) =>
-      modes.handoffMessage[locale].trim() === ''
-        ? DEFAULT_HANDOFF_MESSAGES[locale]
-        : modes.handoffMessage[locale].trim(),
+    handoffMessage: (locale, reader) => {
+      const own = modes.handoffMessage[locale].trim() || DEFAULT_HANDOFF_MESSAGES[locale];
+      // Detection tells Arabic from the rest only, so a contact who speaks a
+      // third language and did not write in Arabic is answered in theirs.
+      if (reader === undefined || locale === 'ar') {
+        return own;
+      }
+      const { en, ar, translations } = modes.handoffMessage;
+      if (reader.locale === 'en' || reader.locale === 'ar') {
+        return own;
+      }
+      const texts = { ...offeredTexts(translations, reader.enabledLocales), en, ar };
+      return resolveBrandText(texts, reader.locale, reader.defaultLocale)?.text.trim() || own;
+    },
   };
 };

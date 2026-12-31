@@ -41,6 +41,7 @@ const def = (over: Partial<CustomFieldDefRow> & { id: string }): CustomFieldDefR
   key: 'tier',
   label: 'Plan tier',
   labelAr: null,
+  translations: {},
   type: 'text',
   options: [],
   optionCodes: {},

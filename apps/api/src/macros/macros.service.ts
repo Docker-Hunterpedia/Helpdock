@@ -14,6 +14,7 @@ import {
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 import { TicketingFailure } from '../brands/ticketing-failure.js';
+import { enabledFor, joinLocalized, splitLocalized } from '../brands/translations.js';
 import { isUniqueViolation } from '../http/unique-violation.js';
 import { writeTicketingAudit } from '../ticketing/audit.js';
 import { referencesOf } from './macro-actions.js';
@@ -100,13 +101,18 @@ export class MacrosService {
 
     await this.#assertShortcutFree(context, request.shortcut, ownership, null);
 
+    const written = joinLocalized(
+      {},
+      request.bodies,
+      await enabledFor(context.tx, context.brandId, request.bodies),
+    );
     const row = await this.#guardShortcut(() =>
       this.#repository.create(context.tx, {
         brandId: context.brandId,
         ...ownership,
         kind: request.kind,
         name: request.name,
-        bodies: request.bodies,
+        bodies: written,
         shortcut: request.shortcut,
         actions: request.actions,
         updatedBy: context.actor.userId,
@@ -162,11 +168,19 @@ export class MacrosService {
       await this.#assertShortcutFree(context, shortcut, ownership, id);
     }
 
+    const bodies =
+      request.bodies === undefined
+        ? undefined
+        : joinLocalized(
+            row.bodies,
+            request.bodies,
+            await enabledFor(context.tx, context.brandId, request.bodies),
+          );
     const updated = await this.#guardShortcut(() =>
       this.#repository.update(context.tx, id, {
         ...ownership,
         ...(request.name === undefined ? {} : { name: request.name }),
-        bodies: merged.bodies,
+        ...(bodies === undefined ? {} : { bodies }),
         shortcut,
         actions: merged.actions,
         updatedBy: context.actor.userId,
@@ -301,10 +315,8 @@ const ownershipOf = (
     : { ownerId: null, departmentId };
 
 /** The stored bodies, with both keys whatever an older row held. */
-export const bodiesOf = (row: Pick<CannedResponse, 'bodies'>): MacroBodies => ({
-  en: row.bodies.en ?? '',
-  ar: row.bodies.ar ?? '',
-});
+export const bodiesOf = (row: Pick<CannedResponse, 'bodies'>): MacroBodies =>
+  splitLocalized(row.bodies);
 
 /** The stored actions, validated on the way out as on the way in. */
 export const actionsOf = (row: Pick<CannedResponse, 'actions'>): MacroAction[] =>
@@ -339,6 +351,12 @@ const auditShape = (row: CannedResponse): Record<string, unknown> => {
     departmentId: row.departmentId,
     'bodies.en': truncate(bodies.en),
     'bodies.ar': truncate(bodies.ar),
+    ...Object.fromEntries(
+      Object.entries(bodies.translations ?? {}).map(([locale, body]) => [
+        `bodies.${locale}`,
+        truncate(body ?? ''),
+      ]),
+    ),
     shortcut: row.shortcut,
     actions: actionsOf(row),
   };

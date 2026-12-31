@@ -1,6 +1,7 @@
 import { resolveBrandText } from '@helpdock/i18n';
 import type {
   HcAudience,
+  HcLink,
   HcLocale,
   HcPublishedArticle,
   HcTreeArticle,
@@ -182,9 +183,11 @@ interface ChromeOptions {
 const chrome = (context: PageContext, options: ChromeOptions): ChromeView => {
   const { config, links, locale } = context;
   const t = tOf(context);
-  const external = (link: { labelEn: string; labelAr: string; url: string }): ExternalLink => {
+  const external = (link: HcLink): ExternalLink => {
     const found = resolveBrandText(
-      { en: link.labelEn, ar: link.labelAr },
+      // A stopped language is never the asked or default one, and a link always
+      // has an English or Arabic label, so no stopped translation can show.
+      { ...link.translations, en: link.labelEn, ar: link.labelAr },
       locale,
       config.defaultLocale,
     );

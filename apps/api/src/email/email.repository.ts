@@ -16,10 +16,11 @@ import {
   ticketParticipants,
   ticketStatuses,
   tickets,
+  type User,
   users,
 } from '@helpdock/db';
 import type { CustomerLocale } from '@helpdock/i18n';
-import { customerLocaleFor, storedTextLocale } from '@helpdock/i18n';
+import { customerLocaleFor } from '@helpdock/i18n';
 import {
   emailMessageMetaSchema,
   normaliseEmail,
@@ -28,6 +29,7 @@ import {
 } from '@helpdock/schemas';
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, ne, sql } from 'drizzle-orm';
 import { mayShowMessage } from '../ai/auto-reply/record-visibility.js';
+import { nameFor } from '../brands/brand-locales.js';
 import { readPrimaryDomain } from '../help-center/site/site-url.js';
 import { findEmailOwner, readPortalSettings } from '../portal/portal-store.js';
 
@@ -49,8 +51,9 @@ export interface SendFacts {
     readonly contactId: string | null;
   };
   readonly brandName: string;
-  /** For the brand texts kept in English and Arabic only; English when absent. */
+  /** For the brand's texts: its default language (English when absent) and the offered ones. */
   readonly brandLocale?: CustomerLocale;
+  readonly enabledLocales?: readonly CustomerLocale[];
   readonly departmentName: string;
   readonly contactName: string | null;
   /** M14-26. A spam ticket is sent no auto-reply and no survey, whenever they were queued. */
@@ -106,6 +109,8 @@ export interface EmailAuthor {
   readonly publicPhone: string | null;
   readonly signatureEn: string | null;
   readonly signatureAr: string | null;
+  readonly signatureTranslations?: Readonly<Partial<Record<string, string>>>;
+  readonly jobTitleTranslations?: Readonly<Partial<Record<string, string>>>;
 }
 
 /** The message a targeted reply threads to and quotes. */
@@ -130,6 +135,8 @@ const authorColumns = {
   publicPhone: users.publicPhone,
   signatureEn: users.signatureEn,
   signatureAr: users.signatureAr,
+  signatureTranslations: users.signatureTranslations,
+  jobTitleTranslations: users.jobTitleTranslations,
 } as const;
 
 export interface TranscriptLine {
@@ -217,9 +224,16 @@ export class EmailRepository {
   async brand(
     tx: DbTransaction,
     brandId: string,
-  ): Promise<{ name: string; defaultLocale: CustomerLocale } | undefined> {
+  ): Promise<
+    | { name: string; defaultLocale: CustomerLocale; enabledLocales: readonly CustomerLocale[] }
+    | undefined
+  > {
     const [row] = await tx
-      .select({ name: brands.name, defaultLocale: brands.defaultLocale })
+      .select({
+        name: brands.name,
+        defaultLocale: brands.defaultLocale,
+        enabledLocales: brands.enabledLocales,
+      })
       .from(brands)
       .where(eq(brands.id, brandId))
       .limit(1);
@@ -236,9 +250,16 @@ export class EmailRepository {
   async signature(
     tx: DbTransaction,
     userId: string,
-  ): Promise<{ en: string | null; ar: string | null } | undefined> {
+  ): Promise<
+    | { en: string | null; ar: string | null; translations: User['signatureTranslations'] }
+    | undefined
+  > {
     const [row] = await tx
-      .select({ en: users.signatureEn, ar: users.signatureAr })
+      .select({
+        en: users.signatureEn,
+        ar: users.signatureAr,
+        translations: users.signatureTranslations,
+      })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
@@ -248,11 +269,22 @@ export class EmailRepository {
   async saveSignature(
     tx: DbTransaction,
     userId: string,
-    signature: { en: string | null; ar: string | null },
+    signature: {
+      en: string | null;
+      ar: string | null;
+      /** Left out, the stored ones stay. */
+      translations?: User['signatureTranslations'];
+    },
   ): Promise<void> {
     await tx
       .update(users)
-      .set({ signatureEn: signature.en, signatureAr: signature.ar })
+      .set({
+        signatureEn: signature.en,
+        signatureAr: signature.ar,
+        ...(signature.translations === undefined
+          ? {}
+          : { signatureTranslations: signature.translations }),
+      })
       .where(eq(users.id, userId));
   }
 
@@ -271,6 +303,7 @@ export class EmailRepository {
         departmentId: tickets.departmentId,
         departmentName: departments.name,
         departmentNameAr: departments.nameAr,
+        departmentTranslations: departments.translations,
         contactId: tickets.contactId,
         contactName: contacts.name,
         contactLocale: contacts.locale,
@@ -323,10 +356,15 @@ export class EmailRepository {
     return {
       ticketId: ticket.id,
       departmentId: ticket.departmentId,
-      departmentName:
-        storedTextLocale(locale, ticket.brandLocale) === 'ar' && ticket.departmentNameAr !== null
-          ? ticket.departmentNameAr
-          : ticket.departmentName,
+      departmentName: nameFor(
+        {
+          en: ticket.departmentName,
+          ar: ticket.departmentNameAr,
+          translations: ticket.departmentTranslations,
+        },
+        locale,
+        { defaultLocale: ticket.brandLocale, enabledLocales: ticket.enabledLocales },
+      ),
       contact: address === null ? null : { name: ticket.contactName ?? '', address },
       locale,
       cc,
@@ -516,8 +554,10 @@ export class EmailRepository {
         portalEligible: tickets.portalEligible,
         brandName: brands.name,
         brandLocale: brands.defaultLocale,
+        enabledLocales: brands.enabledLocales,
         departmentName: departments.name,
         departmentNameAr: departments.nameAr,
+        departmentTranslations: departments.translations,
         contactName: contacts.name,
         isSpam: ticketStatuses.isSpam,
       })
@@ -574,11 +614,16 @@ export class EmailRepository {
       },
       brandName: ticket.brandName,
       brandLocale: ticket.brandLocale,
-      departmentName:
-        storedTextLocale(delivery.locale, ticket.brandLocale) === 'ar' &&
-        ticket.departmentNameAr !== null
-          ? ticket.departmentNameAr
-          : ticket.departmentName,
+      enabledLocales: ticket.enabledLocales,
+      departmentName: nameFor(
+        {
+          en: ticket.departmentName,
+          ar: ticket.departmentNameAr,
+          translations: ticket.departmentTranslations,
+        },
+        delivery.locale,
+        { defaultLocale: ticket.brandLocale, enabledLocales: ticket.enabledLocales },
+      ),
       contactName: ticket.contactName,
       isSpam: ticket.isSpam,
       message: message ?? null,

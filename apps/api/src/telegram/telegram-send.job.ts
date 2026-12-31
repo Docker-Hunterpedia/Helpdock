@@ -13,7 +13,7 @@ import {
   ticketMessages,
   withSystem,
 } from '@helpdock/db';
-import { type CustomerLocale, LOCALE_REGISTRY } from '@helpdock/i18n';
+import { type BrandLocales, LOCALE_REGISTRY } from '@helpdock/i18n';
 import {
   createJobProcessor,
   isLastAttempt,
@@ -106,12 +106,14 @@ export const createTelegramSendHandler =
         return;
       }
       if (payload.notice === 'welcome') {
-        const { defaultLocale } = await readBrandLocales(tx, brandId);
-        await api.sendMessage(payload.chatId, welcomeText(bot, payload.locale, defaultLocale));
+        const { defaultLocale, enabledLocales } = await readBrandLocales(tx, brandId);
+        await api.sendMessage(
+          payload.chatId,
+          welcomeText(bot, payload.locale, defaultLocale, enabledLocales),
+        );
         return;
       }
-      const { defaultLocale } = await readBrandLocales(tx, brandId);
-      await answerLanguagePress(api, bot, payload, defaultLocale, log);
+      await answerLanguagePress(api, bot, payload, await readBrandLocales(tx, brandId), log);
     });
     log.info({ brandId, botId: bot.id, notice: payload.notice }, 'telegram notice sent');
   };
@@ -128,7 +130,7 @@ const answerLanguagePress = async (
   api: TelegramBotApi,
   bot: TelegramBotRow,
   payload: Extract<TelegramSendPayload, { kind: 'notice' }>,
-  defaultLocale: CustomerLocale,
+  brand: BrandLocales,
   log: JobLogger,
 ): Promise<void> => {
   if (payload.callbackQueryId !== undefined) {
@@ -151,7 +153,10 @@ const answerLanguagePress = async (
         }
       });
   }
-  await api.sendMessage(payload.chatId, welcomeText(bot, payload.locale, defaultLocale));
+  await api.sendMessage(
+    payload.chatId,
+    welcomeText(bot, payload.locale, brand.defaultLocale, brand.enabledLocales),
+  );
 };
 
 const sendReply = async (

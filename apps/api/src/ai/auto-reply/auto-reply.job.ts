@@ -25,6 +25,7 @@ import {
   parseJobPayload,
 } from '@helpdock/jobs';
 import { type Job, UnrecoverableError } from 'bullmq';
+import { readTicketReader } from '../../brands/brand-locales.js';
 import type { RetrievedChunk, Retriever } from '../../knowledge/retrieval/retrieve.js';
 import { withSystemJob } from '../../tenant/system-job.js';
 import type { LifecycleResponseEvent } from '../../tickets/lifecycle/hooks.js';
@@ -598,7 +599,10 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
             prepared.locale,
             'ticket',
           )('system.aiRecordsUnavailable')
-        : prepared.settings.handoffMessage(prepared.locale);
+        : prepared.settings.handoffMessage(
+            prepared.locale,
+            await readTicketReader(tx, conversation.ticket),
+          );
     const body = answerBody(wording, [], prepared.locale);
     await writeAiMessage(tx, deps, conversation, {
       html: body.html,

@@ -79,6 +79,7 @@ export class WebFormRepository {
           key: customFieldDefs.key,
           label: customFieldDefs.label,
           labelAr: customFieldDefs.labelAr,
+          translations: customFieldDefs.translations,
           type: customFieldDefs.type,
           options: customFieldDefs.options,
           webForm: customFieldDefs.webForm,

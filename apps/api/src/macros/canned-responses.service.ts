@@ -1,6 +1,13 @@
 import type { DbTransaction } from '@helpdock/db';
-import { type MacroLocale, type RenderedMacro, renderSegments } from '@helpdock/schemas';
+import {
+  type BrandLocales,
+  type CustomerLocale,
+  offeredTexts,
+  resolveBrandText,
+} from '@helpdock/i18n';
+import { type MacroBodies, type RenderedMacro, renderSegments } from '@helpdock/schemas';
 import { NotFoundException } from '@nestjs/common';
+import { jobTitleIn, nameFor } from '../brands/brand-locales.js';
 import { getTx } from '../context/request-context.js';
 import { templateValues } from '../ticketing/template-render.js';
 import type { TemplatesRepository } from '../ticketing/templates.repository.js';
@@ -29,7 +36,7 @@ import { bodiesOf } from './macros.service.js';
 
 export interface CannedRenderOptions {
   /** Null or absent: the contact's language, then the brand's. */
-  readonly locale?: MacroLocale | null | undefined;
+  readonly locale?: CustomerLocale | null | undefined;
   /** The ticket the reply is for. Only its id is read; the rest comes from the database. */
   readonly ticket: { readonly id: string };
   /** Who sends it. Absent: the ticket's assignee. */
@@ -79,22 +86,34 @@ export class CannedResponsesService {
 
     const wanted = options.locale ?? ticket.locale;
     const bodies = bodiesOf(row);
-    const fellBack = wanted !== 'en' && bodies[wanted].trim() === '';
-    const locale: MacroLocale = fellBack ? 'en' : wanted;
+    const { locale, body } = replyIn(bodies, wanted, ticket.brand);
+    const fellBack = locale !== wanted;
     const agent =
       options.agent === undefined
         ? ticket.assignee
         : await this.#macros.staffIdentity(tx, options.agent.id);
 
     const { segments, unknown } = renderSegments(
-      bodies[locale],
+      body,
       templateValues({
         brand: { name: brandName },
         contact,
         ticket: { number: ticket.reference },
-        agent: agent ?? undefined,
-        department: { name: ticket.departmentName },
-        language: locale,
+        // The title is already in the reply's language, so it is read as English.
+        agent:
+          agent === null
+            ? undefined
+            : { ...agent, jobTitleEn: jobTitleIn(agent, locale, ticket.brand), jobTitleAr: null },
+        // As before, the department is named in the contact's language when
+        // the agent picks English or Arabic for them.
+        department: {
+          name: nameFor(
+            ticket.department,
+            ticket.locale === 'en' || ticket.locale === 'ar' ? ticket.locale : locale,
+            ticket.brand,
+          ),
+        },
+        language: 'en',
       }),
     );
 
@@ -107,3 +126,31 @@ export class CannedResponsesService {
     };
   }
 }
+
+/**
+ * The reply in the language asked for, else by the order every brand text is
+ * read in (M17-10). An English or Arabic variant that is empty is answered in
+ * English, unless the brand's default language is another one and has it.
+ */
+const replyIn = (
+  bodies: MacroBodies,
+  wanted: CustomerLocale,
+  brand: BrandLocales,
+): { locale: CustomerLocale; body: string } => {
+  const written = Object.fromEntries(
+    Object.entries({
+      ...offeredTexts(bodies.translations, brand.enabledLocales),
+      en: bodies.en,
+      ar: bodies.ar,
+    }).filter(([, body]) => body?.trim()),
+  ) as Partial<Record<CustomerLocale, string>>;
+  const two = wanted === 'en' || wanted === 'ar';
+  const chosen =
+    two && written[wanted] === undefined && written[brand.defaultLocale] === undefined
+      ? undefined
+      : resolveBrandText(written, wanted, brand.defaultLocale);
+
+  return chosen === undefined
+    ? { locale: 'en', body: bodies.en }
+    : { locale: chosen.locale, body: chosen.text };
+};

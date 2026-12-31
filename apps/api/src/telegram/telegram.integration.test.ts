@@ -952,6 +952,25 @@ describe.skipIf(!hasDocker)('the Telegram channel', () => {
       return identity?.locale;
     };
 
+    it('keeps a welcome in another language through a save that leaves it out, once the brand offers it', async () => {
+      const refused = await saveBot({ welcomeTranslations: { fr: 'Bienvenue.' } });
+      expect(refused.status).toBe(400);
+      const offer = (enabledLocales: string[]) =>
+        call('PATCH', `/api/brands/${seeded.brandId}`, ada, { enabledLocales });
+      await offer(['en', 'ar', 'fr']);
+
+      await saveBot({ welcomeTranslations: { fr: 'Bienvenue.' } });
+      const saved = await saveBot({});
+
+      expect(saved.body.welcome).toEqual({
+        en: 'Welcome to Acme support.',
+        ar: null,
+        translations: { fr: 'Bienvenue.' },
+      });
+      await saveBot({ welcomeTranslations: {} });
+      await offer(['en', 'ar']);
+    });
+
     const catalogChat = 4_242_005;
     const ownChat = 4_242_012;
     const blankedChat = 4_242_015;

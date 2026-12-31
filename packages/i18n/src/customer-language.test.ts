@@ -6,6 +6,7 @@ import {
   resolveBrandText,
   resolveStoredText,
   storedTextLocale,
+  writtenTextFor,
 } from './locales.js';
 
 describe('acceptedLanguages', () => {
@@ -117,5 +118,28 @@ describe('resolveStoredText', () => {
     const two = { defaultLocale: 'ar', enabledLocales: ['en', 'ar'] } as const;
 
     expect(resolveStoredText({ en: '', ar: 'أهلاً' }, 'en', two, none)).toBeUndefined();
+  });
+});
+
+describe('writtenTextFor', () => {
+  const brand = { defaultLocale: 'en', enabledLocales: ['en', 'ar', 'fr'] } as const;
+
+  it.each([
+    ['their own language', { en: 'Hi', fr: 'Salut' }, 'fr', 'Salut'],
+    ['the English the brand wrote', { en: 'Hi', ar: 'أهلاً' }, 'fr', 'Hi'],
+    ['the catalog, not the Arabic, when only that was written', { ar: 'أهلاً' }, 'fr', undefined],
+    ['the catalog when their own is blank', { fr: ' ' }, 'fr', undefined],
+    ['the catalog for an Arabic reader of an English text', { en: 'Hi' }, 'ar', undefined],
+  ] as const)('answers %s', (_name, written, locale, expected) => {
+    expect(writtenTextFor(written, locale, brand)).toBe(expected);
+  });
+
+  it('answers an English reader in a default language that is neither', () => {
+    expect(writtenTextFor({ fr: 'Salut' }, 'en', { ...brand, defaultLocale: 'fr' })).toBe('Salut');
+  });
+
+  it('skips a language the brand has stopped', () => {
+    const stopped = { defaultLocale: 'en', enabledLocales: ['en', 'ar'] } as const;
+    expect(writtenTextFor({ fr: 'Salut' }, 'fr', stopped)).toBeUndefined();
   });
 });

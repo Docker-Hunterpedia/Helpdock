@@ -509,4 +509,30 @@ describe('the brand’s wording in other languages (M17-10)', () => {
     expect(rendered.subject).toBe('Reçu');
     expect(rendered.html).not.toContain('<img src=x');
   });
+
+  const autoReplyIn = (
+    locale: 'fr' | 'ar',
+    changes: Partial<ReturnType<typeof templates>>,
+  ): string =>
+    renderDelivery({
+      appUrl: 'https://desk.test',
+      delivery: deliveryRow({ kind: 'acknowledgment', ticketMessageId: null, locale }),
+      facts: offering,
+      thread: { inReplyTo: undefined, references: [] },
+      templates: (kind) => ({ ...templates(kind), ...changes }),
+    }).subject;
+
+  it('sends the shipped French auto-reply when the brand wrote none', () => {
+    expect(autoReplyIn('fr', {})).toContain('Nous avons bien reçu votre message');
+  });
+
+  it('sends the brand’s English to a French reader when that is all it wrote', () => {
+    expect(autoReplyIn('fr', { en: { subject: 'Got it', body: 'Hello' } })).toBe('Got it');
+  });
+
+  it('keeps the Arabic wording for an Arabic reader when only the English was changed', () => {
+    expect(autoReplyIn('ar', { en: { subject: 'Got it', body: 'Hello' } })).toBe(
+      autoReplyIn('ar', {}),
+    );
+  });
 });

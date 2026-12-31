@@ -12,11 +12,11 @@ import {
   type BrandLocales,
   type CustomerLocale,
   LOCALE_REGISTRY,
-  offeredTexts,
-  resolveBrandText,
   resolveStoredText,
+  writtenTextFor,
 } from '@helpdock/i18n';
 import {
+  type AutoReplyKind,
   type AutoReplyTemplate,
   type AutoReplyTemplates,
   agentPlaceholderValues,
@@ -33,6 +33,7 @@ import {
   type CustomerCopy,
   csatSurveyCopy,
   customerCopy,
+  defaultAutoReplyTemplate,
   fillPlaceholders,
   firstNameOf,
   transcriptCopy,
@@ -332,20 +333,26 @@ const renderSurvey = (input: RenderInput): EmailMessage => {
   };
 };
 
-/** The template written for the reader, by the order every brand text is read in. */
+/** What the brand wrote for the reader, else the shipped wording in their language. */
 const templateIn = (
+  kind: AutoReplyKind,
   templates: AutoReplyTemplates,
   locale: CustomerLocale,
   brand: BrandLocales,
 ): AutoReplyTemplate => {
-  const written: Partial<Record<CustomerLocale, AutoReplyTemplate>> = {
-    ...offeredTexts(templates.translations, brand.enabledLocales),
-    en: templates.en,
-    ar: templates.ar,
+  // The settings answer the shipped wording where the brand wrote none.
+  const own = (pair: 'en' | 'ar') => {
+    const shipped = defaultAutoReplyTemplate(kind, pair);
+    const { subject, body } = templates[pair];
+    return subject === shipped.subject && body === shipped.body ? null : templates[pair];
   };
-  const keys = Object.fromEntries(Object.keys(written).map((key) => [key, key]));
-  const chosen = resolveBrandText(keys, locale, brand.defaultLocale)?.locale ?? 'en';
-  return written[chosen] ?? templates.en;
+  return (
+    writtenTextFor<AutoReplyTemplate>(
+      { ...templates.translations, en: own('en'), ar: own('ar') },
+      locale,
+      brand,
+    ) ?? defaultAutoReplyTemplate(kind, locale)
+  );
 };
 
 const autoReplyContent = (
@@ -354,7 +361,7 @@ const autoReplyContent = (
   templates: RenderInput['templates'],
 ): { subject: string; bodyHtml: string; bodyText: string } => {
   const kind = delivery.kind === 'out_of_hours' ? 'outOfHours' : 'acknowledgment';
-  const template = templateIn(templates(kind), delivery.locale, brandOf(facts));
+  const template = templateIn(kind, templates(kind), delivery.locale, brandOf(facts));
   const values = {
     ticketNumber: facts.ticket.reference,
     contactFirstName: firstNameOf(delivery.toName ?? facts.contactName, delivery.locale),

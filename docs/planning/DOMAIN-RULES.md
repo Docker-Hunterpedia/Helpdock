@@ -547,7 +547,7 @@ A brand has one list of languages, `brands.enabled_locales`, for every customer 
 3. Stopping a language hides its articles and texts and deletes nothing. A new article or a new language version is refused in a language the brand does not offer; an existing version can still be edited.
 4. The widget takes `data-locale`, then the page's `lang`, then the browser's languages, then the brand's default: the first one the brand offers.
 5. In the help center the address (`/fr/…`) wins. The plain address uses the remembered choice, then the browser, then the default. A language the brand has stopped redirects (302) to the same page in the default language.
-6. A missing catalog key falls back to English. A missing brand text falls back to the brand's default language, then English, then any language that has it.
+6. A missing catalog key falls back to English. A missing brand text falls back to the brand's default language, then English, then any language that has it. A text Helpdock also ships wording for (auto-replies, the web form thank-you, the Telegram welcome) stops at English: when the brand wrote none of those three, the reader gets the shipped wording in their own language.
 
 **Brand texts (M17-10, [ADR 0063](../decisions/0063-brand-texts-in-more-languages.md)).** What a brand writes for customers keeps its English and Arabic fields and gains a `translations` object for the other languages.
 

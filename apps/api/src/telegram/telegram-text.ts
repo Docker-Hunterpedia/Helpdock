@@ -1,5 +1,5 @@
 import type { TelegramBot } from '@helpdock/db';
-import { type CustomerLocale, defaultLanguagePrompt, resolveStoredText } from '@helpdock/i18n';
+import { type CustomerLocale, defaultLanguagePrompt, writtenTextFor } from '@helpdock/i18n';
 import { createI18n } from '@helpdock/i18n/server';
 
 /**
@@ -48,11 +48,10 @@ export const welcomeText = (
   defaultLocale: CustomerLocale = 'en',
   enabledLocales: readonly CustomerLocale[] = [defaultLocale],
 ): string => {
-  const own = resolveStoredText(
-    { en: bot.welcomeEn, ar: bot.welcomeAr, translations: bot.welcomeTranslations },
+  const own = writtenTextFor(
+    { ...bot.welcomeTranslations, en: bot.welcomeEn, ar: bot.welcomeAr },
     locale,
     { defaultLocale, enabledLocales },
-    () => undefined,
   );
   return own !== undefined && filled(own) ? own : telegramText(locale)('bot.welcome');
 };

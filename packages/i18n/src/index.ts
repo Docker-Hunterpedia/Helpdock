@@ -104,6 +104,7 @@ export {
   staffLocaleOf,
   storedTextLocale,
   TRANSLATION_LOCALES,
+  writtenTextFor,
 } from './locales.js';
 export type { CatalogShape, Locale, Namespace, Resources } from './resources.js';
 export {

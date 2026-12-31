@@ -49,6 +49,9 @@ stopped: make another language the default first.
 
 A missing word of Helpdock's falls back to English. A missing text of your own
 falls back to the default language, then English, then any language that has it.
+Automatic replies, the web form's thank-you and the Telegram welcome have
+wording of Helpdock's own: a customer gets that, in their language, when you
+wrote none in theirs, in the default language or in English.
 
 ## Texts you write
 

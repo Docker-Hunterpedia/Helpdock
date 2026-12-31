@@ -231,3 +231,30 @@ export const resolveStoredText = (
   const byDefault = offered[brand.defaultLocale as TranslationLocale];
   return byDefault || (otherwise() ?? undefined);
 };
+
+/**
+ * What a brand wrote for a text Helpdock also ships wording for: the reader's
+ * language, else the brand's default, else English. Undefined sends the reader
+ * to the catalog in their own language, so one whose language the brand did not
+ * write is never answered in a third, and Helpdock's own French is not passed
+ * over for its own English. An English or Arabic reader borrows only a default
+ * language that is another one, as in {@link resolveStoredText}.
+ */
+export const writtenTextFor = <T>(
+  written: Partial<Record<CustomerLocale, T | null | undefined>>,
+  locale: CustomerLocale,
+  { defaultLocale, enabledLocales }: BrandLocales,
+): T | undefined => {
+  const pair = (code: CustomerLocale) => code === 'en' || code === 'ar';
+  const candidates = pair(locale)
+    ? [locale, ...(pair(defaultLocale) ? [] : [defaultLocale])]
+    : [locale, defaultLocale, 'en' as const];
+  for (const candidate of candidates) {
+    const value = written[candidate];
+    const blank = value == null || (typeof value === 'string' && value.trim() === '');
+    if (!blank && (pair(candidate) || enabledLocales.includes(candidate))) {
+      return value;
+    }
+  }
+  return undefined;
+};

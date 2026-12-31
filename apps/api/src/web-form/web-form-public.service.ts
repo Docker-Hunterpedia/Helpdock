@@ -7,7 +7,7 @@ import {
   type BrandLocales,
   type CustomerLocale,
   firstEnabledLocale,
-  resolveStoredText,
+  writtenTextFor,
 } from '@helpdock/i18n';
 import { createI18n } from '@helpdock/i18n/server';
 import {
@@ -243,11 +243,7 @@ const thankYouFor = (
   locale: CustomerLocale,
   brand: BrandLocales,
 ): string => {
-  const { en, ar, ...translations } = own ?? {};
-  return (
-    resolveStoredText({ en, ar, translations }, locale, brand, () => undefined) ??
-    defaultThankYou(locale)
-  );
+  return writtenTextFor(own ?? {}, locale, brand) ?? defaultThankYou(locale);
 };
 
 export class WebFormPublicService {

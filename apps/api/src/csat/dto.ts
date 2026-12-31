@@ -1,4 +1,8 @@
-import { csatSubmitRequestSchema, csatTokenParamSchema } from '@helpdock/schemas';
+import {
+  csatPageQuerySchema,
+  csatSubmitRequestSchema,
+  csatTokenParamSchema,
+} from '@helpdock/schemas';
 import { createZodDto } from 'nestjs-zod';
 
 /**
@@ -9,3 +13,4 @@ import { createZodDto } from 'nestjs-zod';
 
 export class CsatTokenParamDto extends createZodDto(csatTokenParamSchema) {}
 export class CsatSubmitRequestDto extends createZodDto(csatSubmitRequestSchema) {}
+export class CsatPageQueryDto extends createZodDto(csatPageQuerySchema) {}

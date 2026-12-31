@@ -21,22 +21,27 @@ export class HttpCsatApi implements CsatApi {
     this.#fetch = fetcher;
   }
 
-  survey(token: string): Promise<CsatSurveyView> {
-    return this.#request(token, { method: 'GET' });
+  survey(token: string, lang?: string): Promise<CsatSurveyView> {
+    return this.#request(token, lang, { method: 'GET' });
   }
 
-  rate(token: string, request: CsatSubmitRequest): Promise<CsatSurveyView> {
-    return this.#request(token, {
+  rate(token: string, request: CsatSubmitRequest, lang?: string): Promise<CsatSurveyView> {
+    return this.#request(token, lang, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(request),
     });
   }
 
-  async #request(token: string, init: RequestInit): Promise<CsatSurveyView> {
+  async #request(
+    token: string,
+    lang: string | undefined,
+    init: RequestInit,
+  ): Promise<CsatSurveyView> {
+    const query = lang === undefined ? '' : `?lang=${encodeURIComponent(lang)}`;
     let response: Response;
     try {
-      response = await this.#fetch(`${this.#baseUrl}/${encodeURIComponent(token)}`, {
+      response = await this.#fetch(`${this.#baseUrl}/${encodeURIComponent(token)}${query}`, {
         ...init,
         credentials: 'omit',
       });

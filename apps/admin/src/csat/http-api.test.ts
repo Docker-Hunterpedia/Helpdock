@@ -20,6 +20,18 @@ const answering = (status: number, body: unknown = {}) =>
   );
 
 describe('HttpCsatApi', () => {
+  it('names the language it was asked for', async () => {
+    const asked: string[] = [];
+    const fetcher: typeof fetch = async (input) => {
+      asked.push(String(input));
+      return new Response(null, { status: 503 });
+    };
+
+    await new HttpCsatApi('/api/public/csat', fetcher).survey(TOKEN, 'fr').catch(() => undefined);
+
+    expect(asked).toEqual([`/api/public/csat/${TOKEN}?lang=fr`]);
+  });
+
   it('reads the survey without sending any credentials', async () => {
     const fetcher = answering(200, { state: 'expired', brand: BRAND });
 

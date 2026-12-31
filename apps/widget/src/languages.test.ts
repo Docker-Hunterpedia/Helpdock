@@ -106,6 +106,19 @@ describe('WidgetController and the words', () => {
     expect(seen).toEqual(['fr', null]);
     expect(controller.state.locale).toBe('fr');
   });
+
+  it('keeps an identity that arrives while the words are on their way', async () => {
+    const mock = new MockTransport(sampleMockOptions('en'));
+    const identity = { user_id: 'u-42', ts: 1, signature: 'abc' };
+    const controller: WidgetController = new WidgetController(mock, 'en', {
+      prepare: () => controller.identify(identity),
+    });
+
+    await controller.init();
+
+    const sessions = mock.calls.filter((call) => call.method === 'startSession');
+    expect(sessions.at(-1)?.args).toEqual([identity]);
+  });
 });
 
 describe('the config request (M17-01)', () => {

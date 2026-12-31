@@ -1,5 +1,5 @@
 import type { CustomerLocale } from '@helpdock/i18n';
-import type { BrandLanguage, BrandLanguages } from '@helpdock/schemas';
+import type { BrandLanguage, BrandLanguages, EnabledBrandLanguage } from '@helpdock/schemas';
 import { Box, Button, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
@@ -19,6 +19,7 @@ import { useToast } from '../../../ui/toasts.tsx';
 import { AddLanguagesDialog } from './add-languages-dialog.tsx';
 import { languageName } from './language-names.ts';
 import { LanguagesTable } from './languages-table.tsx';
+import { MissingTextsDialog } from './missing-texts-dialog.tsx';
 
 /**
  * Brand › Languages (M17-01, `Admin/Brand-Languages`): the one list that decides
@@ -32,6 +33,7 @@ type Change =
 
 type Dialog =
   | { readonly kind: 'add' }
+  | { readonly kind: 'missing'; readonly language: EnabledBrandLanguage }
   | { readonly kind: 'stop'; readonly language: BrandLanguage };
 
 const localesOf = (languages: readonly BrandLanguage[]): CustomerLocale[] =>
@@ -162,6 +164,7 @@ export function LanguagesTab(): ReactNode {
               busy={save.isPending}
               actions={{
                 onMakeDefault: ({ locale }) => save.mutate({ kind: 'default', locale }),
+                onShowMissing: (language) => setDialog({ kind: 'missing', language }),
                 onOpenArticles: () => void navigate(helpCenterRoute('articles')),
                 onStop: (language) => setDialog({ kind: 'stop', language }),
               }}
@@ -183,6 +186,14 @@ export function LanguagesTab(): ReactNode {
           available={data.available}
           busy={save.isPending}
           onAdd={(locales) => save.mutate({ kind: 'add', locales })}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.kind === 'missing' ? (
+        <MissingTextsDialog
+          language={dialog.language}
+          name={languageName(dialog.language.locale, ui)}
+          fallback={defaultName}
           onClose={() => setDialog(null)}
         />
       ) : null}

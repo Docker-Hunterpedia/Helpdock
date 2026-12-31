@@ -209,7 +209,8 @@
       "pages": "Chat and pages",
       "articles": "Articles",
       "ai": "AI assistant",
-      "actions": "Actions"
+      "actions": "Actions",
+      "texts": "Texts you wrote"
     },
     "default": "Default",
     "complete": "Complete",
@@ -222,7 +223,8 @@
       "makeDefault": "Make it the default",
       "articles": "{{language}} articles",
       "stop": "Stop offering {{language}}",
-      "stopDefault": "This is the default language. Make another one the default first."
+      "stopDefault": "This is the default language. Make another one the default first.",
+      "missing": "Texts missing in {{language}}"
     },
     "note": {
       "visitor": "Helpdock follows the language of your site or of the customer’s browser. If it is not on this list, they get {{language}}, your default.",
@@ -259,6 +261,56 @@
       "notOffered": "{{language}} is not translated enough to be offered. The list has been reloaded.",
       "other": "The languages changed while you were working, so nothing was saved. The list has been reloaded."
     },
-    "loadFailed": "The languages could not be loaded."
+    "loadFailed": "The languages could not be loaded.",
+    "noTexts": "—",
+    "allTexts_one": "All {{count}}",
+    "allTexts_other": "All {{count}}",
+    "missingCount_one": "{{count}} missing",
+    "missingCount_other": "{{count}} missing",
+    "missingTextsFor_one": "{{count}} text missing in {{language}}",
+    "missingTextsFor_other": "{{count}} texts missing in {{language}}",
+    "missing": {
+      "title": "Missing in {{language}}",
+      "body": "{{language}} customers see these in {{fallback}} until you write them.",
+      "write": "Write it",
+      "writeLabel": "Write it: {{text}}",
+      "places": {
+        "widget": "Channels › Chat widget",
+        "email": "Channels › Email",
+        "webForm": "Channels › Web form",
+        "telegram": "Channels › Telegram",
+        "assistant": "AI › Assistant",
+        "departments": "Inbox › Departments",
+        "fields": "Inbox › Custom fields",
+        "articles": "Help center › Articles",
+        "helpCenterSettings": "Help center › Settings",
+        "macros": "Inbox › Macros"
+      },
+      "kinds": {
+        "chat_greeting": "Chat greeting",
+        "email_acknowledgment": "Reply when a ticket arrives",
+        "email_out_of_hours": "Out-of-hours reply",
+        "web_form_thank_you": "Thank-you message",
+        "ai_handoff": "Handoff message",
+        "telegram_welcome_one": "Telegram welcome",
+        "telegram_welcome_other": "{{count}} Telegram welcomes",
+        "department_name_one": "Department name",
+        "department_name_other": "{{count}} department names",
+        "field_label_one": "Field label",
+        "field_label_other": "{{count}} field labels",
+        "category_name_one": "Category name",
+        "category_name_other": "{{count}} category names",
+        "category_description_one": "Category description",
+        "category_description_other": "{{count}} category descriptions",
+        "section_name_one": "Section name",
+        "section_name_other": "{{count}} section names",
+        "help_center_link_one": "Header or footer link",
+        "help_center_link_other": "{{count}} header and footer links",
+        "canned_response_one": "Saved reply",
+        "canned_response_other": "{{count}} saved replies",
+        "macro_one": "Macro",
+        "macro_other": "{{count}} macros"
+      }
+    }
   }
 }

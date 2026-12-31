@@ -1,15 +1,15 @@
 # Maintaining translations
 
-How the maintainer connects Hosted Weblate and merges what it sends. Contributors read [translating.md](translating.md).
+How Hosted Weblate is set up and how the maintainer merges what it sends. Contributors read [translating.md](translating.md).
 
-The project exists at [hosted.weblate.org/projects/helpdock](https://hosted.weblate.org/projects/helpdock/), with nine components that read the `translations` branch. It is not connected to GitHub yet, so nothing translated there reaches the repository. The settings below are taken from the linked Weblate documentation or source, read on 2026-12-31; what could not be confirmed is listed at the end.
+The project exists at [hosted.weblate.org/projects/helpdock](https://hosted.weblate.org/projects/helpdock/), with nine components that read the `translations` branch, connected through the Weblate GitHub App on 2026-12-31. No translation has come back from it yet, so the way back is untested; what could not be confirmed is listed at the end.
 
 ## Branches
 
 [ADR 0048](../decisions/0048-translations-through-hosted-weblate.md): Weblate opens pull requests against a `translations` branch and never pushes to `main`.
 
-1. Create `translations` from `main`.
-2. Weblate reads that branch and pushes its commits to a second branch, `weblate-translations`, from which it opens the pull request.
+1. `translations` was created from `main`.
+2. Weblate reads that branch and opens a pull request against it (**Create merge requests** in the Chat widget component, whose repository the others share). The app chooses the branch it pushes to; the push branch field is locked.
 3. Review and merge that pull request into `translations`.
 4. To release the texts, open a pull request from `translations` into `main`, with a changeset.
 5. After a release adds or changes English texts, merge `main` into `translations`, so that Weblate sees them.
@@ -32,7 +32,7 @@ One component per file. For `widget`:
 | Template for new translations | empty | [i18next JSON files](https://docs.weblate.org/en/latest/formats/i18next.html) |
 | Source language | English | [Component configuration](https://docs.weblate.org/en/latest/admin/projects.html) |
 | Repository branch | `translations` | same |
-| Push branch | `weblate-translations` | [GitHub pull requests](https://docs.weblate.org/en/latest/admin/code-hosting.html) |
+| Create merge requests | on | [GitHub pull requests](https://docs.weblate.org/en/latest/admin/code-hosting.html) |
 | Language filter | `^(en\|ar\|fr\|es\|de\|pt-BR\|tr\|id\|fa)$` | [Component configuration](https://docs.weblate.org/en/latest/admin/projects.html) |
 | Adding new translation | contact maintainers: a language needs registering in code | same |
 | JSON indentation (`json_indent`) | `2`. Weblate's [default is 4](https://github.com/WeblateOrg/weblate/blob/HEAD/weblate/trans/file_format_params.py), which fails `pnpm lint` here | [File format parameters](https://docs.weblate.org/en/latest/formats.html) |
@@ -45,7 +45,7 @@ Which files get a component: the customer files listed in [translating.md](trans
 packages/i18n/locales/(?P<language>[^/]*)/(?P<component>widget|hcSite|webform|csat|email|ticket|telegram|meta|unsubscribe)\.json
 ```
 
-The same add-on page describes **Cleanup translation files**, which removes keys English no longer has. Turn it on: the check rejects those keys.
+The same add-on page describes **Cleanup translation files**, which removes keys English no longer has. It is on, because the check rejects those keys. **Remove blank strings** is on too, because the check rejects empty texts.
 
 ## Review
 
@@ -66,6 +66,6 @@ Before merging, read the diff. The check cannot tell whether a text is correct.
 ## Not confirmed
 
 - Whether the free plan for libre projects offers dedicated reviewers, and its conditions. The hosting page refused to be fetched.
-- Whether Weblate writes `""` for a text not yet translated, or for a plural form left unfilled. The check rejects empty texts; if Weblate writes them, this has to be revisited.
+- Whether **Remove blank strings** also removes a plural form left unfilled. The check rejects empty texts.
 - Whether Weblate produces exactly the plural forms the check expects. The [library it uses](https://github.com/translate/translate/blob/HEAD/translate/lang/data.py) lists the same forms as `Intl.PluralRules` for `ar`, `fr`, `es`, `de`, `pt`, `tr`, `id` and `fa`.
 - Commit and pull request titles. Set them to Conventional Commits, or edit the title when merging.

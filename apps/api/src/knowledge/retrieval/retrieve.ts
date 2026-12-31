@@ -116,7 +116,7 @@ const from = (brandId: string, audience: RetrievalAudience): SQL => sql`
   join knowledge_sources s on s.id = c.source_id
   where c.brand_id = ${brandId} and ${visibleChunks(audience)}`;
 
-const configOf = sql`(case when c.locale = 'ar' then 'arabic' else 'english' end)::regconfig`;
+const configOf = sql`public.hd_regconfig(c.locale)`;
 
 export const lexicalChunksSql = (
   brandId: string,

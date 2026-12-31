@@ -4,6 +4,7 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { CUSTOMER_LOCALES, LOCALE_REGISTRY } from '@helpdock/i18n/registry';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
@@ -107,6 +108,7 @@ const MIGRATION_TAGS = [
   '0086_widget_email_codes',
   '0087_connection_refresh_refused',
   '0088_signed_chats',
+  '0089_customer_languages',
 ];
 
 const hasDocker = await promisify(execFile)('docker', ['info', '--format', '{{.ServerVersion}}'], {
@@ -629,6 +631,174 @@ describe.skipIf(!hasDocker)('migrations', () => {
     const url = await migrated('owner_is_unsafe');
 
     await expect(assertRuntimeRoleIsSafe(open(url).db)).rejects.toThrow(/must not serve traffic/);
+  });
+
+  describe('customer languages (M17-01)', () => {
+    /** An English and an Arabic article and knowledge chunk, as 1.10 stored them. */
+    const seedSearchable = async (owner: postgres.Sql): Promise<string> => {
+      const [brand] =
+        await owner`INSERT INTO brands(id,name,prefix) VALUES(gen_random_uuid(),'Existing install','OLD') RETURNING id`;
+      const brandId: string = brand?.id;
+      const [category] =
+        await owner`INSERT INTO hc_categories(id,brand_id,slug) VALUES(gen_random_uuid(),${brandId},'c') RETURNING id`;
+      const [section] =
+        await owner`INSERT INTO hc_sections(id,brand_id,category_id,slug) VALUES(gen_random_uuid(),${brandId},${category?.id},'s') RETURNING id`;
+      const [source] =
+        await owner`INSERT INTO knowledge_sources(id,brand_id,kind,name) VALUES(gen_random_uuid(),${brandId},'file','Manual') RETURNING id`;
+      const [document] =
+        await owner`INSERT INTO knowledge_documents(id,brand_id,source_id,external_id,content_hash) VALUES(gen_random_uuid(),${brandId},${source?.id},'d','h') RETURNING id`;
+      for (const [ordinal, locale, title, body] of [
+        [0, 'en', 'Refunding payments', 'Refunds are running late for two customers.'],
+        [1, 'ar', 'استرداد المدفوعات', 'يتم رد المبالغ إلى العملاء خلال أيام.'],
+      ] as const) {
+        const [article] =
+          await owner`INSERT INTO hc_articles(id,brand_id,section_id,slug) VALUES(gen_random_uuid(),${brandId},${section?.id},${locale}) RETURNING id`;
+        const [version] =
+          await owner`INSERT INTO hc_article_versions(id,brand_id,article_id,locale,title) VALUES(gen_random_uuid(),${brandId},${article?.id},${locale},${title}) RETURNING id`;
+        await owner`INSERT INTO hc_search_documents(version_id,brand_id,article_id,locale,title,description,body_text,source_changed_at)
+          VALUES(${version?.id},${brandId},${article?.id},${locale},${title},${title},${body},now())`;
+        await owner`INSERT INTO knowledge_chunks(id,brand_id,source_id,document_id,ordinal,locale,visibility,content,content_hash)
+          VALUES(gen_random_uuid(),${brandId},${source?.id},${document?.id},${ordinal},${locale},'public',${body},${locale})`;
+      }
+      return brandId;
+    };
+
+    const vectors = async (owner: postgres.Sql) => [
+      ...(await owner`SELECT locale::text, search::text FROM hc_search_documents ORDER BY 1`),
+      ...(await owner`SELECT locale, search::text FROM knowledge_chunks ORDER BY 1`),
+    ];
+
+    /** A French version with its index row and a chunk, written after the upgrade. */
+    const addFrench = async (owner: postgres.Sql, brandId: string): Promise<void> => {
+      const [article] =
+        await owner`INSERT INTO hc_articles(id,brand_id,section_id,slug)
+          SELECT gen_random_uuid(), ${brandId}, id, 'fr' FROM hc_sections LIMIT 1 RETURNING id`;
+      const [version] =
+        await owner`INSERT INTO hc_article_versions(id,brand_id,article_id,locale,title) VALUES(gen_random_uuid(),${brandId},${article?.id},'fr','Remboursements') RETURNING id`;
+      await owner`INSERT INTO hc_search_documents(version_id,brand_id,article_id,locale,title,body_text,source_changed_at)
+        VALUES(${version?.id},${brandId},${article?.id},'fr','Remboursements','Les commandes remboursées',now())`;
+      await owner`INSERT INTO knowledge_chunks(id,brand_id,source_id,document_id,ordinal,locale,visibility,content,content_hash)
+        SELECT gen_random_uuid(), ${brandId}, source_id, id, 2, 'fr', 'public', 'Les commandes remboursées', 'fr'
+        FROM knowledge_documents LIMIT 1`;
+    };
+
+    const foundByStem = async (owner: postgres.Sql) =>
+      owner`SELECT
+        (SELECT count(*)::int FROM hc_search_documents WHERE search @@ to_tsquery(public.hd_regconfig(locale::text), 'remboursement')) AS articles,
+        (SELECT count(*)::int FROM knowledge_chunks WHERE search @@ to_tsquery(public.hd_regconfig(locale), 'commande')) AS chunks`;
+
+    it('keeps every existing vector, gives old brands en and ar, and stems a new language', async () => {
+      const url = await freshDatabase('languages_upgrade');
+      const owner = postgres(url, { max: 1, onnotice: () => {} });
+      try {
+        await migrateUpTo(url, 88);
+        const brandId = await seedSearchable(owner);
+        const before = await vectors(owner);
+
+        await runMigrations({
+          migrationUrl: url,
+          appRolePassword: APP_ROLE_PASSWORD,
+          log: () => {},
+        });
+
+        expect(await vectors(owner)).toEqual(before);
+        // Rewriting a row through the trigger gives the same vector as the old expression.
+        await owner`UPDATE hc_search_documents SET title = title`;
+        await owner`UPDATE knowledge_chunks SET content = content`;
+        expect(await vectors(owner)).toEqual(before);
+        expect(await owner`SELECT enabled_locales::text[] AS enabled FROM brands`).toEqual([
+          { enabled: ['en', 'ar'] },
+        ]);
+        await addFrench(owner, brandId);
+        expect(await foundByStem(owner)).toEqual([{ articles: 1, chunks: 1 }]);
+      } finally {
+        await owner.end();
+      }
+    });
+
+    it('maps every registry locale to the configuration the registry names', async () => {
+      const url = await migrated('languages_regconfig');
+      const owner = postgres(url, { max: 1, onnotice: () => {} });
+      try {
+        const enumValues = await owner`SELECT unnest(enum_range(NULL::locale))::text AS code`;
+        expect(enumValues.map((row) => row.code)).toEqual([...CUSTOMER_LOCALES]);
+        for (const code of CUSTOMER_LOCALES) {
+          const [row] = await owner`SELECT public.hd_regconfig(${code})::text AS config`;
+          expect(row?.config, code).toBe(LOCALE_REGISTRY[code].searchConfig);
+        }
+      } finally {
+        await owner.end();
+      }
+    });
+
+    it('survives a dump and restore with its vectors and its triggers', async () => {
+      const url = await migrated('languages_dump');
+      const owner = postgres(url, { max: 1, onnotice: () => {} });
+      const restored = postgres(ownerUrlFor('languages_restore'), {
+        max: 1,
+        onnotice: () => {},
+      });
+      try {
+        const brandId = await seedSearchable(owner);
+        await addFrench(owner, brandId);
+        const before = await vectors(owner);
+
+        const run = async (command: string[]): Promise<void> => {
+          const { exitCode, output } = await container.exec(command);
+          expect(output, command.join(' ')).not.toMatch(/error/i);
+          expect(exitCode).toBe(0);
+        };
+        const user = container.getUsername();
+        await run(['pg_dump', '-U', user, '-Fc', '-f', '/tmp/languages.dump', 'languages_dump']);
+        await run(['createdb', '-U', user, 'languages_restore']);
+        await run([
+          'pg_restore',
+          '-U',
+          user,
+          '-d',
+          'languages_restore',
+          '--exit-on-error',
+          '/tmp/languages.dump',
+        ]);
+
+        expect(await vectors(restored)).toEqual(before);
+        await restored`UPDATE knowledge_chunks SET content = content`;
+        await restored`UPDATE hc_search_documents SET title = title`;
+        expect(await vectors(restored)).toEqual(before);
+      } finally {
+        await owner.end();
+        await restored.end();
+      }
+    });
+
+    it.each([
+      [
+        'a default the brand has not enabled',
+        "UPDATE brands SET default_locale = 'fr'",
+        'brands_default_locale_enabled_check',
+      ],
+      [
+        'no enabled language',
+        "UPDATE brands SET enabled_locales = '{}'",
+        // An empty list breaks both brand checks, and Postgres names either.
+        'brands_(enabled_locales|default_locale_enabled)_check',
+      ],
+      [
+        'a staff account in a customer language',
+        "UPDATE users SET locale = 'fr'",
+        'users_locale_check',
+      ],
+    ])('refuses %s', async (_case, statement, constraint) => {
+      const url = await migrated(`languages_check_${statement.length}`);
+      const owner = postgres(url, { max: 1, onnotice: () => {} });
+      try {
+        await owner`INSERT INTO brands(id,name,prefix) VALUES(gen_random_uuid(),'Brand','BR')`;
+        await owner`INSERT INTO users(id,email,name) VALUES(gen_random_uuid(),'a@example.com','A')`;
+        await expect(owner.unsafe(statement)).rejects.toThrow(new RegExp(constraint));
+      } finally {
+        await owner.end();
+      }
+    });
   });
 
   describe('the brand ticket sequence', () => {

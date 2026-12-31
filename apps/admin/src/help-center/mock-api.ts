@@ -324,7 +324,11 @@ export class MockHelpCenterApi implements HelpCenterApi {
   };
   readonly #images = new Map<string, HcMedia>();
 
-  constructor() {
+  /** The brand's languages, which the Languages screen's fixture changes in the same session. */
+  readonly #languages: () => readonly HcLocale[];
+
+  constructor(languages: () => readonly HcLocale[] = () => ['en', 'ar']) {
+    this.#languages = languages;
     const fixture = seed();
     this.categories = fixture.categories;
     this.sections = fixture.sections;
@@ -336,6 +340,7 @@ export class MockHelpCenterApi implements HelpCenterApi {
     const empty = isMockEmpty('helpCenter');
     return {
       defaultLocale: 'en',
+      enabledLocales: [...this.#languages()],
       timezone: 'Asia/Riyadh',
       categories: [...(empty ? [] : this.categories)].sort((a, b) => a.position - b.position),
       sections: [...(empty ? [] : this.sections)].sort((a, b) => a.position - b.position),

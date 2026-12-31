@@ -12,6 +12,7 @@ import {
   aiSettings,
   attachments,
   auditLog,
+  brands,
   createDb,
   type Db,
   type DbHandle,
@@ -728,6 +729,27 @@ describe.skipIf(!hasDocker)('agent assist, triage and transcription', () => {
         citations: [],
       });
       expect(again.body.error.assist?.reason).toBe('proposal-exists');
+    });
+
+    it('drafts in a brand language only while the brand offers it', async () => {
+      const offer = (enabledLocales: ('en' | 'ar' | 'fr')[]) =>
+        withSystem(db(), brandId, (tx) =>
+          tx.update(brands).set({ enabledLocales }).where(eq(brands.id, brandId)),
+        );
+      const draft = () =>
+        call<DraftArticleResult>('POST', ticketPath('assist/draft-article'), agentToken, {
+          locale: 'fr',
+        });
+
+      expect((await draft()).status).toBe(400);
+
+      await offer(['en', 'ar', 'fr']);
+      fake.reply(JSON.stringify({ title: 'Délais', body: 'Cinq jours.' }));
+      const french = await draft();
+      await offer(['en', 'ar']);
+
+      expect(french.body).toMatchObject({ locale: 'fr', title: 'Délais' });
+      expect(fake.sent.at(-1)?.context.systemPrompt).toContain('Write it in French');
     });
 
     it('lists waiting proposals for a Team Leader, never for an agent', async () => {

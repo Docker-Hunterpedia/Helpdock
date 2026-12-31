@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { detectLocale, type KnowledgeLocale } from './locale.js';
+import { detectLocale, type KnowledgeLocale, type LanguageHints } from './locale.js';
 
 /**
  * The chunker (M7-03, ARCHITECTURE §10: "by headings, ~500 tokens, overlap
@@ -56,6 +56,10 @@ export interface Chunk {
 export interface ChunkOptions {
   readonly maxTokens?: number;
   readonly overlapTokens?: number;
+  /** The language the document is known to be in, which is then not detected. */
+  readonly locale?: KnowledgeLocale | undefined;
+  /** What the detector may choose from when the language is not known. */
+  readonly languages?: LanguageHints | undefined;
 }
 
 const CHARS_PER_TOKEN = 4;
@@ -207,7 +211,12 @@ const packSection = (
 
 export const chunkDocument = (
   document: ExtractedDocument,
-  { maxTokens = CHUNK_MAX_TOKENS, overlapTokens = CHUNK_OVERLAP_TOKENS }: ChunkOptions = {},
+  {
+    maxTokens = CHUNK_MAX_TOKENS,
+    overlapTokens = CHUNK_OVERLAP_TOKENS,
+    locale,
+    languages,
+  }: ChunkOptions = {},
 ): Chunk[] => {
   const chunks: Chunk[] = [];
   for (const part of document.parts) {
@@ -218,7 +227,7 @@ export const chunkDocument = (
           content: piece.content,
           contentHash: hashText(piece.content),
           tokenCount: estimateTokens(piece.content),
-          locale: detectLocale(piece.content),
+          locale: locale ?? detectLocale(piece.content, languages),
           meta: { ...part.meta, headings: piece.headings },
         });
       }

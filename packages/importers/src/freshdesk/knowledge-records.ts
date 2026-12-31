@@ -1,7 +1,9 @@
+import type { CustomerLocale } from '@helpdock/i18n/registry';
 import { type ImportRecord, importRecordSchema } from '@helpdock/schemas';
 import { z } from 'zod';
 import { ConnectorError } from '../errors.js';
 import { RUN_SNAPSHOT } from '../http.js';
+import { importLocale } from '../import-locale.js';
 import type { FreshdeskClient } from './client.js';
 import {
   freshdeskArticleSchema,
@@ -9,7 +11,7 @@ import {
   freshdeskFolderSchema,
 } from './contracts.js';
 
-export type KnowledgeLocale = { source: string; locale: 'en' | 'ar'; primary: boolean };
+export type KnowledgeLocale = { source: string; locale: CustomerLocale; primary: boolean };
 export async function freshdeskKnowledgeLocales(
   client: FreshdeskClient,
 ): Promise<KnowledgeLocale[]> {
@@ -25,11 +27,11 @@ export async function freshdeskKnowledgeLocales(
   );
   const locales: KnowledgeLocale[] = [];
   for (const source of new Set([settings.primary_language, ...settings.supported_languages])) {
-    if (!/^(?:en|ar)(?:[-_][a-z0-9]{1,8})*$/i.test(source)) return client.refuseKnowledgeLocales();
-    const base = source.toLowerCase().replaceAll('_', '-').split('-')[0];
-    if ((base !== 'en' && base !== 'ar') || locales.some((entry) => entry.locale === base))
+    const locale = importLocale(source, client.locales);
+    // Two source languages that are one Helpdock language would overwrite each other.
+    if (locale === null || locales.some((entry) => entry.locale === locale))
       return client.refuseKnowledgeLocales();
-    locales.push({ source, locale: base, primary: source === settings.primary_language });
+    locales.push({ source, locale, primary: source === settings.primary_language });
   }
   return locales;
 }
@@ -61,6 +63,8 @@ export async function freshdeskTaxonomyRecord(
   const names: Partial<Record<'en' | 'ar', string>> = {};
   const descriptions: Partial<Record<'en' | 'ar', string>> = {};
   for (const locale of locales) {
+    // Category and section names are English and Arabic only, so far.
+    if (locale.locale !== 'en' && locale.locale !== 'ar') continue;
     let translated = row;
     if (!locale.primary) {
       try {
@@ -78,6 +82,7 @@ export async function freshdeskTaxonomyRecord(
     names[locale.locale] = translated.name;
     descriptions[locale.locale] = translated.description ?? '';
   }
+  if (Object.keys(names).length === 0) return client.refuseKnowledgeLocales();
   const folder = entity === 'section' ? freshdeskFolderSchema.parse(row) : null;
   const parent = folder ? freshdeskFolderParent(folder, categoryId) : null;
   return importRecordSchema.parse({

@@ -1,3 +1,4 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   AssignmentAgent,
   AssignmentAgentList,
@@ -749,6 +750,10 @@ export class MockTicketingApi implements TicketingApi {
 
   async brand(_brandId: string): Promise<Brand> {
     return { ...this.#brand, enabledLocales: this.#languages.enabled() };
+  }
+
+  enabledLanguages(): readonly CustomerLocale[] {
+    return this.#languages.enabled();
   }
 
   async brandLanguages(_brandId: string): Promise<BrandLanguages> {

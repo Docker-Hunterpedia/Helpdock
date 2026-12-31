@@ -51,6 +51,28 @@ Notes are counted on Help center › Insights. Staff answering on their own help
 
 One address may send 30 answers in 15 minutes to one brand's help center; past that the post is answered 429 and nothing is recorded, and the refusal is counted as `rate_limit_refusals_total{bucket="hc-feedback-ip"}`. There is no CAPTCHA on the card: one on a "Was this helpful?" button would cost more answers than it saves.
 
+## Writing in more than one language
+
+An article has one version per language, each with its own title, text,
+visibility and status. **Help center › Articles** lists a chip per language.
+
+With three languages or more:
+
+- several missing versions share one chip, such as "2 missing";
+- in the editor there is one row per language with its state, the default first.
+
+With any language besides English and Arabic:
+
+- the **Language** filter offers "Missing in …" for each language, and
+  "… articles" on [Brand › Languages](languages.md) opens the list filtered that
+  way;
+- **Start from the … text** on a version that is not written yet copies the
+  default language's title, description and body into a draft. Nothing is
+  published.
+
+A version in a language the brand has stopped is hidden from customers and kept.
+The editor says so under the language rows and opens it from there.
+
 ## Staff on the help center
 
 Staff read internal articles, with an **Internal** badge, and an internal-only help center, once they open it from the admin:

@@ -1,4 +1,5 @@
 import type { Readable } from 'node:stream';
+import type { CustomerLocale } from '@helpdock/i18n/registry';
 import type {
   ImportAttachmentRef,
   ImportEntity,
@@ -37,6 +38,8 @@ export type ConnectorContext<Credentials> = {
   credentials: Credentials;
   http: ImportHttp;
   signal: AbortSignal;
+  /** The brand's enabled languages, which decide the article languages imported (M17-04). */
+  locales?: readonly CustomerLocale[];
   log: (entry: {
     level: 'info' | 'warning' | 'error';
     message: string;

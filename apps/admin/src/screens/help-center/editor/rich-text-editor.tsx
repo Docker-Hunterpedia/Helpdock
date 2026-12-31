@@ -24,6 +24,7 @@ import { useSemanticTokens } from '../../../app/tokens.js';
 import { ConfirmDialog } from '../../../ui/confirm-dialog.tsx';
 import { Field, fieldDescribedBy } from '../../../ui/field.tsx';
 import { visuallyHidden } from '../../../ui/visually-hidden.js';
+import { contentDirection } from '../content-language.js';
 import { articleExtensions } from './extensions.js';
 
 /**
@@ -47,6 +48,10 @@ export interface RichTextEditorProps {
   readonly title: string;
   readonly html: string;
   readonly editable: boolean;
+  /** "Title in Turkish" on a version not written yet; "Title" when left out. */
+  readonly titlePlaceholder?: string | undefined;
+  /** Drawn between the title and the body. */
+  readonly beforeBody?: ReactNode;
   onTitle(title: string): void;
   onChange(html: string): void;
   onImage(file: File): Promise<string | null>;
@@ -67,6 +72,8 @@ export function RichTextEditor({
   title,
   html,
   editable,
+  titlePlaceholder,
+  beforeBody,
   onTitle,
   onChange,
   onImage,
@@ -78,7 +85,7 @@ export function RichTextEditor({
   const fileInput = useRef<HTMLInputElement>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [uploading, setUploading] = useState(false);
-  const dir = locale === 'ar' ? 'rtl' : 'ltr';
+  const dir = contentDirection(locale);
 
   const insertImage = async (editor: Editor, file: File): Promise<void> => {
     setUploading(true);
@@ -104,6 +111,7 @@ export function RichTextEditor({
         'aria-multiline': 'true',
         'aria-label': t('helpCenter:editor.body'),
         lang: locale,
+        spellcheck: 'true',
         class: 'hc-article-body',
       },
       handlePaste: (_view, event) => {
@@ -411,7 +419,9 @@ export function RichTextEditor({
             value={title}
             maxLength={HC_TITLE_MAX}
             readOnly={!editable}
-            placeholder={t('helpCenter:editor.titlePlaceholder')}
+            placeholder={titlePlaceholder ?? t('helpCenter:editor.titlePlaceholder')}
+            lang={locale}
+            spellCheck
             onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
               onTitle(event.target.value);
             }}
@@ -432,6 +442,7 @@ export function RichTextEditor({
               },
             }}
           />
+          {beforeBody}
           <EditorContent editor={editor} />
         </Box>
       </Box>

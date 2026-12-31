@@ -3805,6 +3805,26 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
     expect(renamed?.descriptions).toMatchObject({ fr: 'Guides' });
     expect(await owner.db.select().from(outbox)).toEqual([]);
     expect(await redis.dbsize()).toBe(0);
+    const french = articleLoadSchema.parse({
+      ...scope,
+      record: {
+        externalId: 'kb-article-fr',
+        translationOf: 'kb-article-en',
+        sectionExternalId: 'kb-section',
+        locale: 'fr',
+        title: 'Réponse originale',
+        bodyHtml: '<p>Les remboursements</p>',
+        draft: false,
+        internal: false,
+        createdAt: '2019-01-01T00:00:00Z',
+        updatedAt: '2020-01-01T00:00:00Z',
+      },
+      preparedBodyHtml: '<p>Les remboursements</p>',
+    });
+    expect(await withSystem(app.db, BRAND, (tx) => writer.article(tx, french))).toMatchObject({
+      id: english.id,
+      outcome: 'created',
+    });
   });
 
   it('retains nested category breadcrumbs and rejects cycles without rewriting local names on a repeated source', async () => {
@@ -6346,6 +6366,7 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
         },
       };
       const first = await createImportConnectorRuntime(deps, transport)(scope);
+      expect(first.context.locales).toEqual(['en', 'ar']);
       const reader = first.connector.extract(first.context, 'user', null)[Symbol.asyncIterator]();
       const firstPage = await reader.next();
       await reader.return?.();
@@ -8695,7 +8716,7 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
         name: 'Source person',
         emails: ['PROFILE@example.com'],
         phones: ['+963931234567', 'local-only'],
-        locale: 'fr',
+        locale: 'it',
         timezone: 'Invalid/Zone',
         custom: {},
       },
@@ -8709,7 +8730,7 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
       custom: { tier: 'gold' },
       importedDetails: {
         phones: ['+963931234567', 'local-only'],
-        locale: 'fr',
+        locale: 'it',
         timezone: 'Invalid/Zone',
       },
     });

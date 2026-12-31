@@ -10,6 +10,10 @@
  * it in a code fence or a sentence is still understood.
  */
 
+import type { KnowledgeLocale } from '../knowledge/locale.js';
+import { languageInstruction, languageName } from '../language.js';
+
+/** A staff member's language, which their own summary and translation are written in. */
 export type AssistLocale = 'en' | 'ar';
 
 /** Who wrote a line of the thread, as the model is told. */
@@ -31,8 +35,6 @@ const LABEL: Readonly<Record<ThreadRole, string>> = {
 export const formatThread = (lines: readonly ThreadLine[]): string =>
   lines.map((line) => `${LABEL[line.role]}:\n${line.text.trim()}`).join('\n\n');
 
-const LANGUAGE: Readonly<Record<AssistLocale, string>> = { en: 'English', ar: 'Arabic' };
-
 const KEEP_PLACEHOLDERS =
   'Text like [EMAIL_1] or [CARD_1] stands for personal data that was removed; copy such placeholders exactly where they are needed and never guess what they hide.';
 
@@ -48,10 +50,15 @@ export const formatKnowledge = (excerpts: readonly KnowledgeExcerpt[]): string =
     ? 'Knowledge: none was found for this ticket.'
     : `Knowledge:\n${excerpts.map((excerpt) => `[${String(excerpt.index)}] ${excerpt.title}\n${excerpt.content.trim()}`).join('\n\n')}`;
 
-export const suggestReplyInstructions = (locale: AssistLocale): string =>
+export const suggestReplyInstructions = (
+  locale: KnowledgeLocale,
+  { mirror = false }: { readonly mirror?: boolean } = {},
+): string =>
   [
     'You draft the next reply an agent of a support team sends to the customer in the ticket below.',
-    `Write it in ${LANGUAGE[locale]}, as plain text, ready to send: a greeting, the answer, no signature.`,
+    mirror
+      ? `${languageInstruction('Write it', locale, true)} Write it as plain text, ready to send: a greeting, the answer, no signature.`
+      : `Write it in ${languageName(locale)}, as plain text, ready to send: a greeting, the answer, no signature.`,
     'Answer only from the numbered knowledge excerpts and what the thread itself says. Cite every excerpt you rely on with its number in square brackets, such as [1], right after the sentence that uses it.',
     'If the knowledge does not answer the question, say what the agent should check instead of inventing an answer.',
     KEEP_PLACEHOLDERS,
@@ -60,7 +67,7 @@ export const suggestReplyInstructions = (locale: AssistLocale): string =>
 export const summarizeInstructions = (locale: AssistLocale): string =>
   [
     'Summarise the support ticket below for an agent who is about to take it over.',
-    `Answer in ${LANGUAGE[locale]} with a JSON object {"points": [...]} of two to five short sentences: what the customer wants, what has been done, and what is still open.`,
+    `Answer in ${languageName(locale)} with a JSON object {"points": [...]} of two to five short sentences: what the customer wants, what has been done, and what is still open.`,
     KEEP_PLACEHOLDERS,
   ].join('\n');
 
@@ -99,7 +106,7 @@ export const classifyInstructions = ({ tags, departments, fields }: ClassifyOpti
 
 export const translateInstructions = (target: AssistLocale): string =>
   [
-    `Translate the text below into ${LANGUAGE[target]}.`,
+    `Translate the text below into ${languageName(target)}.`,
     'Answer with the translation alone, keeping its line breaks, names, numbers and anything in square brackets unchanged.',
   ].join('\n');
 
@@ -118,10 +125,10 @@ export const rewriteInstructions = (tone: RewriteTone): string =>
     KEEP_PLACEHOLDERS,
   ].join('\n');
 
-export const draftArticleInstructions = (locale: AssistLocale): string =>
+export const draftArticleInstructions = (locale: KnowledgeLocale): string =>
   [
     'Turn the support conversation below into a help center article other customers can read.',
-    `Write it in ${LANGUAGE[locale]} as general advice: no names, no order numbers, nothing about this one customer, and never a placeholder like [EMAIL_1].`,
+    `Write it in ${languageName(locale)} as general advice: no names, no order numbers, nothing about this one customer, and never a placeholder like [EMAIL_1].`,
     'Answer with one JSON object and nothing else: {"title": "...", "body": "..."}. The body uses paragraphs separated by blank lines, "## " headings and "- " bullet points, and nothing else.',
     'Where the numbered knowledge excerpts back a statement, you may cite them as [1].',
   ].join('\n');

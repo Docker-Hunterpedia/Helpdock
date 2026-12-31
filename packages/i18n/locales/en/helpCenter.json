@@ -133,7 +133,8 @@
     "missing_en": "Missing English",
     "section": "Section: {{name}}",
     "clearSection": "Clear the section filter",
-    "count": "{{shown}} of {{total}} articles"
+    "count": "{{shown}} of {{total}} articles",
+    "missingIn": "Missing in {{language}}"
   },
   "status": {
     "draft": "Draft",
@@ -156,7 +157,8 @@
     "native": {
       "en": "English",
       "ar": "العربية"
-    }
+    },
+    "missingNamed": "{{language}} missing"
   },
   "empty": {
     "heading": "No articles yet",
@@ -192,7 +194,11 @@
       "title": "Delete \"{{title}}\"?",
       "body": "Only an article that was never published can be deleted. A published one is archived instead.",
       "submit": "Delete article"
-    }
+    },
+    "missingCount": "{{n}} missing",
+    "missingList": "Missing: {{languages}}",
+    "moreList": "Also written: {{languages}}",
+    "listSeparator": ", "
   },
   "settings": {
     "heading": "Who can read it",
@@ -261,7 +267,14 @@
       "hint": "For example https://youtu.be/…",
       "invalid": "Only YouTube and Vimeo videos can be embedded.",
       "insert": "Embed video"
-    }
+    },
+    "titleIn": "Title in {{language}}",
+    "startFrom": {
+      "en": "Start from the English text",
+      "ar": "Start from the Arabic text",
+      "other": "Start from the {{language}} text"
+    },
+    "startFromNote": "Copies the article here so you can translate it in place. Nothing is published."
   },
   "panel": {
     "label": "Article settings",
@@ -271,7 +284,11 @@
       "missing": "There is no {{language}} version yet. Type a title to start one; until it is published, {{language}} visitors get {{fallback}}.",
       "fallback": "{{language}} visitors get {{fallback}} until {{language}} is published.",
       "rtl": "Editing Arabic, right to left.",
-      "notWritten": "Not written"
+      "notWritten": "Not written",
+      "waiting": "{{language}} customers get {{fallback}} until {{language}} is published.",
+      "notWrittenNote": "Customers get {{fallback}} where a version is not written.",
+      "stopped": "{{language}} is not offered any more. Its version is kept.",
+      "openStopped": "Open the {{language}} version"
     },
     "status": {
       "heading": "Status",

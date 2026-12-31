@@ -45,13 +45,17 @@ export class HelpCenterRepository {
   async brandFacts(
     tx: DbTransaction,
     brandId: string,
-  ): Promise<{ defaultLocale: HcLocale; timezone: string }> {
+  ): Promise<{ defaultLocale: HcLocale; enabledLocales: HcLocale[]; timezone: string }> {
     const [row] = await tx
-      .select({ defaultLocale: brands.defaultLocale, timezone: brands.timezone })
+      .select({
+        defaultLocale: brands.defaultLocale,
+        enabledLocales: brands.enabledLocales,
+        timezone: brands.timezone,
+      })
       .from(brands)
       .where(eq(brands.id, brandId))
       .limit(1);
-    return row ?? { defaultLocale: 'en', timezone: 'UTC' };
+    return row ?? { defaultLocale: 'en', enabledLocales: ['en', 'ar'], timezone: 'UTC' };
   }
 
   categories(tx: DbTransaction): Promise<HcCategory[]> {

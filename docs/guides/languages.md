@@ -81,6 +81,13 @@ have no version in it. Select **N missing**, or **Texts missing in …** in the 
 menu, to list them by kind, then **Write it** to open the form. A text you never
 wrote, where Helpdock's own wording is used, is not counted.
 
+## Help center articles
+
+Each article can have one version per language on the list, written and
+published on its own ([help center](help-center.md#writing-in-more-than-one-language)).
+The assistant reads them, answers in the customer's language and ranks articles
+in that language first. The AI quality test covers English and Arabic only.
+
 ## Stopping a language
 
 **Stop offering** in the ⋯ menu hides the language from customers. Its articles

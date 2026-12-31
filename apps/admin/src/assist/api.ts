@@ -1,3 +1,4 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   AssistRefusal,
   AssistState,
@@ -40,7 +41,11 @@ export interface AssistApi {
   ): Promise<DismissSuggestionResult>;
   translate(brandId: string, ticketId: string, request: TranslateRequest): Promise<TranslateResult>;
   rewrite(brandId: string, ticketId: string, request: RewriteRequest): Promise<RewriteResult>;
-  draftArticle(brandId: string, ticketId: string, locale: 'en' | 'ar'): Promise<DraftArticleResult>;
+  draftArticle(
+    brandId: string,
+    ticketId: string,
+    locale: CustomerLocale,
+  ): Promise<DraftArticleResult>;
   propose(
     brandId: string,
     ticketId: string,

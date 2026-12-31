@@ -9,6 +9,7 @@ export * from './freshdesk/freshdesk.connector.js';
 export * from './freshdesk/mappings.js';
 export * from './hash.js';
 export * from './http.js';
+export * from './import-locale.js';
 export * from './ndjson.js';
 export * from './pagination-token.js';
 export * from './rate-limiter.js';

@@ -254,6 +254,16 @@ M17-01, server half of the customer surfaces:
 - [x] Brand texts in the other languages (M17-10).
 - [ ] The unsubscribe page stays English and Arabic: only staff receive the email that links to it.
 
+M17-04, articles, search, retrieval and importers:
+
+- [x] Admin article list, filter and Language panel for every enabled language; "Start from the English text"; a stopped language's version stays reachable.
+- [x] Drafts, proposals and assistant answers in the customer's language; customers never read a stopped language's article.
+- [x] Chunk language from the article version; retrieval boost in every language.
+- [x] Importers take the brand's languages.
+- [ ] Category and section names in further languages (M17-10).
+- [ ] The "not evaluated" note in the AI admin: no board or section says where it goes. Brand › Languages already shows "Not tested".
+- [x] A customer who asks for a person is handed over in every language: by pattern in English and Arabic, by the assistant's instructions in the others.
+
 ## Data model
 
 One migration, numbered with the next free number at implementation time

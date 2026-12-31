@@ -22,6 +22,7 @@
     "test": "vitest run --config ../../vitest.config.ts --project @helpdock/importers"
   },
   "dependencies": {
+    "@helpdock/i18n": "workspace:*",
     "@helpdock/net": "workspace:*",
     "@helpdock/schemas": "workspace:*",
     "csv-parse": "7.0.3",

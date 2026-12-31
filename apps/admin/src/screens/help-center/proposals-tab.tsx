@@ -34,6 +34,7 @@ import { LoadingSkeleton } from '../../ui/loading-skeleton.tsx';
 import { useToast } from '../../ui/toasts.tsx';
 import { AIBadge } from '../tickets/ai/ai-badge.tsx';
 import { formatCost } from '../tickets/ai/ai-log-disclosure.tsx';
+import { contentDirection, useContentLanguageName } from './content-language.js';
 
 /**
  * Help center › Proposals (M7-05, `Admin/HelpCenter-ArticleApproval`): the
@@ -198,7 +199,7 @@ function ProposalRow({
         <Typography
           component="span"
           lang={item.locale}
-          dir={item.locale === 'ar' ? 'rtl' : 'ltr'}
+          dir={contentDirection(item.locale)}
           sx={{ fontWeight: 500, fontSize: 14 }}
         >
           {item.title}
@@ -225,6 +226,7 @@ function ProposalRow({
 }
 
 function ProposalReview({ proposalId }: { readonly proposalId: string }): ReactNode {
+  const languageName = useContentLanguageName();
   const t = useT();
   const tokens = useSemanticTokens();
   const { locale: uiLocale } = usePreferences();
@@ -353,7 +355,7 @@ function ProposalReview({ proposalId }: { readonly proposalId: string }): ReactN
               {t('helpCenter:proposals.draftedFrom', { count: detail.messageCount })}
             </Typography>
           </Box>
-          <Box lang={detail.locale} dir={detail.locale === 'ar' ? 'rtl' : 'ltr'}>
+          <Box lang={detail.locale} dir={contentDirection(detail.locale)}>
             <Typography component="h3" variant="h1" sx={{ marginBlockEnd: 4 }}>
               {detail.title}
             </Typography>
@@ -441,7 +443,7 @@ function ProposalReview({ proposalId }: { readonly proposalId: string }): ReactN
               ))}
             </TextField>
             <Typography variant="body2">
-              {t('helpCenter:proposals.language')}: {t(`tickets:assist.languages.${detail.locale}`)}
+              {t('helpCenter:proposals.language')}: {languageName(detail.locale)}
             </Typography>
             <RadioGroup
               aria-label={t('helpCenter:proposals.visibility')}

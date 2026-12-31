@@ -367,7 +367,7 @@
         "help_center_link_few": "{{count}} روابط رأس وتذييل",
         "help_center_link_many": "{{count}} رابط رأس وتذييل",
         "canned_response_one": "رد محفوظ",
-        "canned_response_other": "{{count}} ردًا محفوظًا",
+        "canned_response_other": "{{count}} رد محفوظ",
         "canned_response_zero": "ردود محفوظة",
         "canned_response_two": "ردان محفوظان",
         "canned_response_few": "{{count}} ردود محفوظة",

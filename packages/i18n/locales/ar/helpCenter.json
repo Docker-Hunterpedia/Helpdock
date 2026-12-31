@@ -137,7 +137,8 @@
     "missing_en": "ينقصه الإنجليزية",
     "section": "القسم: {{name}}",
     "clearSection": "إزالة تصفية القسم",
-    "count": "{{shown}} من {{total}} مقالًا"
+    "count": "{{shown}} من {{total}} مقالًا",
+    "missingIn": "تنقصها {{language}}"
   },
   "status": {
     "draft": "مسودة",
@@ -160,7 +161,8 @@
     "native": {
       "en": "English",
       "ar": "العربية"
-    }
+    },
+    "missingNamed": "{{language}} غير متوفرة"
   },
   "empty": {
     "heading": "لا مقالات بعد",
@@ -196,7 +198,11 @@
       "title": "حذف «{{title}}»؟",
       "body": "يمكن حذف المقال الذي لم يُنشر قط فقط. أما المنشور فيُؤرشف.",
       "submit": "حذف المقال"
-    }
+    },
+    "missingCount": "{{n}} ناقصة",
+    "missingList": "الناقصة: {{languages}}",
+    "moreList": "مكتوبة أيضًا: {{languages}}",
+    "listSeparator": "، "
   },
   "settings": {
     "heading": "من يمكنه القراءة",
@@ -265,7 +271,14 @@
       "hint": "مثلًا https://youtu.be/…",
       "invalid": "يمكن تضمين فيديوهات YouTube وVimeo فقط.",
       "insert": "تضمين الفيديو"
-    }
+    },
+    "titleIn": "العنوان ب{{language}}",
+    "startFrom": {
+      "en": "ابدأ من النص الإنجليزي",
+      "ar": "ابدأ من النص العربي",
+      "other": "ابدأ من النص ب{{language}}"
+    },
+    "startFromNote": "ينسخ المقالة هنا لتترجمها في مكانها. لا يُنشر شيء."
   },
   "panel": {
     "label": "إعدادات المقال",
@@ -275,7 +288,11 @@
       "missing": "لا توجد نسخة {{language}} بعد. اكتب عنوانًا لتبدأ؛ وحتى تُنشر يرى زوار {{language}} {{fallback}}.",
       "fallback": "يرى زوار {{language}} {{fallback}} حتى تُنشر {{language}}.",
       "rtl": "تحرير العربية من اليمين إلى اليسار.",
-      "notWritten": "غير مكتوبة"
+      "notWritten": "غير مكتوبة",
+      "waiting": "يرى عملاء {{language}} {{fallback}} إلى أن تُنشر {{language}}.",
+      "notWrittenNote": "يرى العملاء {{fallback}} حيث لا توجد نسخة.",
+      "stopped": "لم تعد {{language}} معروضة. نسختها محفوظة.",
+      "openStopped": "افتح نسخة {{language}}"
     },
     "status": {
       "heading": "الحالة",

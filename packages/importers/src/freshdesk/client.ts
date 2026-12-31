@@ -21,6 +21,10 @@ export class FreshdeskClient {
     this.authorization = `Basic ${Buffer.from(`${credentials.apiKey}:X`).toString('base64')}`;
   }
 
+  get locales() {
+    return this.context.locales ?? [];
+  }
+
   url(path: string, query: Record<string, string> = {}): string {
     const address = new URL(path, this.origin);
     if (address.origin !== this.origin || address.username || address.password)

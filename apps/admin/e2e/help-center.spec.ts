@@ -130,6 +130,8 @@ test.describe('the editor', () => {
     await body.click();
     await page.keyboard.type('Refunds take three to five days.');
     await page.getByRole('button', { name: t('helpCenter:editor.bold') }).click();
+    // The editor takes the focus back a frame after the click.
+    await expect(body).toBeFocused();
     await page.keyboard.type(' Always.');
     await expect(body.locator('strong')).toHaveText('Always.');
     await page.getByRole('button', { name: t('helpCenter:editor.callout.button') }).click();

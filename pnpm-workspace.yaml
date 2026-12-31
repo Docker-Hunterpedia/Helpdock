@@ -63,8 +63,9 @@ overrides:
   'ip-address@>=10.0.0 <10.7.4': '10.7.6'
   # medium, via drizzle-kit and its @esbuild-kit/esm-loader (GHSA-67mh-4wv8-2f99)
   'esbuild@<0.25.0': '0.25.12'
-  # medium, via @fastify/static, and testcontainers > archiver > archiver-utils (GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g)
-  'glob@>=9.0.0 <14.0.6': '14.0.9'
+  # medium, via @fastify/static, and testcontainers > archiver > archiver-utils (GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g,
+  # GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3)
+  'glob@>=9.0.0 <15.0.14': '15.0.17'
   # medium, via glob (superlinear pattern compilation, fixed in 11.0.25)
   'minimatch@>=7.4.0 <12': '11.0.25'
   # low, via @opentelemetry/sdk-node's gRPC exporters, and testcontainers > dockerode

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { escapeHtml } from '@helpdock/channels';
 import { dir, formatCustomerDate, formatCustomerDateTime, LOCALE_REGISTRY } from '@helpdock/i18n';
 import { createI18n, LOCALE_COMPLETENESS } from '@helpdock/i18n/server';
@@ -25,6 +26,74 @@ export const translator = (locale: HcLocale): Translate => {
     instances.set(locale, t);
   }
   return t;
+};
+
+/**
+ * Where an English word the page's catalog lacks starts and ends, until
+ * {@link markFallbackWords} turns the pair into markup. `t` answers plain
+ * strings that go into attributes as often as into elements, so the mark cannot
+ * be markup yet. Per process, so nothing a visitor types can forge one.
+ */
+const MARK = randomUUID();
+const OPEN = `\uE000${MARK}\uE000`;
+const CLOSE = `\uE001${MARK}\uE001`;
+
+const pageInstances = new Map<HcLocale, Translate>();
+
+/**
+ * {@link translator} for a page's markup: a word that fell back to English is
+ * marked, so {@link markFallbackWords} can say which language it is in.
+ */
+export const pageTranslator = (locale: HcLocale): Translate => {
+  let t = pageInstances.get(locale);
+  if (t === undefined) {
+    const fixed = createI18n({ lng: locale }).getFixedT(locale, 'hcSite') as unknown as (
+      key: string,
+      options: Record<string, unknown>,
+    ) => { res: string; usedLng?: string };
+    t = (key, options) => {
+      const { res, usedLng } = fixed(key, { ...options, returnDetails: true });
+      return locale !== 'en' && usedLng === 'en' ? `${OPEN}${res}${CLOSE}` : res;
+    };
+    pageInstances.set(locale, t);
+  }
+  return t;
+};
+
+/** Elements that hold text only, where a `span` would be shown or break the element. */
+const TEXT_ONLY = /(<(script|style|title|textarea|option)\b[\s\S]*?<\/\2>)/;
+
+const unmarked = (html: string): string => html.replaceAll(OPEN, '').replaceAll(CLOSE, '');
+
+/**
+ * Gives each English word on a page in another language its own `lang` and
+ * `dir` (WCAG 3.1.2). Attributes and text-only elements cannot carry them, so
+ * there the word is left as it is.
+ */
+export const markFallbackWords = (html: string): string => {
+  if (!html.includes(OPEN)) {
+    return html;
+  }
+  // `split` on a pattern with two groups answers: text, element, tag name, text, …
+  return html
+    .split(TEXT_ONLY)
+    .map((part, index) => {
+      if (index % 3 === 1) {
+        return unmarked(part);
+      }
+      if (index % 3 === 2) {
+        return '';
+      }
+      return part
+        .split(/(<[^>]*>)/)
+        .map((piece) =>
+          piece.startsWith('<')
+            ? unmarked(piece)
+            : piece.replaceAll(OPEN, '<span lang="en" dir="ltr">').replaceAll(CLOSE, '</span>'),
+        )
+        .join('');
+    })
+    .join('');
 };
 
 export const esc = escapeHtml;

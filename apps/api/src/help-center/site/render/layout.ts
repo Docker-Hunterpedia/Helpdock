@@ -5,7 +5,7 @@ import type { StaffReader } from '../staff-access.js';
 import { icon } from './icons.js';
 import { type LanguageLink, languageAttributes, languageMenu } from './language-switcher.js';
 import { PAGE_CSS } from './styles.js';
-import { esc, type Translate } from './text.js';
+import { esc, markFallbackWords, type Translate } from './text.js';
 
 /**
  * The frame every help center page shares (DESIGN §6.7; `HelpCenter/*`): the
@@ -316,7 +316,7 @@ export type { LanguageLink };
 
 export const renderDocument = (view: ChromeView, main: string): string => {
   const theme = view.mode === 'auto' ? '' : ` data-theme="${view.mode}"`;
-  return `<!doctype html>
+  return markFallbackWords(`<!doctype html>
 <html lang="${view.locale}" dir="${dir(view.locale)}"${theme}>
 <head>
 ${head(view)}
@@ -330,5 +330,5 @@ ${footer(view)}
 ${widgetScripts(view)}
 ${(view.scripts ?? []).map((script) => `<script nonce="${NONCE}">${script}</script>`).join('\n')}
 </body>
-</html>`;
+</html>`);
 };

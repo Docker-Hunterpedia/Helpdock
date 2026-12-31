@@ -41,9 +41,9 @@ import {
   formatDate,
   formatDateTime,
   languageName,
+  pageTranslator,
   readingMinutes,
   type Translate,
-  translator,
 } from './render/text.js';
 import type { SiteConfig } from './site-config.js';
 import type { GoneArticle, PreviewArticle } from './site-reads.js';
@@ -101,7 +101,7 @@ const RELATED_COUNT = 3;
 /** How many categories the header names before it would crowd the search. */
 const HEADER_CATEGORIES = 5;
 
-const tOf = (context: PageContext): Translate => translator(context.locale);
+const tOf = (context: PageContext): Translate => pageTranslator(context.locale);
 
 /** A page's own link (`links`) as the absolute address search engines are given (`seo`). */
 const seoUrl = (context: PageContext, href: string): string =>

@@ -24,7 +24,13 @@ const OTHER_HOST = 'support.example.com';
 const BASE = `/hc/${HC_BRAND}`;
 const KNOWN = 'mona@acme.example';
 
-const setup = (options: { portal?: boolean; appUrl?: string } = {}) => {
+const setup = (
+  options: {
+    portal?: boolean;
+    appUrl?: string;
+    enabledLocales?: readonly ('en' | 'ar' | 'fr')[];
+  } = {},
+) => {
   const store = new MemoryPortalStore();
   store.known.set(KNOWN, { contactId: 'contact-mona', companyName: 'Acme Trading' });
   const captcha = new MemoryCaptcha();
@@ -39,7 +45,10 @@ const setup = (options: { portal?: boolean; appUrl?: string } = {}) => {
     now: () => clock.now,
   });
   const site = new HelpCenterSite({
-    content: memorySiteContent({ portalEnabled: options.portal ?? true }).content,
+    content: memorySiteContent({
+      portalEnabled: options.portal ?? true,
+      ...(options.enabledLocales ? { enabledLocales: options.enabledLocales } : {}),
+    }).content,
     hosts: {
       brandOf: async (host) =>
         [HOST, OTHER_HOST].includes(normaliseHost(host) ?? '') ? HC_BRAND : null,
@@ -210,6 +219,17 @@ describe('the sign-in form', () => {
     expect(response.body).toContain('<html lang="ar" dir="rtl">');
     expect(response.body).toContain('سجّل الدخول لترى تذاكرك');
     expect(response.body).toContain('تذاكري');
+  });
+
+  it('draws a French page, its untranslated words in English and marked so (M17-03)', async () => {
+    const { site } = setup({ enabledLocales: ['en', 'ar', 'fr'] });
+    const response = await site.handle(onHost('/sign-in', { query: { lang: 'fr' } }));
+
+    expect(response.body).toContain('<html lang="fr" dir="ltr">');
+    // The language menu's name is one of the words French does not have yet.
+    expect(response.body).toContain('<span lang="en" dir="ltr">Language</span>');
+    expect(response.body).not.toContain('language.label');
+    expect(response.body).not.toMatch(/[\uE000\uE001]/);
   });
 
   it('keeps only a same-site portal path as the next target', async () => {

@@ -248,6 +248,12 @@ export const brandSchema = z.object({
   name: z.string(),
   prefix: z.string(),
   defaultLocale: customerLocaleSchema,
+  /**
+   * The languages customers are offered (M17-10): what every brand-text form
+   * draws. The api always sends it; optional so a client built before it
+   * still type-checks.
+   */
+  enabledLocales: z.array(customerLocaleSchema).optional(),
   timezone: z.string(),
   status: brandStatusSchema,
   /** Per-brand ticketing behaviour (M1-01); see {@link brandSettingsSchema}. */
@@ -295,23 +301,17 @@ export type BrandTextKind = z.infer<typeof brandTextKindSchema>;
 
 /** A language the brand offers, with what it has written in it (M17-10). */
 export const enabledBrandLanguageSchema = brandLanguageSchema.extend({
-  /**
-   * Texts the brand wrote in at least one language, and how many this one
-   * lacks. The api always sends both; optional so a client built before them
-   * still type-checks.
-   */
-  texts: z.object({ total: z.int().nonnegative(), missing: z.int().nonnegative() }).optional(),
+  /** Texts the brand wrote in at least one language, and how many this one lacks. */
+  texts: z.object({ total: z.int().nonnegative(), missing: z.int().nonnegative() }),
   /** What is missing, one row per kind. `id` and `name` are the first of them. */
-  missingTexts: z
-    .array(
-      z.object({
-        kind: brandTextKindSchema,
-        count: z.int().positive(),
-        id: z.uuid().nullable(),
-        name: z.string().nullable(),
-      }),
-    )
-    .optional(),
+  missingTexts: z.array(
+    z.object({
+      kind: brandTextKindSchema,
+      count: z.int().positive(),
+      id: z.uuid().nullable(),
+      name: z.string().nullable(),
+    }),
+  ),
 });
 export type EnabledBrandLanguage = z.infer<typeof enabledBrandLanguageSchema>;
 

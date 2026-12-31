@@ -570,6 +570,7 @@ export class MockTicketingApi implements TicketingApi {
       id: newId('dd'),
       name: request.name,
       nameAr: request.nameAr ?? null,
+      ...(request.translations === undefined ? {} : { translations: request.translations }),
       sortOrder: this.#departments.length,
       defaultTeamId: null,
       defaultTeamName: null,
@@ -598,6 +599,7 @@ export class MockTicketingApi implements TicketingApi {
       ...department,
       ...(request.name === undefined ? {} : { name: request.name }),
       ...(request.nameAr === undefined ? {} : { nameAr: request.nameAr }),
+      ...(request.translations === undefined ? {} : { translations: request.translations }),
       ...(request.defaultTeamId === undefined ? {} : { defaultTeamId: request.defaultTeamId }),
     };
     this.#departments = this.#departments.map((row) => (row.id === departmentId ? updated : row));
@@ -746,7 +748,7 @@ export class MockTicketingApi implements TicketingApi {
   }
 
   async brand(_brandId: string): Promise<Brand> {
-    return this.#brand;
+    return { ...this.#brand, enabledLocales: this.#languages.enabled() };
   }
 
   async brandLanguages(_brandId: string): Promise<BrandLanguages> {
@@ -1107,6 +1109,7 @@ export class MockTicketingApi implements TicketingApi {
       key: request.key,
       label: request.label,
       labelAr: request.labelAr ?? null,
+      ...(request.translations === undefined ? {} : { translations: request.translations }),
       type: request.type,
       options: [...request.options],
       optionCodes: { ...request.optionCodes },
@@ -1151,6 +1154,7 @@ export class MockTicketingApi implements TicketingApi {
       ...field,
       ...(request.label === undefined ? {} : { label: request.label }),
       ...(request.labelAr === undefined ? {} : { labelAr: request.labelAr }),
+      ...(request.translations === undefined ? {} : { translations: request.translations }),
       ...(request.type === undefined ? {} : { type: request.type }),
       ...(request.options === undefined ? {} : { options: [...request.options] }),
       optionCodes: codesAfter(field, request),

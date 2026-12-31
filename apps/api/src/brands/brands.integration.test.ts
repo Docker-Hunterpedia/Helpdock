@@ -933,6 +933,7 @@ describe.skipIf(!hasDocker)('brands, departments and teams', () => {
 
       expect(response.statusCode).toBe(200);
       expect((response.json() as Brand).defaultLocale).toBe('fr');
+      expect((response.json() as Brand).enabledLocales).toEqual(['en', 'fr']);
       expect((await read()).enabled.map((language) => language.locale)).toEqual(['en', 'fr']);
       const [audited] = await withSystem(runtime.db, seeded.brandId, (tx) =>
         tx

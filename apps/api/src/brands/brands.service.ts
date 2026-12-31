@@ -138,6 +138,7 @@ const toBrand = (row: BrandRow): Brand => ({
   name: row.name,
   prefix: row.prefix,
   defaultLocale: row.defaultLocale,
+  enabledLocales: [...row.enabledLocales],
   timezone: row.timezone,
   status: row.status,
   settings: parseBrandSettings(row.settings),

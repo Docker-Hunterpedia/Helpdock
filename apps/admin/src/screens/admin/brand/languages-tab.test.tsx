@@ -1,4 +1,4 @@
-import type { BrandLanguage, BrandLanguages } from '@helpdock/schemas';
+import type { BrandLanguages, EnabledBrandLanguage } from '@helpdock/schemas';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../../app/routes.tsx';
@@ -11,14 +11,16 @@ import type { TicketingApi } from '../../../ticketing/api.js';
 /** Brand › Languages (`Admin/Brand-Languages`) against the fixture, state by state. */
 
 const language = (
-  locale: BrandLanguage['locale'],
-  over: Partial<BrandLanguage> = {},
-): BrandLanguage => ({
+  locale: EnabledBrandLanguage['locale'],
+  over: Partial<EnabledBrandLanguage> = {},
+): EnabledBrandLanguage => ({
   locale,
   completeness: 100,
   beta: false,
   aiEvaluated: locale === 'en' || locale === 'ar',
   publishedArticles: 0,
+  texts: { total: 0, missing: 0 },
+  missingTexts: [],
   ...over,
 });
 

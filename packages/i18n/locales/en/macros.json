@@ -71,7 +71,8 @@
       "en": "English",
       "enCaption": "default",
       "ar": "Arabic",
-      "arCaption": "العربية"
+      "arCaption": "العربية",
+      "name": "Reply"
     },
     "placeholders": {
       "open": "Placeholder",
@@ -85,7 +86,8 @@
     },
     "preview": {
       "en": "Preview · English:",
-      "ar": "Preview · Arabic:"
+      "ar": "Preview · Arabic:",
+      "other": "Preview · {{language}}:"
     },
     "problems": {
       "nameRequired": "Give it a name.",
@@ -174,7 +176,8 @@
     },
     "contactLanguage": {
       "en": "{{name}}'s language is English",
-      "ar": "{{name}}'s language is Arabic"
+      "ar": "{{name}}'s language is Arabic",
+      "other": "{{name}}'s language is {{language}}"
     },
     "fellBack": "The Arabic variant is empty, so English is used",
     "useEnglish": "Use English",
@@ -186,7 +189,9 @@
     "keys": "↑ ↓ move · Enter apply · Esc close",
     "cancel": "Cancel",
     "apply": "Apply macro",
-    "insert": "Insert"
+    "insert": "Insert",
+    "fellBackIn": "The {{language}} variant is empty, so English is used",
+    "useLanguage": "Use {{language}}"
   },
   "staged": {
     "label": "Staged by macro {{name}}",

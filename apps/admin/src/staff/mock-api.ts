@@ -494,6 +494,9 @@ export class MockStaffApi implements StaffApi {
       ...(request.publicName === undefined ? {} : { publicName: request.publicName }),
       ...(request.jobTitleEn === undefined ? {} : { jobTitleEn: request.jobTitleEn }),
       ...(request.jobTitleAr === undefined ? {} : { jobTitleAr: request.jobTitleAr }),
+      ...(request.jobTitleTranslations === undefined
+        ? {}
+        : { jobTitleTranslations: request.jobTitleTranslations }),
       ...(request.timeZone === undefined ? {} : { timeZone: request.timeZone }),
       phone,
     };

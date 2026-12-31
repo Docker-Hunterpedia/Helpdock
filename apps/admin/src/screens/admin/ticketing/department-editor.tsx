@@ -1,10 +1,22 @@
 import type { DepartmentSummary, Team } from '@helpdock/schemas';
 import { DEPARTMENT_NAME_MAX_LENGTH } from '@helpdock/schemas';
-import { Box, Button, MenuItem, Select, TextField, Typography } from '@mui/material';
+import { Box, Button, MenuItem, Select, Typography } from '@mui/material';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
 import { useSemanticTokens } from '../../../app/tokens.js';
 import { Field } from '../../../ui/field.tsx';
+import { TranslatedField } from '../../../ui/translated-field.tsx';
+import {
+  fromTranslatedValue,
+  isWritten,
+  languageLayout,
+  type TranslatedValue,
+  type Translations,
+  toTranslatedValue,
+  translationsField,
+  withEnglish,
+} from '../../../ui/translated-value.js';
+import { useBrandTextLanguages } from '../../../ui/use-brand-text-languages.js';
 
 /**
  * The side column of `Admin/Ticketing`: the editor card for whichever
@@ -19,7 +31,14 @@ export interface DepartmentDraft {
   readonly name: string;
   readonly nameAr: string | null;
   readonly defaultTeamId: string | null;
+  readonly translations?: Translations | undefined;
 }
+
+const namesOf = (department: DepartmentSummary | null): TranslatedValue =>
+  toTranslatedValue(
+    { en: department?.name ?? '', ar: department?.nameAr ?? '' },
+    department?.translations,
+  );
 
 export function DepartmentEditor({
   department,
@@ -41,12 +60,14 @@ export function DepartmentEditor({
 }): ReactNode {
   const t = useT();
   const tokens = useSemanticTokens();
-  const nameId = useId();
-  const nameArId = useId();
   const defaultTeamId = useId();
 
-  const [name, setName] = useState(department?.name ?? '');
-  const [nameAr, setNameAr] = useState(department?.nameAr ?? '');
+  const languages = useBrandTextLanguages();
+  const offered = withEnglish(languages.languages);
+  const tabbed = languageLayout(offered, languages.defaultLanguage).mode === 'tabs';
+  const [names, setNames] = useState(() => namesOf(department));
+  const [attempt, setAttempt] = useState(0);
+  const nameMissing = attempt > 0 && !isWritten(names, 'en');
   const [defaultTeam, setDefaultTeam] = useState(department?.defaultTeamId ?? '');
 
   // Selecting another row re-fills the card rather than re-mounting it, so the
@@ -56,20 +77,23 @@ export function DepartmentEditor({
   // typed name would vanish.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the identity that means "a different department" is its id; see above.
   useEffect(() => {
-    setName(department?.name ?? '');
-    setNameAr(department?.nameAr ?? '');
+    setNames(namesOf(department));
+    setAttempt(0);
     setDefaultTeam(department?.defaultTeamId ?? '');
   }, [department?.id]);
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
-    if (name.trim() === '') {
+    if (!isWritten(names, 'en')) {
+      setAttempt((held) => held + 1);
       return;
     }
+    const { en, ar, translations } = fromTranslatedValue(names, { en: '', ar: null });
 
     onSubmit({
-      name: name.trim(),
-      nameAr: nameAr.trim() === '' ? null : nameAr.trim(),
+      name: en,
+      nameAr: ar,
+      ...translationsField('translations', translations, department?.translations),
       defaultTeamId: defaultTeam === '' ? null : defaultTeam,
     });
   };
@@ -99,36 +123,28 @@ export function DepartmentEditor({
           : t('ticketing:departments.editor.heading')}
       </Typography>
 
-      <Field id={nameId} label={t('ticketing:departments.editor.name')}>
-        <TextField
-          id={nameId}
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value);
-          }}
-          size="small"
-          required
-          slotProps={{ htmlInput: { maxLength: DEPARTMENT_NAME_MAX_LENGTH } }}
-        />
-      </Field>
-
-      <Field
-        id={nameArId}
-        label={t('ticketing:departments.editor.nameAr')}
-        hint={t('ticketing:departments.editor.nameArHint')}
-      >
-        <TextField
-          id={nameArId}
-          value={nameAr}
-          onChange={(event) => {
-            setNameAr(event.target.value);
-          }}
-          size="small"
-          slotProps={{
-            htmlInput: { maxLength: DEPARTMENT_NAME_MAX_LENGTH, dir: 'rtl', lang: 'ar' },
-          }}
-        />
-      </Field>
+      <TranslatedField
+        {...languages}
+        languages={offered}
+        submitAttempt={attempt}
+        label={t('ticketing:departments.editor.name')}
+        maxLength={DEPARTMENT_NAME_MAX_LENGTH}
+        requiredLanguages={['en']}
+        value={names}
+        errors={nameMissing ? { en: t('common:translated.englishRequired') } : {}}
+        perLanguage={{
+          en: {
+            label: t('ticketing:departments.editor.name'),
+            dir: 'auto',
+            hint: offered === languages.languages ? undefined : t('common:translated.teamHint'),
+          },
+          ar: {
+            label: t('ticketing:departments.editor.nameAr'),
+            hint: t('ticketing:departments.editor.nameArHint'),
+          },
+        }}
+        onChange={setNames}
+      />
 
       {department === null ? null : (
         <Field
@@ -163,7 +179,11 @@ export function DepartmentEditor({
         <Button variant="text" onClick={onCancel} disabled={busy}>
           {t('common:actions.cancel')}
         </Button>
-        <Button type="submit" variant="contained" disabled={busy || name.trim() === ''}>
+        <Button
+          type="submit"
+          variant="contained"
+          disabled={busy || (!tabbed && !isWritten(names, 'en'))}
+        >
           {department === null
             ? t('ticketing:departments.editor.create')
             : t('ticketing:departments.editor.save')}

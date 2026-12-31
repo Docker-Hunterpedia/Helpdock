@@ -16,6 +16,14 @@ import { useSemanticTokens } from '../../../../app/tokens.js';
 import { useChannelsApi } from '../../../../auth/session.tsx';
 import { isDirty } from '../../../../ui/dirty.js';
 import { Field, fieldDescribedBy } from '../../../../ui/field.tsx';
+import { TranslatedField } from '../../../../ui/translated-field.tsx';
+import {
+  hintedLanguages,
+  splitTranslatedValue,
+  toTranslatedValue,
+  translationsField,
+} from '../../../../ui/translated-value.js';
+import { useBrandTextLanguages } from '../../../../ui/use-brand-text-languages.js';
 import { SectionCard, useEmailAction } from '../section-card.tsx';
 import { checkAccent } from './widget-draft.js';
 
@@ -51,6 +59,8 @@ export function AppearanceCard({
   const tokens = useSemanticTokens();
   const id = useId();
   const accent = checkAccent(draft.accent);
+  const languages = useBrandTextLanguages();
+  const greetingHints = hintedLanguages(languages, t('channels:widget.appearance.greetingHint'));
 
   const save = useEmailAction(
     (request: WidgetAppearance) => api.saveWidgetAppearance(brandId, request),
@@ -258,35 +268,39 @@ export function AppearanceCard({
             }))}
             onChange={(value) => set('launcher', value)}
           />
-          <Field id={`${id}-greeting-en`} label={t('channels:widget.appearance.greetingEn')}>
-            <TextField
-              id={`${id}-greeting-en`}
-              size="small"
-              value={draft.greetingEn}
-              onChange={(event) => set('greetingEn', event.target.value)}
-              slotProps={{ htmlInput: { dir: 'auto', lang: 'en', maxLength: 280 } }}
-            />
-          </Field>
-          <Field
-            id={`${id}-greeting-ar`}
-            label={t('channels:widget.appearance.greetingAr')}
-            hint={t('channels:widget.appearance.greetingHint')}
-          >
-            <TextField
-              id={`${id}-greeting-ar`}
-              size="small"
-              value={draft.greetingAr}
-              onChange={(event) => set('greetingAr', event.target.value)}
-              slotProps={{
-                htmlInput: {
-                  dir: 'rtl',
-                  lang: 'ar',
-                  maxLength: 280,
-                  'aria-describedby': `${id}-greeting-ar-hint`,
-                },
-              }}
-            />
-          </Field>
+          <TranslatedField
+            {...languages}
+            label={t('channels:widget.appearance.greeting')}
+            maxLength={280}
+            requiredLanguages={[]}
+            value={toTranslatedValue(
+              { en: draft.greetingEn, ar: draft.greetingAr },
+              draft.greetingTranslations,
+            )}
+            perLanguage={{
+              ...greetingHints,
+              en: {
+                ...greetingHints.en,
+                label: t('channels:widget.appearance.greetingEn'),
+                dir: 'auto',
+              },
+              ar: { ...greetingHints.ar, label: t('channels:widget.appearance.greetingAr') },
+            }}
+            onChange={(value) => {
+              const { en, ar, translations } = splitTranslatedValue(value);
+              const { greetingTranslations: _previous, ...rest } = draft;
+              onChange({
+                ...rest,
+                greetingEn: en,
+                greetingAr: ar,
+                ...translationsField(
+                  'greetingTranslations',
+                  translations,
+                  saved.greetingTranslations,
+                ),
+              });
+            }}
+          />
         </Box>
       </Box>
     </SectionCard>

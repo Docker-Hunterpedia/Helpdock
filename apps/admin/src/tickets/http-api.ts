@@ -1,9 +1,9 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   AssignableAgentList,
   BulkRequest,
   BulkResponse,
   BulkUndoResponse,
-  MacroLocale,
   MacroRunRequest,
   MacroRunResponse,
   MarkSpamRequest,
@@ -400,7 +400,7 @@ export class HttpTicketsApi implements TicketsApi {
     brandId: string,
     ticketId: string,
     macroId: string,
-    locale?: MacroLocale,
+    locale?: CustomerLocale,
   ): Promise<RenderedMacro> {
     return renderedMacroSchema.parse(
       await this.#transport.request(

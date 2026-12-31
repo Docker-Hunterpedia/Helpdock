@@ -1,3 +1,4 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   AiCallView,
   AssignableAgentList,
@@ -9,7 +10,6 @@ import type {
   BulkUndoResponse,
   ContactTimeline,
   Macro,
-  MacroLocale,
   MacroRunRequest,
   MacroRunResponse,
   MarkSpamRequest,
@@ -101,6 +101,7 @@ import { mockAssignable } from '../ticketing/mock-assignment.js';
 import { MockBlockList } from '../ticketing/mock-block-list.js';
 import { type MockRenameListener, renamedValue } from '../ticketing/mock-contact-fields.js';
 import type { MockMacros } from '../ticketing/mock-macros.js';
+import { toTranslatedValue } from '../ui/translated-value.js';
 import {
   ReplyTargetError,
   TicketLifecycleError,
@@ -1546,12 +1547,13 @@ export class MockTicketsApi implements TicketsApi {
     _brandId: string,
     ticketId: string,
     macroId: string,
-    locale: MacroLocale = 'en',
+    locale: CustomerLocale = 'en',
   ): Promise<RenderedMacro> {
     const ticket = this.#require(ticketId);
     const macro = this.#macro(macroId);
-    const fellBack = locale !== 'en' && macro.bodies[locale].trim() === '';
-    const used: MacroLocale = fellBack ? 'en' : locale;
+    const bodies = toTranslatedValue(macro.bodies, macro.bodies.translations);
+    const fellBack = locale !== 'en' && (bodies[locale] ?? '').trim() === '';
+    const used: CustomerLocale = fellBack ? 'en' : locale;
     const contact = ticket.contactId === null ? undefined : this.#contactName(ticket.contactId);
     const values = new Map<string, string>([
       ['brand.name', 'Helpdock'],
@@ -1565,7 +1567,7 @@ export class MockTicketsApi implements TicketsApi {
       values.set('contact.last_name', last);
       values.set('contact.email', '');
     }
-    const { segments, unknown } = renderSegments(macro.bodies[used], values);
+    const { segments, unknown } = renderSegments(bodies[used] ?? '', values);
 
     return {
       locale: used,

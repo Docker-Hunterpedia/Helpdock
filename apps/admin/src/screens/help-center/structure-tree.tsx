@@ -1,4 +1,4 @@
-import type { HcStructure } from '@helpdock/schemas';
+import type { HcNames, HcStructure } from '@helpdock/schemas';
 import { Box, Button, IconButton, Typography } from '@mui/material';
 import {
   ChevronDown,
@@ -7,13 +7,15 @@ import {
   Folder,
   FolderOpen,
   GripVertical,
+  Pencil,
   Plus,
 } from 'lucide-react';
 import { Fragment, type ReactNode, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useT } from '../../app/i18n.js';
 import { articleRoute } from '../../app/route-paths.js';
 import { useSemanticTokens } from '../../app/tokens.js';
+import { useBrandTextLanguages } from '../../ui/use-brand-text-languages.js';
 import { moveBy, moveTo } from '../admin/ticketing/reorder.js';
 import {
   articlesOf,
@@ -23,6 +25,7 @@ import {
   sectionsOf,
   titleOf,
 } from './article-rows.js';
+import { EditNamesDialog, type EditTarget, editTargetOf } from './edit-names-dialog.tsx';
 import { NamesDialog } from './names-dialog.tsx';
 import {
   useCreateCategory,
@@ -94,10 +97,16 @@ export function StructureTree({
   );
   const createCategory = useCreateCategory();
   const createSection = useStructureChange(
-    ({ categoryId, names }: { categoryId: string; names: { en: string; ar: string } }) =>
+    ({ categoryId, names }: { categoryId: string; names: HcNames }) =>
       api.createSection(brand.id, { categoryId, names }),
     ({ names }) => t('helpCenter:toast.sectionCreated', { name: nameIn(names, locale) }),
   );
+  const languages = useBrandTextLanguages();
+  // Nothing to write here that creating did not ask for, until there is a third language.
+  const renames =
+    canManage && languages.languages.some((language) => language !== 'en' && language !== 'ar');
+  const [params] = useSearchParams();
+  const [editing, setEditing] = useState(() => editTargetOf(params.get('edit')));
   const busy = reorder.isPending || createCategory.isPending || createSection.isPending;
 
   const toggle = (id: string): void => {
@@ -256,6 +265,18 @@ export function StructureTree({
     </Typography>
   );
 
+  const editButton = (kind: EditTarget['kind'], id: string, name: string): ReactNode =>
+    renames ? (
+      <IconButton
+        size="small"
+        aria-label={t('helpCenter:tree.edit.action', { name })}
+        onClick={() => setEditing({ kind, id })}
+        sx={{ width: 24, height: 28, color: tokens['text.secondary'], flexShrink: 0 }}
+      >
+        <Pencil size={14} aria-hidden="true" />
+      </IconButton>
+    ) : null;
+
   const categoryIds = categories.map((category) => category.id);
 
   return (
@@ -352,6 +373,7 @@ export function StructureTree({
                   {categoryName}
                 </TreeLabel>
                 {count(counts.byCategory.get(category.id))}
+                {editButton('category', category.id, categoryName)}
               </Box>
               {expanded ? (
                 <>
@@ -391,6 +413,7 @@ export function StructureTree({
                             {sectionName}
                           </TreeLabel>
                           {count(counts.bySection.get(section.id))}
+                          {editButton('section', section.id, sectionName)}
                         </Box>
                         {sectionOpen
                           ? articles.map((article) => {
@@ -504,6 +527,9 @@ export function StructureTree({
           setNaming(null);
         }}
       />
+      {editing !== null && canManage ? (
+        <EditNamesDialog structure={structure} target={editing} onClose={() => setEditing(null)} />
+      ) : null}
     </Box>
   );
 }

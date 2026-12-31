@@ -92,3 +92,68 @@ export function fromTranslatedValue<En extends '' | null, Ar extends '' | null>(
     ),
   };
 }
+
+/**
+ * {@link fromTranslatedValue} for a draft: nothing is trimmed, so a space just
+ * typed stays, and only a language emptied altogether is left out.
+ */
+export function splitTranslatedValue(value: TranslatedValue): {
+  en: string;
+  ar: string;
+  translations: Translations;
+} {
+  const { en = '', ar = '', ...others } = value;
+
+  return {
+    en,
+    ar,
+    translations: Object.fromEntries(Object.entries(others).filter(([, text]) => text !== '')),
+  };
+}
+
+/**
+ * The `translations` sibling of a draft or a request, only where there is
+ * something to say: a text nobody translated is sent exactly as it was before
+ * the field existed, and one whose last translation was removed sends `{}`,
+ * because leaving the field out keeps what is stored.
+ */
+export function translationsField<Key extends string, Value = string>(
+  key: Key,
+  translations: Partial<Record<TranslationLocale, Value>>,
+  stored: Readonly<Partial<Record<TranslationLocale, Value>>> | undefined,
+): Partial<Record<Key, Partial<Record<TranslationLocale, Value>>>> {
+  return Object.keys(translations).length > 0 || Object.keys(stored ?? {}).length > 0
+    ? ({ [key]: translations } as Partial<Record<Key, Partial<Record<TranslationLocale, Value>>>>)
+    : {};
+}
+
+/** The languages of a form whose English the api requires, offered or not. */
+export const withEnglish = (languages: readonly CustomerLocale[]): readonly CustomerLocale[] =>
+  languages.includes('en') ? languages : ['en', ...languages];
+
+/**
+ * A hint every language shares, placed where the form had it: under the last
+ * box where each language has its own, under whichever tab is open otherwise.
+ */
+export function hintedLanguages(
+  {
+    languages,
+    defaultLanguage,
+  }: {
+    readonly languages: readonly CustomerLocale[];
+    readonly defaultLanguage: CustomerLocale;
+  },
+  hint: string,
+): Partial<Record<CustomerLocale, { readonly hint: string }>> {
+  const layout = languageLayout(languages, defaultLanguage);
+  const hinted = layout.mode === 'tabs' ? layout.languages : layout.languages.slice(-1);
+
+  return Object.fromEntries(hinted.map((language) => [language, { hint }]));
+}
+
+/** The same hint under every language's box. */
+export const hintEach = (
+  languages: readonly CustomerLocale[],
+  hint: string,
+): Partial<Record<CustomerLocale, { readonly hint: string }>> =>
+  Object.fromEntries(['en', 'ar', ...languages].map((language) => [language, { hint }]));

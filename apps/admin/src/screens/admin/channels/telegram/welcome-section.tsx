@@ -5,6 +5,13 @@ import { useId } from 'react';
 import { useT } from '../../../../app/i18n.js';
 import { Field, fieldDescribedBy } from '../../../../ui/field.tsx';
 import { Switch } from '../../../../ui/switch.tsx';
+import { TranslatedField } from '../../../../ui/translated-field.tsx';
+import {
+  hintEach,
+  splitTranslatedValue,
+  toTranslatedValue,
+} from '../../../../ui/translated-value.js';
+import { useBrandTextLanguages } from '../../../../ui/use-brand-text-languages.js';
 import type { BotDraft } from './bot-draft.js';
 import { FormSection } from './form-section.tsx';
 
@@ -17,6 +24,7 @@ import { FormSection } from './form-section.tsx';
 export function WelcomeSection({
   draft,
   errors,
+  submitAttempt,
   onChange,
 }: {
   readonly draft: BotDraft;
@@ -25,14 +33,16 @@ export function WelcomeSection({
     readonly welcomeEn?: string | undefined;
     readonly welcomeAr?: string | undefined;
   };
-  onChange<K extends 'languagePick' | 'languagePrompt' | 'welcomeEn' | 'welcomeAr'>(
-    key: K,
-    value: BotDraft[K],
-  ): void;
+  readonly submitAttempt: number;
+  onChange<
+    K extends 'languagePick' | 'languagePrompt' | 'welcomeEn' | 'welcomeAr' | 'welcomeTranslations',
+  >(key: K, value: BotDraft[K]): void;
 }): ReactNode {
   const t = useT();
+  const languages = useBrandTextLanguages();
   const promptId = useId();
   const hint = t('channels:telegram.detail.welcome.hint', { max: TELEGRAM_WELCOME_MAX_LENGTH });
+  const hints = hintEach(languages.languages, hint);
   const promptHint = t('channels:telegram.detail.welcome.promptHint');
 
   return (
@@ -87,68 +97,33 @@ export function WelcomeSection({
           gap: 4,
         }}
       >
-        <WelcomeField
-          label={t('channels:telegram.detail.welcome.en')}
-          lang="en"
-          value={draft.welcomeEn}
-          hint={hint}
-          error={errors.welcomeEn}
-          onChange={(value) => {
-            onChange('welcomeEn', value);
+        <TranslatedField
+          {...languages}
+          submitAttempt={submitAttempt}
+          label={t('channels:telegram.detail.welcome.name')}
+          multiline
+          requiredLanguages={[]}
+          value={toTranslatedValue(
+            { en: draft.welcomeEn, ar: draft.welcomeAr },
+            draft.welcomeTranslations,
+          )}
+          errors={{
+            ...(errors.welcomeEn ? { en: errors.welcomeEn } : {}),
+            ...(errors.welcomeAr ? { ar: errors.welcomeAr } : {}),
           }}
-        />
-        <WelcomeField
-          label={t('channels:telegram.detail.welcome.ar')}
-          lang="ar"
-          value={draft.welcomeAr}
-          hint={hint}
-          error={errors.welcomeAr}
+          perLanguage={{
+            ...hints,
+            en: { ...hints.en, label: t('channels:telegram.detail.welcome.en') },
+            ar: { ...hints.ar, label: t('channels:telegram.detail.welcome.ar') },
+          }}
           onChange={(value) => {
-            onChange('welcomeAr', value);
+            const { en, ar, translations } = splitTranslatedValue(value);
+            onChange('welcomeEn', en);
+            onChange('welcomeAr', ar);
+            onChange('welcomeTranslations', translations);
           }}
         />
       </Box>
     </FormSection>
-  );
-}
-
-function WelcomeField({
-  label,
-  lang,
-  value,
-  hint,
-  error,
-  onChange,
-}: {
-  readonly label: string;
-  readonly lang: 'en' | 'ar';
-  readonly value: string;
-  readonly hint: string;
-  readonly error: string | undefined;
-  onChange(value: string): void;
-}): ReactNode {
-  const id = useId();
-
-  return (
-    <Field id={id} label={label} hint={hint} error={error}>
-      <TextField
-        id={id}
-        multiline
-        minRows={3}
-        value={value}
-        error={error !== undefined}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-        slotProps={{
-          htmlInput: {
-            lang,
-            dir: lang === 'ar' ? 'rtl' : 'ltr',
-            'aria-describedby': fieldDescribedBy(id, { hint, error }),
-            'aria-invalid': error !== undefined,
-          },
-        }}
-      />
-    </Field>
   );
 }

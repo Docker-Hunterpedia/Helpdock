@@ -29,6 +29,18 @@ import {
   optionsOfRows,
 } from '../../../custom-fields/option-rows.js';
 import { Field } from '../../../ui/field.tsx';
+import { TranslatedField } from '../../../ui/translated-field.tsx';
+import {
+  fromTranslatedValue,
+  isWritten,
+  languageLayout,
+  type TranslatedValue,
+  type Translations,
+  toTranslatedValue,
+  translationsField,
+  withEnglish,
+} from '../../../ui/translated-value.js';
+import { useBrandTextLanguages } from '../../../ui/use-brand-text-languages.js';
 import { OptionListEditor } from './option-list-editor.tsx';
 
 /**
@@ -50,6 +62,7 @@ export interface CustomFieldDraft {
   readonly key: string;
   readonly label: string;
   readonly labelAr: string | null;
+  readonly translations?: Translations | undefined;
   readonly type: CustomFieldType;
   readonly options: readonly string[];
   readonly optionCodes: Readonly<Record<string, string>>;
@@ -62,6 +75,9 @@ export interface CustomFieldDraft {
   /** M14-16: shown as a chip on the rows and in the ticket header. */
   readonly pinned: boolean;
 }
+
+const labelsOf = (field: CustomFieldDef | null): TranslatedValue =>
+  toTranslatedValue({ en: field?.label ?? '', ar: field?.labelAr ?? '' }, field?.translations);
 
 /** `Plan tier` → `plan_tier`: the spelling `customFieldKeySchema` accepts. */
 export const keyFromLabel = (label: string): string =>
@@ -91,15 +107,18 @@ export function CustomFieldEditor({
 }): ReactNode {
   const t = useT();
   const tokens = useSemanticTokens();
-  const labelId = useId();
-  const labelArId = useId();
   const keyId = useId();
   const typeId = useId();
   const placementId = useId();
   const requiredToCloseHintId = useId();
 
-  const [label, setLabel] = useState(field?.label ?? '');
-  const [labelAr, setLabelAr] = useState(field?.labelAr ?? '');
+  const languages = useBrandTextLanguages();
+  const offered = withEnglish(languages.languages);
+  const tabbed = languageLayout(offered, languages.defaultLanguage).mode === 'tabs';
+  const [labels, setLabels] = useState(() => labelsOf(field));
+  const [attempt, setAttempt] = useState(0);
+  const label = labels.en ?? '';
+  const labelMissing = attempt > 0 && !isWritten(labels, 'en');
   const [key, setKey] = useState(field?.key ?? '');
   const [keyTouched, setKeyTouched] = useState(field !== null);
   const [type, setType] = useState<CustomFieldType>(field?.type ?? 'text');
@@ -112,8 +131,8 @@ export function CustomFieldEditor({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the identity that means "a different field" is its id.
   useEffect(() => {
-    setLabel(field?.label ?? '');
-    setLabelAr(field?.labelAr ?? '');
+    setLabels(labelsOf(field));
+    setAttempt(0);
     setKey(field?.key ?? '');
     setKeyTouched(field !== null);
     setType(field?.type ?? 'text');
@@ -141,9 +160,10 @@ export function CustomFieldEditor({
   // The chip is on every row, so only a ticket select that Agents may see can be pinned.
   const pinnable = placement === 'ticket' && type === 'select' && agentVisible;
   const effectiveKey = keyTouched ? key : keyFromLabel(label);
+  // With tabs the English may be hidden, so submitting says so instead.
   const complete =
-    label.trim() !== '' &&
-    effectiveKey !== '' &&
+    (tabbed || label.trim() !== '') &&
+    (effectiveKey !== '' || !isWritten(labels, 'en')) &&
     (!choice || choices.options.length > 0) &&
     problems.size === 0;
 
@@ -152,12 +172,18 @@ export function CustomFieldEditor({
     if (!complete) {
       return;
     }
+    if (!isWritten(labels, 'en')) {
+      setAttempt((held) => held + 1);
+      return;
+    }
+    const { en, ar, translations } = fromTranslatedValue(labels, { en: '', ar: null });
 
     onSubmit({
       target: placement,
       key: effectiveKey,
-      label: label.trim(),
-      labelAr: labelAr.trim() === '' ? null : labelAr.trim(),
+      label: en,
+      labelAr: ar,
+      ...translationsField('translations', translations, field?.translations),
       type,
       options: choice ? choices.options : [],
       optionCodes: choice ? choices.optionCodes : {},
@@ -196,34 +222,28 @@ export function CustomFieldEditor({
         {heading}
       </Typography>
 
-      <Field id={labelId} label={t('ticketing:customFields.editor.label')}>
-        <TextField
-          id={labelId}
-          value={label}
-          onChange={(event) => {
-            setLabel(event.target.value);
-          }}
-          size="small"
-          required
-          slotProps={{ htmlInput: { maxLength: CUSTOM_FIELD_LABEL_MAX } }}
-        />
-      </Field>
-
-      <Field
-        id={labelArId}
-        label={t('ticketing:customFields.editor.labelAr')}
-        hint={t('ticketing:customFields.editor.labelArHint')}
-      >
-        <TextField
-          id={labelArId}
-          value={labelAr}
-          onChange={(event) => {
-            setLabelAr(event.target.value);
-          }}
-          size="small"
-          slotProps={{ htmlInput: { maxLength: CUSTOM_FIELD_LABEL_MAX, dir: 'rtl', lang: 'ar' } }}
-        />
-      </Field>
+      <TranslatedField
+        {...languages}
+        languages={offered}
+        submitAttempt={attempt}
+        label={t('ticketing:customFields.editor.label')}
+        maxLength={CUSTOM_FIELD_LABEL_MAX}
+        requiredLanguages={['en']}
+        value={labels}
+        errors={labelMissing ? { en: t('common:translated.englishRequired') } : {}}
+        perLanguage={{
+          en: {
+            label: t('ticketing:customFields.editor.label'),
+            dir: 'auto',
+            hint: offered === languages.languages ? undefined : t('common:translated.teamHint'),
+          },
+          ar: {
+            label: t('ticketing:customFields.editor.labelAr'),
+            hint: t('ticketing:customFields.editor.labelArHint'),
+          },
+        }}
+        onChange={setLabels}
+      />
 
       <Field
         id={keyId}

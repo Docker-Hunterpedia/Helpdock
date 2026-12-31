@@ -3,7 +3,7 @@ import type { SemanticTokens } from '@helpdock/ui';
 import { Box, Button, Tab, Tabs, TextField, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import { CircleAlert, Copy } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
 import { useT } from '../app/i18n.js';
 import { useSemanticTokens } from '../app/tokens.js';
 import { Field, type FieldProps, fieldDescribedBy } from './field.tsx';
@@ -23,7 +23,8 @@ export interface LanguageCopy {
 export interface TranslatedTextProps {
   readonly label: string;
   readonly value: TranslatedValue;
-  readonly maxLength: number;
+  /** Left out where the form bounds the text itself. */
+  readonly maxLength?: number | undefined;
   readonly multiline?: boolean | undefined;
   /** The height of a multi-line box, in lines, before it grows. */
   readonly rows?: number | undefined;
@@ -34,6 +35,14 @@ export interface TranslatedTextProps {
   readonly requiredLanguages?: readonly CustomerLocale[] | undefined;
   readonly errors?: Readonly<Partial<Record<CustomerLocale, string>>> | undefined;
   readonly perLanguage?: Readonly<Partial<Record<CustomerLocale, LanguageCopy>>> | undefined;
+  /** On the first box drawn. */
+  readonly autoFocus?: boolean | undefined;
+  /** Reaches the box that is drawn; with tabs there is one. */
+  readonly inputRef?: Ref<HTMLInputElement | HTMLTextAreaElement> | undefined;
+  /** Beside the label, such as "Insert placeholder". Replaces the count. */
+  readonly action?: ((language: CustomerLocale) => ReactNode) | undefined;
+  /** Under the box. */
+  readonly below?: ((language: CustomerLocale) => ReactNode) | undefined;
 }
 
 interface LanguageProps {
@@ -46,6 +55,10 @@ interface LanguageProps {
    * language is not in the document, so the form has to check it itself.
    */
   readonly submitAttempt?: number | undefined;
+  /** The tab open at first, where the form was opened to write one language. */
+  readonly initialLanguage?: CustomerLocale | undefined;
+  /** Says which tab is open, for a preview beside the box. Silent without tabs. */
+  readonly onShownChange?: ((language: CustomerLocale) => void) | undefined;
 }
 
 export type TranslatedGroupProps<Name extends string> = LanguageProps & {
@@ -65,6 +78,8 @@ export function TranslatedField({
   languages,
   defaultLanguage,
   submitAttempt,
+  initialLanguage,
+  onShownChange,
   onChange,
   ...text
 }: TranslatedFieldProps): ReactNode {
@@ -73,6 +88,8 @@ export function TranslatedField({
       languages={languages}
       defaultLanguage={defaultLanguage}
       submitAttempt={submitAttempt}
+      initialLanguage={initialLanguage}
+      onShownChange={onShownChange}
       fields={[{ ...text, name: 'text' }]}
       onChange={(changed) => {
         if (changed.text !== undefined) {
@@ -129,6 +146,7 @@ function SeparateTexts<Name extends string>({
           {...framing(field, language)}
         >
           <LanguageInput
+            autoFocus={field.autoFocus === true && language === order[0]}
             id={inputId}
             field={field}
             language={language}
@@ -139,6 +157,7 @@ function SeparateTexts<Name extends string>({
               >)
             }
           />
+          {field.below?.(language)}
         </Field>
       );
     }),
@@ -152,15 +171,19 @@ function TabbedTexts<Name extends string>({
   order,
   defaultLanguage,
   submitAttempt = 0,
+  initialLanguage,
+  onShownChange,
   onChange,
 }: LayoutProps<Name>): ReactNode {
   const t = useT();
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
-  const [picked, setPicked] = useState(defaultLanguage);
+  // Unset until somebody picks, so a default language that loads late still wins.
+  const [picked, setPicked] = useState<CustomerLocale | undefined>(initialLanguage);
   const [seenAttempt, setSeenAttempt] = useState(0);
   const focusWanted = useRef<string | null>(null);
-  const shown = order.includes(picked) ? picked : defaultLanguage;
+  const shown = picked !== undefined && order.includes(picked) ? picked : defaultLanguage;
+  useEffect(() => onShownChange?.(shown), [onShownChange, shown]);
 
   const hasError = (language: CustomerLocale): boolean =>
     fields.some((field) => field.errors?.[language] !== undefined);
@@ -232,6 +255,7 @@ function TabbedTexts<Name extends string>({
       field={field}
       language={shown}
       required={(field.requiredLanguages ?? [defaultLanguage]).includes(shown)}
+      autoFocus={field.autoFocus === true}
       onText={(text) =>
         onChange({ [field.name]: { ...field.value, [shown]: text } } as Partial<
           Record<Name, TranslatedValue>
@@ -264,9 +288,11 @@ function TabbedTexts<Name extends string>({
               {...framing(field, shown)}
             >
               {inputFor(field)}
+              {field.below?.(shown)}
             </Field>
           ))
         : inputFor(only)}
+      {only?.below?.(shown)}
       {unwritten.length === 0 ? null : (
         <EmptyLanguageNote
           language={shown}
@@ -298,7 +324,7 @@ function TabbedTexts<Name extends string>({
   );
 }
 
-function LanguageTabs({
+export function LanguageTabs({
   languages,
   shown,
   onPick,
@@ -462,7 +488,9 @@ function framing(
   return {
     hint: field.perLanguage?.[language]?.hint,
     error: field.errors?.[language],
-    action: field.showCount ? (
+    action: field.action ? (
+      field.action(language)
+    ) : field.showCount ? (
       <Typography variant="mono" component="span" dir="ltr" sx={{ color: 'text.secondary' }}>
         {`${field.value[language]?.length ?? 0} / ${field.maxLength}`}
       </Typography>
@@ -475,12 +503,14 @@ function LanguageInput({
   field,
   language,
   required,
+  autoFocus,
   onText,
 }: {
   readonly id: string;
   readonly field: TranslatedTextProps;
   readonly language: CustomerLocale;
   readonly required: boolean;
+  readonly autoFocus: boolean;
   onText(text: string): void;
 }): ReactNode {
   const copy = field.perLanguage?.[language];
@@ -492,6 +522,8 @@ function LanguageInput({
       size="small"
       value={field.value[language] ?? ''}
       required={required}
+      autoFocus={autoFocus}
+      inputRef={field.inputRef}
       disabled={field.disabled ?? false}
       error={error !== undefined}
       multiline={field.multiline ?? false}
@@ -502,7 +534,7 @@ function LanguageInput({
         htmlInput: {
           lang: language,
           dir: copy?.dir ?? LOCALE_REGISTRY[language].dir,
-          maxLength: field.maxLength,
+          ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength }),
           'aria-describedby': fieldDescribedBy(id, { hint: copy?.hint, error }),
         },
       }}

@@ -1,4 +1,4 @@
-import { LOCALE_REGISTRY } from '@helpdock/i18n';
+import { type CustomerLocale, LOCALE_REGISTRY } from '@helpdock/i18n';
 import type { Macro, MacroKind, RenderedMacro, Ticket } from '@helpdock/schemas';
 import { monoFontStyle } from '@helpdock/ui';
 import { Box, Button, Paper, TextField, Typography } from '@mui/material';
@@ -29,14 +29,13 @@ import { sortByUse } from './saved-reply-order.js';
  */
 
 type Filter = 'all' | MacroKind;
-type Locale = 'en' | 'ar';
 
 export interface MacroPickerProps {
   readonly brandId: string;
   readonly ticket: Ticket;
   readonly departmentName: string;
   /** The contact's language, which picks the variant first. */
-  readonly contactLocale: Locale;
+  readonly contactLocale: CustomerLocale;
   readonly contactName: string | null;
   readonly lookups: StagingLookups;
   onApply(macro: Macro, rendered: RenderedMacro | null): void;
@@ -61,12 +60,18 @@ export function MacroPicker({
   const [term, setTerm] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [active, setActive] = useState(0);
-  const [locale, setLocale] = useState<Locale>(contactLocale);
+  const [locale, setLocale] = useState<CustomerLocale>(contactLocale);
 
   const macros = useQuery({
     queryKey: ['macros', brandId, 'department', ticket.departmentId],
     queryFn: () => ticketingApi.macros(brandId, { departmentId: ticket.departmentId }),
   });
+
+  // The switch goes between the contact's language and English; for an English
+  // contact, between English and Arabic.
+  const second: CustomerLocale = contactLocale === 'en' ? 'ar' : contactLocale;
+  const other: CustomerLocale = locale === 'en' ? second : 'en';
+  const nameOf = (language: CustomerLocale): string => t(`common:translated.language.${language}`);
 
   const needle = term.trim().toLowerCase();
   // Yours first, then the most recently and most often used (M14-14).
@@ -245,20 +250,31 @@ export function MacroPicker({
                 </Typography>
                 <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                   {rendered.data?.fellBack === true
-                    ? t('macros:picker.fellBack')
+                    ? locale === 'ar'
+                      ? t('macros:picker.fellBack')
+                      : t('macros:picker.fellBackIn', { language: nameOf(locale) })
                     : contactName === null
                       ? null
-                      : t(`macros:picker.contactLanguage.${contactLocale}`, { name: contactName })}
+                      : contactLocale === 'en' || contactLocale === 'ar'
+                        ? t(`macros:picker.contactLanguage.${contactLocale}`, { name: contactName })
+                        : t('macros:picker.contactLanguage.other', {
+                            name: contactName,
+                            language: nameOf(contactLocale),
+                          })}
                 </Typography>
                 <Button
                   size="small"
                   variant="text"
                   onClick={() => {
-                    setLocale(locale === 'ar' ? 'en' : 'ar');
+                    setLocale(other);
                   }}
                   sx={{ marginInlineStart: 'auto' }}
                 >
-                  {t(locale === 'ar' ? 'macros:picker.useEnglish' : 'macros:picker.useArabic')}
+                  {other === 'en'
+                    ? t('macros:picker.useEnglish')
+                    : other === 'ar'
+                      ? t('macros:picker.useArabic')
+                      : t('macros:picker.useLanguage', { language: nameOf(other) })}
                 </Button>
               </Box>
               <Box

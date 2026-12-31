@@ -17,6 +17,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Pencil, Plus, Zap } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useT } from '../../../app/i18n.js';
 import { usePreferences } from '../../../app/providers.tsx';
 import { useSemanticTokens } from '../../../app/tokens.js';
@@ -32,6 +33,7 @@ import { AlertBanner } from '../../../ui/alert-banner.tsx';
 import { ConfirmDialog } from '../../../ui/confirm-dialog.tsx';
 import { latinNumbering } from '../../../ui/format.js';
 import { LoadingSkeleton } from '../../../ui/loading-skeleton.tsx';
+import { toTranslatedValue } from '../../../ui/translated-value.js';
 import { useWorkspaceData } from '../../tickets/use-workspace-data.js';
 import { useTicketingAction, useTicketingReport } from '../ticketing/use-ticketing-action.js';
 import {
@@ -40,6 +42,7 @@ import {
   duplicateOf,
   emptyDraft,
   type MacroDraft,
+  repliesChanged,
   requestOf,
 } from './macro-draft.js';
 import { MacroEditor } from './macro-editor.tsx';
@@ -81,6 +84,8 @@ export function MacrosTab(): ReactNode {
   const [term, setTerm] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [params] = useSearchParams();
+  const [asked, setAsked] = useState(params.get('id'));
   const [department, setDepartment] = useState('');
   const [newMenu, setNewMenu] = useState<HTMLElement | null>(null);
   const [confirming, setConfirming] = useState<Macro | null>(null);
@@ -108,13 +113,22 @@ export function MacrosTab(): ReactNode {
   });
 
   const rows = macros.data?.macros ?? [];
+  const named = rows.find((row) => row.id === asked);
+  if (named !== undefined) {
+    setAsked(null);
+    setEditing({ key: named.id, macro: named, draft: draftOf(named) });
+    setDepartment(named.scope === 'personal' ? '' : (named.departmentId ?? ''));
+  }
   const needle = term.trim().toLowerCase();
   const shown = rows.filter(
     (row) =>
       (filter === 'all' || row.kind === filter) &&
       (needle === '' ||
         row.name.toLowerCase().includes(needle) ||
-        `${row.bodies.en} ${row.bodies.ar}`.toLowerCase().includes(needle)),
+        Object.values(toTranslatedValue(row.bodies, row.bodies.translations))
+          .join(' ')
+          .toLowerCase()
+          .includes(needle)),
   );
   const samples = useMemo(
     () => sampleValues({ brand: brand.name, agent: session.user.name }),
@@ -154,8 +168,7 @@ export function MacrosTab(): ReactNode {
     (input: { macro: Macro; draft: MacroDraft }) => {
       const { kind: _kind, bodies, ...request } = requestOf(input.draft);
       // Text left as it was is not sent, so the api does not re-check an old typo.
-      const textChanged =
-        bodies.en !== input.macro.bodies.en || bodies.ar !== input.macro.bodies.ar;
+      const textChanged = repliesChanged(input.draft, input.macro);
       return api.updateMacro(
         brand.id,
         input.macro.id,
@@ -521,6 +534,12 @@ const rowCaption = (row: Macro, t: ReturnType<typeof useT>): string => {
   }
   const en = row.bodies.en.trim() !== '';
   const ar = row.bodies.ar.trim() !== '';
+  const others = Object.keys(row.bodies.translations ?? {});
+  if (en && others.length > 0) {
+    const written = ['en', ...(ar ? ['ar'] : []), ...others];
+    parts.push(written.map((language) => language.toUpperCase()).join(' '));
+    return parts.join(' · ');
+  }
   parts.push(
     !en
       ? t('macros:list.noReply')

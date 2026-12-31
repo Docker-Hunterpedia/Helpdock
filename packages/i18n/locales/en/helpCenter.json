@@ -78,7 +78,16 @@
       "body": "Name it in one language or both. A missing name shows the other language's.",
       "english": "English name",
       "arabic": "Arabic name",
-      "create": "Create"
+      "create": "Create",
+      "name": "Name",
+      "description": "Description",
+      "nameNeeded": "Write the name in English or Arabic."
+    },
+    "edit": {
+      "action": "Edit {{name}}",
+      "category": "Edit category",
+      "section": "Edit section",
+      "save": "Save"
     }
   },
   "toast": {
@@ -98,7 +107,8 @@
       "internal": "Now internal. Search and sitemap update within 60 s."
     },
     "slug": "Address saved",
-    "imported": "Markdown imported. It saves in a moment."
+    "imported": "Markdown imported. It saves in a moment.",
+    "renamed": "{{name}} saved."
   },
   "refusals": {
     "slug-taken": "Another article already uses that address.",
@@ -392,7 +402,9 @@
       "addressLabel": "{{name}}, address",
       "remove": "Remove {{name}}",
       "add": "Add link",
-      "invalid": "Each link needs a label and an address starting with https://, http:// or mailto:."
+      "invalid": "Each link needs a label and an address starting with https://, http:// or mailto:.",
+      "label": "Label",
+      "languageLabel": "{{name}}, {{language}} label"
     },
     "css": {
       "heading": "Custom CSS",

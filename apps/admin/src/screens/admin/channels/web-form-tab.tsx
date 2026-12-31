@@ -33,6 +33,16 @@ import { AlertBanner } from '../../../ui/alert-banner.tsx';
 import { Field, fieldDescribedBy } from '../../../ui/field.tsx';
 import { LoadingSkeleton } from '../../../ui/loading-skeleton.tsx';
 import { useToast } from '../../../ui/toasts.tsx';
+import { TranslatedField } from '../../../ui/translated-field.tsx';
+import {
+  hintedLanguages,
+  splitTranslatedValue,
+  type Translations,
+  toTranslatedValue,
+  translationsField,
+  withEnglish,
+} from '../../../ui/translated-value.js';
+import { useBrandTextLanguages } from '../../../ui/use-brand-text-languages.js';
 import { moveBy } from '../ticketing/reorder.js';
 import { SectionCard, useEmailAction } from './section-card.tsx';
 
@@ -347,6 +357,7 @@ interface AfterDraft {
   captchaEnabled: boolean;
   thankYouEn: string;
   thankYouAr: string;
+  thankYouTranslations: Translations;
 }
 
 const afterDraftOf = (settings: WebFormSettings): AfterDraft => ({
@@ -354,6 +365,7 @@ const afterDraftOf = (settings: WebFormSettings): AfterDraft => ({
   captchaEnabled: settings.captcha.enabled,
   thankYouEn: settings.thankYou.en,
   thankYouAr: settings.thankYou.ar,
+  thankYouTranslations: settings.thankYou.translations ?? {},
 });
 
 /** The select's value for "the first department": MUI's Select wants a string. */
@@ -377,6 +389,9 @@ function AfterSentCard({
   const id = useId();
   const [draft, setDraft] = useState<AfterDraft>(() => afterDraftOf(settings));
   const [emptyOne, setEmptyOne] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const languages = useBrandTextLanguages();
+  const offered = withEnglish(languages.languages);
 
   useEffect(() => {
     setDraft(afterDraftOf(settings));
@@ -393,12 +408,21 @@ function AfterSentCard({
     const en = draft.thankYouEn.trim();
     const ar = draft.thankYouAr.trim();
     setEmptyOne(en === '' || ar === '');
+    setAttempt((held) => held + 1);
     if (en !== '' && ar !== '') {
       save.mutate({
         ...updateFrom(settings),
         departmentId: draft.departmentId,
         captchaEnabled: draft.captchaEnabled,
-        thankYou: { en, ar },
+        thankYou: {
+          en,
+          ar,
+          ...translationsField(
+            'translations',
+            draft.thankYouTranslations,
+            settings.thankYou.translations,
+          ),
+        },
       });
     }
   };
@@ -407,10 +431,10 @@ function AfterSentCard({
   const empty = t('channels:webForm.thankYou.empty');
   const enError = emptyOne && draft.thankYouEn.trim() === '' ? empty : undefined;
   const arError = emptyOne && draft.thankYouAr.trim() === '' ? empty : undefined;
-  const arHint = t('channels:webForm.thankYou.hint', {
-    placeholder: WEB_FORM_REFERENCE_PLACEHOLDER,
-    sample,
-  });
+  const hinted = hintedLanguages(
+    { ...languages, languages: offered },
+    t('channels:webForm.thankYou.hint', { placeholder: WEB_FORM_REFERENCE_PLACEHOLDER, sample }),
+  );
 
   return (
     <SectionCard
@@ -480,53 +504,34 @@ function AfterSentCard({
         <AlertBanner tone="warning">{t('channels:webForm.captcha.missingKeys')}</AlertBanner>
       ) : null}
 
-      <Field id={`${id}-en`} label={t('channels:webForm.thankYou.en')} error={enError}>
-        <TextField
-          id={`${id}-en`}
-          multiline
-          minRows={3}
-          size="small"
-          value={draft.thankYouEn}
-          error={enError !== undefined}
-          onChange={(event) => {
-            setDraft((held) => ({ ...held, thankYouEn: event.target.value }));
-          }}
-          slotProps={{
-            htmlInput: {
-              lang: 'en',
-              dir: 'ltr',
-              maxLength: 1000,
-              'aria-describedby': fieldDescribedBy(`${id}-en`, { error: enError }),
-            },
-          }}
-        />
-      </Field>
-      <Field
-        id={`${id}-ar`}
-        label={t('channels:webForm.thankYou.ar')}
-        hint={arHint}
-        error={arError}
-      >
-        <TextField
-          id={`${id}-ar`}
-          multiline
-          minRows={3}
-          size="small"
-          value={draft.thankYouAr}
-          error={arError !== undefined}
-          onChange={(event) => {
-            setDraft((held) => ({ ...held, thankYouAr: event.target.value }));
-          }}
-          slotProps={{
-            htmlInput: {
-              lang: 'ar',
-              dir: 'rtl',
-              maxLength: 1000,
-              'aria-describedby': fieldDescribedBy(`${id}-ar`, { hint: arHint, error: arError }),
-            },
-          }}
-        />
-      </Field>
+      <TranslatedField
+        {...languages}
+        languages={offered}
+        submitAttempt={attempt}
+        label={t('channels:webForm.thankYou.name')}
+        maxLength={1000}
+        multiline
+        requiredLanguages={['en', 'ar']}
+        value={toTranslatedValue(
+          { en: draft.thankYouEn, ar: draft.thankYouAr },
+          draft.thankYouTranslations,
+        )}
+        errors={{ ...(enError ? { en: enError } : {}), ...(arError ? { ar: arError } : {}) }}
+        perLanguage={{
+          ...hinted,
+          en: { ...hinted.en, label: t('channels:webForm.thankYou.en') },
+          ar: { ...hinted.ar, label: t('channels:webForm.thankYou.ar') },
+        }}
+        onChange={(value) => {
+          const { en, ar, translations } = splitTranslatedValue(value);
+          setDraft((held) => ({
+            ...held,
+            thankYouEn: en,
+            thankYouAr: ar,
+            thankYouTranslations: translations,
+          }));
+        }}
+      />
     </SectionCard>
   );
 }

@@ -1,4 +1,4 @@
-import type { Locale } from '@helpdock/i18n';
+import { type CustomerLocale, LOCALE_REGISTRY, staffLocaleOf } from '@helpdock/i18n';
 import {
   AGENT_PLACEHOLDERS,
   agentPlaceholderValues,
@@ -8,7 +8,7 @@ import {
   type Profile,
   renderSignature,
 } from '@helpdock/schemas';
-import { Box, Button, TextField, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,15 @@ import { useSemanticTokens } from '../../app/tokens.js';
 import { currentBrand, useEmailApi, useSession, useStaffApi } from '../../auth/session.tsx';
 import { emailKeys } from '../../email/api.js';
 import { isDirty } from '../../ui/dirty.js';
-import { Field } from '../../ui/field.tsx';
+import { TranslatedField } from '../../ui/translated-field.tsx';
+import {
+  hintEach,
+  languageLayout,
+  splitTranslatedValue,
+  toTranslatedValue,
+  translationsField,
+} from '../../ui/translated-value.js';
+import { useOwnTextLanguages } from '../../ui/use-brand-text-languages.js';
 import { useEmailAction } from '../admin/channels/section-card.tsx';
 
 /**
@@ -43,7 +51,7 @@ const lines = (value: string): readonly string[] =>
  */
 const previewValues = (
   profile: Profile | undefined,
-  language: Locale,
+  language: CustomerLocale,
   brandName: string | undefined,
 ): ReadonlyMap<string, string> => {
   const values = new Map<string, string>();
@@ -56,12 +64,14 @@ const previewValues = (
         jobTitleAr: profile.jobTitleAr,
         phone: profile.phone,
       },
-      language,
+      staffLocaleOf(language),
       null,
     );
+    const ownTitle =
+      language === 'en' || language === 'ar' ? undefined : profile.jobTitleTranslations?.[language];
     for (const [key, value] of filled) {
       if (key !== 'department.name') {
-        values.set(key, value);
+        values.set(key, key === 'agent.title' ? (ownTitle ?? value) : value);
       }
     }
   }
@@ -88,6 +98,9 @@ export function SignatureTab(): ReactNode {
   const profile = useQuery({ queryKey: ['me', 'profile'], queryFn: () => staffApi.profile() });
   const [draft, setDraft] = useState<EmailSignature>({ en: '', ar: '' });
   const [checked, setChecked] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [shown, setShown] = useState<CustomerLocale>();
+  const languages = useOwnTextLanguages();
 
   useEffect(() => {
     if (stored.data !== undefined) {
@@ -106,12 +119,21 @@ export function SignatureTab(): ReactNode {
 
   const dirty = stored.data !== undefined && isDirty(draft, stored.data);
 
-  const wrong = { en: checked && tooManyLines(draft.en), ar: checked && tooManyLines(draft.ar) };
+  const written = toTranslatedValue({ en: draft.en, ar: draft.ar }, draft.translations);
+  const tooLong = Object.entries(written).filter(([, text]) => tooManyLines(text));
+  const errors = Object.fromEntries(
+    checked ? tooLong.map(([language]) => [language, t('me:signature.tooManyLines')]) : [],
+  );
+  const layout = languageLayout(languages.languages, languages.defaultLanguage);
+  const previewed =
+    layout.mode === 'tabs' ? [shown ?? languages.defaultLanguage] : layout.languages;
+  const hints = hintEach(languages.languages, t('me:signature.otherHint'));
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     setChecked(true);
-    if (!tooManyLines(draft.en) && !tooManyLines(draft.ar)) {
+    setAttempt((held) => held + 1);
+    if (tooLong.length === 0) {
       save.mutate(draft);
     }
   };
@@ -165,58 +187,34 @@ export function SignatureTab(): ReactNode {
         </Box>
 
         <Box sx={{ padding: 5, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <Field
-            id={`${id}-en`}
-            label={t('me:signature.en')}
-            hint={t('me:signature.enHint')}
-            error={wrong.en ? t('me:signature.tooManyLines') : undefined}
-          >
-            <TextField
-              id={`${id}-en`}
-              multiline
-              minRows={4}
-              value={draft.en}
-              error={wrong.en}
-              onChange={(event) => {
-                setDraft((held) => ({ ...held, en: event.target.value }));
-              }}
-              slotProps={{
-                htmlInput: {
-                  dir: 'ltr',
-                  lang: 'en',
-                  maxLength: EMAIL_SIGNATURE_MAX_LENGTH,
-                  'aria-describedby': `${id}-en-${wrong.en ? 'error' : 'hint'}`,
-                  'aria-invalid': wrong.en,
-                },
-              }}
-            />
-          </Field>
-          <Field
-            id={`${id}-ar`}
-            label={`${t('me:signature.ar')} · ${t('me:signature.arNative')}`}
-            hint={t('me:signature.arHint')}
-            error={wrong.ar ? t('me:signature.tooManyLines') : undefined}
-          >
-            <TextField
-              id={`${id}-ar`}
-              multiline
-              minRows={4}
-              value={draft.ar}
-              error={wrong.ar}
-              onChange={(event) => {
-                setDraft((held) => ({ ...held, ar: event.target.value }));
-              }}
-              slotProps={{
-                htmlInput: {
-                  dir: 'rtl',
-                  lang: 'ar',
-                  maxLength: EMAIL_SIGNATURE_MAX_LENGTH,
-                  'aria-describedby': `${id}-ar-${wrong.ar ? 'error' : 'hint'}`,
-                  'aria-invalid': wrong.ar,
-                },
-              }}
-            />
-          </Field>
+          <TranslatedField
+            {...languages}
+            submitAttempt={attempt}
+            onShownChange={setShown}
+            label={t('me:signature.name')}
+            maxLength={EMAIL_SIGNATURE_MAX_LENGTH}
+            multiline
+            rows={4}
+            requiredLanguages={[]}
+            value={written}
+            errors={errors}
+            perLanguage={{
+              ...hints,
+              en: { label: t('me:signature.en'), hint: t('me:signature.enHint') },
+              ar: {
+                label: `${t('me:signature.ar')} · ${t('me:signature.arNative')}`,
+                hint: t('me:signature.arHint'),
+              },
+            }}
+            onChange={(value) => {
+              const { en, ar, translations } = splitTranslatedValue(value);
+              setDraft({
+                en,
+                ar,
+                ...translationsField('translations', translations, stored.data?.translations),
+              });
+            }}
+          />
         </Box>
 
         <Box
@@ -263,16 +261,17 @@ export function SignatureTab(): ReactNode {
             {t('me:signature.previewCaption')}
           </Typography>
         </Box>
-        <PreviewBlock
-          locale="en"
-          signature={draft.en}
-          values={previewValues(profile.data, 'en', brand?.name)}
-        />
-        <PreviewBlock
-          locale="ar"
-          signature={draft.ar.trim() === '' ? draft.en : draft.ar}
-          values={previewValues(profile.data, 'ar', brand?.name)}
-        />
+        {previewed.map((language) => (
+          <PreviewBlock
+            key={language}
+            locale={language}
+            // What has nothing of its own is sent with the English lines.
+            signature={
+              (written[language] ?? '').trim() === '' ? draft.en : (written[language] ?? '')
+            }
+            values={previewValues(profile.data, language, brand?.name)}
+          />
+        ))}
       </Box>
     </Box>
   );
@@ -284,23 +283,25 @@ function PreviewBlock({
   signature,
   values,
 }: {
-  readonly locale: Locale;
+  readonly locale: CustomerLocale;
   readonly signature: string;
   readonly values: ReadonlyMap<string, string>;
 }): ReactNode {
   const t = useT();
   const { i18n } = useTranslation();
   const tokens = useSemanticTokens();
-  const sample = i18n.getFixedT(locale, 'me');
+  const sample = i18n.getFixedT(staffLocaleOf(locale), 'me');
   const signatureLines = lines(renderSignature(signature, values));
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-        {t(`me:signature.${locale}`)}
+        {locale === 'en' || locale === 'ar'
+          ? t(`me:signature.${locale}`)
+          : t(`common:translated.language.${locale}`)}
       </Typography>
       <Box
-        dir={i18n.dir(locale)}
+        dir={LOCALE_REGISTRY[locale].dir}
         lang={locale}
         sx={{
           padding: 4,

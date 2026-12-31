@@ -32,6 +32,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useT } from '../../../app/i18n.js';
 import { usePreferences } from '../../../app/providers.tsx';
 import { useSemanticTokens } from '../../../app/tokens.js';
@@ -68,7 +69,9 @@ export function CustomFieldsTab(): ReactNode {
   const report = useTicketingReport();
 
   const brand = currentBrand(session);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // `?id=` is how "Write it" on the Languages screen names a field.
+  const [params] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(params.get('id'));
   const [creatingIn, setCreatingIn] = useState<CustomFieldTarget | null>(null);
   const [menuFor, setMenuFor] = useState<{ field: CustomFieldDef; anchor: HTMLElement } | null>(
     null,
@@ -116,6 +119,9 @@ export function CustomFieldsTab(): ReactNode {
       api.updateCustomField(brand.id, input.field.id, {
         label: input.draft.label,
         labelAr: input.draft.labelAr,
+        ...(input.draft.translations === undefined
+          ? {}
+          : { translations: input.draft.translations }),
         type: input.draft.type,
         options: [...input.draft.options],
         ...(isChoiceField(input.draft.type) ? { optionCodes: { ...input.draft.optionCodes } } : {}),

@@ -556,7 +556,7 @@ export function TicketView({
             email: emailOf(contact.data),
           },
     viewerName: viewer.name,
-    locale: staffLocaleOf(contact.data?.locale ?? brand.data?.defaultLocale ?? 'en'),
+    locale: contact.data?.locale ?? brand.data?.defaultLocale ?? 'en',
     body,
     setBody,
     setStaged,
@@ -1352,9 +1352,7 @@ export function TicketView({
                   brandId={brandId}
                   ticket={ticket}
                   departmentName={departmentName ?? ''}
-                  contactLocale={staffLocaleOf(
-                    contact.data?.locale ?? brand.data?.defaultLocale ?? 'en',
-                  )}
+                  contactLocale={contact.data?.locale ?? brand.data?.defaultLocale ?? 'en'}
                   contactName={contact.data?.name ?? null}
                   lookups={lookups}
                   onApply={applyMacro}

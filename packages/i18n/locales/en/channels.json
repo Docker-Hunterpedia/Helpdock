@@ -298,7 +298,10 @@
     "capLabel": "Auto-replies to one sender per hour",
     "capInvalid": "Enter a number from 1 to 50.",
     "save": "Save auto-replies",
-    "saved": "Auto-replies saved."
+    "saved": "Auto-replies saved.",
+    "template": "Edit template",
+    "templateIn": "{{language}} template",
+    "editTemplateAll": "Edit the {{kind}} template"
   },
   "template": {
     "title": "{{kind}} · {{language}}",
@@ -406,7 +409,8 @@
       "greetingEn": "Greeting · English",
       "greetingAr": "Greeting · العربية",
       "greetingHint": "The greeting is the first message a visitor sees. An empty Arabic greeting falls back to the English one.",
-      "saved": "Appearance saved"
+      "saved": "Appearance saved",
+      "greeting": "Greeting"
     },
     "preview": {
       "heading": "Live preview",
@@ -651,7 +655,8 @@
       "en": "Thank-you message · English",
       "ar": "Thank-you message · العربية",
       "hint": "{{placeholder}} becomes the reference, like {{sample}}. The page is shown in the customer's language.",
-      "empty": "Write a thank-you message."
+      "empty": "Write a thank-you message.",
+      "name": "Thank-you message"
     },
     "preview": {
       "heading": "What the customer sees",
@@ -797,7 +802,8 @@
         "en": "Welcome · English",
         "ar": "Welcome · Arabic",
         "hint": "Sent in the contact’s language. Leave one empty to send the default welcome in that language. Plain text, up to {{max}} characters.",
-        "tooLong": "Keep it to {{max}} characters."
+        "tooLong": "Keep it to {{max}} characters.",
+        "name": "Welcome message"
       },
       "footer": {
         "note": "Changes apply to the next /start; chats already going keep their language.",

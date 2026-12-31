@@ -1,3 +1,4 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import {
   type HcLink,
   type HcLinks,
@@ -63,6 +64,26 @@ export const moved = <T>(list: readonly T[], index: number, delta: -1 | 1): T[] 
 };
 
 export const EMPTY_LINK: HcLink = { labelEn: '', labelAr: '', url: 'https://' };
+
+/** A link's label in one language; '' where it has none. */
+export const labelOf = (link: HcLink, language: CustomerLocale): string => {
+  if (language === 'en' || language === 'ar') {
+    return language === 'en' ? link.labelEn : link.labelAr;
+  }
+  return link.translations?.[language] ?? '';
+};
+
+/** The link with one label rewritten. A link that had translations keeps the key, so `{}` clears. */
+export const withLabel = (link: HcLink, language: CustomerLocale, label: string): HcLink => {
+  if (language === 'en' || language === 'ar') {
+    return { ...link, [language === 'en' ? 'labelEn' : 'labelAr']: label };
+  }
+  const { [language]: _previous, ...others } = link.translations ?? {};
+  const translations = label === '' ? others : { ...others, [language]: label };
+  const { translations: stored, ...rest } = link;
+
+  return stored === undefined && label === '' ? rest : { ...rest, translations };
+};
 
 /** Whether the links card may be saved as it stands. */
 export const linksValid = (links: HcLinks): boolean => hcLinksSchema.safeParse(links).success;

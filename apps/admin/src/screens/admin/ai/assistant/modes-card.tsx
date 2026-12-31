@@ -4,7 +4,7 @@ import {
   type BrandAiModesUpdate,
   type BrandAiSettings,
 } from '@helpdock/schemas';
-import { Box, Button, TextField, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { Mail, MessageCircle, OctagonX, Send, Workflow } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
@@ -14,9 +14,16 @@ import { useAiApi } from '../../../../ai/context.tsx';
 import { useT } from '../../../../app/i18n.js';
 import { ROUTES, ticketingRoute } from '../../../../app/route-paths.js';
 import { useSemanticTokens } from '../../../../app/tokens.js';
-import { Field } from '../../../../ui/field.tsx';
 import { SliderField } from '../../../../ui/slider-field.tsx';
 import { Switch } from '../../../../ui/switch.tsx';
+import { TranslatedField } from '../../../../ui/translated-field.tsx';
+import {
+  hintEach,
+  splitTranslatedValue,
+  toTranslatedValue,
+  translationsField,
+} from '../../../../ui/translated-value.js';
+import { useBrandTextLanguages } from '../../../../ui/use-brand-text-languages.js';
 import { SectionCard } from '../../channels/section-card.tsx';
 import { useAiAction } from '../use-ai-action.js';
 
@@ -58,6 +65,9 @@ export function ModesCard({
   const id = useId();
   const [draft, setDraft] = useState<BrandAiModesUpdate>(() => modesDraftOf(settings));
 
+  const languages = useBrandTextLanguages();
+  const handoffHints = hintEach(languages.languages, t('aiSettings:modes.handoffHint'));
+
   useEffect(() => {
     setDraft(modesDraftOf(settings));
   }, [settings]);
@@ -76,6 +86,9 @@ export function ModesCard({
       handoffMessage: {
         en: draft.handoffMessage.en.trim(),
         ar: draft.handoffMessage.ar.trim(),
+        ...(draft.handoffMessage.translations === undefined
+          ? {}
+          : { translations: draft.handoffMessage.translations }),
       },
     });
   };
@@ -276,36 +289,38 @@ export function ModesCard({
         </Typography>
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
-        {(['en', 'ar'] as const).map((language) => (
-          <Field
-            key={language}
-            id={`${id}-handoff-${language}`}
-            label={t(`aiSettings:languages.${language}`)}
-            hint={t('aiSettings:modes.handoffHint')}
-          >
-            <TextField
-              id={`${id}-handoff-${language}`}
-              multiline
-              minRows={3}
-              size="small"
-              value={draft.handoffMessage[language]}
-              disabled={readOnly}
-              onChange={(event) => {
-                setDraft((held) => ({
-                  ...held,
-                  handoffMessage: { ...held.handoffMessage, [language]: event.target.value },
-                }));
-              }}
-              slotProps={{
-                htmlInput: {
-                  lang: language,
-                  dir: language === 'ar' ? 'rtl' : 'ltr',
-                  maxLength: 1_000,
-                },
-              }}
-            />
-          </Field>
-        ))}
+        <TranslatedField
+          {...languages}
+          label={t('aiSettings:modes.handoff')}
+          maxLength={1_000}
+          multiline
+          disabled={readOnly}
+          requiredLanguages={[]}
+          value={toTranslatedValue(
+            { en: draft.handoffMessage.en, ar: draft.handoffMessage.ar },
+            draft.handoffMessage.translations,
+          )}
+          perLanguage={{
+            ...handoffHints,
+            en: { ...handoffHints.en, label: t('aiSettings:languages.en') },
+            ar: { ...handoffHints.ar, label: t('aiSettings:languages.ar') },
+          }}
+          onChange={(value) => {
+            const { en, ar, translations } = splitTranslatedValue(value);
+            setDraft((held) => ({
+              ...held,
+              handoffMessage: {
+                en,
+                ar,
+                ...translationsField(
+                  'translations',
+                  translations,
+                  settings.modes.handoffMessage.translations,
+                ),
+              },
+            }));
+          }}
+        />
       </Box>
 
       <Typography

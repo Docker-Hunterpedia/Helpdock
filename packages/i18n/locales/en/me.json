@@ -188,7 +188,9 @@
     "previewCaption": "The end of a reply as the customer sees it. Updates as you type.",
     "sampleGreeting": "Hi Mona,",
     "sampleBody": "…it should appear by 11 September.",
-    "placeholdersHint": "You can use {{placeholders}}. They are filled in from your Profile when the reply is sent."
+    "placeholdersHint": "You can use {{placeholders}}. They are filled in from your Profile when the reply is sent.",
+    "name": "Signature",
+    "otherHint": "Plain text, up to 6 lines."
   },
   "account": {
     "title": "Your account",
@@ -389,6 +391,7 @@
     "workingCaption": "Only you see these.",
     "singleKeys": "Single-key shortcuts",
     "singleKeysHint": "j, k, r, e and the others. Turn off if they get in the way of a screen reader or voice control.",
-    "languageSaved": "Language saved."
+    "languageSaved": "Language saved.",
+    "jobTitle": "Job title"
   }
 }

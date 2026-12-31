@@ -67,6 +67,8 @@
       "tr": "Turkish-speaking customers",
       "id": "Indonesian-speaking customers",
       "fa": "Persian-speaking customers"
-    }
+    },
+    "teamHint": "Your team's app shows this.",
+    "englishRequired": "Write the English text. Your team's app shows it."
   }
 }

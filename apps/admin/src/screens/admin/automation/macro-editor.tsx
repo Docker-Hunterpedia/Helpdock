@@ -1,3 +1,4 @@
+import { type CustomerLocale, LOCALE_REGISTRY } from '@helpdock/i18n';
 import {
   type CannedPlaceholder,
   MACRO_BODY_MAX,
@@ -8,12 +9,22 @@ import {
 } from '@helpdock/schemas';
 import { Box, Button, IconButton, MenuItem, Paper, TextField, Typography } from '@mui/material';
 import { Copy, Trash2 } from 'lucide-react';
-import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react';
+import { type FormEvent, Fragment, type ReactNode, useId, useRef, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
 import { usePreferences } from '../../../app/providers.tsx';
 import { useSemanticTokens } from '../../../app/tokens.js';
 import { isDirty } from '../../../ui/dirty.js';
 import { Field, fieldDescribedBy } from '../../../ui/field.tsx';
+import { TranslatedField } from '../../../ui/translated-field.tsx';
+import {
+  isWritten,
+  languageLayout,
+  splitTranslatedValue,
+  type TranslatedValue,
+  translationsField,
+  withEnglish,
+} from '../../../ui/translated-value.js';
+import { useBrandTextLanguages } from '../../../ui/use-brand-text-languages.js';
 import { type ActionChoices, MacroActionsField } from './macro-actions-field.tsx';
 import {
   cleanShortcut,
@@ -21,6 +32,7 @@ import {
   insertAt,
   type MacroDraft,
   problemOf,
+  repliesOf,
   shortcutProblem,
 } from './macro-draft.js';
 import { PlaceholderPicker } from './placeholder-picker.tsx';
@@ -36,8 +48,6 @@ import { PlaceholderPicker } from './placeholder-picker.tsx';
  * editor (`key`) for each item it opens, so a half-edited draft never leaks
  * from one item into the next.
  */
-
-type Locale = 'en' | 'ar';
 
 export interface MacroEditorProps {
   readonly draft: MacroDraft;
@@ -85,12 +95,21 @@ export function MacroEditor({
   const departmentId = useId();
   const [draft, setDraft] = useState(initial);
   const dirty = isDirty(draft, initial);
-  const [picking, setPicking] = useState<Locale | null>(null);
+  const [picking, setPicking] = useState<CustomerLocale | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const areas = {
     en: useRef<HTMLTextAreaElement | null>(null),
     ar: useRef<HTMLTextAreaElement | null>(null),
   };
+  // With tabs there is one box, which shows whichever language is open.
+  const box = useRef<HTMLTextAreaElement | null>(null);
+  const brand = useBrandTextLanguages();
+  // A canned response needs its English, offered or not.
+  const offered = withEnglish(brand.languages);
+  const layout = languageLayout(offered, brand.defaultLanguage);
+  const tabbed = layout.mode === 'tabs';
+  const [shown, setShown] = useState<CustomerLocale>(brand.defaultLanguage);
+  const [attempt, setAttempt] = useState(0);
 
   const readOnly = macro !== null && !macro.canEdit;
   const isMacro = draft.kind === 'macro';
@@ -98,11 +117,24 @@ export function MacroEditor({
     setDraft((held) => ({ ...held, ...patch }));
   };
 
-  const insert = (target: Locale, name: CannedPlaceholder): void => {
-    const area = areas[target].current;
+  const replies = repliesOf(draft);
+  const areaOf = (target: CustomerLocale) =>
+    tabbed || (target !== 'en' && target !== 'ar') ? box : areas[target];
+  const write = (value: TranslatedValue): void => {
+    const { en, ar, translations } = splitTranslatedValue(value);
+    setDraft((held) => ({
+      ...held,
+      en,
+      ar,
+      ...translationsField('translations', translations, macro?.bodies.translations),
+    }));
+  };
+
+  const insert = (target: CustomerLocale, name: CannedPlaceholder): void => {
+    const area = areaOf(target).current;
     const selection = area === null ? null : { start: area.selectionStart, end: area.selectionEnd };
-    const { text, caret } = insertAt(draft[target], `{{${name}}}`, selection);
-    change({ [target]: text });
+    const { text, caret } = insertAt(replies[target] ?? '', `{{${name}}}`, selection);
+    write({ ...replies, [target]: text });
     setPicking(null);
     // After React has written the new value, the caret goes after the token.
     requestAnimationFrame(() => {
@@ -115,6 +147,7 @@ export function MacroEditor({
     event.preventDefault();
     const found = problemOf(draft, macro);
     setProblem(found === null ? null : t(`macros:editor.problems.${found}`));
+    setAttempt((held) => held + (found === null ? 0 : 1));
     if (found === null) {
       onSubmit(draft);
     }
@@ -128,46 +161,82 @@ export function MacroEditor({
       ? t('macros:editor.problems.shortcutTaken')
       : null;
 
-  const previewLocale: Locale = locale === 'ar' && draft.ar.trim() !== '' ? 'ar' : 'en';
-  const preview = renderTemplate(draft[previewLocale], samples).text;
+  const staffPreview: CustomerLocale = locale === 'ar' && draft.ar.trim() !== '' ? 'ar' : 'en';
+  // With tabs the preview follows the open one, where it has anything to show.
+  const previewLocale = tabbed && isWritten(replies, shown) ? shown : staffPreview;
+  const preview = renderTemplate(replies[previewLocale] ?? '', samples).text;
 
-  const reply = (target: Locale): ReactNode => {
+  // What the last refused submit found, so the tab holding it opens.
+  const errors: Partial<Record<CustomerLocale, string>> = {};
+  if (attempt > 0) {
+    for (const issue of placeholderIssues) {
+      errors[issue.locale] = t('macros:editor.problems.placeholders');
+    }
+    const found = problemOf(draft, macro);
+    if (found === 'englishRequired' || found === 'arabicWithoutEnglish') {
+      errors.en = t(`macros:editor.problems.${found}`);
+    }
+  }
+
+  const pickerFor = (target: CustomerLocale): ReactNode =>
+    picking === target ? (
+      <PlaceholderPicker
+        samples={samples}
+        onPick={(name) => {
+          insert(target, name);
+        }}
+        onClose={() => {
+          setPicking(null);
+          areaOf(target).current?.focus();
+        }}
+      />
+    ) : null;
+  const insertButton = (target: CustomerLocale): ReactNode => (
+    <Button
+      size="small"
+      variant="text"
+      aria-haspopup="listbox"
+      aria-expanded={picking === target}
+      disabled={readOnly}
+      onClick={() => {
+        setPicking(picking === target ? null : target);
+      }}
+      sx={{ marginInlineStart: 'auto' }}
+    >
+      {t('macros:editor.placeholders.open')}
+    </Button>
+  );
+
+  const reply = (target: CustomerLocale): ReactNode => {
     const id = `${nameId}-${target}`;
-    const open = picking === target;
+    const caption =
+      target === 'en' || target === 'ar' ? t(`macros:editor.reply.${target}Caption`) : null;
 
     return (
       <Box sx={{ display: 'grid', gap: 1, minWidth: 0 }}>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 2 }}>
           <Typography component="label" htmlFor={id} sx={{ fontSize: 13, fontWeight: 500 }}>
-            {t(`macros:editor.reply.${target}`)}
+            {target === 'en' || target === 'ar'
+              ? t(`macros:editor.reply.${target}`)
+              : t(`common:translated.language.${target}`)}
           </Typography>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            {t(`macros:editor.reply.${target}Caption`)}
-          </Typography>
-          <Button
-            size="small"
-            variant="text"
-            aria-haspopup="listbox"
-            aria-expanded={open}
-            disabled={readOnly}
-            onClick={() => {
-              setPicking(open ? null : target);
-            }}
-            sx={{ marginInlineStart: 'auto' }}
-          >
-            {t('macros:editor.placeholders.open')}
-          </Button>
+          {caption === null ? null : (
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              {caption}
+            </Typography>
+          )}
+          {insertButton(target)}
         </Box>
         <TextField
           id={id}
-          inputRef={areas[target]}
+          inputRef={areaOf(target)}
           multiline
           minRows={6}
-          value={draft[target]}
+          value={replies[target] ?? ''}
           disabled={readOnly}
           error={placeholderIssues.some((issue) => issue.locale === target)}
           onChange={(event) => {
-            change({ [target]: event.target.value });
+            write({ ...replies, [target]: event.target.value });
           }}
           slotProps={{
             htmlInput: {
@@ -175,22 +244,18 @@ export function MacroEditor({
               ...(placeholderIssues.some((issue) => issue.locale === target)
                 ? { 'aria-invalid': true, 'aria-describedby': problemsId }
                 : {}),
-              ...(target === 'ar' ? { lang: 'ar', dir: 'rtl' } : { dir: 'auto' }),
+              ...(target === 'en'
+                ? { dir: 'auto' }
+                : { lang: target, dir: LOCALE_REGISTRY[target].dir }),
             },
           }}
         />
-        {open ? (
-          <PlaceholderPicker
-            samples={samples}
-            onPick={(name) => {
-              insert(target, name);
-            }}
-            onClose={() => {
-              setPicking(null);
-              areas[target].current?.focus();
-            }}
-          />
+        {target === 'en' && !brand.languages.includes('en') ? (
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            {t('common:translated.teamHint')}
+          </Typography>
         ) : null}
+        {pickerFor(target)}
       </Box>
     );
   };
@@ -366,10 +431,39 @@ export function MacroEditor({
             {t(isMacro ? 'macros:editor.reply.captionMacro' : 'macros:editor.reply.caption')}
           </Typography>
         </Box>
-        <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-          {reply('en')}
-          {reply('ar')}
-        </Box>
+        {tabbed ? (
+          <TranslatedField
+            languages={offered}
+            defaultLanguage={brand.defaultLanguage}
+            initialLanguage={brand.initialLanguage}
+            submitAttempt={attempt}
+            onShownChange={setShown}
+            label={t('macros:editor.reply.name')}
+            maxLength={MACRO_BODY_MAX}
+            multiline
+            rows={6}
+            disabled={readOnly}
+            requiredLanguages={['en']}
+            inputRef={box}
+            value={replies}
+            errors={errors}
+            perLanguage={{
+              en: {
+                dir: 'auto',
+                hint: brand.languages.includes('en') ? undefined : t('common:translated.teamHint'),
+              },
+            }}
+            action={insertButton}
+            below={pickerFor}
+            onChange={write}
+          />
+        ) : (
+          <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
+            {layout.languages.map((language) => (
+              <Fragment key={language}>{reply(language)}</Fragment>
+            ))}
+          </Box>
+        )}
         {placeholderIssues.length === 0 ? null : (
           <Box id={problemsId} role="alert">
             <Box
@@ -406,11 +500,17 @@ export function MacroEditor({
             }}
           >
             <Typography variant="body2" component="p">
-              <strong>{t(`macros:editor.preview.${previewLocale}`)}</strong>{' '}
+              <strong>
+                {previewLocale === 'en' || previewLocale === 'ar'
+                  ? t(`macros:editor.preview.${previewLocale}`)
+                  : t('macros:editor.preview.other', {
+                      language: t(`common:translated.language.${previewLocale}`),
+                    })}
+              </strong>{' '}
               <Box
                 component="span"
                 lang={previewLocale}
-                dir={previewLocale === 'ar' ? 'rtl' : 'ltr'}
+                dir={LOCALE_REGISTRY[previewLocale].dir}
                 sx={{ whiteSpace: 'pre-line' }}
               >
                 {preview}

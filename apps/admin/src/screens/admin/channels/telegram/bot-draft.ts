@@ -6,6 +6,8 @@ import {
   type TelegramBot,
   type TelegramBotUpdateRequest,
 } from '@helpdock/schemas';
+import { isDirty } from '../../../../ui/dirty.js';
+import type { Translations } from '../../../../ui/translated-value.js';
 
 /**
  * The bot form of `Admin/Channels-Telegram` (M6-05) as plain data: what the
@@ -23,6 +25,8 @@ export interface BotDraft {
   readonly languagePrompt: string;
   readonly welcomeEn: string;
   readonly welcomeAr: string;
+  /** The welcome in the brand's other languages; absent when there never was one. */
+  readonly welcomeTranslations?: Translations | undefined;
   readonly token: string | null;
 }
 
@@ -36,6 +40,9 @@ export const draftFromBot = (bot: TelegramBot): BotDraft => ({
   languagePrompt: bot.languagePrompt ?? defaultLanguagePrompt(),
   welcomeEn: bot.welcome.en ?? '',
   welcomeAr: bot.welcome.ar ?? '',
+  ...(bot.welcome.translations === undefined
+    ? {}
+    : { welcomeTranslations: bot.welcome.translations }),
   token: null,
 });
 
@@ -45,6 +52,7 @@ export const isDraftDirty = (draft: BotDraft, saved: BotDraft): boolean =>
   draft.languagePrompt !== saved.languagePrompt ||
   draft.welcomeEn !== saved.welcomeEn ||
   draft.welcomeAr !== saved.welcomeAr ||
+  isDirty(draft.welcomeTranslations ?? {}, saved.welcomeTranslations ?? {}) ||
   draft.token !== null;
 
 /** What BotFather hands out, checked before a round trip to Telegram. */
@@ -89,6 +97,10 @@ export const validateDraft = (
       languagePrompt: languagePrompt(draft.languagePrompt),
       welcomeEn: welcome(draft.welcomeEn),
       welcomeAr: welcome(draft.welcomeAr),
+      // Present once there was one, so removing the last sends `{}`.
+      ...(draft.welcomeTranslations === undefined
+        ? {}
+        : { welcomeTranslations: draft.welcomeTranslations }),
       ...(draft.token === null ? {} : { token: draft.token.trim() }),
     },
   };

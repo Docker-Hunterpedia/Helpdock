@@ -204,7 +204,9 @@
     "previewCaption": "نهاية الرد كما يراها العميل. تتحدّث أثناء الكتابة.",
     "sampleGreeting": "مرحباً سارة،",
     "sampleBody": "…فقط أجيبي على هذه الرسالة.",
-    "placeholdersHint": "يمكنك استخدام {{placeholders}}. تُملأ من ملفك الشخصي عند إرسال الرد."
+    "placeholdersHint": "يمكنك استخدام {{placeholders}}. تُملأ من ملفك الشخصي عند إرسال الرد.",
+    "name": "التوقيع",
+    "otherHint": "نص عادي، حتى 6 أسطر."
   },
   "account": {
     "title": "حسابك",
@@ -405,6 +407,7 @@
     "workingCaption": "لا يراها غيرك.",
     "singleKeys": "اختصارات المفتاح الواحد",
     "singleKeysHint": "j وk وr وe وغيرها. أوقفها إن عارضت قارئ الشاشة أو التحكم الصوتي.",
-    "languageSaved": "حُفظت اللغة."
+    "languageSaved": "حُفظت اللغة.",
+    "jobTitle": "المسمى الوظيفي"
   }
 }

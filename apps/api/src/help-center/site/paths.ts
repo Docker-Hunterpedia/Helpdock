@@ -1,9 +1,5 @@
-import {
-  HC_IMPORT_ASSET_PATH_PATTERN,
-  type HcLocale,
-  hcSlugSchema,
-  localeSchema,
-} from '@helpdock/schemas';
+import { CUSTOMER_LOCALES, isCustomerLocale } from '@helpdock/i18n';
+import { HC_IMPORT_ASSET_PATH_PATTERN, type HcLocale, hcSlugSchema } from '@helpdock/schemas';
 
 /**
  * The help center's addresses (M5-03). The language is the first segment of
@@ -29,28 +25,56 @@ import {
  */
 
 export const HC_FALLBACK_PREFIX = '/hc';
+/** On a switcher link: remember the language this address is in, then drop the parameter. */
+export const CHOOSE_PARAM = 'choose';
 export const STAFF_SESSION_PATH = '/_hd/staff';
 export const FEEDBACK_PATH = '/_hd/feedback';
 export const SIGN_OUT_PATH = '/_hd/sign-out';
 
-export type SiteRoute =
-  | { readonly kind: 'root' }
-  | { readonly kind: 'home'; readonly locale: HcLocale }
+/** The routes that have an address in every language. */
+export type PageSiteRoute =
+  | { readonly kind: 'home' | 'search'; readonly locale: HcLocale }
   | {
       readonly kind: 'category' | 'section' | 'article';
       readonly locale: HcLocale;
       readonly slug: string;
-    }
-  | { readonly kind: 'search'; readonly locale: HcLocale }
+    };
+
+export type SiteRoute =
+  | { readonly kind: 'root' }
+  | PageSiteRoute
   | { readonly kind: 'sitemap' | 'robots' | 'staff-session' }
+  /** A language written in another casing (`/pt-br/…`): redirected to its own. */
+  | { readonly kind: 'recase'; readonly route: PageSiteRoute }
   /** Anything else: a 404, in the language its first segment names, if any. */
   | { readonly kind: 'unknown'; readonly locale: HcLocale | null };
 
+const LOCALE_PATH = new RegExp(`^/(?:${CUSTOMER_LOCALES.join('|')})(?:/|$)`);
+
 const PAGE_KINDS = { categories: 'category', sections: 'section', articles: 'article' } as const;
 
-const localeOf = (segment: string | undefined): HcLocale | null => {
-  const parsed = localeSchema.safeParse(segment);
-  return parsed.success ? parsed.data : null;
+const localeOf = (segment: string | undefined): HcLocale | null =>
+  isCustomerLocale(segment) ? segment : null;
+
+/** The registry's spelling of a language written in another casing, or null. */
+const recasedOf = (segment: string | undefined): HcLocale | null =>
+  CUSTOMER_LOCALES.find((code) => code.toLowerCase() === segment?.toLowerCase()) ?? null;
+
+/** The page the segments after a language name, or null. */
+const pageRoute = (locale: HcLocale, rest: readonly string[]): PageSiteRoute | null => {
+  if (rest.length === 0) {
+    return { kind: 'home', locale };
+  }
+  if (rest.length === 1 && rest[0] === 'search') {
+    return { kind: 'search', locale };
+  }
+  const kind = PAGE_KINDS[rest[0] as keyof typeof PAGE_KINDS] as
+    | (typeof PAGE_KINDS)[keyof typeof PAGE_KINDS]
+    | undefined;
+  const slug = hcSlugSchema.safeParse(rest[1]);
+  return rest.length === 2 && kind !== undefined && slug.success && slug.data === rest[1]
+    ? { kind, locale, slug: slug.data }
+    : null;
 };
 
 /** A path below the base, without its query, as a route. Trailing slashes are ignored. */
@@ -73,22 +97,11 @@ export const parseSitePath = (path: string): SiteRoute => {
 
   const locale = localeOf(segments[0]);
   if (locale === null) {
-    return { kind: 'unknown', locale: null };
+    const recased = recasedOf(segments[0]);
+    const route = recased === null ? null : pageRoute(recased, segments.slice(1));
+    return route === null ? { kind: 'unknown', locale: null } : { kind: 'recase', route };
   }
-  if (segments.length === 1) {
-    return { kind: 'home', locale };
-  }
-  if (segments.length === 2 && segments[1] === 'search') {
-    return { kind: 'search', locale };
-  }
-  const kind = PAGE_KINDS[segments[1] as keyof typeof PAGE_KINDS] as
-    | (typeof PAGE_KINDS)[keyof typeof PAGE_KINDS]
-    | undefined;
-  const slug = hcSlugSchema.safeParse(segments[2]);
-  if (segments.length === 3 && kind !== undefined && slug.success && slug.data === segments[2]) {
-    return { kind, locale, slug: slug.data };
-  }
-  return { kind: 'unknown', locale };
+  return pageRoute(locale, segments.slice(1)) ?? { kind: 'unknown', locale };
 };
 
 /**
@@ -139,6 +152,18 @@ export class SiteLinks {
     }
     const search = params.toString();
     return `${this.base}/${locale}/search${search === '' ? '' : `?${search}`}`;
+  }
+
+  /** The address of a page route, without its query. */
+  page(route: PageSiteRoute): string {
+    switch (route.kind) {
+      case 'home':
+        return this.home(route.locale);
+      case 'search':
+        return this.search(route.locale);
+      default:
+        return this[route.kind](route.locale, route.slug);
+    }
   }
 
   sitemap(): string {
@@ -236,6 +261,6 @@ export class SiteLinks {
     // The fallback staff cookie is intentionally scoped to /hc/<brand>, rather than /api.
     if (this.fallback && href.startsWith(prefix) && HC_IMPORT_ASSET_PATH_PATTERN.test(href))
       return `${this.base}/_hd/assets/${href.slice(prefix.length)}`;
-    return this.fallback && /^\/(?:en|ar)(?:\/|$)/.test(href) ? `${this.base}${href}` : href;
+    return this.fallback && LOCALE_PATH.test(href) ? `${this.base}${href}` : href;
   }
 }

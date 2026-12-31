@@ -1,5 +1,6 @@
+import { dir, LOCALE_REGISTRY } from '@helpdock/i18n';
 import type { HcLocale } from '@helpdock/schemas';
-import type { SiteLinks } from '../paths.js';
+import { CHOOSE_PARAM, type SiteLinks } from '../paths.js';
 import type { StaffReader } from '../staff-access.js';
 import { icon } from './icons.js';
 import { PAGE_CSS } from './styles.js';
@@ -41,13 +42,21 @@ export interface HeadView {
   readonly jsonLd: readonly object[];
 }
 
+export interface LanguageLink {
+  readonly locale: HcLocale;
+  readonly href: string;
+}
+
 export interface NavLink {
+  /** The label's language, when it is not the page's. */
+  readonly lang?: HcLocale;
   readonly label: string;
   readonly href: string;
   readonly current: boolean;
 }
 
 export interface ExternalLink {
+  readonly lang?: HcLocale;
   readonly label: string;
   readonly url: string;
 }
@@ -84,8 +93,8 @@ export interface ChromeView {
   readonly headerLinks: readonly ExternalLink[];
   readonly footerLinks: readonly ExternalLink[];
   readonly headerSearch: boolean;
-  /** This page in the other language. */
-  readonly otherLocaleHref: string;
+  /** Every language the brand offers, with this page's address in it. */
+  readonly languages: readonly LanguageLink[];
   readonly staff: StaffReader | null;
   readonly internalOnly: boolean;
   readonly themeCss: string;
@@ -104,8 +113,18 @@ export interface ChromeView {
   readonly scripts?: readonly string[];
 }
 
-/** The switch between the two languages the site is served in. */
-const otherLocale = (locale: HcLocale): HcLocale => (locale === 'ar' ? 'en' : 'ar');
+/** How `og:locale` spells each language. */
+const OG_LOCALES: Readonly<Record<HcLocale, string>> = {
+  en: 'en_US',
+  ar: 'ar_AR',
+  fr: 'fr_FR',
+  es: 'es_ES',
+  de: 'de_DE',
+  'pt-BR': 'pt_BR',
+  tr: 'tr_TR',
+  id: 'id_ID',
+  fa: 'fa_IR',
+};
 
 /** JSON in a `<script>`: `<` can never close the element. */
 const jsonForScript = (value: unknown): string => JSON.stringify(value).replaceAll('<', '\\u003c');
@@ -147,7 +166,7 @@ const head = (view: ChromeView): string => {
       `<meta property="og:description" content="${esc(meta.description)}">`,
       `<meta property="og:url" content="${esc(meta.canonical)}">`,
       `<meta property="og:site_name" content="${esc(view.siteName)}">`,
-      `<meta property="og:locale" content="${locale === 'ar' ? 'ar_AR' : 'en_US'}">`,
+      `<meta property="og:locale" content="${OG_LOCALES[locale]}">`,
       '<meta name="twitter:card" content="summary">',
     );
     if (meta.og.image !== null) {
@@ -208,19 +227,54 @@ const portalLinks = (view: ChromeView): { before: string; after: string } => {
   };
 };
 
+const languageAttributes = (locale: HcLocale): string =>
+  ` lang="${locale}" hreflang="${locale}" dir="${dir(locale)}"`;
+
+/** The switcher's link, with the choice to be remembered. */
+const chooseHref = (href: string): string =>
+  `${href}${href.includes('?') ? '&' : '?'}${CHOOSE_PARAM}=1`;
+
+/**
+ * The way to another language (`HC/LanguageSwitcher`). With two languages it
+ * is one link to the other; from three, a native disclosure listing all of
+ * them by their own names, which works with a keyboard and without script and
+ * remembers what was chosen. A brand with one language has none.
+ */
+const languageSwitcher = (view: ChromeView): string => {
+  const { languages } = view;
+  if (languages.length <= 2) {
+    const other = languages.find((language) => language.locale !== view.locale);
+    return other === undefined || languages.length < 2
+      ? ''
+      : `<a class="hd-lang" href="${esc(other.href)}"${languageAttributes(other.locale)}>${esc(LOCALE_REGISTRY[other.locale].nativeName)}</a>`;
+  }
+  const items = languages
+    .map(({ locale, href }) => {
+      const current = locale === view.locale;
+      return `<li><a href="${esc(chooseHref(href))}"${languageAttributes(locale)}${current ? ' aria-current="true"' : ''}><span>${esc(LOCALE_REGISTRY[locale].nativeName)}</span>${current ? icon('tick', 16) : ''}</a></li>`;
+    })
+    .join('');
+  return `<details class="hd-languages"><summary>${icon('globe', 16)}<span class="hd-sr">${esc(view.t('language.label'))}</span><span lang="${view.locale}">${esc(LOCALE_REGISTRY[view.locale].nativeName)}</span>${icon('chevronDown', 16)}</summary><ul class="hd-languages-panel">${items}</ul></details>`;
+};
+
+const markedLang = (link: { readonly lang?: HcLocale }): string =>
+  link.lang === undefined ? '' : ` lang="${link.lang}" dir="${dir(link.lang)}"`;
+
 const header = (view: ChromeView): string => {
   const portalPart = portalLinks(view);
-  const other = otherLocale(view.locale);
   const nav =
     view.nav.length + view.headerLinks.length === 0
       ? ''
       : `<nav class="hd-nav" aria-label="${esc(view.t('nav.label'))}">${view.nav
           .map(
             (link) =>
-              `<a href="${esc(link.href)}"${link.current ? ' aria-current="page"' : ''}>${esc(link.label)}</a>`,
+              `<a href="${esc(link.href)}"${markedLang(link)}${link.current ? ' aria-current="page"' : ''}>${esc(link.label)}</a>`,
           )
           .join('')}${view.headerLinks
-          .map((link) => `<a href="${esc(link.url)}" rel="noopener">${esc(link.label)}</a>`)
+          .map(
+            (link) =>
+              `<a href="${esc(link.url)}" rel="noopener"${markedLang(link)}>${esc(link.label)}</a>`,
+          )
           .join('')}</nav>`;
   const internal = view.internalOnly
     ? `<span class="hd-label-internal">${icon('lock', 14)}${esc(view.t('states.internal'))}</span>`
@@ -230,7 +284,7 @@ const header = (view: ChromeView): string => {
   return `<header class="hd-header">
 ${brandLink(view)}
 ${nav}<span class="hd-push"></span>${search}${internal}${staffControls(view)}${portalPart.before}
-<a class="hd-lang" href="${esc(view.otherLocaleHref)}" lang="${other}" hreflang="${other}" dir="${other === 'ar' ? 'rtl' : 'ltr'}">${esc(view.t('otherLanguage'))}</a>${portalPart.after}
+${languageSwitcher(view)}${portalPart.after}
 </header>`;
 };
 
@@ -239,7 +293,10 @@ const footer = (view: ChromeView): string => {
     view.footerLinks.length === 0
       ? ''
       : `<nav aria-label="${esc(view.t('nav.footer'))}">${view.footerLinks
-          .map((link) => `<a href="${esc(link.url)}" rel="noopener">${esc(link.label)}</a>`)
+          .map(
+            (link) =>
+              `<a href="${esc(link.url)}" rel="noopener"${markedLang(link)}>${esc(link.label)}</a>`,
+          )
           .join('')}</nav>`;
   return `<footer class="hd-footer">
 <span class="hd-footer-brand"><span class="hd-mark" aria-hidden="true">${esc(initialOf(view.brandName))}</span><bdi>${esc(view.brandName)}</bdi></span>
@@ -267,7 +324,7 @@ const widgetScripts = (view: ChromeView): string => {
 export const renderDocument = (view: ChromeView, main: string): string => {
   const theme = view.mode === 'auto' ? '' : ` data-theme="${view.mode}"`;
   return `<!doctype html>
-<html lang="${view.locale}" dir="${view.locale === 'ar' ? 'rtl' : 'ltr'}"${theme}>
+<html lang="${view.locale}" dir="${dir(view.locale)}"${theme}>
 <head>
 ${head(view)}
 </head>

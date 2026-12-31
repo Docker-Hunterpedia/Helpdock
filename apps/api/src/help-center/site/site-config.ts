@@ -6,6 +6,7 @@ import {
   hcSettings,
   widgetSettings,
 } from '@helpdock/db';
+import { CUSTOMER_LOCALES } from '@helpdock/i18n';
 import {
   HC_HOME_DEFAULTS,
   HC_THEME_DEFAULTS,
@@ -41,6 +42,8 @@ export interface SiteConfig {
   readonly brandId: string;
   readonly brandName: string;
   readonly defaultLocale: HcLocale;
+  /** The languages the brand offers, in the registry's order. The default is one of them. */
+  readonly enabledLocales: readonly HcLocale[];
   readonly timezone: string;
   readonly access: HcAccess;
   readonly theme: HcTheme;
@@ -100,6 +103,7 @@ export const readSiteConfig = async (
     .select({
       name: brands.name,
       defaultLocale: brands.defaultLocale,
+      enabledLocales: brands.enabledLocales,
       timezone: brands.timezone,
       status: brands.status,
       settings: brands.settings,
@@ -130,6 +134,7 @@ export const readSiteConfig = async (
     brandId,
     brandName: brand.name,
     defaultLocale: brand.defaultLocale,
+    enabledLocales: CUSTOMER_LOCALES.filter((locale) => brand.enabledLocales.includes(locale)),
     timezone: brand.timezone,
     access: settings?.access ?? 'public',
     theme: parsedOr(hcThemeSchema, settings?.theme ?? {}, HC_THEME_DEFAULTS),

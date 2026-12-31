@@ -1,4 +1,5 @@
 import type { DbTransaction } from '@helpdock/db';
+import { resolveBrandText } from '@helpdock/i18n';
 import type {
   HcArticleLookup,
   HcAudience,
@@ -30,9 +31,31 @@ import { goneFor, readableBy, readableVersions } from './visibility.js';
 
 type Names = Readonly<Record<string, string | undefined>>;
 
-/** The name in `locale`, else in `fallback`, else in any language it has. */
+/** The name in `locale`, else in `fallback`, else English, else in any language it has. */
 export const nameIn = (names: Names, locale: HcLocale, fallback: HcLocale): string =>
-  names[locale] || names[fallback] || Object.values(names).find((name) => name) || '';
+  resolveBrandText(names, locale, fallback)?.text ?? '';
+
+/**
+ * A name with its own language when a reader is shown another one. English and
+ * Arabic pages say nothing about it, as they never have, so a brand with those
+ * two answers exactly as before.
+ */
+const named = <K extends 'name' | 'description'>(
+  key: K,
+  names: Names,
+  scope: Pick<ReadScope, 'locale' | 'defaultLocale'>,
+): Record<K, string> & Partial<Record<`${K}Lang`, HcLocale>> => {
+  const found = resolveBrandText(names, scope.locale, scope.defaultLocale);
+  const marked =
+    found !== undefined &&
+    found.locale !== scope.locale &&
+    scope.locale !== 'en' &&
+    scope.locale !== 'ar';
+  return {
+    [key]: found?.text ?? '',
+    ...(marked ? { [`${key}Lang`]: found.locale } : {}),
+  } as Record<K, string> & Partial<Record<`${K}Lang`, HcLocale>>;
+};
 
 const iso = (value: Date | string): string => new Date(value).toISOString();
 
@@ -110,15 +133,13 @@ export const readTree = async (tx: DbTransaction, scope: ReadScope): Promise<HcT
   const categories: HcTreeCategory[] = [];
   let category: HcTreeCategory | undefined;
   let section: HcTreeSection | undefined;
-  const name = (names: Names) => nameIn(names, scope.locale, scope.defaultLocale);
-
   for (const row of rows) {
     if (category?.id !== row.category_id) {
       category = {
         id: row.category_id,
         slug: row.category_slug,
-        name: name(row.category_names),
-        description: name(row.category_descriptions),
+        ...named('name', row.category_names, scope),
+        ...named('description', row.category_descriptions, scope),
         sections: [],
       };
       categories.push(category);
@@ -128,7 +149,7 @@ export const readTree = async (tx: DbTransaction, scope: ReadScope): Promise<HcT
       section = {
         id: row.section_id,
         slug: row.section_slug,
-        name: name(row.section_names),
+        ...named('name', row.section_names, scope),
         articles: [],
       };
       category.sections.push(section);
@@ -199,8 +220,6 @@ export const readArticle = async (
     return gone === undefined ? { state: 'not_found' } : { state: 'gone' };
   }
 
-  const name = (names: Names) => nameIn(names, scope.locale, scope.defaultLocale);
-
   return {
     state: 'found',
     article: {
@@ -214,8 +233,16 @@ export const readArticle = async (
       bodyHtml: row.body_html,
       publishedAt: iso(row.published_at),
       locales: localesOf(row.locales),
-      section: { id: row.section_id, slug: row.section_slug, name: name(row.section_names) },
-      category: { id: row.category_id, slug: row.category_slug, name: name(row.category_names) },
+      section: {
+        id: row.section_id,
+        slug: row.section_slug,
+        ...named('name', row.section_names, scope),
+      },
+      category: {
+        id: row.category_id,
+        slug: row.category_slug,
+        ...named('name', row.category_names, scope),
+      },
     },
   };
 };

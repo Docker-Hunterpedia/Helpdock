@@ -549,6 +549,16 @@ A brand has one list of languages, `brands.enabled_locales`, for every customer 
 5. In the help center the address (`/fr/…`) wins. The plain address uses the remembered choice, then the browser, then the default. A language the brand has stopped redirects (302) to the same page in the default language.
 6. A missing catalog key falls back to English. A missing brand text falls back to the brand's default language, then English, then any language that has it.
 
+**Brand texts (M17-10, [ADR 0063](../decisions/0063-brand-texts-in-more-languages.md)).** What a brand writes for customers keeps its English and Arabic fields and gains a `translations` object for the other languages.
+
+- **Writing.** A write without `translations` leaves the stored ones as they are. A write with it replaces every language the brand offers, and an empty entry removes that language. The text of a language the brand has stopped stays stored: it may be sent back unchanged, so a form can still be saved, and any other value for it is refused with a 400 naming the language. Admin reads return everything stored.
+- **Reading.** An empty text counts as missing, and a language the brand has stopped is skipped. English and Arabic are the text's own fields and can still be the fallback where the brand does not offer them. An English or Arabic reader whose own field is empty gets the brand's default language first when that is a third one, else what they got before the other languages existed.
+- **Canned replies and macros** name the language used. An English or Arabic variant that is empty, in a brand whose default has none either, is answered in English.
+- **Handoff message.** Language detection tells Arabic from the rest, so an Arabic message is answered in Arabic; otherwise a contact who speaks a third language gets that language's wording.
+- **A person's signature and job title** may be written in any language one of their brands offers (any brand's, for someone in none), and are read by the languages of the ticket's brand.
+- **Imports** carry English and Arabic. A re-import that changes a category or section keeps its other languages.
+- **Counts.** `GET /api/brands/:brandId/languages` counts, per offered language, the texts written in at least one language that this one lacks. Signatures, job titles, personal canned replies, and fields no customer form asks for are not counted. Texts the catalogs answer (auto-replies, thank-you, handoff, Telegram welcome) are never missing in English or Arabic.
+
 ---
 
 ## 6. Transactional outbox

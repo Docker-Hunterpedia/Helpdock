@@ -4,6 +4,7 @@ import type {
   CaptchaChallenge,
   WidgetAvailability,
   WidgetConfig,
+  WidgetConfigQuery,
   WidgetLocale,
   WidgetPrechatFieldView,
   WidgetPresence,
@@ -70,11 +71,10 @@ export class WidgetConfigService {
   async config(
     brandId: string,
     facts: WidgetRequestFacts,
-    requestedLocale?: WidgetLocale,
-    wantedLocales?: string,
+    asked: WidgetConfigQuery = {},
     now: Date = new Date(),
   ): Promise<WidgetConfig> {
-    const config = await this.#settingsConfig(brandId, facts, requestedLocale, wantedLocales, now);
+    const config = await this.#settingsConfig(brandId, facts, asked, now);
     // M5-10. After the gate, in the help center's own transaction: the public
     // audience only, most viewed first.
     const popular = await this.#popular.popular({
@@ -89,14 +89,13 @@ export class WidgetConfigService {
   #settingsConfig(
     brandId: string,
     facts: WidgetRequestFacts,
-    requestedLocale: WidgetLocale | undefined,
-    wantedLocales: string | undefined,
+    asked: WidgetConfigQuery,
     now: Date,
   ): Promise<WidgetConfig> {
     return this.#gate.brand(brandId, facts, async (scope) => {
       const { tx, brand, settings } = scope;
       const keys = settings.captchaEnabled ? await this.#captcha.forBrand(brandId, tx) : null;
-      const locale = widgetConfigLocale(brand, requestedLocale, wantedLocales);
+      const locale = widgetConfigLocale(brand, asked.locale, asked.locales);
       const fields = await prechatFields(tx, settings, locale, brand.defaultLocale);
 
       return {

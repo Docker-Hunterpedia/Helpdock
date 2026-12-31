@@ -146,6 +146,11 @@ export interface LanguagePreference {
   readonly remembered?: string | undefined;
 }
 
+interface AskedLanguage {
+  readonly lang: string | undefined;
+  readonly preference: LanguagePreference | undefined;
+}
+
 /**
  * `?lang=` when the brand offers it. Without one, a brand with more languages
  * than English and Arabic takes the remembered choice, then the browser's, as
@@ -263,7 +268,7 @@ export class WebFormPublicService {
     preference?: LanguagePreference,
   ): Promise<LoadedForm | null> {
     const keys = await this.#options.captchaKeys.forBrand(brandId);
-    return this.#inBrand(brandId, (tx) => this.#read(tx, brandId, lang, keys, preference));
+    return this.#inBrand(brandId, (tx) => this.#read(tx, brandId, { lang, preference }, keys));
   }
 
   allowChallenge(brandId: string, ip: string): Promise<boolean> {
@@ -350,9 +355,8 @@ export class WebFormPublicService {
   async #read(
     tx: DbTransaction,
     brandId: string,
-    lang: string | undefined,
+    { lang, preference }: AskedLanguage,
     keys: BrandCaptchaKeys | null,
-    preference: LanguagePreference | undefined,
   ): Promise<LoadedForm | null> {
     const { repository } = this.#options;
     const brand = await repository.brand(tx, brandId);

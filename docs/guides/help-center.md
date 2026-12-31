@@ -16,7 +16,11 @@ oversized article bodies and category/section names must be resolved before load
 | `https://<help center host>/` | The brand has a verified help center domain (Brand › Domains). Every path on that host is the help center's. |
 | `<APP_URL>/hc/<brandId>/` | Always, including before the brand has a domain. Once it has one, these pages point search engines at the domain. |
 
-`/` sends the reader to `/en` or `/ar` by their browser's languages, else the brand's default. The pages are:
+Every language the brand offers has its own addresses (`/en/…`, `/fr/…`, `/pt-BR/…`; other casing redirects). `/` sends the reader to the language they picked before, then their browser's, then the brand's default. An address of a language the brand does not offer, or has stopped, redirects (302) to the same page in the default language.
+
+With two languages the header links to the other one. From three it has a language menu that lists each by its own name and leads to the same page. Picking from the menu stores `hd_hc_lang`, a strictly functional cookie (HttpOnly, SameSite=Lax, one year, `Secure` over https) that only decides where `/` goes. Dates use the language's own formats; Persian uses the Persian calendar with Latin digits. A word the catalog lacks shows in English; category, section and link names are written in English and Arabic, and another language reads the brand's default of the two.
+
+The pages are:
 
 | Path | Page |
 |---|---|
@@ -66,7 +70,7 @@ When a brand has the [customer portal](customer-portal.md) on, public pages show
 
 ## Search engines
 
-- Every page a visitor may read has its canonical address, `hreflang` alternates for English, Arabic and `x-default`, Open Graph tags and structured data (`WebSite` with search on home, `BreadcrumbList`, `Article`).
+- Every page a visitor may read has its canonical address, `hreflang` alternates (each published version of an article, each of the brand's languages for other pages) and `x-default`, Open Graph tags and structured data (`WebSite` with search on home, `BreadcrumbList`, `Article`).
 - `sitemap.xml` lists the home pages and every public article in each language it is published in. It is empty of internal articles by construction, and answers 404 while the help center is internal-only.
 - `robots.txt` keeps crawlers out of search results and names the sitemap; for an internal-only help center it disallows everything.
 - Search results, the states and anything seen as staff are `noindex`.

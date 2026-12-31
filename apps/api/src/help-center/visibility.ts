@@ -10,8 +10,8 @@ import { type SQL, sql } from 'drizzle-orm';
  * joins only ever see rows the audience may read. There is no post-filter
  * path, and `visibility.test.ts` asserts the filter is in the generated SQL.
  *
- * For the **public** audience a version must be published, public, and in a
- * help center that is not internal-only — the brand setting "forces all its
+ * For the **public** audience a version must be published, public, in a
+ * language the brand offers, and in a help center that is not internal-only — the brand setting "forces all its
  * articles to internal" by making this condition false for every row, rather
  * than by rewriting them, so switching the mode back restores each article's
  * own choice.
@@ -28,9 +28,18 @@ const internalOnlyHelpCenter = sql`exists (
   where hc_settings.brand_id = hc_article_versions.brand_id
     and hc_settings.access = 'internal_only')`;
 
+/**
+ * A language the brand has stopped hides its articles from customers and
+ * deletes nothing (DOMAIN-RULES §5.1). Staff still read and edit them.
+ */
+const offeredLanguage = sql`exists (
+  select 1 from brands
+  where brands.id = hc_article_versions.brand_id
+    and hc_article_versions.locale = any(brands.enabled_locales))`;
+
 const visibleTo = (audience: HcAudience): SQL =>
   audience === 'public'
-    ? sql`hc_article_versions.visibility = 'public' and not ${internalOnlyHelpCenter}`
+    ? sql`hc_article_versions.visibility = 'public' and not ${internalOnlyHelpCenter} and ${offeredLanguage}`
     : sql`true`;
 
 /** A version the audience may read now. */

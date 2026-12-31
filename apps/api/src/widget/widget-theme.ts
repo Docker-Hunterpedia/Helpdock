@@ -1,3 +1,4 @@
+import { resolveBrandText } from '@helpdock/i18n';
 import type { WidgetAppearance, WidgetLocale, WidgetTheme } from '@helpdock/schemas';
 import { fontFacesFor, resolveBrandTheme, resolveSemanticTokens } from '@helpdock/ui/resolve';
 
@@ -38,9 +39,22 @@ export const widgetThemeOf = (appearance: WidgetAppearance, assetOrigin: string)
   };
 };
 
-/** The greeting in `locale`: the Arabic falls back to the English, and empty is none. */
-export const greetingIn = (appearance: WidgetAppearance, locale: WidgetLocale): string | null => {
-  const greeting =
-    locale === 'ar' && appearance.greetingAr !== '' ? appearance.greetingAr : appearance.greetingEn;
+/**
+ * The greeting in `locale`: the Arabic falls back to the English, and empty is
+ * none. A third language reads the brand's default of the two, else whichever
+ * was written (M17-01).
+ */
+export const greetingIn = (
+  appearance: WidgetAppearance,
+  locale: WidgetLocale,
+  defaultLocale: WidgetLocale = 'en',
+): string | null => {
+  const { greetingEn, greetingAr } = appearance;
+  if (locale !== 'en' && locale !== 'ar') {
+    return (
+      resolveBrandText({ en: greetingEn, ar: greetingAr }, locale, defaultLocale)?.text ?? null
+    );
+  }
+  const greeting = locale === 'ar' && greetingAr !== '' ? greetingAr : greetingEn;
   return greeting === '' ? null : greeting;
 };

@@ -67,3 +67,22 @@ describe('the line that replaces the prompt once a language is chosen', () => {
     expect(languageChosenText('ar')).toBe('اللغة: العربية');
   });
 });
+
+describe('a contact in a third language (M17-01)', () => {
+  const own = bot({ welcomeEn: 'Welcome to Acme.', welcomeAr: 'أهلًا بك في أكمي.' });
+
+  it('reads the brand’s welcome in its default language', () => {
+    expect(welcomeText(own, 'fr', 'ar')).toBe('أهلًا بك في أكمي.');
+    expect(welcomeText(own, 'fr', 'fr')).toBe('Welcome to Acme.');
+  });
+
+  it('reads the catalog’s welcome where the brand wrote none', () => {
+    expect(welcomeText(bot({}), 'fr', 'ar')).toBe(telegramText('fr')('bot.welcome'));
+  });
+
+  it('asks for a language once in each language that has the question', () => {
+    const prompt = languagePromptText(bot({}), ['en', 'ar', 'fa']);
+
+    expect(prompt).toBe('Choose your language · اختر لغتك');
+  });
+});

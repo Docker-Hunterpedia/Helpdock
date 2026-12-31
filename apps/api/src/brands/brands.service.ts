@@ -4,6 +4,7 @@ import { parseBrandSettings } from '@helpdock/schemas';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { asc, eq, inArray } from 'drizzle-orm';
 import { getTx } from '../context/request-context.js';
+import { enqueueSiteChanged } from '../help-center/events.js';
 import { writeBrandAudit } from './audit.js';
 import { changedLanguages, type Languages } from './brand-languages.js';
 import { brandSettingsValue } from './brand-settings-write.js';
@@ -82,6 +83,11 @@ export class BrandsService {
     const row = updated[0];
     if (row === undefined) {
       throw new NotFoundException('No such brand');
+    }
+
+    // The help center's pages carry the languages, so its cached pages have to go.
+    if (languages !== undefined) {
+      await enqueueSiteChanged(tx, brandId, 'languages');
     }
 
     await writeBrandAudit(tx, {

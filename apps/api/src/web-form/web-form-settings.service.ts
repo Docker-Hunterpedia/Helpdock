@@ -1,5 +1,5 @@
 import { auditLog, type DbTransaction, type WebFormSettingsRow } from '@helpdock/db';
-import type { Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { createI18n } from '@helpdock/i18n/server';
 import {
   WEB_FORM_REFERENCE_PLACEHOLDER,
@@ -23,7 +23,7 @@ export interface WebFormSettingsContext {
  * own. The placeholder is handed back to itself: it is the Admin's to see and
  * the page's to fill, not i18next's.
  */
-export const defaultThankYou = (locale: Locale): string =>
+export const defaultThankYou = (locale: CustomerLocale): string =>
   createI18n({ lng: locale }).getFixedT(locale, 'webform')('success.defaultThankYou', {
     ticket: { number: WEB_FORM_REFERENCE_PLACEHOLDER },
   });

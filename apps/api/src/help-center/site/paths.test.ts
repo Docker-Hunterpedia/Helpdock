@@ -14,6 +14,12 @@ describe('parseSitePath', () => {
     ['/ar/sections/refunds', { kind: 'section', locale: 'ar', slug: 'refunds' }],
     ['/en/articles/refund-timelines', { kind: 'article', locale: 'en', slug: 'refund-timelines' }],
     ['/en/search', { kind: 'search', locale: 'en' }],
+    ['/pt-BR/search', { kind: 'search', locale: 'pt-BR' }],
+    ['/pt-br', { kind: 'recase', route: { kind: 'home', locale: 'pt-BR' } }],
+    [
+      '/FR/articles/refunds',
+      { kind: 'recase', route: { kind: 'article', locale: 'fr', slug: 'refunds' } },
+    ],
     ['/sitemap.xml', { kind: 'sitemap' }],
     ['/robots.txt', { kind: 'robots' }],
     ['/_hd/staff', { kind: 'staff-session' }],
@@ -22,7 +28,8 @@ describe('parseSitePath', () => {
   });
 
   it.each([
-    ['/fr', null],
+    ['/xx', null],
+    ['/fr/whatever/refunds', 'fr'],
     ['/en/articles/Not_A_Slug', 'en'],
     ['/en/articles/refunds/extra', 'en'],
     ['/en/whatever/refunds', 'en'],
@@ -59,8 +66,18 @@ describe('SiteLinks', () => {
     expect(fallback.signOut()).toBe(`/hc/${BRAND}/_hd/sign-out`);
   });
 
+  it('gives a page route its address', () => {
+    expect(fallback.page({ kind: 'section', locale: 'pt-BR', slug: 'refunds' })).toBe(
+      `/hc/${BRAND}/pt-BR/sections/refunds`,
+    );
+    expect(host.page({ kind: 'search', locale: 'fa' })).toBe('/fa/search');
+  });
+
   it('rebases a link between articles only on the fallback, and leaves other paths alone', () => {
     expect(fallback.bodyHref('/en/articles/refunds')).toBe(`/hc/${BRAND}/en/articles/refunds`);
+    expect(fallback.bodyHref('/pt-BR/articles/refunds')).toBe(
+      `/hc/${BRAND}/pt-BR/articles/refunds`,
+    );
     expect(fallback.bodyHref('/contact')).toBe('/contact');
     expect(host.bodyHref('/en/articles/refunds')).toBe('/en/articles/refunds');
   });

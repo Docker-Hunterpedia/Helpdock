@@ -234,7 +234,15 @@ export type HcStaffPassResponse = z.infer<typeof hcStaffPassResponseSchema>;
  */
 export const HC_SITE_CHANGED_EVENT = 'help_center.site_changed';
 
-export const hcSiteCardSchema = z.enum(['appearance', 'home', 'links', 'custom_css', 'portal']);
+export const hcSiteCardSchema = z.enum([
+  'appearance',
+  'home',
+  'links',
+  'custom_css',
+  'portal',
+  // The brand's languages or default changed: every page's switcher and addresses change.
+  'languages',
+]);
 export type HcSiteCard = z.infer<typeof hcSiteCardSchema>;
 
 // --------------------------------------------------------------------------
@@ -255,6 +263,8 @@ export const hcSiteQuerySchema = z.object({
   sid: z.string().max(100).optional(),
   /** The portal's language switch (M21-02): its addresses have no language segment. */
   lang: z.string().max(10).optional(),
+  /** `1` on a language switcher link: remember the choice (M17-01). */
+  choose: z.string().max(10).optional(),
   /** The portal's emailed sign-in link (M21-02). Never logged. */
   token: z.string().max(200).optional(),
   /** The portal path to land on after signing in. */

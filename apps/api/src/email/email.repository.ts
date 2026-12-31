@@ -19,6 +19,7 @@ import {
   users,
 } from '@helpdock/db';
 import type { CustomerLocale } from '@helpdock/i18n';
+import { customerLocaleFor, storedTextLocale } from '@helpdock/i18n';
 import {
   emailMessageMetaSchema,
   normaliseEmail,
@@ -48,6 +49,8 @@ export interface SendFacts {
     readonly contactId: string | null;
   };
   readonly brandName: string;
+  /** For the brand texts kept in English and Arabic only; English when absent. */
+  readonly brandLocale?: CustomerLocale;
   readonly departmentName: string;
   readonly contactName: string | null;
   /** M14-26. A spam ticket is sent no auto-reply and no survey, whenever they were queued. */
@@ -272,6 +275,7 @@ export class EmailRepository {
         contactName: contacts.name,
         contactLocale: contacts.locale,
         brandLocale: brands.defaultLocale,
+        enabledLocales: brands.enabledLocales,
         replyMailboxId: mailboxes.id,
         replyMailboxAddress: mailboxes.address,
         replyMailboxName: mailboxes.displayName,
@@ -311,13 +315,16 @@ export class EmailRepository {
       ),
     ];
 
-    const locale = ticket.contactLocale ?? ticket.brandLocale;
+    const locale = customerLocaleFor(ticket.contactLocale, {
+      defaultLocale: ticket.brandLocale,
+      enabledLocales: ticket.enabledLocales,
+    });
 
     return {
       ticketId: ticket.id,
       departmentId: ticket.departmentId,
       departmentName:
-        locale === 'ar' && ticket.departmentNameAr !== null
+        storedTextLocale(locale, ticket.brandLocale) === 'ar' && ticket.departmentNameAr !== null
           ? ticket.departmentNameAr
           : ticket.departmentName,
       contact: address === null ? null : { name: ticket.contactName ?? '', address },
@@ -508,6 +515,7 @@ export class EmailRepository {
         departmentId: tickets.departmentId,
         portalEligible: tickets.portalEligible,
         brandName: brands.name,
+        brandLocale: brands.defaultLocale,
         departmentName: departments.name,
         departmentNameAr: departments.nameAr,
         contactName: contacts.name,
@@ -565,8 +573,10 @@ export class EmailRepository {
         contactId: ticket.contactId,
       },
       brandName: ticket.brandName,
+      brandLocale: ticket.brandLocale,
       departmentName:
-        delivery.locale === 'ar' && ticket.departmentNameAr !== null
+        storedTextLocale(delivery.locale, ticket.brandLocale) === 'ar' &&
+        ticket.departmentNameAr !== null
           ? ticket.departmentNameAr
           : ticket.departmentName,
       contactName: ticket.contactName,

@@ -12,6 +12,7 @@ import type { CustomerLocale } from '@helpdock/i18n';
 import { createI18n } from '@helpdock/i18n/server';
 import { customKeyOfRef, type HcLocale, type WebFormFieldError } from '@helpdock/schemas';
 import { and, asc, eq } from 'drizzle-orm';
+import { readStoredTextLocale } from '../brands/brand-locales.js';
 import type { StorageAttachmentSink } from '../channels/inbound/attachment-sink.js';
 import { isUniqueViolation } from '../channels/pg-errors.js';
 import type { CsatRepository } from '../csat/csat.repository.js';
@@ -476,10 +477,11 @@ export class DbTicketWriter implements PortalWrites {
       .from(departments)
       .where(eq(departments.brandId, scope.brandId))
       .orderBy(asc(departments.sortOrder), asc(departments.name));
+    const stored = await readStoredTextLocale(tx, scope.brandId, locale);
     const allowed = scope.departmentIds;
     return rows
       .filter((row) => allowed === 'all' || allowed.includes(row.id))
-      .map((row) => ({ id: row.id, name: locale === 'ar' ? (row.nameAr ?? row.name) : row.name }));
+      .map((row) => ({ id: row.id, name: stored === 'ar' ? (row.nameAr ?? row.name) : row.name }));
   }
 
   /** The web form's shown fields, without the two a signed-in customer has already answered. */
@@ -488,6 +490,7 @@ export class DbTicketWriter implements PortalWrites {
     const defs = await this.#deps.forms.ticketFieldDefs(tx);
     const options = new Map(defs.map((def) => [def.key, def.options]));
     const t = createI18n({ lng: locale }).getFixedT(locale, 'webform');
+    const stored = await readStoredTextLocale(tx, brandId, locale);
     return resolveFields(row?.fields ?? [], defs)
       .filter((field) => field.shown && field.field !== 'email' && field.field !== 'name')
       .map((field): PageField & ShownField => {
@@ -497,7 +500,7 @@ export class DbTicketWriter implements PortalWrites {
           label:
             key === null
               ? t(`fields.${field.field as 'subject' | 'message'}`)
-              : locale === 'ar'
+              : stored === 'ar'
                 ? (field.labelAr ?? field.label)
                 : field.label,
           type: field.type,

@@ -126,10 +126,14 @@ A tap records the score at once. The bot then removes the score buttons, keeps *
 
 When a customer opens the bot, Telegram sends `/start`. Helpdock records the contact and the chat and opens no ticket. What the bot says next depends on **Ask for a language, then send a welcome** (`languagePick`, on by default):
 
-- **On.** The bot first sends the language prompt: one line that names both languages, with two buttons that name each language in its own script, **English** and **العربية**. The welcome waits for the answer. The prompt is "Choose your language · اختر لغتك" unless the bot has its own in **Language prompt**.
-- **Off.** The bot sends the welcome at once, in the contact's language: the one they chose before, else the language of their Telegram app if it is English or Arabic, else the brand's default language.
+- **On.** The bot first sends the language prompt: one line that asks in the brand's languages, with a button for each language the brand offers, two to a row, each naming itself in its own script (**English** and **العربية** for a brand with those two). The welcome waits for the answer. The prompt is "Choose your language · اختر لغتك" unless the bot has its own in **Language prompt**.
+- **Off.** The bot sends the welcome at once, in the contact's language: the one they chose before, else the language of their Telegram app if the brand offers it, else the brand's default language. A stored language the brand no longer offers is not used.
+
+`/start` also saves the Telegram app's language on a contact who has none yet, when the brand offers it.
 
 Pressing a button sets the contact's language, which is also the language of their email and survey texts. The bot then rewrites the prompt to "Language: English" (or "اللغة: العربية"), which takes its buttons away so it cannot be pressed twice, and sends the welcome in the language chosen: the bot's own text for that language, or the default if it has none. If Telegram refuses the rewrite, the welcome is still sent, and the refusal is logged as `telegram language prompt could not be rewritten` unless Telegram only said the prompt already reads that way.
+
+The bot keeps one welcome in English and one in Arabic. A contact in another language reads the one in the brand's default language (English when the default is neither), and the catalog's welcome in their own language when the bot has none. The default prompt asks once in each enabled language that has the question; the admin screen's placeholder shows the English and Arabic one.
 
 The prompt is one text for both languages because the contact's language is not known yet. Write your own in **Language prompt** on the bot's page (up to 200 characters, plain text). The field starts with the default; clear it, or leave the default in it, and the bot keeps sending the default, which is built from the two catalogs and follows them. The field is off while the bot does not ask for a language. A change applies to the next `/start`; chats that already picked a language keep it. The default texts are in the `telegram` namespace of `packages/i18n`.
 

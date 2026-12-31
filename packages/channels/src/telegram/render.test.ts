@@ -85,3 +85,19 @@ it('draws the survey as five score buttons in a row, then the comment link', () 
   expect(rows[1]).toEqual([{ text: 'Add a comment', url: comment.url }]);
   expect(csatCommentKeyboard(comment).inline_keyboard).toEqual([rows[1]]);
 });
+
+it('lays the brand’s languages out two to a row', () => {
+  const keyboard = languageKeyboard([
+    { locale: 'en', name: 'English' },
+    { locale: 'ar', name: 'العربية' },
+    { locale: 'fr', name: 'Français' },
+  ]);
+
+  expect(keyboard.inline_keyboard).toEqual([
+    [
+      { text: 'English', callback_data: 'lang:en' },
+      { text: 'العربية', callback_data: 'lang:ar' },
+    ],
+    [{ text: 'Français', callback_data: 'lang:fr' }],
+  ]);
+});

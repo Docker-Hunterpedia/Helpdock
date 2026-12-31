@@ -470,8 +470,18 @@ export const hcPublishedArticleSchema = z.object({
   publishedAt: z.iso.datetime(),
   /** Every language this article can be read in by the same audience, for hreflang. */
   locales: z.array(customerLocaleSchema),
-  section: z.object({ id: z.uuid(), slug: hcSlugSchema, name: z.string() }),
-  category: z.object({ id: z.uuid(), slug: hcSlugSchema, name: z.string() }),
+  section: z.object({
+    id: z.uuid(),
+    slug: hcSlugSchema,
+    name: z.string(),
+    nameLang: customerLocaleSchema.optional(),
+  }),
+  category: z.object({
+    id: z.uuid(),
+    slug: hcSlugSchema,
+    name: z.string(),
+    nameLang: customerLocaleSchema.optional(),
+  }),
 });
 export type HcPublishedArticle = z.infer<typeof hcPublishedArticleSchema>;
 
@@ -498,6 +508,8 @@ export const hcTreeSectionSchema = z.object({
   id: z.uuid(),
   slug: hcSlugSchema,
   name: z.string(),
+  /** Set when the name is shown in another language than the one asked for, outside en and ar. */
+  nameLang: customerLocaleSchema.optional(),
   articles: z.array(hcTreeArticleSchema),
 });
 export type HcTreeSection = z.infer<typeof hcTreeSectionSchema>;
@@ -506,7 +518,10 @@ export const hcTreeCategorySchema = z.object({
   id: z.uuid(),
   slug: hcSlugSchema,
   name: z.string(),
+  /** Set when the name is shown in another language than the one asked for, outside en and ar. */
+  nameLang: customerLocaleSchema.optional(),
   description: z.string(),
+  descriptionLang: customerLocaleSchema.optional(),
   sections: z.array(hcTreeSectionSchema),
 });
 export type HcTreeCategory = z.infer<typeof hcTreeCategorySchema>;

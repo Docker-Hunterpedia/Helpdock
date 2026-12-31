@@ -6,7 +6,7 @@ import {
   type WidgetSettingsRow,
   widgetSettings,
 } from '@helpdock/db';
-import type { CustomerLocale } from '@helpdock/i18n';
+import { type CustomerLocale, isCustomerLocale } from '@helpdock/i18n';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 /**
@@ -36,6 +36,26 @@ export const offeredLocale = (
   requested !== undefined && brand.enabledLocales.includes(requested)
     ? requested
     : brand.defaultLocale;
+
+/** M17-01: how many of `?locales=` are read. */
+const MAX_WANTED_LOCALES = 5;
+
+/**
+ * The widget's configuration language: the first of `locales` the brand offers,
+ * else `locale`, else the brand's default.
+ */
+export const widgetConfigLocale = (
+  brand: Pick<WidgetBrand, 'defaultLocale' | 'enabledLocales'>,
+  locale: CustomerLocale | undefined,
+  locales: string | undefined,
+): CustomerLocale => {
+  const wanted = (locales ?? '')
+    .split(',')
+    .slice(0, MAX_WANTED_LOCALES)
+    .map((code) => code.trim())
+    .filter(isCustomerLocale);
+  return offeredLocale(brand, wanted.find((code) => brand.enabledLocales.includes(code)) ?? locale);
+};
 
 /** The `captcha.*` settings rows of a brand (ADR 0003), as stored. */
 export interface StoredCaptcha {

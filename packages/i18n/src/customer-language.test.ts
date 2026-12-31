@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { formatCustomerDate, formatCustomerDateTime, formatCustomerMessageTime } from './dates.js';
 import {
-  formatCustomerDate,
-  formatCustomerDateTime,
-  formatCustomerMessageTime,
-} from './dates.js';
-import { acceptedLanguages, customerLocaleFor, resolveBrandText } from './locales.js';
+  acceptedLanguages,
+  customerLocaleFor,
+  resolveBrandText,
+  storedTextLocale,
+} from './locales.js';
 
 describe('acceptedLanguages', () => {
   it('orders by quality and leaves out what is refused', () => {
@@ -75,5 +76,16 @@ describe('customer dates', () => {
 
   it('names the zone, and uses UTC for one it does not know', () => {
     expect(formatCustomerDateTime(date, 'en', 'Nowhere/City')).toBe('12 Sep 2026 11:48 (UTC)');
+  });
+});
+
+describe('storedTextLocale', () => {
+  it.each([
+    ['en', 'ar', 'en'],
+    ['ar', 'en', 'ar'],
+    ['fr', 'ar', 'ar'],
+    ['fa', 'fr', 'en'],
+  ] as const)('a %s reader of a %s brand reads %s', (locale, defaultLocale, expected) => {
+    expect(storedTextLocale(locale, defaultLocale)).toBe(expected);
   });
 });

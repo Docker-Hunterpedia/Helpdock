@@ -164,3 +164,18 @@ export const resolveBrandText = (
 
   return undefined;
 };
+
+/**
+ * Which of the two stored versions, English or Arabic, to show a customer for a
+ * brand text that has no other: their own language when it is one of the two,
+ * else the brand's default, else English (M17-01).
+ */
+export const storedTextLocale = (
+  locale: CustomerLocale,
+  defaultLocale: CustomerLocale,
+): 'en' | 'ar' => {
+  if (locale === 'en' || locale === 'ar') {
+    return locale;
+  }
+  return defaultLocale === 'ar' ? 'ar' : 'en';
+};

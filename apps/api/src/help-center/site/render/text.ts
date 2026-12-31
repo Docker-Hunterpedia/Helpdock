@@ -1,5 +1,6 @@
 import { escapeHtml } from '@helpdock/channels';
-import { createI18n } from '@helpdock/i18n/server';
+import { dir, formatCustomerDate, formatCustomerDateTime, LOCALE_REGISTRY } from '@helpdock/i18n';
+import { createI18n, LOCALE_COMPLETENESS } from '@helpdock/i18n/server';
 import type { HcLocale } from '@helpdock/schemas';
 
 /**
@@ -35,50 +36,28 @@ export const esc = escapeHtml;
  * end stays at its end.
  */
 export const otherLanguage = (lang: HcLocale, page: HcLocale): string =>
-  lang === page ? '' : ` lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"`;
+  lang === page ? '' : ` lang="${lang}" dir="${dir(lang)}"`;
 
 /** Text in the other language, marked so a screen reader and the bidi algorithm get it right. */
 export const inLanguage = (text: string, lang: HcLocale, page: HcLocale): string =>
   lang === page ? esc(text) : `<span${otherLanguage(lang, page)}>${esc(text)}</span>`;
 
-/** A zone `Intl` accepts: the brand's, or UTC for one it does not know. */
-const zoneOr = (timeZone: string): string => {
-  try {
-    new Intl.DateTimeFormat('en', { timeZone });
-    return timeZone;
-  } catch {
-    return 'UTC';
-  }
-};
-
-/**
- * The day, month and year of `date` in the zone, day first in both languages
- * (`12 Sep 2026`, `12 سبتمبر 2026`) with Latin digits (DESIGN §7). Built from
- * parts because `en-GB` spells September "Sept" and the artboards do not.
- */
-const dayMonthYear = (date: Date, locale: HcLocale, timeZone: string): string => {
-  const part = (tag: string, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(tag, { ...options, timeZone }).format(date);
-  const day = part('en-US', { day: 'numeric' });
-  const month =
-    locale === 'ar' ? part('ar-u-nu-latn', { month: 'long' }) : part('en-US', { month: 'short' });
-  const year = part('en-US', { year: 'numeric' });
-  return `${day} ${month} ${year}`;
-};
-
-export const formatDate = (date: Date, locale: HcLocale, timeZone: string): string =>
-  dayMonthYear(date, locale, zoneOr(timeZone));
+export const formatDate = formatCustomerDate;
 
 /** The same, with the time and the zone, for a scheduled publish. */
-export const formatDateTime = (date: Date, locale: HcLocale, timeZone: string): string => {
-  const zone = zoneOr(timeZone);
-  const time = new Intl.DateTimeFormat('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone: zone,
-  }).format(date);
-  return `${dayMonthYear(date, locale, zone)} ${time} (${zone})`;
+export const formatDateTime = formatCustomerDateTime;
+
+/**
+ * The name of a language, in the language the page's words are written in. A
+ * page without catalogs of its own reads in English, so it names languages in
+ * English too.
+ */
+export const languageName = (t: Translate, page: HcLocale, language: HcLocale): string => {
+  if (language === 'en' || language === 'ar') {
+    return t(`languageName.${language}`);
+  }
+  const written = LOCALE_COMPLETENESS[page] > 0 ? LOCALE_REGISTRY[page].intlLocale : 'en';
+  return new Intl.DisplayNames([written], { type: 'language' }).of(language) ?? language;
 };
 
 /** Words per minute a reader is assumed to manage. */

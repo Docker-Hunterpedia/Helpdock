@@ -1,4 +1,5 @@
 import { tokensCssBundle } from '@helpdock/ui/css';
+import { LANGUAGE_CSS } from '../../help-center/site/render/language-switcher.js';
 
 /**
  * The public form's stylesheet (artboards `WebFormEN`, `WebFormAR`): the
@@ -11,13 +12,17 @@ import { tokensCssBundle } from '@helpdock/ui/css';
  * across a deploy that changed it.
  */
 const PAGE_CSS = `
+.hd-header { position: relative; }
+.hd-icon { flex-shrink: 0; }
+.hd-sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+${LANGUAGE_CSS}
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--hd-bg-canvas); }
 body {
   margin: 0; min-height: 100vh; background: var(--hd-bg-canvas); color: var(--hd-text-primary);
   font-family: var(--hd-font-sans); font-size: 16px; line-height: 24px;
 }
-:lang(ar) body, body:lang(ar) { font-family: var(--hd-font-arabic); letter-spacing: 0; }
+:lang(ar) body, body:lang(ar), :lang(fa) body, body:lang(fa) { font-family: var(--hd-font-arabic); letter-spacing: 0; }
 a { color: var(--hd-text-link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 :focus-visible { outline: var(--hd-focus-width) var(--hd-focus-style) var(--hd-border-focus); outline-offset: var(--hd-focus-offset); }

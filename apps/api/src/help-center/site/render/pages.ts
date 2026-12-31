@@ -46,6 +46,10 @@ interface PageText {
 
 // ---------------------------------------------------------------- pieces
 
+/** The attributes of a brand's name shown in another language than the page's. */
+const markedAs = (lang: HcLocale | undefined, page: HcLocale): string =>
+  lang === undefined ? '' : otherLanguage(lang, page);
+
 const internalBadge = (t: Translate): string =>
   `<span class="hd-badge">${icon('lock', 14)}${esc(t('article.internal'))}</span>`;
 
@@ -118,6 +122,8 @@ export const searchForm = (
 // ---------------------------------------------------------------- home
 
 export interface CategoryCard {
+  readonly nameLang?: HcLocale;
+  readonly descriptionLang?: HcLocale;
   readonly name: string;
   readonly description: string;
   readonly href: string;
@@ -143,7 +149,7 @@ export const homeMain = (view: HomeView): string => {
         : `<section class="hd-stack" aria-labelledby="hd-cats-h"><h2 class="hd-h2" id="hd-cats-h">${esc(t('home.browse'))}</h2><div class="hd-cards">${view.categories
             .map(
               (card) =>
-                `<a class="hd-card" href="${esc(card.href)}"><span class="hd-card-title"><span class="hd-tile" aria-hidden="true">${icon('folder', 18)}</span><span>${esc(card.name)}</span></span>${card.description === '' ? '' : `<span class="hd-card-text">${esc(card.description)}</span>`}<span class="hd-caption">${esc(t('counts.sections', { count: card.sections }))} · ${esc(t('counts.articles', { count: card.articles }))}</span></a>`,
+                `<a class="hd-card" href="${esc(card.href)}"><span class="hd-card-title"><span class="hd-tile" aria-hidden="true">${icon('folder', 18)}</span><span${markedAs(card.nameLang, view.locale)}>${esc(card.name)}</span></span>${card.description === '' ? '' : `<span class="hd-card-text"${markedAs(card.descriptionLang, view.locale)}>${esc(card.description)}</span>`}<span class="hd-caption">${esc(t('counts.sections', { count: card.sections }))} · ${esc(t('counts.articles', { count: card.articles }))}</span></a>`,
             )
             .join('')}</div></section>`;
   const lists = [
@@ -170,6 +176,7 @@ ${helpBanner(view.help, view, 'help.body')}
 // ---------------------------------------------------------------- category and section
 
 export interface SectionCard {
+  readonly nameLang?: HcLocale;
   readonly id: string;
   readonly name: string;
   readonly href: string;
@@ -181,7 +188,9 @@ export interface SectionCard {
 export interface CategoryView extends PageText {
   readonly crumbs: readonly Crumb[];
   readonly title: string;
+  readonly titleLang?: HcLocale;
   readonly description: string;
+  readonly descriptionLang?: HcLocale;
   readonly meta: string;
   readonly sections: readonly SectionCard[];
   /** A section page: one card, with its heading not repeated. */
@@ -198,7 +207,7 @@ const sectionCard = (card: SectionCard, view: CategoryView, index: number): stri
       : '';
   const heading = view.single
     ? ''
-    : `<div class="hd-row"><h2 class="hd-h2 hd-grow" id="hd-sec-${String(index)}"><a class="hd-plain-link" href="${esc(card.href)}">${esc(card.name)}</a></h2><span class="hd-caption">${esc(t('counts.articles', { count: card.total }))}</span></div>`;
+    : `<div class="hd-row"><h2 class="hd-h2 hd-grow" id="hd-sec-${String(index)}"><a class="hd-plain-link" href="${esc(card.href)}"${markedAs(card.nameLang, view.locale)}>${esc(card.name)}</a></h2><span class="hd-caption">${esc(t('counts.articles', { count: card.total }))}</span></div>`;
   const rows = card.articles
     .map(
       (item) =>
@@ -217,14 +226,17 @@ export const categoryMain = (view: CategoryView): string => {
     view.otherTopics.length === 0
       ? ''
       : `<nav class="hd-side-nav" aria-labelledby="hd-oth-h"><div class="hd-side-heading" id="hd-oth-h">${esc(t('nav.otherTopics'))}</div>${view.otherTopics
-          .map((link) => `<a href="${esc(link.href)}">${esc(link.label)}</a>`)
+          .map(
+            (link) =>
+              `<a href="${esc(link.href)}"${markedAs(link.lang, view.locale)}>${esc(link.label)}</a>`,
+          )
           .join('')}</nav>`;
   return `<div class="hd-page hd-page-2">
 <main class="hd-stack-lg" id="hd-main" tabindex="-1">
 <div class="hd-stack hd-gap-12">
 ${breadcrumb(view.crumbs, view)}
-<div class="hd-row hd-row-center"><span class="hd-tile hd-tile-lg" aria-hidden="true">${icon('folder', 24)}</span><h1 class="hd-display">${esc(view.title)}</h1></div>
-${view.description === '' ? '' : `<p class="hd-lead">${esc(view.description)}</p>`}
+<div class="hd-row hd-row-center"><span class="hd-tile hd-tile-lg" aria-hidden="true">${icon('folder', 24)}</span><h1 class="hd-display"${markedAs(view.titleLang, view.locale)}>${esc(view.title)}</h1></div>
+${view.description === '' ? '' : `<p class="hd-lead"${markedAs(view.descriptionLang, view.locale)}>${esc(view.description)}</p>`}
 <div class="hd-caption">${esc(view.meta)}</div>
 </div>
 <div class="hd-cards ${view.single ? 'hd-cards-1' : 'hd-cards-2'}">${view.sections.map((card, index) => sectionCard(card, view, index)).join('')}</div>
@@ -262,6 +274,7 @@ export interface ArticleView extends PageText {
   readonly bodyHtml: string;
   readonly internal: boolean;
   readonly sectionName: string;
+  readonly sectionNameLang?: HcLocale;
   readonly sectionNav: readonly NavLink[];
   readonly related: readonly ListItem[];
   /** Null in a preview, where feedback is off. */
@@ -313,10 +326,10 @@ export const articleMain = (view: ArticleView): string => {
     view.fallback === null
       ? ''
       : `<div class="hd-note" role="note">${icon('info', 16)}<div class="hd-note-body"><strong>${esc(view.fallback.title)}</strong><span>${esc(view.fallback.body)} <a href="${esc(view.fallback.browseHref)}">${esc(t('article.fallback.browse'))}</a></span></div></div>`;
-  const nav = `<nav class="hd-side-nav" aria-label="${esc(t('nav.inSection'))}"><div class="hd-side-heading" aria-hidden="true">${esc(view.sectionName)}</div>${view.sectionNav
+  const nav = `<nav class="hd-side-nav" aria-label="${esc(t('nav.inSection'))}"><div class="hd-side-heading" aria-hidden="true"${markedAs(view.sectionNameLang, view.locale)}>${esc(view.sectionName)}</div>${view.sectionNav
     .map(
       (link) =>
-        `<a href="${esc(link.href)}"${link.current ? ' aria-current="page"' : ''}>${esc(link.label)}</a>`,
+        `<a href="${esc(link.href)}"${markedAs(link.lang, view.locale)}${link.current ? ' aria-current="page"' : ''}>${esc(link.label)}</a>`,
     )
     .join('')}</nav>`;
   const related =
@@ -411,7 +424,10 @@ export const searchMain = (view: SearchView): string => {
 
   if (view.results.length === 0) {
     const chips = view.topics
-      .map((topic) => `<a class="hd-chip" href="${esc(topic.href)}">${esc(topic.label)}</a>`)
+      .map(
+        (topic) =>
+          `<a class="hd-chip" href="${esc(topic.href)}"${markedAs(topic.lang, view.locale)}>${esc(topic.label)}</a>`,
+      )
       .join('');
     return `<main class="hd-main hd-gap-24" id="hd-main" tabindex="-1">
 <h1 class="hd-display">${esc(t('search.title'))}</h1>
@@ -437,7 +453,7 @@ ${helpBanner(view.help, view, 'help.searchBody')}
       : `<nav class="hd-side-nav" aria-labelledby="hd-flt-h"><div class="hd-side-heading" id="hd-flt-h">${esc(t('search.filter'))}</div>${view.filters
           .map(
             (filter) =>
-              `<a href="${esc(filter.href)}"${filter.current ? ' aria-current="true"' : ''}><span class="hd-grow">${esc(filter.label)}</span><span class="hd-count">${String(filter.count)}</span></a>`,
+              `<a href="${esc(filter.href)}"${filter.current ? ' aria-current="true"' : ''}><span class="hd-grow"${markedAs(filter.lang, view.locale)}>${esc(filter.label)}</span><span class="hd-count">${String(filter.count)}</span></a>`,
           )
           .join('')}</nav>`;
 

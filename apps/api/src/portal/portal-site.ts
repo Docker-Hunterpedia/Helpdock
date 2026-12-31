@@ -512,17 +512,18 @@ export class PortalSite {
       page.live?.session,
       page.live === undefined ? undefined : this.#maskedCsrf(page.live),
     );
-    const other: HcLocale = locale === 'en' ? 'ar' : 'en';
     const params = new URLSearchParams();
     for (const [name, value] of Object.entries(page.query ?? {})) {
       if (value !== undefined) {
         params.set(name, value);
       }
     }
-    params.set('lang', other);
     const rendered = renderPortalPage(context, {
       titleKey: page.titleKey,
-      otherLocaleHref: `${host.links.base}${host.path}?${params.toString()}`,
+      inLocale: (other) => {
+        params.set('lang', other);
+        return `${host.links.base}${host.path}?${params.toString()}`;
+      },
       main: page.main,
       css: page.css ?? PORTAL_CSS,
       scripts: page.pow === true ? [FOCUS_SCRIPT, POW_SCRIPT] : [FOCUS_SCRIPT],

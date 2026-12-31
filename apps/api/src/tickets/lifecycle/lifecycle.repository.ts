@@ -12,8 +12,10 @@ import {
   tickets,
 } from '@helpdock/db';
 import type { CustomerLocale } from '@helpdock/i18n';
+import { customerLocaleFor } from '@helpdock/i18n';
 import { type BrandSettings, parseBrandSettings } from '@helpdock/schemas';
 import { and, asc, count, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { readBrandLocales } from '../../brands/brand-locales.js';
 import { brandSettingsValue } from '../../brands/brand-settings-write.js';
 
 /**
@@ -405,7 +407,7 @@ export class TicketLifecycleRepository {
 
   /**
    * Which language to write a system message in: the contact's if they have
-   * told us, otherwise the brand's default (`packages/db/src/schema/contacts.ts`
+   * told us and the brand still offers it, otherwise the brand's default (`packages/db/src/schema/contacts.ts`
    * says why a null is not the same fact as "English").
    */
   async localeForContact(
@@ -413,26 +415,18 @@ export class TicketLifecycleRepository {
     brandId: string,
     contactId: string | null,
   ): Promise<CustomerLocale> {
-    if (contactId !== null) {
-      const rows = await tx
-        .select({ locale: contacts.locale })
-        .from(contacts)
-        .where(eq(contacts.id, contactId))
-        .limit(1);
-
-      const locale = rows[0]?.locale;
-      if (locale != null) {
-        return locale;
-      }
+    const brand = await readBrandLocales(tx, brandId);
+    if (contactId === null) {
+      return brand.defaultLocale;
     }
 
-    const brand = await tx
-      .select({ defaultLocale: brands.defaultLocale })
-      .from(brands)
-      .where(eq(brands.id, brandId))
+    const rows = await tx
+      .select({ locale: contacts.locale })
+      .from(contacts)
+      .where(eq(contacts.id, contactId))
       .limit(1);
 
-    return brand[0]?.defaultLocale ?? 'en';
+    return customerLocaleFor(rows[0]?.locale, brand);
   }
 
   // -------------------------------------------------------------------- audit

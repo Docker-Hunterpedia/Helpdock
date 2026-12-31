@@ -2379,6 +2379,11 @@ describe.skipIf(!hasDocker)('the chat widget', () => {
       expect(notOffered.body).toMatchObject({ locale: english.body.locale });
       const refused = await widget('GET', '/config?locale=he');
       expect(refused.status).toBe(400);
+
+      // The visitor's list: the first the brand offers, unknown codes skipped.
+      const fromList = await widget<WidgetConfig>('GET', '/config?locales=he,fr,ar,en');
+      expect(fromList.body).toMatchObject({ locale: 'ar', greeting: 'مرحباً، كيف نساعدك؟' });
+      expect(fromList.headers.etag).toBe(arabic.headers.etag);
     });
   });
 

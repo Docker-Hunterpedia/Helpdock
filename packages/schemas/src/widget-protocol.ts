@@ -181,6 +181,11 @@ export type WidgetLocale = z.infer<typeof widgetLocaleSchema>;
 /** `?locale=`: the language the greeting and the field labels come back in. */
 export const widgetConfigQuerySchema = z.object({
   locale: widgetLocaleSchema.optional(),
+  /**
+   * The visitor's languages, most wanted first, comma separated: at most five
+   * are read and a code Helpdock does not speak is skipped (M17-01).
+   */
+  locales: z.string().max(100).optional(),
 });
 export type WidgetConfigQuery = z.infer<typeof widgetConfigQuerySchema>;
 

@@ -431,12 +431,15 @@ export class RulesRepository {
   }
 
   async contactLocale(tx: DbTransaction, contactId: string): Promise<CustomerLocale | null> {
+    // Null as well when the brand has stopped the language, so the default is used.
     const [row] = await tx
-      .select({ locale: contacts.locale })
+      .select({ locale: contacts.locale, enabled: brands.enabledLocales })
       .from(contacts)
+      .innerJoin(brands, eq(brands.id, contacts.brandId))
       .where(eq(contacts.id, contactId))
       .limit(1);
-    return row?.locale ?? null;
+    const locale = row?.locale ?? null;
+    return locale !== null && row?.enabled.includes(locale) === true ? locale : null;
   }
 
   /** Active members of a team. */

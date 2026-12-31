@@ -397,7 +397,7 @@ Labels sit above inputs, 13 px weight 500, 6 px gap. Hints and errors go below a
 
 ### 6.6 Widget
 
-- **Launcher:** 56 px circle in the brand accent, `message-circle` icon (or brand icon/text), elevation 2, bottom-inline-end 20 px (position per brand). Unread count as an 18 px danger dot with white numeral.
+- **Launcher:** 56 px circle in the brand accent, `message-circle` icon (or brand icon/text), elevation 2, bottom-inline-end 20 px (position per brand). Unread count as an 18 px danger dot with white numeral. A text label stays on one line and is cut with an ellipsis where the page is too narrow.
 - **Window:** 380 × 640 max, radius xl, elevation 3; on phones it fills the viewport minus safe areas. Beside a page it is a labelled region that Tab may leave; on a phone, where it covers the page, it is a modal dialog that keeps Tab inside it, and the launcher is hidden until it closes. Header in the brand accent with avatar, name, "usually replies in…" caption, minimise. Thread on `bg.canvas`. Suggestion strip and composer on `bg.surface`. "Powered by Helpdock" 11 px in n500 (removable per licence terms in the admin).
 - **Bubbles:** visitor = accent with white text, radius 14/14/4/14 (the small corner toward the sender, mirrored in RTL); agent and AI = `bg.surface` + border. AI replies carry the sparkles caption and their citations; quick-reply chips are 36 px pills.
 - **Composer:** 44 px pill input, attach and voice IconButtons at 44 px, 44 px round send in the accent. Voice recording replaces the input with a waveform bar, elapsed time in mono, cancel and stop.

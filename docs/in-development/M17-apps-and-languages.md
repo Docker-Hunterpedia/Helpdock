@@ -184,6 +184,12 @@ and the conversions in `translated-value.ts`. No form uses it yet, because the
 API does not accept the other languages, and it has component tests only: the
 Playwright tests come with the first form that adopts it.
 
+**The chat widget (M17-01).** The browser half is built: the language
+candidates, the lazy word chunks and their size cap, and the formats
+([protocol](../guides/widget-protocol.md#choosing-the-language)). The server
+half of that contract is a later task, so no brand can choose another language
+in the chat yet.
+
 **Catalog checks (M17-02).** `pnpm check:catalogs` runs in CI on every change
 ([what it refuses](../guides/maintaining-translations.md#what-ci-checks)), with
 [translator](../guides/translating.md) and

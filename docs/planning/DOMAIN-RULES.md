@@ -702,7 +702,7 @@ The numbers in the PRD are measured under these conditions; a change to the cond
 - **Host**: 2 vCPU, 4 GB RAM, SSD, Linux. Compose with 2 `api` replicas, 1 `worker`, Postgres and Redis on the same host. No CDN.
 - **Dataset**: 5 brands; the measured brand has 50 000 tickets, 200 000 messages, 20 000 contacts, 2 000 articles in two locales, 50 000 knowledge chunks.
 - **Load**: 50 concurrent staff sessions listing and opening tickets; 200 concurrent widget sessions sending one message per minute. Measured over 10 minutes after 2 minutes of warm-up; p95 reported.
-- **Widget**: the initial `widget.js` is ≤ 40 KB gzipped and contains everything needed for the chat mode's first paint. Lazy chunks (voice recorder, help center browser, emoji picker, file upload) are each ≤ 20 KB gzipped and ≤ 100 KB in total. First paint is measured with Playwright's "Slow 3G" preset on a page with nothing else on it.
+- **Widget**: the initial `widget.js` is ≤ 40 KB gzipped and contains everything needed for the chat mode's first paint. Lazy chunks (voice recorder, help center browser, emoji picker, file upload) are each ≤ 20 KB gzipped and ≤ 100 KB in total. `en` and `ar` words are in `widget.js`; every other language's words are a lazy chunk of ≤ 4 KB gzipped, and only the largest of those counts towards the 100 KB total, because a visitor loads one at most (ADR 0047). First paint is measured with Playwright's "Slow 3G" preset on a page with nothing else on it.
 - **Help center TTFB** is measured on a cached page; cold render must stay under 800 ms.
 - **Realtime latency** is agent reply submit → widget render, same host, no throttling.
 

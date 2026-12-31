@@ -21,8 +21,8 @@ const notFitScope = {
   ar: 'تحتاج إلى دعم هاتفي أو اتصال صوتي عبر الإنترنت، أو منتديات مجتمع، أو بوابة يسجّل فيها العملاء دخولهم. الثلاثة خارج أهداف إصدارات 1.x.',
 };
 const notFitLanguages = {
-  en: 'Your team works in a language other than English or Arabic. Those are the two languages today; more are proposed for 1.3.',
-  ar: 'يعمل فريقك بلغة غير العربية والإنجليزية. هاتان هما اللغتان المتاحتان اليوم، والمزيد مقترح للإصدار 1.3.',
+  en: 'Your team works in a language other than English or Arabic. Those are the admin app’s two languages; French is offered to customers only, in beta.',
+  ar: 'يعمل فريقك بلغة غير العربية والإنجليزية. هاتان هما لغتا لوحة الإدارة، وتُقدَّم الفرنسية للعملاء فقط بنسخة تجريبية.',
 };
 const notFitApps = {
   en: 'Your agents need native iOS or Android apps. Those are a non-goal; an installable admin app is proposed for 1.3.',

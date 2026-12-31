@@ -200,6 +200,10 @@ Node.js 24 and pnpm 12, then `pnpm install`. The root scripts are `pnpm build`, 
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request: every change is tied to a deliverable in the [PRD](docs/planning/PRD.md), carries its tests and docs, and is reviewed by a code owner. Every screen is designed in [DESIGN.md](DESIGN.md)'s system before it is built. Coding agents should also read [AGENTS.md](AGENTS.md).
 
+### Translating
+
+Helpdock's translations are hosted on [Hosted Weblate](https://hosted.weblate.org/projects/helpdock/), which is free for open-source projects. Anyone with a Weblate account can help translate what customers read: the chat widget, the help center, forms, emails and messages. No code is needed.
+
 ## Community
 
 - [Code of conduct](CODE_OF_CONDUCT.md): the Contributor Covenant 2.1, for everyone taking part.

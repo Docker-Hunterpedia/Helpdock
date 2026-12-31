@@ -271,7 +271,7 @@ it('imports an article in an enabled language and leaves category names in Engli
       ...fixture.translations,
       'article:801': {
         ...fixture.translations['article:801'],
-        'fr-CA': { ...article, title: 'Article original' },
+        'fr-CA': { ...article, id: 801, title: 'Article original' },
       },
     },
   });

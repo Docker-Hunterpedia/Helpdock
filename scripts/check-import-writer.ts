@@ -21,6 +21,8 @@ const ALLOWED_MODULES = new Set([
   '../../tickets/routing/arrival.js',
   '@helpdock/channels',
   '@helpdock/db',
+  // M17-04: a pure lookup of a language code in the registry.
+  '@helpdock/i18n/registry',
   '@helpdock/importers',
   '@helpdock/schemas',
   'drizzle-orm',
@@ -53,6 +55,7 @@ const REVIEWED_EXPORTS = new Map([
   ['../article-asset-state.js', new Set(['importArticlePreparationSchema'])],
   ['../article-prepared.js', new Set(['preparedImportArticleHash'])],
   ['@helpdock/channels', PURE_CHANNEL_EXPORTS],
+  ['@helpdock/i18n/registry', new Set(['negotiateLocale'])],
   ['@helpdock/importers', new Set(['hashImportValue'])],
   ['../../help-center/help-center.repository.js', new Set(['HelpCenterRepository'])],
   ['../../help-center/slugs.js', new Set(['resolveSlug'])],

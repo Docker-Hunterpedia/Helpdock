@@ -59,10 +59,27 @@ The API accepts your own texts in every language on the list: the chat greeting,
 auto-replies, the web form's thank-you and ticket field labels, department
 names, help center category and section names, descriptions and links, canned
 replies and macros, the assistant's handoff message, the Telegram welcome, and
-each person's signature and job title. The admin's forms still show English and
-Arabic only. Views, tags, statuses and priorities are read by your team and stay
-in English and Arabic, and custom field options are a single text in every
-language.
+each person's signature and job title. Views, tags, statuses and priorities are
+read by your team and stay in English and Arabic, and custom field options are a
+single text in every language.
+
+While a brand offers English and Arabic, or two languages in all, each form has
+a box per language. From three languages the box has a tab per language, the
+default first. A tab marked **empty** has no text yet, and **Copy the English
+text** (or the default language's) under the box gives you a start. A canned
+reply, a department name and a field label need their English even when the
+brand does not offer English, because your team's app shows it.
+
+Signature and job title offer the languages of every brand you belong to.
+Category and section names are edited with the pencil beside them in the help
+center tree, shown when the brand offers a language besides English and Arabic.
+
+### What is still missing
+
+**Settings › Brand › Languages** counts, per language, the texts you wrote that
+have no version in it. Select **N missing**, or **Texts missing in …** in the ⋯
+menu, to list them by kind, then **Write it** to open the form. A text you never
+wrote, where Helpdock's own wording is used, is not counted.
 
 ## Stopping a language
 

@@ -120,7 +120,10 @@ from the sender's profile.
 
 ## Languages
 
-Each item has an English and an Arabic body. The variant used is the one asked
+Each item has an English and an Arabic body, and one for each other language the
+brand offers ([languages](languages.md#texts-you-write)). A canned response, and
+a reply written in any language, needs the English one. The
+picker switches between the contact's language and English. The variant used is the one asked
 for, else the contact's language, else the brand's default. An empty Arabic
 variant falls back to English, and the picker says so.
 

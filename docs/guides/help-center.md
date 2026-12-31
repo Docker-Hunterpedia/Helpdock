@@ -18,7 +18,7 @@ oversized article bodies and category/section names must be resolved before load
 
 Every language the brand offers has its own addresses (`/en/…`, `/fr/…`, `/pt-BR/…`; other casing redirects). `/` sends the reader to the language they picked before, then their browser's, then the brand's default. An address of a language the brand does not offer, or has stopped, redirects (302) to the same page in the default language.
 
-With two languages the header links to the other one. From three it has a language menu that lists each by its own name and leads to the same page. Picking from the menu stores `hd_hc_lang`, a strictly functional cookie (HttpOnly, SameSite=Lax, one year, `Secure` over https) that only decides where `/` goes. Dates use the language's own formats; Persian uses the Persian calendar with Latin digits. A word the catalog lacks shows in English; category, section and link names are written in English and Arabic, and another language reads the brand's default of the two.
+With two languages the header links to the other one. From three it has a language menu that lists each by its own name and leads to the same page. Picking from the menu stores `hd_hc_lang`, a strictly functional cookie (HttpOnly, SameSite=Lax, one year, `Secure` over https) that only decides where `/` goes. Dates use the language's own formats; Persian uses the Persian calendar with Latin digits. A word the catalog lacks shows in English; category, section and link names you have not written in a language read as [your other texts do](languages.md#texts-you-write).
 
 The pages are:
 
@@ -83,7 +83,7 @@ Admins and Team Leaders (`help_center:manage`); a Viewer sees the cards read-onl
 |---|---|
 | Theme | Accent (refused if it is below 3:1 against the page; the card shows how white text reads on it), surface tone, corner radius 0–12, light, dark or auto, the typeface pair, logo and favicon (PNG, JPEG, WebP or GIF, re-encoded and scaled to 512 px at most). The pairs are IBM Plex, Noto Sans (with Noto Sans Arabic) and Vazirmatn, all self-hosted; Arabic pages use the pair's Arabic companion. |
 | Home page | Category cards, up to six featured articles in order (move one with the arrow keys on its handle), popular articles. Search is always shown. |
-| Header and footer links | Up to eight each: an English and an Arabic label and an `https://`, `http://` or `mailto:` address. |
+| Header and footer links | Up to eight each: a label per language (from three languages, one Label column under language tabs) and an `https://`, `http://` or `mailto:` address. |
 | Custom CSS | Up to 20 000 characters, applied after the theme. Saving keeps only plain style rules and `@media` blocks; it removes `@import` and other at-rules, `url()` other than an inline image or an image uploaded here, `expression()` and script addresses, `position: fixed`, and anything with a backslash or a `<`. The card lists what it removed and why. |
 
 The help center's address and certificate are on **Brand › Domains**; the widget's own theme is on **Channels › Chat widget**.

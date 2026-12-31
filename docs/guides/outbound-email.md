@@ -123,7 +123,9 @@ error and a **Retry** any agent who can work the ticket may press
 ## Auto-replies (M2-06)
 
 Both are off until turned on, for the whole brand, with an English and an
-Arabic template each (subject and plain-text body). The placeholders are
+Arabic template each (subject and plain-text body), and one for each other
+language the brand offers, written with both a subject and a body or not at all
+([languages](languages.md#texts-you-write)). The placeholders are
 `{{ticket.number}}`, `{{contact.first_name}}`, `{{department.name}}` and
 `{{brand.name}}`; anything else in braces is sent as typed. A template left as
 shipped follows the catalog wording as it improves.

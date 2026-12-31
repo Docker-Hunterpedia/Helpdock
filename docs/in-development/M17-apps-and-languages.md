@@ -190,9 +190,7 @@ M17-01, registry, database and brand api (the screens follow):
       from General.
 - [ ] Widget, help center and other public pages.
 
-Still to come on the languages screen: the "Texts you wrote" column, its
-"Missing in …" dialog and the "Texts missing" menu entry follow with a later
-task (M17-10), and "… articles" opens the article list without a filter for the
+On the languages screen, "… articles" opens the article list without a filter for the
 language. The api refuses a change with no reason code, so the screen works out
 which rule was broken from the list it reloads.
 
@@ -209,8 +207,14 @@ languages still follow English outside the catalogs.
 - [x] Database and API: migration 0090 adds the `translations` columns, the
       write and read rules of DOMAIN-RULES §5.1 apply, and the languages
       endpoint counts what is missing.
-- [ ] Admin forms, the "Texts you wrote" column and the "Missing in …" dialog,
-      with their Playwright tests.
+- [x] Admin forms: chat greeting, auto-replies, web form thank-you, ticket
+      field and department names, help center category, section and link
+      names, canned replies and macros, the handoff message, the Telegram
+      welcome, signature and job title. A brand with only English and Arabic
+      sees the forms it saw before.
+- [x] The "Texts you wrote" column, the "Missing in …" dialog and the "Texts
+      missing in …" menu entry. "Write it" opens the form, on the record where
+      the screen has an address for it, with that language's tab open.
 - [ ] Custom field **options**. An option is one string that tickets store as
       the value, with no English and Arabic pair, so ADR 0063 does not cover it
       and no board shows it. It needs a design decision.
@@ -247,7 +251,7 @@ M17-01, server half of the customer surfaces:
 - [x] One date helper, one brand-text fallback, and one rule for a contact's language across email, Telegram, chat lines and rules.
 - [x] Web form, rating page and customer portal in every enabled language.
 - [x] `?locales=` on the chat configuration.
-- [ ] Brand texts in the other languages (M17-10).
+- [x] Brand texts in the other languages (M17-10).
 - [ ] The unsubscribe page stays English and Arabic: only staff receive the email that links to it.
 
 ## Data model

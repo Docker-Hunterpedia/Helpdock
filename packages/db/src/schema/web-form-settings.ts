@@ -1,3 +1,4 @@
+import type { TranslationLocale } from '@helpdock/i18n';
 import { sql } from 'drizzle-orm';
 import { boolean, jsonb, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { brands } from './brands.js';
@@ -17,7 +18,7 @@ export interface StoredWebFormField {
 }
 
 /** The thank-you message per language. A missing entry is the catalog's default. */
-export type StoredWebFormThankYou = Partial<Record<'en' | 'ar', string>>;
+export type StoredWebFormThankYou = Partial<Record<'en' | 'ar' | TranslationLocale, string>>;
 
 /**
  * A brand's hosted web form (M4-09, REQUIREMENTS §4.4): whether it is on,

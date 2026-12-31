@@ -109,6 +109,7 @@ const MIGRATION_TAGS = [
   '0087_connection_refresh_refused',
   '0088_signed_chats',
   '0089_customer_languages',
+  '0090_brand_text_translations',
 ];
 
 const hasDocker = await promisify(execFile)('docker', ['info', '--format', '{{.ServerVersion}}'], {

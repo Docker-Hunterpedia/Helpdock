@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   integer,
   jsonb,
   pgTable,
@@ -13,6 +14,7 @@ import {
 import { uuidv7 } from '../uuid.js';
 import { brands } from './brands.js';
 import { customFieldTargetEnum, customFieldTypeEnum } from './enums.js';
+import { isJsonObject, translationsColumn } from './translations.js';
 
 /**
  * What extra fields a brand keeps on its tickets, contacts and accounts
@@ -47,6 +49,8 @@ export const customFieldDefs = pgTable(
     label: varchar('label', { length: 120 }).notNull(),
     /** Arabic label. Null means the brand has not translated this field yet. */
     labelAr: varchar('label_ar', { length: 120 }),
+    /** The label in the brand's other customer languages (M17-10). */
+    translations: translationsColumn('translations'),
     type: customFieldTypeEnum('type').notNull(),
     /**
      * The choices, for `select` and `multi_select`; empty for every other type.
@@ -103,6 +107,7 @@ export const customFieldDefs = pgTable(
   // One key per target per brand: two definitions sharing a key would be two
   // meanings for one entry of the same jsonb object.
   (table) => [
+    check('custom_field_defs_translations_object', isJsonObject(table.translations)),
     unique('custom_field_defs_brand_target_key').on(table.brandId, table.target, table.key),
     uniqueIndex('custom_field_defs_brand_pinned_key').on(table.brandId).where(sql`${table.pinned}`),
   ],

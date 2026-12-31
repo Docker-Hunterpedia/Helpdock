@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  check,
   index,
   integer,
   pgTable,
@@ -17,6 +18,7 @@ import { departments } from './departments.js';
 import { telegramDeliveryStatusEnum } from './enums.js';
 import { ticketMessages } from './ticket-messages.js';
 import { tickets } from './tickets.js';
+import { isJsonObject, translationsColumn } from './translations.js';
 import { users } from './users.js';
 
 /**
@@ -62,6 +64,8 @@ export const telegramBots = pgTable(
     /** M6-04: the `/start` reply, per language. Null is the catalog's default. */
     welcomeEn: text('welcome_en'),
     welcomeAr: text('welcome_ar'),
+    /** The welcome in the brand's other customer languages (M17-10). */
+    welcomeTranslations: translationsColumn('welcome_translations'),
     /**
      * M6-04: the question `/start` asks before the contact's language is known,
      * one text that names both languages. Null is the catalog's default.
@@ -82,6 +86,7 @@ export const telegramBots = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    check('telegram_bots_welcome_translations_object', isJsonObject(table.welcomeTranslations)),
     uniqueIndex('telegram_bots_telegram_id_key').on(table.telegramId),
     index('telegram_bots_brand_idx').on(table.brandId),
   ],

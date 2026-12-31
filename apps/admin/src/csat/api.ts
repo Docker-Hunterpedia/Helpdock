@@ -6,8 +6,9 @@ import type { CsatSubmitRequest, CsatSurveyView } from '@helpdock/schemas';
  * mock Playwright projects run against; `HttpCsatApi` is the real service.
  */
 export interface CsatApi {
-  survey(token: string): Promise<CsatSurveyView>;
-  rate(token: string, request: CsatSubmitRequest): Promise<CsatSurveyView>;
+  /** `lang` is sent for a language the app does not bundle, so the answer names it (M17-01). */
+  survey(token: string, lang?: string): Promise<CsatSurveyView>;
+  rate(token: string, request: CsatSubmitRequest, lang?: string): Promise<CsatSurveyView>;
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   Inject,
   Param,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
@@ -16,7 +17,7 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import { Public } from '../auth/route-declaration.js';
 import { requireRequestContext } from '../context/request-context.js';
 import { CsatService } from './csat.service.js';
-import { CsatSubmitRequestDto, CsatTokenParamDto } from './dto.js';
+import { CsatPageQueryDto, CsatSubmitRequestDto, CsatTokenParamDto } from './dto.js';
 
 /**
  * The rating page's two calls (M1-12, DOMAIN-RULES §4.6). `@Public()`: the
@@ -44,11 +45,12 @@ export class CsatController {
   @Public()
   async view(
     @Param(new ZodValidationPipe(CsatTokenParamDto)) { token }: CsatTokenParamDto,
+    @Query(new ZodValidationPipe(CsatPageQueryDto)) { lang }: CsatPageQueryDto,
     @Req() request: FastifyRequest,
   ): Promise<CsatSurveyView> {
     requireRequestContext().path = '/api/public/csat/:token';
 
-    return csatSurveyViewSchema.parse(await this.#csat.view(token, request.ip));
+    return csatSurveyViewSchema.parse(await this.#csat.view(token, request.ip, lang));
   }
 
   @Post(':token')
@@ -57,10 +59,11 @@ export class CsatController {
   async submit(
     @Param(new ZodValidationPipe(CsatTokenParamDto)) { token }: CsatTokenParamDto,
     @Body(new ZodValidationPipe(CsatSubmitRequestDto)) body: CsatSubmitRequestDto,
+    @Query(new ZodValidationPipe(CsatPageQueryDto)) { lang }: CsatPageQueryDto,
     @Req() request: FastifyRequest,
   ): Promise<CsatSurveyView> {
     requireRequestContext().path = '/api/public/csat/:token';
 
-    return csatSurveyViewSchema.parse(await this.#csat.submit(token, request.ip, body));
+    return csatSurveyViewSchema.parse(await this.#csat.submit(token, request.ip, body, lang));
   }
 }

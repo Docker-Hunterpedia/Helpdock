@@ -273,14 +273,14 @@ export class TelegramInboundService {
         return { outcome: 'ignored', reason: 'blocked-sender' };
       }
       const { contact, chat } = await this.#chatContact(tx, bot, event.sender, now);
-      // A button pressed after the brand stopped its language changes nothing.
+      // The choice is kept as made; it is used only while the brand offers it.
       const brand = await readBrandLocales(tx, bot.brandId);
       const locale = customerLocaleFor(event.locale, brand);
       await this.#options.repository.markLanguageChosen(tx, chat.id, now);
       await withContactProfileChange(tx, contact.id, async () => {
         await tx
           .update(contacts)
-          .set({ locale, updatedAt: now })
+          .set({ locale: event.locale, updatedAt: now })
           .where(eq(contacts.id, contact.id));
       });
       await enqueueTelegramNotice(tx, bot.brandId, {

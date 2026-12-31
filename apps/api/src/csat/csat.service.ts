@@ -6,6 +6,7 @@ import {
   systemContext,
   withTenant,
 } from '@helpdock/db';
+import { firstEnabledLocale } from '@helpdock/i18n';
 import type { CsatBrand, CsatSubmitRequest, CsatSurveyView, TicketCsat } from '@helpdock/schemas';
 import { csatOriginalAnswerSchema } from '@helpdock/schemas';
 import { HttpException, HttpStatus, NotFoundException } from '@nestjs/common';
@@ -107,10 +108,10 @@ export class CsatService {
 
   // ----------------------------------------------------------- public side
 
-  async view(token: string, ip: string): Promise<CsatSurveyView> {
+  async view(token: string, ip: string, lang?: string): Promise<CsatSurveyView> {
     const subject = await this.#admit(token, ip);
 
-    return this.#inBrand(token, subject, async (tx, found, brand) => {
+    return this.#inBrand(token, subject, lang, async (tx, found, brand) => {
       await this.#auditViewed(tx, subject, found);
 
       return this.#publicView(tx, found, brand);
@@ -123,10 +124,15 @@ export class CsatService {
    * and neither changes the stored answer. A Telegram tap with no comment yet
    * leaves the link open for one submission, which replaces the tap's score.
    */
-  async submit(token: string, ip: string, request: CsatSubmitRequest): Promise<CsatSurveyView> {
+  async submit(
+    token: string,
+    ip: string,
+    request: CsatSubmitRequest,
+    lang?: string,
+  ): Promise<CsatSurveyView> {
     const subject = await this.#admit(token, ip);
 
-    return this.#inBrand(token, subject, async (tx, found, brand) => {
+    return this.#inBrand(token, subject, lang, async (tx, found, brand) => {
       const rated = await recordCsatAnswer(tx, this.#options.repository, {
         brandId: subject.brandId,
         surveyId: subject.surveyId,
@@ -168,6 +174,7 @@ export class CsatService {
   #inBrand<T>(
     token: string,
     subject: CsatTokenSubject,
+    lang: string | undefined,
     fn: (tx: DbTransaction, found: SurveyWithTicket, brand: CsatBrand) => Promise<T>,
   ): Promise<T> {
     const context = systemContext(subject.brandId, `csat:${subject.surveyId}`);
@@ -186,7 +193,10 @@ export class CsatService {
 
       return fn(tx, found, {
         name: brand.name,
-        locale: brand.defaultLocale,
+        // The page's language: the one the link asked for while the brand offers it.
+        locale:
+          (lang === undefined ? undefined : firstEnabledLocale([lang], brand.enabledLocales)) ??
+          brand.defaultLocale,
         accent: null,
         helpCenterUrl: await publicHelpCenterUrl(tx, subject.brandId, this.#options.appUrl),
       });

@@ -297,9 +297,16 @@ export class CsatRepository {
   async brand(
     tx: DbTransaction,
     brandId: string,
-  ): Promise<{ name: string; defaultLocale: CustomerLocale } | undefined> {
+  ): Promise<
+    | { name: string; defaultLocale: CustomerLocale; enabledLocales: readonly CustomerLocale[] }
+    | undefined
+  > {
     const [row] = await tx
-      .select({ name: brands.name, defaultLocale: brands.defaultLocale })
+      .select({
+        name: brands.name,
+        defaultLocale: brands.defaultLocale,
+        enabledLocales: brands.enabledLocales,
+      })
       .from(brands)
       .where(eq(brands.id, brandId))
       .limit(1);

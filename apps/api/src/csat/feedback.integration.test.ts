@@ -1,6 +1,7 @@
 import { createKeyring, decodeMasterKey, type Env } from '@helpdock/config';
 import {
   auditLog,
+  brands,
   contacts,
   createDb,
   csatResponses,
@@ -604,6 +605,23 @@ describe.skipIf(!hasDocker)('time tracking and CSAT', () => {
           closedBy: null,
         },
       });
+    });
+
+    it('answers in the language the link asks for only while the brand offers it (M17-01)', async () => {
+      const { ticket } = await createTicket({ subject: 'Une question' });
+      const token = await closeAndSurvey(ticket.id);
+      const localeFor = async (lang: string) =>
+        (await call<CsatSurveyView>('GET', `${publicPath(token)}?lang=${lang}`, null)).body.brand
+          .locale;
+      const offer = (enabledLocales: ('en' | 'ar' | 'fr')[]) =>
+        withSystem(runtime.db, seeded.brandId, (tx) =>
+          tx.update(brands).set({ enabledLocales }).where(eq(brands.id, seeded.brandId)),
+        );
+
+      expect(await localeFor('fr')).toBe('en');
+      await offer(['en', 'ar', 'fr']);
+      expect(await localeFor('fr')).toBe('fr');
+      await offer(['en', 'ar']);
     });
 
     it('links the brand’s help center once it has a public article, and not while internal-only (M9-04)', async () => {

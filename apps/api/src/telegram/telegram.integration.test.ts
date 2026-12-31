@@ -921,7 +921,7 @@ describe.skipIf(!hasDocker)('the Telegram channel', () => {
 
     const pressLanguage = (
       chat: number,
-      locale: 'en' | 'ar',
+      locale: 'en' | 'ar' | 'fr',
       promptMessageId: number,
       queryId = `cq-${String(chat)}`,
     ) =>
@@ -1068,6 +1068,18 @@ describe.skipIf(!hasDocker)('the Telegram channel', () => {
         chat_id: String(chat),
         text: 'Welcome to Acme support.',
       });
+    });
+
+    it('keeps a choice the brand no longer offers, and welcomes in its default language', async () => {
+      const chat = 4_242_019;
+      await deliver(textUpdate(nextUpdate(), chat, '/start'));
+      await runOutbox();
+
+      await pressLanguage(chat, 'fr', 10);
+      await runOutbox();
+
+      expect(await contactLocale(chat)).toBe('fr');
+      expect(sentTo(chat).at(-1)?.body.text).toBe('Welcome to Acme support.');
     });
 
     it('still welcomes when Telegram refuses to rewrite the prompt, and says nothing when it was already rewritten', async () => {

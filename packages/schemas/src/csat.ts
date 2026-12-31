@@ -86,6 +86,10 @@ export const csatTokenParamSchema = z.object({
 });
 export type CsatTokenParam = z.infer<typeof csatTokenParamSchema>;
 
+/** M17-01: the language the page asked for, on a link from a channel. */
+export const csatPageQuerySchema = z.object({ lang: z.string().max(10).optional() });
+export type CsatPageQuery = z.infer<typeof csatPageQuerySchema>;
+
 /** What the page is themed and worded with. */
 export const csatBrandSchema = z.object({
   name: z.string(),

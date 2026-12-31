@@ -1,5 +1,12 @@
 import { CacheProvider } from '@emotion/react';
-import { createI18n, dir, type Locale, SUPPORTED_LNGS } from '@helpdock/i18n';
+import {
+  type CustomerLocale,
+  createI18n,
+  dir,
+  isCustomerLocale,
+  type Locale,
+  SUPPORTED_LNGS,
+} from '@helpdock/i18n';
 import { CSAT_RATING_MAX, CSAT_RATING_MIN, type CsatSurveyView } from '@helpdock/schemas';
 import {
   createHelpdockTheme,
@@ -40,6 +47,17 @@ import { CsatPage } from './csat-page.tsx';
  * over {@link PreviewCsatApi}'s sample, with a line saying it is one.
  */
 
+/**
+ * The page's words in the customer languages the admin bundle leaves out
+ * (M17-01), fetched only when one is shown. A language without a catalog reads
+ * in English.
+ */
+export const CSAT_CATALOGS: Partial<
+  Record<CustomerLocale, () => Promise<{ default: Record<string, unknown> }>>
+> = {
+  fr: () => import('@helpdock/i18n/locales/fr/csat.json'),
+};
+
 export type LoadState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'ready'; readonly view: CsatSurveyView }
@@ -49,6 +67,15 @@ const requestedLocale = (search: string): Locale | undefined => {
   const lang = new URLSearchParams(search).get('lang');
 
   return SUPPORTED_LNGS.find((candidate) => candidate === lang);
+};
+
+/** A customer language the admin bundle has no catalog for: the server decides if it is offered. */
+const otherRequestedLocale = (search: string): string | undefined => {
+  const lang = new URLSearchParams(search).get('lang');
+
+  return lang !== null && isCustomerLocale(lang) && requestedLocale(search) === undefined
+    ? lang
+    : undefined;
 };
 
 /** `?rating=` from a survey email's link, when it is a score from 1 to 5. */
@@ -118,7 +145,8 @@ export function CsatApp({
 
   useEffect(() => {
     let current = true;
-    api.survey(token).then(
+    const lang = otherRequestedLocale(search);
+    (lang === undefined ? api.survey(token) : api.survey(token, lang)).then(
       (view) => {
         if (current) {
           setState({ kind: 'ready', view });
@@ -137,7 +165,7 @@ export function CsatApp({
     return () => {
       current = false;
     };
-  }, [api, token]);
+  }, [api, token, search]);
 
   const brand = state.kind === 'ready' ? state.view.brand : null;
   const locale = requestedLocale(search) ?? brand?.locale ?? 'en';
@@ -159,12 +187,31 @@ export function CsatApp({
   const tokens = useMemo(() => resolveSemanticTokens(mode, brandTheme), [mode, brandTheme]);
 
   useEffect(() => {
-    void i18n.changeLanguage(locale);
+    let current = true;
+    const show = () => {
+      void i18n.changeLanguage(locale);
+      document.title = i18n.t('csat:title', { lng: locale });
+    };
     const root = document.documentElement;
     root.lang = locale;
     root.dir = direction;
     root.style.colorScheme = mode;
-    document.title = i18n.t('csat:title', { lng: locale });
+
+    const load = CSAT_CATALOGS[locale];
+    if (load === undefined || i18n.hasResourceBundle(locale, 'csat')) {
+      show();
+    } else {
+      void load().then((catalog) => {
+        if (current) {
+          i18n.addResourceBundle(locale, 'csat', catalog.default);
+          show();
+        }
+      });
+    }
+
+    return () => {
+      current = false;
+    };
   }, [i18n, locale, direction, mode]);
 
   return (
@@ -178,7 +225,11 @@ export function CsatApp({
             state={state}
             preview={preview}
             initialRating={requestedRating(search)}
-            onRate={(request) => api.rate(token, request)}
+            onRate={(request) => {
+              const lang = otherRequestedLocale(search);
+
+              return lang === undefined ? api.rate(token, request) : api.rate(token, request, lang);
+            }}
           />
         </I18nextProvider>
       </ThemeProvider>

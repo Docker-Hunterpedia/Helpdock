@@ -241,6 +241,15 @@ in the chat yet.
 [maintainer](../guides/maintaining-translations.md) guides. The Weblate project
 itself is not set up, and no language has a second reviewer yet.
 
+M17-01, server half of the customer surfaces:
+
+- [x] Help center in every enabled language: addresses, redirects, remembered choice, language menu, sitemap and `hreflang`.
+- [x] One date helper, one brand-text fallback, and one rule for a contact's language across email, Telegram, chat lines and rules.
+- [x] Web form, rating page and customer portal in every enabled language.
+- [x] `?locales=` on the chat configuration.
+- [ ] Brand texts in the other languages (M17-10).
+- [ ] The unsubscribe page stays English and Arabic: only staff receive the email that links to it.
+
 ## Data model
 
 One migration, numbered with the next free number at implementation time

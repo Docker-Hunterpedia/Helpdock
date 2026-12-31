@@ -127,12 +127,12 @@ export class WidgetController {
   @Public()
   async config(
     @Param(new ZodValidationPipe(WidgetBrandParamDto)) { brandId }: WidgetBrandParamDto,
-    @Query(new ZodValidationPipe(WidgetConfigQueryDto)) { locale, locales }: WidgetConfigQueryDto,
+    @Query(new ZodValidationPipe(WidgetConfigQueryDto)) asked: WidgetConfigQueryDto,
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<WidgetConfig | undefined> {
     const config = WidgetConfigDto.schema.parse(
-      await this.#config.config(brandId, factsOf(request), locale, locales),
+      await this.#config.config(brandId, factsOf(request), asked),
     ) as WidgetConfig;
     const etag = `"${createHash('sha256').update(JSON.stringify(config)).digest('base64url').slice(0, 27)}"`;
     void reply.header('etag', etag).header('cache-control', 'no-cache');

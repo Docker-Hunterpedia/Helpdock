@@ -89,7 +89,7 @@ It is decided when the email is sent, and shown only when all of these hold:
   (not merged away or erased). A CC is named on the same message, so it sees the
   link too, and the portal then applies its own access rules to whoever signs in.
 
-The address is `/tickets/<reference>?lang=en` (or `ar`) on the brand's verified
+The address is `/tickets/<reference>?lang=<language>` on the brand's verified
 help center domain, or under `/hc/<brandId>` on `APP_URL` while it has none. It
 carries no token, email address or tracking, so a forwarded email opens nothing:
 the page asks for sign-in and then returns to the ticket. If no valid address

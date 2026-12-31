@@ -1,4 +1,4 @@
-import { type AssistLocale, detectLocale, type ThreadLine } from '@helpdock/ai';
+import { detectLocale, type KnowledgeLocale, type ThreadLine } from '@helpdock/ai';
 import { isRecordAnswer } from '../ai/auto-reply/record-visibility.js';
 import type { AssistMessage } from './assist.repository.js';
 
@@ -39,10 +39,13 @@ export const threadLines = (
  */
 export const conversationLocale = (
   lines: readonly ThreadLine[],
-  fallback: AssistLocale,
-): AssistLocale => {
+  fallback: KnowledgeLocale,
+  offered: readonly KnowledgeLocale[] = ['en', 'ar'],
+): KnowledgeLocale => {
   const lastCustomer = [...lines].reverse().find((line) => line.role === 'customer');
-  return lastCustomer === undefined ? fallback : detectLocale(lastCustomer.text);
+  return lastCustomer === undefined
+    ? fallback
+    : detectLocale(lastCustomer.text, { offered, preferred: [fallback] });
 };
 
 /** What retrieval is asked: the subject and what the customer said last. */

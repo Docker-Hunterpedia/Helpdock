@@ -6,6 +6,8 @@ import {
   draftArticleInstructions,
   formatKnowledge,
   formatThread,
+  type KnowledgeLocale,
+  offersMoreLanguages,
   readArticleDraft,
   readClassification,
   readSummary,
@@ -29,8 +31,9 @@ import type {
   TranslateRequest,
   TranslateResult,
 } from '@helpdock/schemas';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { BudgetMeter } from '../ai/budget-meter.js';
+import { LANGUAGE_NOT_OFFERED } from '../help-center/articles.service.js';
 import type { RetrievedChunk, Retriever } from '../knowledge/retrieval/retrieve.js';
 import { inRequestTenant } from '../tenant/step-transactions.js';
 import type { AssistRepository, AssistTicket } from './assist.repository.js';
@@ -64,7 +67,7 @@ interface Prepared {
   readonly ticket: AssistTicket;
   readonly lines: readonly ThreadLine[];
   /** The ticket's language: it picks the brand's system prompt for every call. */
-  readonly locale: AssistLocale;
+  readonly locale: KnowledgeLocale;
   readonly allowOverBudget: boolean;
 }
 
@@ -150,7 +153,9 @@ export class AssistService {
     });
     const result = await this.#complete(prepared, {
       feature: 'assist.suggest_reply',
-      instructions: suggestReplyInstructions(locale),
+      instructions: suggestReplyInstructions(locale, {
+        mirror: offersMoreLanguages(prepared.ticket.languages),
+      }),
       text: `${formatKnowledge(chunks)}\n\nTicket: ${prepared.ticket.subject}\n\n${threadText(prepared.lines)}`,
       sources: chunks.map((chunk) => ({ chunkId: chunk.chunkId, index: chunk.index })),
     });
@@ -255,9 +260,12 @@ export class AssistService {
   async draftArticle(
     brandId: string,
     ticketId: string,
-    locale: AssistLocale,
+    locale: KnowledgeLocale,
   ): Promise<DraftArticleResult> {
     const prepared = await this.#prepare(brandId, ticketId, { publicOnly: true });
+    if (!prepared.ticket.languages.includes(locale)) {
+      throw new BadRequestException(LANGUAGE_NOT_OFFERED);
+    }
     if (!prepared.ticket.closed) {
       throw new AssistFailure('ticket-not-closed');
     }
@@ -314,7 +322,7 @@ export class AssistService {
       return {
         ticket,
         lines,
-        locale: conversationLocale(lines, ticket.locale),
+        locale: conversationLocale(lines, ticket.locale, ticket.languages),
         allowOverBudget: modes.keepAssistAfterHardStop,
       };
     });

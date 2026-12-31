@@ -25,7 +25,9 @@ import { toVersion } from './views.js';
  * An article is started only in a language the brand offers (M17-01). One
  * already written in a language since stopped stays editable.
  */
-const requireEnabledLocale = async (
+export const LANGUAGE_NOT_OFFERED = 'This brand does not offer that language';
+
+export const requireEnabledLocale = async (
   tx: DbTransaction,
   brandId: string,
   locale: HcLocale,
@@ -36,7 +38,7 @@ const requireEnabledLocale = async (
     .where(eq(brands.id, brandId))
     .limit(1);
   if (!brand?.enabledLocales.includes(locale)) {
-    throw new BadRequestException('This brand does not offer that language');
+    throw new BadRequestException(LANGUAGE_NOT_OFFERED);
   }
 };
 

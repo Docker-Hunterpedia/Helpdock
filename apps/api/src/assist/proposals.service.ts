@@ -1,7 +1,7 @@
 import { draftMarkdownToHtml, type PiiKind } from '@helpdock/ai';
 import { sanitizeArticleHtml } from '@helpdock/channels';
 import { auditLog, type DbTransaction } from '@helpdock/db';
-import { type CustomerLocale, staffLocaleOf } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   ProposalApproveRequest,
   ProposalApproveResult,
@@ -13,7 +13,10 @@ import type {
   ProposalSummary,
 } from '@helpdock/schemas';
 import { NotFoundException } from '@nestjs/common';
-import type { HelpCenterArticlesService } from '../help-center/articles.service.js';
+import {
+  type HelpCenterArticlesService,
+  requireEnabledLocale,
+} from '../help-center/articles.service.js';
 import { writeTicketActivity } from '../tickets/ticket-activity.js';
 import type { AssistRepository } from './assist.repository.js';
 import { AssistFailure } from './assist-failure.js';
@@ -37,7 +40,7 @@ export interface ProposalContext {
 const summaryOf = (row: ProposalRow): ProposalSummary => ({
   id: row.proposal.id,
   title: row.proposal.title,
-  locale: staffLocaleOf(row.proposal.locale),
+  locale: row.proposal.locale,
   status: row.proposal.status,
   ticket: {
     id: row.proposal.ticketId,
@@ -105,6 +108,7 @@ export class ProposalsService {
     if (await this.#proposals.waitingFor(tx, ticketId)) {
       throw new AssistFailure('proposal-exists');
     }
+    await requireEnabledLocale(tx, brandId, request.locale);
     const id = await this.#proposals.insert(tx, {
       brandId,
       ticketId,

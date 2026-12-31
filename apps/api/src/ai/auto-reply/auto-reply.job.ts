@@ -4,6 +4,7 @@ import {
   asksForHuman,
   detectLocale,
   type KnowledgeLocale,
+  offersMoreLanguages,
   withoutMarkers,
 } from '@helpdock/ai';
 import type { Keyring } from '@helpdock/config';
@@ -14,6 +15,7 @@ import {
   nextMessageSeq,
   type TicketMessage as TicketMessageRow,
 } from '@helpdock/db';
+import { storedTextLocale } from '@helpdock/i18n/registry';
 import { createI18n } from '@helpdock/i18n/server';
 import {
   type AiAutoReplyPayload,
@@ -131,6 +133,10 @@ interface Prepared {
   readonly messageSeq: number;
   readonly text: string;
   readonly locale: KnowledgeLocale;
+  /** The brand's default language, for a text the brand wrote in two languages only. */
+  readonly fallbackLocale: KnowledgeLocale;
+  /** The brand offers more than English and Arabic: the model mirrors the message. */
+  readonly mirror: boolean;
   readonly settings: AutoReplySettings;
   readonly turns: readonly { from: 'customer' | 'assistant'; text: string }[];
   /** The connections that serve the assistant for this ticket's department. */
@@ -216,6 +222,7 @@ export const runAutoReply = async (
     ticketId: payload.ticketId,
     text: prepared.text,
     locale: prepared.locale,
+    mirror: prepared.mirror,
     turns: prepared.turns,
     threshold: prepared.settings.threshold,
     ...(connections.length === 0 ? {} : { records: { lookUp } }),
@@ -450,11 +457,17 @@ const prepare = async (
   const shown = turns.filter(
     (turn) => mayShow(turn, proof) && readAiMeta(turn.aiMeta)?.kind !== 'email_offer',
   );
+  const languages = await repository.languages(tx, payload.brandId, ticket.contactId);
   return {
     conversation,
     messageSeq: message.seq,
     text: message.bodyText,
-    locale: detectLocale(message.bodyText),
+    locale: detectLocale(message.bodyText, {
+      offered: languages.offered,
+      preferred: [languages.contact, languages.fallback],
+    }),
+    fallbackLocale: languages.fallback,
+    mirror: offersMoreLanguages(languages.offered),
     settings,
     turns: shown.map((turn) => ({
       from: turn.authorType === 'ai' ? 'assistant' : 'customer',
@@ -598,7 +611,9 @@ const send = async (tx: DbTransaction, deps: AutoReplyDeps, input: SendInput): P
             prepared.locale,
             'ticket',
           )('system.aiRecordsUnavailable')
-        : prepared.settings.handoffMessage(prepared.locale);
+        : prepared.settings.handoffMessage(
+            storedTextLocale(prepared.locale, prepared.fallbackLocale),
+          );
     const body = answerBody(wording, [], prepared.locale);
     await writeAiMessage(tx, deps, conversation, {
       html: body.html,

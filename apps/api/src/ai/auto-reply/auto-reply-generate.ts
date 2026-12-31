@@ -49,6 +49,8 @@ export interface GenerateInput {
   /** The customer's latest message. */
   readonly text: string;
   readonly locale: KnowledgeLocale;
+  /** Tell the model to answer in the message's own language, `locale` being the fallback. */
+  readonly mirror?: boolean;
   /** The conversation so far, the latest message last. */
   readonly turns: readonly ConversationTurn[];
   /** The brand's confidence threshold for this channel. */
@@ -141,7 +143,9 @@ export const generateAutoReply = async (
       feature: AUTO_REPLY_FEATURE,
       ticketId: input.ticketId,
       locale: input.locale,
-      instructions: autoReplyInstructions(chunks, input.locale, prompted),
+      instructions: autoReplyInstructions(chunks, input.locale, prompted, {
+        mirror: input.mirror ?? false,
+      }),
       messages: autoReplyMessages(input.turns),
       sources: [...chunks.map((chunk) => chunk.chunkId), ...recordIds],
       maxTokens: AUTO_REPLY_MAX_TOKENS,

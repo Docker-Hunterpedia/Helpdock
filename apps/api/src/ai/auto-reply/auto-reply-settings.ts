@@ -1,4 +1,3 @@
-import type { KnowledgeLocale } from '@helpdock/ai';
 import { aiSettings, type DbTransaction } from '@helpdock/db';
 import {
   type AiAutoReplyChannel,
@@ -16,7 +15,7 @@ import { eq } from 'drizzle-orm';
 export interface AutoReplySettings {
   readonly threshold: number;
   /** The brand's handoff wording in that language, or the built-in one. */
-  handoffMessage(locale: KnowledgeLocale): string;
+  handoffMessage(locale: 'en' | 'ar'): string;
 }
 
 export type AutoReplySettingsReader = (
@@ -26,7 +25,7 @@ export type AutoReplySettingsReader = (
 ) => Promise<AutoReplySettings | null>;
 
 /** What the assistant says when it hands off and the brand wrote nothing of its own. */
-export const DEFAULT_HANDOFF_MESSAGES: Readonly<Record<KnowledgeLocale, string>> = {
+export const DEFAULT_HANDOFF_MESSAGES: Readonly<Record<'en' | 'ar', string>> = {
   en: "I'm not sure about this one, so I'm passing you to the team rather than guess. Someone will reply here shortly.",
   ar: 'لست متأكداً من الإجابة، لذلك سأحوّلك إلى الفريق بدلاً من التخمين. سيرد عليك أحدهم هنا قريباً.',
 };

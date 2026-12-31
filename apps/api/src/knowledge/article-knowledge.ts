@@ -78,7 +78,7 @@ export const syncArticleKnowledge = async (
     const { text } = htmlToText(version.body);
     const prepared = prepareDocument(
       { title: version.title, parts: [{ text, meta: { articleLocale: version.locale } }] },
-      { injectionFilter },
+      { injectionFilter, locale: version.locale },
     );
     const outcome = await repository.writeDocument(tx, {
       brandId,

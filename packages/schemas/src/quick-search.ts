@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localeSchema } from './brand.js';
+import { customerLocaleSchema } from './brand.js';
 
 /**
  * M14-05: the command palette's one read, `GET /api/brands/:brandId/quick-search`.
@@ -23,7 +23,7 @@ export const quickSearchQuerySchema = z.object({
     .max(QUICK_SEARCH_LIMIT_MAX)
     .default(QUICK_SEARCH_LIMIT_DEFAULT),
   /** The language articles are looked up in first; the brand's default is the fallback. */
-  locale: localeSchema.default('en'),
+  locale: customerLocaleSchema.default('en'),
 });
 export type QuickSearchQuery = z.infer<typeof quickSearchQuerySchema>;
 

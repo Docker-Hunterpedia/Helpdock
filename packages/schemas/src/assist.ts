@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { aiBudgetWindowSchema } from './ai.js';
-import { localeSchema } from './brand.js';
+import { customerLocaleSchema, localeSchema } from './brand.js';
 import { hcVisibilitySchema } from './help-center.js';
 import { knowledgeSourceKindSchema, knowledgeVisibilitySchema } from './knowledge.js';
 import { ticketPrioritySchema } from './ticket.js';
@@ -115,7 +115,7 @@ export type AssistState = z.infer<typeof assistStateSchema>;
 
 export const suggestReplyResultSchema = z.object({
   text: z.string(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   citations: z.array(assistCitationSchema),
   /** Markers the model invented and validation removed (DOMAIN-RULES §5). */
   droppedCitations: z.int().nonnegative(),
@@ -195,7 +195,7 @@ export const rewriteResultSchema = z.object({
 });
 export type RewriteResult = z.infer<typeof rewriteResultSchema>;
 
-export const draftArticleRequestSchema = z.strictObject({ locale: localeSchema });
+export const draftArticleRequestSchema = z.strictObject({ locale: customerLocaleSchema });
 export type DraftArticleRequest = z.infer<typeof draftArticleRequestSchema>;
 
 export const ARTICLE_DRAFT_TITLE_MAX = 200;
@@ -205,7 +205,7 @@ export const draftArticleResultSchema = z.object({
   title: z.string(),
   /** Paragraphs, `## ` headings and `- ` lists: the Markdown the assistant is asked for. */
   bodyMarkdown: z.string(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   messageCount: z.int().nonnegative(),
   citations: z.array(assistCitationSchema),
   meta: assistCallMetaSchema,
@@ -253,7 +253,7 @@ export type ProposalStatus = z.infer<typeof proposalStatusSchema>;
 
 export const proposalCreateRequestSchema = z.strictObject({
   sectionId: z.uuid().nullable(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   title: z.string().trim().min(1).max(ARTICLE_DRAFT_TITLE_MAX),
   bodyMarkdown: z.string().trim().min(1).max(ARTICLE_DRAFT_BODY_MAX),
   note: z.string().trim().max(1_000).nullable(),
@@ -269,7 +269,7 @@ export type ProposalCreateRequest = z.infer<typeof proposalCreateRequestSchema>;
 export const proposalSummarySchema = z.object({
   id: z.uuid(),
   title: z.string(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   status: proposalStatusSchema,
   ticket: z.object({ id: z.uuid(), reference: z.string() }),
   proposedBy: z.string().nullable(),
@@ -318,7 +318,7 @@ export type ProposalParam = z.infer<typeof proposalParamSchema>;
 
 export const proposalApproveRequestSchema = z.strictObject({
   sectionId: z.uuid(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   visibility: hcVisibilitySchema,
 });
 export type ProposalApproveRequest = z.infer<typeof proposalApproveRequestSchema>;

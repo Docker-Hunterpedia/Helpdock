@@ -126,3 +126,43 @@ describe('detectLocale', () => {
     expect(detectLocale('12345')).toBe('en');
   });
 });
+
+describe('detectLocale among a brand’s languages', () => {
+  const PERSIAN = 'سفارش من کجاست؟ لطفا پیگیری کنید';
+  const ARABIC = 'أين طلبي؟ أرجو المتابعة';
+
+  it('tells Persian from Arabic by the letters Arabic does not have', () => {
+    const offered = ['en', 'ar', 'fa'] as const;
+    expect(detectLocale(PERSIAN, { offered })).toBe('fa');
+    expect(detectLocale(ARABIC, { offered })).toBe('ar');
+  });
+
+  it('reads any Arabic script as Persian for a brand with no Arabic', () => {
+    expect(detectLocale(ARABIC, { offered: ['en', 'fa'] })).toBe('fa');
+  });
+
+  it('takes the best Latin hint the brand offers, since it cannot tell those apart', () => {
+    const offered = ['en', 'fr', 'de'] as const;
+    expect(detectLocale('Où est ma commande ?', { offered, preferred: ['es', 'fr'] })).toBe('fr');
+    expect(detectLocale('Où est ma commande ?', { offered, preferred: ['ar', null] })).toBe('en');
+  });
+
+  it('falls to an offered Latin language where English is not one', () => {
+    expect(detectLocale('Wo ist meine Bestellung?', { offered: ['ar', 'de'] })).toBe('de');
+  });
+});
+
+describe('chunkDocument language', () => {
+  const document = { title: 'Retours', parts: [{ text: 'Les retours sont gratuits.' }] };
+
+  it('gives every chunk of an article its version’s language', () => {
+    expect(chunkDocument(document, { locale: 'fr' }).map((chunk) => chunk.locale)).toEqual(['fr']);
+  });
+
+  it('detects the language of anything else among the brand’s', () => {
+    const chunks = chunkDocument(document, {
+      languages: { offered: ['en', 'fr'], preferred: ['fr'] },
+    });
+    expect(chunks.map((chunk) => chunk.locale)).toEqual(['fr']);
+  });
+});

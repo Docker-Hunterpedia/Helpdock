@@ -44,6 +44,7 @@ describe('Brand › Domains', () => {
       .map((link) => link.textContent);
     expect(brand).toEqual([
       'General',
+      'Languages',
       'Domains',
       'Connected systems',
       'Data retention',

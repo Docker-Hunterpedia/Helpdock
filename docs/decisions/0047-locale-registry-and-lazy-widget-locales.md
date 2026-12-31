@@ -51,6 +51,9 @@ articles behind an English page, or the reverse, with nothing gained. The staff
 app keeps its own type, `Locale` (`en`, `ar`); customer surfaces use
 `CustomerLocale`. A locale is offered from 90 % complete, as beta (D-48).
 
+Point 4 as built: the widget's initial bundle carries `en` and `ar`, whatever
+the brand's default; every other catalog is a lazy chunk.
+
 ## Consequences
 
 - Adding a locale becomes a registry entry, a catalog and a migration value.

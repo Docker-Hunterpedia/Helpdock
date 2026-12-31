@@ -28,21 +28,21 @@ describe('Brand › General', () => {
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
-  it('saves the name, the language and the time zone', async () => {
+  it('saves the name and the time zone, and leaves the languages alone', async () => {
     const { user, ticketingApi } = await renderGeneral();
     const update = vi.spyOn(ticketingApi, 'updateBrand');
     const name = screen.getByLabelText('Brand name');
 
     await user.clear(name);
     await user.type(name, 'Acme Support');
-    await user.selectOptions(screen.getByLabelText('Default language'), 'ar');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(await screen.findByText('Brand saved.')).toBeInTheDocument();
-    expect(update).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ name: 'Acme Support', defaultLocale: 'ar' }),
-    );
+    expect(update).toHaveBeenCalledWith(expect.any(String), {
+      name: 'Acme Support',
+      timezone: 'UTC',
+    });
+    expect(screen.queryByLabelText('Default language')).not.toBeInTheDocument();
   });
 
   it('refuses an empty name, and discards back to what was saved', async () => {

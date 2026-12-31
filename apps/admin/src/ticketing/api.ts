@@ -6,6 +6,7 @@ import type {
   BlockedSenderCreateRequest,
   BlockedSenderList,
   Brand,
+  BrandLanguages,
   BrandSettings,
   BrandUpdateRequest,
   BusinessHoursOverview,
@@ -113,6 +114,8 @@ export interface TicketingApi {
   /** The brand's own fields. The Settings screen edits these; M1-01 ships the call. */
   brand(brandId: string): Promise<Brand>;
   updateBrand(brandId: string, request: BrandUpdateRequest): Promise<Brand>;
+  /** The languages customers are offered (M17-01); changed through `updateBrand`. */
+  brandLanguages(brandId: string): Promise<BrandLanguages>;
 
   // ---------------------------------------------------------------- M1-14
 

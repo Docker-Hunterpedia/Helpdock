@@ -1,3 +1,4 @@
+import { isCustomerLocale } from '@helpdock/i18n/registry';
 import {
   type AgentSummary,
   type AiFeedback,
@@ -80,10 +81,18 @@ interface Draft {
 
 const TYPING_IDLE_MS = 3_000;
 
+export interface LanguageOptions {
+  /** The languages the visitor asks for, best first, sent with the config request. */
+  readonly candidates?: readonly WidgetLocale[];
+  /** Readies the words for the chosen language, before anything is drawn in it. */
+  readonly prepare?: (locale: WidgetLocale) => Promise<void>;
+}
+
 export class WidgetController {
   #state: WidgetState;
   readonly #listeners = new Set<Listener>();
   readonly #transport: WidgetTransport;
+  readonly #language: LanguageOptions;
   readonly #drafts = new Map<string, Draft>();
   readonly #inFlight = new Set<string>();
   #identity: SignedIdentity | null = null;
@@ -98,8 +107,9 @@ export class WidgetController {
   #switching: Promise<VisitorSession> | null = null;
   #articleId: string | null = null;
 
-  constructor(transport: WidgetTransport, locale: WidgetLocale) {
+  constructor(transport: WidgetTransport, locale: WidgetLocale, language: LanguageOptions = {}) {
     this.#transport = transport;
+    this.#language = language;
     this.#state = {
       status: 'loading',
       locale,
@@ -145,13 +155,16 @@ export class WidgetController {
     try {
       const identity = this.#identity;
       const [config, first] = await Promise.all([
-        this.#transport.getConfig(this.#state.locale),
+        this.#transport.getConfig(this.#state.locale, this.#language.candidates),
         this.#transport.startSession(identity),
       ]);
+      // The server's choice; an answer without one this build knows leaves what was asked for.
+      const locale = isCustomerLocale(config.locale) ? config.locale : this.#state.locale;
+      await this.#language.prepare?.(locale);
       // `Helpdock('identify')` may land while the anonymous session was starting.
       const session =
         this.#identity === identity ? first : await this.#transport.startSession(this.#identity);
-      this.#set({ config, availability: config.availability, status: 'ready' });
+      this.#set({ config, locale, availability: config.availability, status: 'ready' });
       await this.#attach(session.conversation);
     } catch {
       this.#set({ status: 'failed' });

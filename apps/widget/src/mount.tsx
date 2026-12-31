@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { direction, translatorFor } from './i18n/catalogs.js';
+import { direction, loadTranslator, translatorFor } from './i18n/catalogs.js';
 import { WidgetController } from './state/controller.js';
 import styles from './styles.css?inline';
 import { registerFonts, resolveScheme, themeCss } from './theme.js';
@@ -9,7 +9,10 @@ import { WidgetContext } from './ui/context.js';
 
 export interface MountOptions {
   readonly transport: WidgetTransport;
+  /** What to ask for until the config answers with the language chosen. */
   readonly locale: WidgetLocale;
+  /** The languages the visitor asks for, best first. */
+  readonly candidates?: readonly WidgetLocale[];
 }
 
 export interface MountedWidget {
@@ -53,15 +56,37 @@ export function changesOnly(apply: (css: string) => void): (css: string) => void
 }
 
 /** Renders the widget into `host`'s shadow root and starts talking to the server. */
-export function mountWidget(host: HTMLElement, { transport, locale }: MountOptions): MountedWidget {
+export function mountWidget(
+  host: HTMLElement,
+  { transport, locale: asked, candidates }: MountOptions,
+): MountedWidget {
   const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
-  const dir = direction(locale);
-  host.setAttribute('dir', dir);
-  host.setAttribute('lang', locale);
   adopt(root, styles);
   const setTheme = changesOnly(adopt(root, ''));
+  const mountPoint = document.createElement('div');
 
-  const controller = new WidgetController(transport, locale);
+  let locale = asked;
+  let t = translatorFor(asked);
+  const controller = new WidgetController(transport, asked, {
+    ...(candidates ? { candidates } : {}),
+    prepare: async (chosen) => {
+      t = await loadTranslator(chosen);
+    },
+  });
+
+  const draw = () => {
+    const dir = direction(locale);
+    host.setAttribute('dir', dir);
+    host.setAttribute('lang', locale);
+    mountPoint.setAttribute('dir', dir);
+    render(
+      <WidgetContext.Provider value={{ controller, t, locale }}>
+        <App />
+      </WidgetContext.Provider>,
+      mountPoint,
+    );
+  };
+
   const media = window.matchMedia?.('(prefers-color-scheme: dark)');
   let fontsRegistered = false;
 
@@ -73,29 +98,30 @@ export function mountWidget(host: HTMLElement, { transport, locale }: MountOptio
     const scheme = resolveScheme(theme.mode, media?.matches ?? false);
     host.dataset.scheme = scheme;
     host.dataset.position = theme.launcher.position;
-    setTheme(themeCss(theme, scheme, dir === 'rtl'));
+    setTheme(themeCss(theme, scheme, direction(locale) === 'rtl'));
     if (!fontsRegistered) {
       fontsRegistered = true;
       registerFonts(theme, document.fonts);
     }
   };
+  // Subscribed before the App is, so the words are in place when it redraws.
+  const stopSpeaking = controller.subscribe((state) => {
+    if (state.locale !== locale) {
+      locale = state.locale;
+      draw();
+    }
+  });
   const stopPainting = controller.subscribe(paint);
   media?.addEventListener?.('change', paint);
 
-  const mountPoint = document.createElement('div');
-  mountPoint.setAttribute('dir', dir);
   root.append(mountPoint);
-  render(
-    <WidgetContext.Provider value={{ controller, t: translatorFor(locale), locale }}>
-      <App />
-    </WidgetContext.Provider>,
-    mountPoint,
-  );
+  draw();
   void controller.init();
 
   return {
     controller,
     unmount() {
+      stopSpeaking();
       stopPainting();
       media?.removeEventListener?.('change', paint);
       render(null, mountPoint);

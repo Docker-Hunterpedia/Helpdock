@@ -1,4 +1,3 @@
-import { type CustomerLocale, LOCALE_REGISTRY, type Locale } from '@helpdock/i18n';
 import type { Brand, BrandUpdateRequest } from '@helpdock/schemas';
 import { monoFontStyle } from '@helpdock/ui';
 import { Box, Button, TextField, Typography } from '@mui/material';
@@ -15,24 +14,21 @@ import { TimeZoneSelect } from '../ticketing/time-zone-select.tsx';
 /**
  * Brand › General, the Identity card of the `AdminBrand` artboard: the name,
  * the ticket prefix (shown, never editable — it is printed in every ticket
- * number), the default language and the time zone, saved through
+ * number) and the time zone, saved through
  * `PATCH /api/brands/:brandId`, which M1-01 ships. The artboard's Domains card
- * is the Domains tab now (M5-07).
+ * is the Domains tab now (M5-07), and the
+ * default language is on the Languages tab (M17-01).
  */
 
 interface Draft {
   readonly name: string;
-  readonly defaultLocale: CustomerLocale;
   readonly timezone: string;
 }
 
 const draftOf = (brand: Brand): Draft => ({
   name: brand.name,
-  defaultLocale: brand.defaultLocale,
   timezone: brand.timezone,
 });
-
-const LOCALES: readonly Locale[] = ['en', 'ar'];
 
 export function GeneralTab(): ReactNode {
   const t = useT();
@@ -73,10 +69,7 @@ export function GeneralTab(): ReactNode {
   }
 
   const saved = draftOf(row.data);
-  const dirty =
-    draft.name !== saved.name ||
-    draft.defaultLocale !== saved.defaultLocale ||
-    draft.timezone !== saved.timezone;
+  const dirty = draft.name !== saved.name || draft.timezone !== saved.timezone;
   const nameError = draft.name.trim() === '' ? t('brand:general.nameRequired') : undefined;
 
   const submit = (event: FormEvent): void => {
@@ -86,7 +79,6 @@ export function GeneralTab(): ReactNode {
     }
     save.mutate({
       name: draft.name.trim(),
-      defaultLocale: draft.defaultLocale,
       timezone: draft.timezone,
     });
   };
@@ -179,40 +171,6 @@ export function GeneralTab(): ReactNode {
                 },
               }}
             />
-          </Field>
-          <Field
-            id={`${id}-locale`}
-            label={t('brand:general.locale')}
-            hint={t('brand:general.localeHint')}
-          >
-            <TextField
-              id={`${id}-locale`}
-              select
-              size="small"
-              value={draft.defaultLocale}
-              onChange={(event) => {
-                set({ defaultLocale: event.target.value as CustomerLocale });
-              }}
-              slotProps={{
-                select: { native: true },
-                htmlInput: {
-                  'aria-describedby': fieldDescribedBy(`${id}-locale`, {
-                    hint: t('brand:general.localeHint'),
-                  }),
-                },
-              }}
-            >
-              {LOCALES.map((locale) => (
-                <option key={locale} value={locale}>
-                  {t(`common:language.${locale}`)}
-                </option>
-              ))}
-              {saved.defaultLocale === 'en' || saved.defaultLocale === 'ar' ? null : (
-                <option value={saved.defaultLocale}>
-                  {LOCALE_REGISTRY[saved.defaultLocale].nativeName}
-                </option>
-              )}
-            </TextField>
           </Field>
           <TimeZoneSelect
             label={t('brand:general.timezone')}

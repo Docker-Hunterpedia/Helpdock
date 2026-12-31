@@ -1,3 +1,5 @@
+import type { CustomerLocale } from '@helpdock/i18n/registry';
+
 /**
  * The seam between the widget UI and the server (DOMAIN-RULES §7,
  * ARCHITECTURE §8 and §12). The UI codes against this interface only; the real
@@ -18,7 +20,11 @@
  * the real transport translates in `map.ts`, so the UI never sees a wire shape.
  */
 
-export type WidgetLocale = 'en' | 'ar';
+/**
+ * The language of a visitor's widget: any code of the registry (ADR 0047).
+ * `en` and `ar` words are bundled; the rest are loaded once the config names them.
+ */
+export type WidgetLocale = CustomerLocale;
 
 /** R §4.6: the four modes an admin picks per brand (M4-05). */
 export type WidgetMode = 'chat' | 'chat_articles' | 'helpcenter' | 'form';
@@ -143,11 +149,16 @@ export interface CaptchaChallenge {
   readonly expiresIn: number;
 }
 
-/** `GET /widget/:brand/config?locale=` — public, cached, ETag (A §12). */
+/** `GET /widget/:brand/config?locale=&locales=` — public, cached, ETag (A §12). */
 export interface WidgetConfig {
   readonly brand: { readonly id: string; readonly name: string };
   readonly mode: WidgetMode;
   readonly default_locale: WidgetLocale;
+  /**
+   * The language the server chose for the strings below. It is not trusted to
+   * be one this build knows; a server older than 1.11 echoes the request.
+   */
+  readonly locale?: string;
   readonly theme: WidgetTheme;
   /** Brand-written welcome shown as the first bubble; `null` hides it. */
   readonly greeting: string | null;
@@ -393,7 +404,11 @@ export interface EmailCodeResult {
 }
 
 export interface WidgetTransport {
-  getConfig(locale: WidgetLocale): Promise<WidgetConfig>;
+  /**
+   * `candidates` are the languages the visitor asks for, best first; `locale`
+   * is the one a server older than 1.11 reads.
+   */
+  getConfig(locale: WidgetLocale, candidates?: readonly WidgetLocale[]): Promise<WidgetConfig>;
   /** `GET …/captcha/challenge`: new work for the built-in check, each time. */
   captchaChallenge(): Promise<CaptchaChallenge>;
   /** Issues or resumes `{visitor_id, visitor_secret}`; the secret stays inside the transport. */

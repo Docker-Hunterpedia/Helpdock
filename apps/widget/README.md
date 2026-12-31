@@ -8,6 +8,15 @@ the canvas artboards `Widget/States-EN`, `Widget/States-AR`, `Widget/Modes-EN`,
 `Widget/Modes-AR` and the earlier `Widget · EN` / `Widget · AR`, and from
 [DESIGN §6.6](../../DESIGN.md#66-widget).
 
+## Languages
+
+English and Arabic words are in `widget.js`. Every other language with a
+`packages/i18n/locales/<code>/widget.json` is built as a chunk of its own
+(`chunks/words-<code>-*.js`), found by a glob and fetched after the config names
+it and before anything is drawn in it. A key the catalog lacks is shown in
+English; a chunk that cannot be fetched, or a language with no catalog (Persian
+today), shows English words with that language's direction and dates.
+
 ## Embedding it
 
 ```html
@@ -21,9 +30,12 @@ The page's origin must be one of the brand's allowed origins on that tab.
   lazy chunks.
 - `data-brand` is the brand's id. The script adds one
   `<helpdock-widget>` to the page when the page has none.
-- `data-locale="ar"` or `data-locale="en"` forces a language. Without it the
-  widget uses the page's `<html lang>`, then the browser's language, when either
-  is English or Arabic, and English otherwise. Arabic lays out right to left.
+- `data-locale="fr"` (or any other language code) asks for a language first.
+  After it come the page's `<html lang>` and the browser's languages; the server
+  picks the first one the brand has enabled, else the brand's default
+  ([protocol](../../docs/guides/widget-protocol.md#choosing-the-language)).
+  Arabic and Persian lay out right to left. There is no language button in the
+  chat.
 
 To choose where the element sits in the DOM, place it yourself and leave
 `data-brand` off the script:
@@ -131,7 +143,8 @@ mid-send) and `widget` (a non-allowed origin) beside it
 (`pnpm --filter @helpdock/admin e2e:api`, after `pnpm build`).
 
 The harness (`harness/`) is an empty host page with the widget on the mock
-transport, configured from the query string: `?locale=ar`,
+transport, configured from the query string: `?locale=ar` (any registry code),
+`label=…` (a long launcher label),
 `mode=chat|chat_articles|helpcenter|form`,
 `availability=online|open_offline|closed`, `hours=never|absent` (the hours a
 conversation carries: a calendar that never opens, or none, as an older server

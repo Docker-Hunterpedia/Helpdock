@@ -185,7 +185,16 @@ M17-01, registry, database and brand api (the screens follow):
 - [x] Registry, language negotiation and completeness in `@helpdock/i18n`; server catalogs include French.
 - [x] Migration 0089: locale enum, `brands.enabled_locales`, `hd_regconfig`, search columns written by triggers.
 - [x] Customer-side schemas accept every registry code; `GET /api/brands/:brandId/languages` and `enabledLocales` on the brand update.
-- [ ] Brand languages screen, widget, help center and other public pages.
+- [x] Brand languages screen: Settings › Brand › Languages
+      ([guide](../guides/languages.md)). The Default language field moved there
+      from General.
+- [ ] Widget, help center and other public pages.
+
+Still to come on the languages screen: the "Texts you wrote" column, its
+"Missing in …" dialog and the "Texts missing" menu entry follow with a later
+task (M17-10), and "… articles" opens the article list without a filter for the
+language. The api refuses a change with no reason code, so the screen works out
+which rule was broken from the list it reloads.
 
 Left for later tasks by this one: help center addresses exist for `en` and `ar`
 only, so a brand that defaults to another language, or publishes an article in
@@ -198,6 +207,12 @@ languages still follow English outside the catalogs.
 and the conversions in `translated-value.ts`. No form uses it yet, because the
 API does not accept the other languages, and it has component tests only: the
 Playwright tests come with the first form that adopts it.
+
+**The chat widget (M17-01).** The browser half is built: the language
+candidates, the lazy word chunks and their size cap, and the formats
+([protocol](../guides/widget-protocol.md#choosing-the-language)). The server
+half of that contract is a later task, so no brand can choose another language
+in the chat yet.
 
 **Catalog checks (M17-02).** `pnpm check:catalogs` runs in CI on every change
 ([what it refuses](../guides/maintaining-translations.md#what-ci-checks)), with

@@ -142,7 +142,11 @@ export function App() {
         {launcherTheme.style === 'text' ? null : (
           <Icon name={open ? 'minus' : 'messageCircle'} size={24} />
         )}
-        {launcherTheme.style === 'icon' ? null : <span aria-hidden="true">{launcherText}</span>}
+        {launcherTheme.style === 'icon' ? null : (
+          <span class="hd-launcher-text" aria-hidden="true">
+            {launcherText}
+          </span>
+        )}
         {!open && unread > 0 ? (
           <span class="hd-unread" aria-hidden="true">
             {unread > 9 ? '9+' : unread}

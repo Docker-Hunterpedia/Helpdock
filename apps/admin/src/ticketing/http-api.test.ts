@@ -179,6 +179,24 @@ describe('the brand', () => {
   });
 });
 
+describe('the brand’s languages', () => {
+  it('reads them from the brand’s languages route', async () => {
+    const english = {
+      locale: 'en',
+      completeness: 100,
+      beta: false,
+      aiEvaluated: true,
+      publishedArticles: 3,
+    };
+    fetchMock.mockResolvedValue(
+      json({ defaultLocale: 'en', totalArticles: 3, enabled: [english], available: [] }),
+    );
+
+    expect((await api.brandLanguages(BRAND)).enabled).toEqual([english]);
+    expect(lastCall().url).toBe(`/api/brands/${BRAND}/languages`);
+  });
+});
+
 describe('a response the two sides disagree about', () => {
   it('fails at the adapter rather than three components deep', async () => {
     fetchMock.mockResolvedValue(json({ departments: [{ id: DEPARTMENT, name: 'Billing' }] }));

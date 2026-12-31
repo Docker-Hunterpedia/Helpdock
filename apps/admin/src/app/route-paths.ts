@@ -75,7 +75,7 @@ export const ROUTES = {
   /** Their email signature (M2-05, artboard `AdminSignature`). */
   signature: '/settings/account/signature',
 
-  /** The brand's own settings: General, Domains (M5-07), Data retention (M1-14) and Danger zone. */
+  /** The brand's own settings: General, Languages (M17-01), Domains (M5-07), Data retention (M1-14) and Danger zone. */
   brand: '/settings/brand',
   /** One page of it. `/settings/brand` alone redirects to General. */
   brandTab: '/settings/brand/:tab',

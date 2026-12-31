@@ -54,7 +54,11 @@ export default defineConfig({
       // the entry would have to fetch before first paint.
       preserveEntrySignatures: 'allow-extension',
       output: {
-        chunkFileNames: 'chunks/[name]-[hash].js',
+        // A language's words are named for it, so the size check can tell them apart.
+        chunkFileNames: ({ facadeModuleId }) => {
+          const words = facadeModuleId?.match(/\/locales\/([\w-]+)\/widget\.json$/)?.[1];
+          return words ? `chunks/words-${words}-[hash].js` : 'chunks/[name]-[hash].js';
+        },
         // Library mode keeps whitespace for downstream bundlers; widget.js is
         // the shipped artefact, so it is minified in full.
         minify: true,

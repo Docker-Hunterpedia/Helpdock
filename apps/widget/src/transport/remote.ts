@@ -680,12 +680,13 @@ export function createRemoteTransport(options: RemoteTransportOptions): WidgetTr
   };
 
   return {
-    async getConfig(locale) {
-      const config = await http.get<WireConfig>(`/config?locale=${locale}`);
+    async getConfig(locale, candidates) {
+      const locales = candidates?.length ? `&locales=${candidates.join(',')}` : '';
+      const config = await http.get<WireConfig>(`/config?locale=${locale}${locales}`);
       brandName = config.brandName;
       availability = config.availability;
 
-      return toConfig(config);
+      return { ...toConfig(config), locale: config.locale };
     },
 
     captchaChallenge() {

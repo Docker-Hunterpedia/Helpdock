@@ -34,7 +34,7 @@ export function createTransport(
   };
 
   return {
-    getConfig: (locale) => remote().then((t) => t.getConfig(locale)),
+    getConfig: (locale, candidates) => remote().then((t) => t.getConfig(locale, candidates)),
     captchaChallenge: () => remote().then((t) => t.captchaChallenge()),
     startSession: (identity) => remote().then((t) => t.startSession(identity)),
     startConversation: (input) => remote().then((t) => t.startConversation(input)),

@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +51,24 @@ describe('overBudget', () => {
     ).toHaveLength(1);
   });
 
+  it('holds a language to 4 KB and counts only the largest towards the total', () => {
+    const words = (code: string, gzipBytes: number) => ({
+      name: `chunks/words-${code}-CO-9ne1.js`,
+      gzipBytes,
+    });
+    const chunks = Array.from({ length: 4 }, (_, index) => ({
+      name: `chunks/${index}.js`,
+      gzipBytes: 19 * 1024,
+    }));
+    // 17 KB of transport, 76 KB of chunks and the larger language: 97 KB of 100.
+    const languages = [words('fr', BUDGET.wordsBytes), words('pt-BR', BUDGET.wordsBytes - 1)];
+
+    expect(overBudget([entry(1), transport, ...chunks, ...languages])).toEqual([]);
+    expect(overBudget([entry(1), transport, words('de', BUDGET.wordsBytes + 1)])).toEqual([
+      expect.stringContaining('a language chunk may be 4.00 KB'),
+    ]);
+  });
+
   it('fails a build without widget.js', () => {
     expect(overBudget([])).toEqual(['widget.js is missing from the build']);
   });
@@ -86,6 +105,20 @@ describe('the production build', () => {
     expect(files.filter((file) => file.name.startsWith('chunks/')).length).toBeGreaterThan(0);
     expect(files.some((file) => TRANSPORT_CHUNK.test(file.name))).toBe(true);
     expect(overBudget(files)).toEqual([]);
+  });
+
+  it('gives every catalog beyond en and ar a chunk of its own, and keeps it out of widget.js', async () => {
+    const locales = new URL('../../../packages/i18n/locales/', import.meta.url);
+    const translated = (await readdir(locales)).filter(
+      (code) => !['en', 'ar'].includes(code) && existsSync(new URL(`${code}/widget.json`, locales)),
+    );
+    const built = (await measure(outDir))
+      .map((file) => file.name.match(/^chunks\/words-(.+)-[\w-]{8}\.js$/)?.[1])
+      .filter((code) => code !== undefined);
+
+    expect(translated).toContain('fr');
+    expect(built.sort()).toEqual(translated.sort());
+    expect(await readFile(path.join(outDir, ENTRY), 'utf8')).not.toContain('Discuter avec nous');
   });
 
   it('keeps socket.io-client out of widget.js', async () => {

@@ -72,10 +72,27 @@ export function defaultLanguagePrompt(): string {
   return SUPPORTED_LNGS.map((lng) => resources[lng].telegram.bot.languagePrompt).join(' · ');
 }
 
-export type { CustomerLocale, LocaleEntry, TextDirection } from './locales.js';
 export {
+  customerNumberLocale,
+  formatCustomerDate,
+  formatCustomerDateTime,
+  formatCustomerMessageTime,
+  zoneOrUtc,
+} from './dates.js';
+export type {
+  BrandLocales,
+  BrandTexts,
+  CustomerLocale,
+  LocaleEntry,
+  ResolvedBrandText,
+  TextDirection,
+} from './locales.js';
+export {
+  acceptedLanguages,
   CUSTOMER_LOCALES,
+  customerLocaleFor,
   dir,
+  resolveBrandText,
   firstEnabledLocale,
   isCustomerLocale,
   LOCALE_REGISTRY,

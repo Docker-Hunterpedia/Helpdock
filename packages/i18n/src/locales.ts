@@ -105,3 +105,62 @@ export const firstEnabledLocale = (
 
   return undefined;
 };
+
+/** The languages of an `Accept-Language` header, most wanted first. */
+export const acceptedLanguages = (header: string | null | undefined): string[] =>
+  (header ?? '')
+    .split(',')
+    .map((part) => {
+      const [tag = '', ...params] = part.trim().split(';');
+      const q = params.map((param) => /^q=([\d.]+)$/.exec(param.trim())?.[1]).find(Boolean);
+      return { tag: tag.trim(), q: q === undefined ? 1 : Number(q) };
+    })
+    .filter((entry) => entry.tag !== '' && entry.q > 0)
+    .sort((a, b) => b.q - a.q)
+    .map((entry) => entry.tag);
+
+export interface BrandLocales {
+  readonly defaultLocale: CustomerLocale;
+  readonly enabledLocales: readonly CustomerLocale[];
+}
+
+/**
+ * The language to use for someone whose stored or asked-for language is
+ * `locale`: that one while the brand has it enabled, otherwise the brand's
+ * default. Every message sent to a customer is written in this.
+ */
+export const customerLocaleFor = (
+  locale: CustomerLocale | null | undefined,
+  brand: BrandLocales,
+): CustomerLocale =>
+  locale != null && brand.enabledLocales.includes(locale) ? locale : brand.defaultLocale;
+
+/** A text a brand wrote, in each language it wrote it in. */
+export type BrandTexts = Partial<Record<CustomerLocale, string | null | undefined>>;
+
+export interface ResolvedBrandText {
+  readonly text: string;
+  /** The language the text is really in, which a page marks when it is not its own. */
+  readonly locale: CustomerLocale;
+}
+
+/**
+ * The version of a brand-written text a reader of `locale` sees: theirs, else
+ * the brand's default language, else English, else whatever exists. Undefined
+ * only when the brand wrote nothing, so a reader is never shown an empty string
+ * in place of a text that exists.
+ */
+export const resolveBrandText = (
+  texts: BrandTexts,
+  locale: CustomerLocale,
+  defaultLocale: CustomerLocale,
+): ResolvedBrandText | undefined => {
+  for (const candidate of [locale, defaultLocale, 'en' as const, ...CUSTOMER_LOCALES]) {
+    const text = texts[candidate];
+    if (text) {
+      return { text, locale: candidate };
+    }
+  }
+
+  return undefined;
+};

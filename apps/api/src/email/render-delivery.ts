@@ -8,7 +8,7 @@ import {
   renderCustomerEmail,
 } from '@helpdock/channels';
 import type { EmailDelivery } from '@helpdock/db';
-import { type CustomerLocale, staffLocaleOf } from '@helpdock/i18n';
+import { type CustomerLocale, LOCALE_REGISTRY, staffLocaleOf } from '@helpdock/i18n';
 import {
   type AutoReplyTemplates,
   agentPlaceholderValues,
@@ -341,7 +341,10 @@ const transcriptContent = (
     brandName: facts.brandName,
     reference: facts.ticket.reference,
   });
-  const time = new Intl.DateTimeFormat(delivery.locale, {
+  // English and Arabic keep the tags they were always sent with.
+  const { locale } = delivery;
+  const tag = locale === 'en' || locale === 'ar' ? locale : LOCALE_REGISTRY[locale].intlLocale;
+  const time = new Intl.DateTimeFormat(tag, {
     dateStyle: 'medium',
     timeStyle: 'short',
   });

@@ -192,7 +192,6 @@ only, so a brand that defaults to another language, or publishes an article in
 one, has no page for it until the help center task; knowledge chunk and Telegram
 language detection know `en` and `ar`; customer dates and brand texts in other
 languages still follow English outside the catalogs.
-||||||| 576d38e2
 
 **Brand texts (M17-10).** The admin's shared part is built:
 `apps/admin/src/ui/translated-field.tsx` (`TranslatedField`, `TranslatedGroup`)

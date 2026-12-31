@@ -6,6 +6,7 @@ import type {
   BlockedSenderCreateRequest,
   BlockedSenderList,
   Brand,
+  BrandLanguages,
   BrandSettings,
   BrandUpdateRequest,
   BusinessHoursOverview,
@@ -93,6 +94,7 @@ import {
   seedContactFieldBrand,
   seedContactFieldScenario,
 } from './mock-contact-fields.js';
+import { MockBrandLanguages } from './mock-languages.js';
 import { MockMacros } from './mock-macros.js';
 import { MockSlaSettings } from './mock-sla.js';
 
@@ -504,6 +506,7 @@ export class MockTicketingApi implements TicketingApi {
   #templates = seedTemplates();
   /** M1-11. Shared with `MockTicketsApi` when `createApis` builds the pair. */
   readonly #blockList: MockBlockList;
+  readonly #languages = new MockBrandLanguages();
   /**
    * How many tickets sit in each status, so the delete confirmation has a
    * number to print. The real count comes from a `COUNT(*)` the api runs.
@@ -746,7 +749,12 @@ export class MockTicketingApi implements TicketingApi {
     return this.#brand;
   }
 
+  async brandLanguages(_brandId: string): Promise<BrandLanguages> {
+    return this.#languages.read(this.#brand.defaultLocale);
+  }
+
   async updateBrand(_brandId: string, request: BrandUpdateRequest): Promise<Brand> {
+    this.#languages.apply(this.#brand, request);
     this.#brand = {
       ...this.#brand,
       ...(request.name === undefined ? {} : { name: request.name }),

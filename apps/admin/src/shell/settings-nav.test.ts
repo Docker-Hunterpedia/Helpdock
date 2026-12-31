@@ -44,6 +44,7 @@ describe('settingsFor', () => {
     expect(offered.developers).toEqual(['developersApi', 'developersWebhooks']);
     expect(offered.brand).toEqual([
       'brandGeneral',
+      'brandLanguages',
       'brandDomains',
       'brandConnections',
       'brandRetention',

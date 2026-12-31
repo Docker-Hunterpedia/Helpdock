@@ -1,9 +1,10 @@
 import { dir } from '@helpdock/i18n';
-import { Divider, IconButton, ListItemIcon, Menu, MenuItem } from '@mui/material';
+import { Box, Divider, IconButton, ListItemIcon, Menu, MenuItem, Typography } from '@mui/material';
 import { type LucideIcon, MoreHorizontal } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 import { usePreferences } from '../app/providers.tsx';
 import { useSemanticTokens } from '../app/tokens.js';
+import { visuallyHidden } from './visually-hidden.ts';
 
 /**
  * A ⋯ button and the menu it opens (DESIGN §6.4 Menu): the ticket header's
@@ -20,7 +21,15 @@ import { useSemanticTokens } from '../app/tokens.js';
 export interface MenuAction {
   readonly id: string;
   readonly label: string;
-  readonly icon: LucideIcon;
+  /** Left out where the artboard draws a menu without icons. */
+  readonly icon?: LucideIcon;
+  /** A number at the item's inline end, such as how many it leads to. */
+  readonly detail?: string;
+  /**
+   * Why the item cannot be chosen now. It stays in the menu and focusable,
+   * `aria-disabled`, with the reason under it (DESIGN §6.4 Menu).
+   */
+  readonly unavailable?: string;
   /** Danger text, for an item that throws work away (DESIGN §6.4 Menu). */
   readonly tone?: 'danger';
   /** A 1 px divider above this item, which is how the artboard sets spam apart. */
@@ -88,7 +97,15 @@ export function ActionsMenu({
             : []),
           <MenuItem
             key={item.id}
+            aria-disabled={item.unavailable === undefined ? undefined : true}
+            aria-labelledby={`${menuId}-${item.id}-label`}
+            aria-describedby={
+              item.unavailable === undefined ? undefined : `${menuId}-${item.id}-reason`
+            }
             onClick={() => {
+              if (item.unavailable !== undefined) {
+                return;
+              }
               close();
               item.onSelect();
             }}
@@ -97,13 +114,43 @@ export function ActionsMenu({
               borderRadius: '4px',
               fontSize: 13,
               gap: 2,
+              whiteSpace: 'normal',
               color: item.tone === 'danger' ? tokens['status.danger.text'] : 'text.primary',
             }}
           >
-            <ListItemIcon sx={{ minWidth: 0, color: 'inherit' }}>
-              <item.icon size={16} aria-hidden="true" />
-            </ListItemIcon>
-            {item.label}
+            {item.icon === undefined ? null : (
+              <ListItemIcon sx={{ minWidth: 0, color: 'inherit' }}>
+                <item.icon size={16} aria-hidden="true" />
+              </ListItemIcon>
+            )}
+            <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
+              <Box
+                component="span"
+                sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}
+              >
+                <span id={`${menuId}-${item.id}-label`}>
+                  {item.label}
+                  {item.detail === undefined ? null : (
+                    <Box component="span" sx={visuallyHidden}>{` (${item.detail})`}</Box>
+                  )}
+                </span>
+                {item.detail === undefined ? null : (
+                  <Box component="span" aria-hidden="true" sx={{ color: 'text.secondary' }}>
+                    {item.detail}
+                  </Box>
+                )}
+              </Box>
+              {item.unavailable === undefined ? null : (
+                <Typography
+                  component="span"
+                  id={`${menuId}-${item.id}-reason`}
+                  variant="caption"
+                  sx={{ color: 'text.secondary' }}
+                >
+                  {item.unavailable}
+                </Typography>
+              )}
+            </Box>
           </MenuItem>,
         ])}
       </Menu>

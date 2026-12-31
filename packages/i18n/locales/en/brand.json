@@ -7,7 +7,8 @@
     "import": "Import",
     "danger": "Danger zone",
     "retention": "Data retention",
-    "connections": "Connected systems"
+    "connections": "Connected systems",
+    "languages": "Languages"
   },
   "general": {
     "heading": "Identity",
@@ -16,8 +17,6 @@
     "nameRequired": "Enter the brand's name.",
     "prefix": "Ticket prefix",
     "prefixHint": "Fixed at creation. It is printed in every ticket number.",
-    "locale": "Default language",
-    "localeHint": "Used for auto-responders and the help center fallback.",
     "timezone": "Time zone",
     "timezoneHint": "Business hours and SLA clocks use this unless a department overrides it.",
     "discard": "Discard",
@@ -199,6 +198,67 @@
     "domains": "{{brand}} · the addresses this brand's help center answers on",
     "retention": "{{brand}} · how long this brand keeps tickets, chats and logs before they are purged",
     "danger": "{{brand}} · actions that cannot be undone",
-    "connections": "Show a customer’s orders beside their tickets. Helpdock only reads. It never changes anything in your shop."
+    "connections": "Show a customer’s orders beside their tickets. Helpdock only reads. It never changes anything in your shop.",
+    "languages": "The languages your customers can use in the chat, help center, forms and emails. Your team’s app stays in English and Arabic."
+  },
+  "languages": {
+    "add": "Add languages",
+    "table": {
+      "label": "Languages customers can use",
+      "language": "Language",
+      "pages": "Chat and pages",
+      "articles": "Articles",
+      "ai": "AI assistant",
+      "actions": "Actions"
+    },
+    "default": "Default",
+    "complete": "Complete",
+    "beta": "Beta · {{percent}}%",
+    "tested": "Tested",
+    "notTested": "Not tested",
+    "articlesOf": "{{published}} of {{total}}",
+    "actionsFor": "Actions for {{language}}",
+    "menu": {
+      "makeDefault": "Make it the default",
+      "articles": "{{language}} articles",
+      "stop": "Stop offering {{language}}",
+      "stopDefault": "This is the default language. Make another one the default first."
+    },
+    "note": {
+      "visitor": "Helpdock follows the language of your site or of the customer’s browser. If it is not on this list, they get {{language}}, your default.",
+      "notTested": "Not tested: the assistant answers in this language too, but its quality has been checked only in English and Arabic."
+    },
+    "addDialog": {
+      "title": "Add languages",
+      "lead": "Customers can use a language as soon as you add it.",
+      "list": "Languages to add",
+      "betaNote": "Beta: a few words are not translated yet and show in English.",
+      "none": "Helpdock offers no other language yet.",
+      "submit": "Add languages",
+      "submitCount_one": "Add {{count}} language",
+      "submitCount_other": "Add {{count}} languages",
+      "close": "Close"
+    },
+    "stopDialog": {
+      "title": "Stop offering {{language}}?",
+      "confirm": "Stop offering {{language}}",
+      "body_one": "Customers who use {{language}} will see {{fallback}} instead. Your {{count}} {{language}} article and your {{language}} texts are hidden, not deleted. They come back if you add {{language}} again.",
+      "body_other": "Customers who use {{language}} will see {{fallback}} instead. Your {{count}} {{language}} articles and your {{language}} texts are hidden, not deleted. They come back if you add {{language}} again.",
+      "bodyNoArticles": "Customers who use {{language}} will see {{fallback}} instead. Your {{language}} articles and texts are hidden, not deleted. They come back if you add {{language}} again."
+    },
+    "toast": {
+      "added_one": "{{count}} language added.",
+      "added_other": "{{count}} languages added.",
+      "default": "{{language}} is now the default language.",
+      "stopped": "{{language}} is no longer offered.",
+      "failed": "The languages could not be saved. Try again."
+    },
+    "refused": {
+      "isDefault": "Another admin made {{language}} the default, so it cannot be stopped. The list has been reloaded.",
+      "stopped": "Another admin stopped offering {{language}}, so it cannot be the default. The list has been reloaded.",
+      "notOffered": "{{language}} is not translated enough to be offered. The list has been reloaded.",
+      "other": "The languages changed while you were working, so nothing was saved. The list has been reloaded."
+    },
+    "loadFailed": "The languages could not be loaded."
   }
 }

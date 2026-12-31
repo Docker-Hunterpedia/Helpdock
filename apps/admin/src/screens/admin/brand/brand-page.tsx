@@ -17,10 +17,12 @@ import { ImportRunPage } from '../imports/import-run-page.js';
 import { DeleteBrandCard, PendingDeletionBanner, useBrandDeletion } from './brand-deletion.tsx';
 import { DomainsTab } from './domains-tab.tsx';
 import { GeneralTab } from './general-tab.tsx';
+import { LanguagesTab } from './languages-tab.tsx';
 import { RetentionCard } from './retention-card.tsx';
 
 /**
  * `Admin/Brand`: **General** (artboard `AdminBrand`, the Identity card),
+ * **Languages** (`Admin/Brand-Languages`, M17-01),
  * **Domains** (`AdminBrandDomains`, M5-07), **Connected systems**
  * (`Admin/Connections`, M24-07), **Data retention** (M1-14's card,
  * moved out of the Danger zone by `Admin/UX-Fixes-2026-11`) and **Danger zone**
@@ -34,6 +36,7 @@ import { RetentionCard } from './retention-card.tsx';
 
 export const BRAND_TABS = [
   { key: 'general', segment: 'general' },
+  { key: 'languages', segment: 'languages' },
   { key: 'domains', segment: 'domains' },
   { key: 'connections', segment: 'connections' },
   { key: 'retention', segment: 'retention' },
@@ -64,8 +67,8 @@ export function BrandPage({ imports = false }: { readonly imports?: boolean } = 
 
   return (
     <>
-      {/* Connected systems draws its own header, whose button depends on its list. */}
-      {tab.key === 'connections' ? null : (
+      {/* Connected systems and Languages draw their own header, for its button. */}
+      {tab.key === 'connections' || tab.key === 'languages' ? null : (
         <PageHeader
           title={t(tab.key === 'import' ? 'imports:title' : 'brand:title')}
           caption={
@@ -88,6 +91,7 @@ export function BrandPage({ imports = false }: { readonly imports?: boolean } = 
         sx={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
       >
         {tab.key === 'general' ? <GeneralTab /> : null}
+        {tab.key === 'languages' ? <LanguagesTab /> : null}
         {tab.key === 'domains' ? <DomainsTab /> : null}
         {tab.key === 'connections' ? <ConnectionsTab /> : null}
         {tab.key === 'import' ? (

@@ -18,6 +18,7 @@ const PAGES = [
   '/settings/account/profile',
   '/settings/account/security',
   '/settings/brand/general',
+  '/settings/brand/languages',
   '/settings/brand/connections',
   '/settings/inbox/departments',
   '/settings/inbox/statuses',

@@ -26,6 +26,7 @@
     "test:watch": "vitest",
     "eval:ai": "pnpm --filter @helpdock/api eval:ai",
     "check:boundaries": "node scripts/check-app-boundaries.ts",
+    "check:catalogs": "node scripts/check-catalogs.ts",
     "check:imports": "node scripts/check-import-writer.ts",
     "check:routes": "node scripts/check-route-permissions.ts && node scripts/check-import-writer.ts",
     "check:validation": "node scripts/check-route-validation.ts",

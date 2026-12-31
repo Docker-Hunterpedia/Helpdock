@@ -1,4 +1,5 @@
-import { createI18n, dir, type Locale } from '@helpdock/i18n';
+import { type CustomerLocale, dir } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import { type AutoReplyKind, type AutoReplyTemplate, renderTemplate } from '@helpdock/schemas';
 
 /**
@@ -14,8 +15,10 @@ import { type AutoReplyKind, type AutoReplyTemplate, renderTemplate } from '@hel
 
 const i18n = createI18n();
 
-const raw = (locale: Locale, key: string): string => {
-  const value: unknown = i18n.getResource(locale, 'email', key);
+const raw = (locale: CustomerLocale, key: string): string => {
+  // A language still in beta may lack a key, which is then read in English.
+  const value: unknown =
+    i18n.getResource(locale, 'email', key) ?? i18n.getResource('en', 'email', key);
   if (typeof value !== 'string') {
     throw new Error(`The email catalog has no ${locale} string at ${key}.`);
   }
@@ -25,7 +28,7 @@ const raw = (locale: Locale, key: string): string => {
 /** The shipped wording of one auto-reply, as the template editor starts from it. */
 export const defaultAutoReplyTemplate = (
   kind: AutoReplyKind,
-  locale: Locale,
+  locale: CustomerLocale,
 ): AutoReplyTemplate => ({
   subject: raw(locale, `autoReply.${kind}.subject`),
   body: raw(locale, `autoReply.${kind}.body`),
@@ -56,7 +59,7 @@ export const fillPlaceholders = (template: string, values: PlaceholderValues): s
   ).text;
 
 /** "Mona Khalil" is addressed as "Mona"; a contact with no name as the catalog's fallback. */
-export const firstNameOf = (name: string | null | undefined, locale: Locale): string => {
+export const firstNameOf = (name: string | null | undefined, locale: CustomerLocale): string => {
   const first = (name ?? '').trim().split(/\s+/u)[0] ?? '';
   return first === '' ? raw(locale, 'autoReply.fallbackName') : first;
 };
@@ -81,7 +84,7 @@ export interface CustomerCopy {
   readonly quoteAnonymous: string;
 }
 
-export const customerCopy = (locale: Locale, brandName: string): CustomerCopy => {
+export const customerCopy = (locale: CustomerLocale, brandName: string): CustomerCopy => {
   const t = i18n.getFixedT(locale, 'email');
 
   return {
@@ -113,7 +116,7 @@ export interface TranscriptCopy {
 }
 
 export const transcriptCopy = (
-  locale: Locale,
+  locale: CustomerLocale,
   values: { readonly brandName: string; readonly reference: string },
 ): TranscriptCopy => {
   const t = i18n.getFixedT(locale, 'email');
@@ -143,7 +146,7 @@ export interface CsatSurveyCopy {
 }
 
 export const csatSurveyCopy = (
-  locale: Locale,
+  locale: CustomerLocale,
   values: {
     readonly reference: string;
     readonly contactName: string | null;
@@ -179,7 +182,7 @@ export interface TestMessageCopy {
 }
 
 export const outgoingTestCopy = (
-  locale: Locale,
+  locale: CustomerLocale,
   values: { readonly brandName: string; readonly host: string },
 ): TestMessageCopy => {
   const t = i18n.getFixedT(locale, 'email');

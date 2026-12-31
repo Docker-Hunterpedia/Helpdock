@@ -880,13 +880,15 @@ export class WidgetConversationsService {
     const authorIds = rows.flatMap((row) =>
       row.authorType === 'staff' && row.authorId !== null ? [row.authorId] : [],
     );
-    const agents =
-      authorIds.length === 0 || rows[0] === undefined
-        ? new Map()
-        : await this.#deps.agents.of(
-            await this.#deps.widget.staffIdentities(scope.tx, authorIds),
-            await this.#deps.widget.ticketLanguage(scope.tx, rows[0].ticketId),
-          );
+    let agents: Awaited<ReturnType<AgentCards['of']>> = new Map();
+    if (authorIds.length > 0 && rows[0] !== undefined) {
+      const reader = await this.#deps.widget.ticketReader(scope.tx, rows[0].ticketId);
+      agents = await this.#deps.agents.of(
+        await this.#deps.widget.staffIdentities(scope.tx, authorIds),
+        reader.locale,
+        reader,
+      );
+    }
 
     const visible = await visibleRecordAnswers(scope.tx, rows, recordViewer(scope), {
       keyring: this.#deps.keyring,

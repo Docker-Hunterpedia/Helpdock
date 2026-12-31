@@ -1,13 +1,16 @@
 import { brandDomains, customFieldDefs, type DbTransaction } from '@helpdock/db';
+import type { BrandLocales } from '@helpdock/i18n';
 import type {
   CaptchaChallenge,
   WidgetAvailability,
   WidgetConfig,
+  WidgetConfigQuery,
   WidgetLocale,
   WidgetPrechatFieldView,
   WidgetPresence,
 } from '@helpdock/schemas';
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { nameFor } from '../brands/brand-locales.js';
 import type { BrandCaptchaKeys, CaptchaKeysReader } from '../captcha/captcha-keys.js';
 import type { PowCaptcha } from '../captcha/pow-captcha.js';
 import type { HelpCenterFeedback } from '../help-center/ports.js';
@@ -20,6 +23,7 @@ import type { ResolvedWidgetSettings } from './resolved-settings.js';
 import { WidgetFailure } from './widget-failure.js';
 import type { WidgetGate, WidgetRequestFacts, WidgetScope } from './widget-gate.js';
 import { calendarHours } from './widget-hours.js';
+import { widgetConfigLocale } from './widget-settings.repository.js';
 import { greetingIn, widgetThemeOf } from './widget-theme.js';
 
 /**
@@ -68,10 +72,10 @@ export class WidgetConfigService {
   async config(
     brandId: string,
     facts: WidgetRequestFacts,
-    requestedLocale?: WidgetLocale,
+    asked: WidgetConfigQuery = {},
     now: Date = new Date(),
   ): Promise<WidgetConfig> {
-    const config = await this.#settingsConfig(brandId, facts, requestedLocale, now);
+    const config = await this.#settingsConfig(brandId, facts, asked, now);
     // M5-10. After the gate, in the help center's own transaction: the public
     // audience only, most viewed first.
     const popular = await this.#popular.popular({
@@ -86,14 +90,14 @@ export class WidgetConfigService {
   #settingsConfig(
     brandId: string,
     facts: WidgetRequestFacts,
-    requestedLocale: WidgetLocale | undefined,
+    asked: WidgetConfigQuery,
     now: Date,
   ): Promise<WidgetConfig> {
     return this.#gate.brand(brandId, facts, async (scope) => {
       const { tx, brand, settings } = scope;
       const keys = settings.captchaEnabled ? await this.#captcha.forBrand(brandId, tx) : null;
-      const locale = requestedLocale ?? brand.defaultLocale;
-      const fields = await prechatFields(tx, settings, locale);
+      const locale = widgetConfigLocale(brand, asked.locale, asked.locales);
+      const fields = await prechatFields(tx, settings, locale, brand);
 
       return {
         brandId,
@@ -101,9 +105,15 @@ export class WidgetConfigService {
         defaultLocale: brand.defaultLocale,
         locale,
         mode: settings.appearance.mode,
-        appearance: settings.appearance,
+        // The other languages stay here: a visitor gets the one greeting that is theirs.
+        appearance: { ...settings.appearance, greetingTranslations: undefined },
         theme: widgetThemeOf(settings.appearance, this.#assetOrigin),
-        greeting: greetingIn(settings.appearance, locale),
+        greeting: greetingIn(
+          settings.appearance,
+          locale,
+          brand.defaultLocale,
+          brand.enabledLocales,
+        ),
         prechat: {
           enabled: settings.conversation.prechatEnabled,
           fields,
@@ -169,6 +179,7 @@ const prechatFields = async (
   tx: DbTransaction,
   settings: ResolvedWidgetSettings,
   locale: WidgetLocale,
+  brand: BrandLocales,
 ): Promise<WidgetPrechatFieldView[]> => {
   const keys = settings.conversation.prechatFields.flatMap((field) =>
     field.kind === 'custom' ? [field.key] : [],
@@ -205,7 +216,11 @@ const prechatFields = async (
             key: def.key,
             kind: 'custom',
             required: field.required,
-            label: locale === 'ar' && def.labelAr ? def.labelAr : def.label,
+            label: nameFor(
+              { en: def.label, ar: def.labelAr, translations: def.translations },
+              locale,
+              brand,
+            ),
             type: def.type,
             options: def.options,
           },

@@ -1,3 +1,4 @@
+import { dir } from '@helpdock/i18n';
 import {
   HC_INSIGHTS_PERIODS,
   type HcArticleStats,
@@ -32,6 +33,7 @@ import { helpCenterKeys } from '../../help-center/api.js';
 import { AlertBanner } from '../../ui/alert-banner.tsx';
 import { visuallyHidden } from '../../ui/visually-hidden.js';
 import { orderedCategories, sectionsOf } from './article-rows.js';
+import { useContentLanguageName } from './content-language.js';
 import { formatDay } from './time.js';
 import { useHelpCenter, useHelpCenterReport, useReaderLocale } from './use-help-center.js';
 
@@ -55,7 +57,8 @@ const percent = (share: number): string => `${Math.round(share * 100)} %`;
 export function InsightsTab({ canManage }: { readonly canManage: boolean }): ReactNode {
   const t = useT();
   const tokens = useSemanticTokens();
-  const { brand, api } = useHelpCenter();
+  const { brand, api, structure } = useHelpCenter();
+  const languageName = useContentLanguageName();
   const [days, setDays] = useState<number>(30);
   const [language, setLanguage] = useState<LocaleFilter>('all');
   const [sort, setSort] = useState<HcInsightsSort>('views');
@@ -155,10 +158,14 @@ export function InsightsTab({ canManage }: { readonly canManage: boolean }): Rea
         {select(
           t('helpCenter:insights.language'),
           language,
-          (['all', 'en', 'ar'] as const).map((key) => [
-            key,
-            t(`helpCenter:insights.languages.${key}`),
-          ]),
+          (['all', ...(structure.data?.enabledLocales ?? (['en', 'ar'] as const))] as const).map(
+            (key) => [
+              key,
+              key === 'all' || key === 'en' || key === 'ar'
+                ? t(`helpCenter:insights.languages.${key}`)
+                : languageName(key),
+            ],
+          ),
           (value) => {
             setLanguage(value as LocaleFilter);
           },
@@ -323,7 +330,7 @@ export function InsightsTab({ canManage }: { readonly canManage: boolean }): Rea
 /** A query in the language it was typed in, so an Arabic one reads right to left on an English page. */
 function SearchText({ query, locale }: { readonly query: string; readonly locale: HcLocale }) {
   return (
-    <bdi lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+    <bdi lang={locale} dir={dir(locale)}>
       {query}
     </bdi>
   );

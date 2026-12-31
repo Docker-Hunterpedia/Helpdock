@@ -1,6 +1,7 @@
 import type { Settings } from '@helpdock/config';
 import type { Brand, DbTransaction, Department as DepartmentRow, User } from '@helpdock/db';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { Locale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import type {
   BrandRole,
   StaffInviteRequest,

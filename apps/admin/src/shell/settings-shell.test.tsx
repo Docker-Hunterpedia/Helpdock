@@ -98,6 +98,7 @@ describe('the groups', () => {
     ]);
     expect(groupLinks('Brand')).toEqual([
       'General',
+      'Languages',
       'Domains',
       'Connected systems',
       'Data retention',

@@ -13,6 +13,7 @@ import {
   ticketMessages,
   withSystem,
 } from '@helpdock/db';
+import { type BrandLocales, LOCALE_REGISTRY } from '@helpdock/i18n';
 import {
   createJobProcessor,
   isLastAttempt,
@@ -25,6 +26,7 @@ import {
 import { TELEGRAM_ERROR_MAX_LENGTH } from '@helpdock/schemas';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { eq } from 'drizzle-orm';
+import { readBrandLocales } from '../brands/brand-locales.js';
 import type { CsatTelegramNotices } from '../csat/telegram-csat.js';
 import type { ObjectStorage } from '../media/storage.js';
 import { apiForBot, type TelegramApiFactory } from './bot-api-factory.js';
@@ -93,14 +95,25 @@ export const createTelegramSendHandler =
         return;
       }
       if (payload.notice === 'language_prompt') {
-        await api.sendMessage(payload.chatId, languagePromptText(bot), languageKeyboard());
+        const { enabledLocales } = await readBrandLocales(tx, brandId);
+        await api.sendMessage(
+          payload.chatId,
+          languagePromptText(bot, enabledLocales),
+          languageKeyboard(
+            enabledLocales.map((locale) => ({ locale, name: LOCALE_REGISTRY[locale].nativeName })),
+          ),
+        );
         return;
       }
       if (payload.notice === 'welcome') {
-        await api.sendMessage(payload.chatId, welcomeText(bot, payload.locale));
+        const { defaultLocale, enabledLocales } = await readBrandLocales(tx, brandId);
+        await api.sendMessage(
+          payload.chatId,
+          welcomeText(bot, payload.locale, defaultLocale, enabledLocales),
+        );
         return;
       }
-      await answerLanguagePress(api, bot, payload, log);
+      await answerLanguagePress(api, bot, payload, await readBrandLocales(tx, brandId), log);
     });
     log.info({ brandId, botId: bot.id, notice: payload.notice }, 'telegram notice sent');
   };
@@ -117,6 +130,7 @@ const answerLanguagePress = async (
   api: TelegramBotApi,
   bot: TelegramBotRow,
   payload: Extract<TelegramSendPayload, { kind: 'notice' }>,
+  brand: BrandLocales,
   log: JobLogger,
 ): Promise<void> => {
   if (payload.callbackQueryId !== undefined) {
@@ -139,7 +153,10 @@ const answerLanguagePress = async (
         }
       });
   }
-  await api.sendMessage(payload.chatId, welcomeText(bot, payload.locale));
+  await api.sendMessage(
+    payload.chatId,
+    welcomeText(bot, payload.locale, brand.defaultLocale, brand.enabledLocales),
+  );
 };
 
 const sendReply = async (

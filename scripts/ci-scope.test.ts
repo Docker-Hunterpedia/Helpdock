@@ -41,6 +41,19 @@ describe('CI workspace selection', () => {
       run_integration: true,
     });
   });
+  it('runs the package and app suites for a change to catalogs only, as Weblate opens', () => {
+    expect(scope('packages/i18n/locales/fr/widget.json')).toMatchObject({
+      run_full: false,
+      run_unit: true,
+      run_integration: true,
+      run_api: true,
+      run_admin: true,
+      run_widget: true,
+      run_browser_api: true,
+      run_image: true,
+      run_import_reference: false,
+    });
+  });
   it('runs only the plugin job for the WordPress plugin', () => {
     expect(scope('integrations/wordpress/includes/class-helpdock-identity.php')).toMatchObject({
       run_wordpress: true,

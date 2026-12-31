@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { translationsOf, translationsSchema } from './translations.js';
 
 /**
  * The AI admin API (M7-01, M7-02, M7-08): install-wide providers, the default
@@ -278,6 +279,7 @@ export const aiAssistantModesSchema = z.object({
     .object({
       en: z.string().max(AI_HANDOFF_MAX_LENGTH).default(''),
       ar: z.string().max(AI_HANDOFF_MAX_LENGTH).default(''),
+      translations: translationsSchema.optional(),
     })
     .default({ en: '', ar: '' }),
 });
@@ -342,6 +344,7 @@ export const brandAiModesUpdateSchema = z.strictObject({
   handoffMessage: z.strictObject({
     en: z.string().trim().max(AI_HANDOFF_MAX_LENGTH),
     ar: z.string().trim().max(AI_HANDOFF_MAX_LENGTH),
+    translations: translationsOf(z.string().trim().max(AI_HANDOFF_MAX_LENGTH)).optional(),
   }),
   aiCountsAsFirstResponse: z.boolean(),
 });

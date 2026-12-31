@@ -1,4 +1,5 @@
-import type { HcLocale, HcStructure } from '@helpdock/schemas';
+import type { Locale } from '@helpdock/i18n';
+import type { HcNames, HcStructure } from '@helpdock/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { useT } from '../../app/i18n.js';
@@ -22,7 +23,7 @@ export function useHelpCenter() {
 }
 
 /** The reader's own language, which names and titles are shown in. */
-export function useReaderLocale(): HcLocale {
+export function useReaderLocale(): Locale {
   return usePreferences().locale;
 }
 
@@ -102,7 +103,7 @@ export function useCreateCategory() {
   const locale = useReaderLocale();
   const { brand, api } = useHelpCenter();
   return useStructureChange(
-    (names: { en: string; ar: string }) => api.createCategory(brand.id, { names }),
+    (names: HcNames) => api.createCategory(brand.id, { names }),
     (names) => t('helpCenter:toast.categoryCreated', { name: nameIn(names, locale) }),
   );
 }

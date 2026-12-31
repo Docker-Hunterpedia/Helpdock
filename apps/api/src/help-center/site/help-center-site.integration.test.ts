@@ -2,6 +2,7 @@ import { decodeMasterKey, type Env } from '@helpdock/config';
 import {
   auditLog,
   brandDomains,
+  brands,
   createDb,
   type Db,
   type DbHandle,
@@ -39,7 +40,12 @@ import { signInForTest } from '../../testing/staff-sign-in.js';
 import { reindexArticles } from '../search/search-index.js';
 import { createPageCacheHandler } from './cache-events.js';
 import { generationKey, RedisPageCache } from './page-cache.js';
-import { PRIVATE_CACHE_CONTROL, PUBLIC_CACHE_CONTROL, VISITOR_COOKIE } from './site.js';
+import {
+  LANGUAGE_COOKIE,
+  PRIVATE_CACHE_CONTROL,
+  PUBLIC_CACHE_CONTROL,
+  VISITOR_COOKIE,
+} from './site.js';
 import { STAFF_COOKIE } from './staff-access.js';
 
 /**
@@ -89,7 +95,7 @@ interface Person {
   token: string;
 }
 
-type Method = 'GET' | 'POST' | 'PUT';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
 
 describe.skipIf(!hasDocker)('the help center pages (M5-03, M5-04, M5-06)', () => {
   let postgres: StartedPostgreSqlContainer;
@@ -829,6 +835,113 @@ describe.skipIf(!hasDocker)('the help center pages (M5-03, M5-04, M5-06)', () =>
       expect((await call('PUT', hc('/site/links'), sam, { header: [], footer: [] })).status).toBe(
         403,
       );
+    });
+  });
+
+  describe('the brand’s languages (M17-01)', () => {
+    const otherBrandId = uuidv7();
+    const languages = async (enabledLocales: string[]) => {
+      await ok('PATCH', `/api/brands/${seeded.brandId}`, ada, { enabledLocales });
+      return deliverPageEvents();
+    };
+
+    beforeAll(async () => {
+      await owner.db
+        .insert(brands)
+        .values({ id: otherBrandId, name: 'Other', prefix: 'OTHR', defaultLocale: 'en' });
+    });
+
+    it('drops the cached pages and serves a new language once it is added', async () => {
+      const before = await page('/en');
+      expect(before.body).toContain('class="hd-lang"');
+      expect((await page('/fr')).statusCode).toBe(302);
+
+      expect(await languages(['en', 'ar', 'fr'])).toBeGreaterThan(0);
+
+      const english = await page('/en');
+      expect(english.body).toContain('<details class="hd-languages">');
+      const french = await page('/fr');
+      expect(french.statusCode).toBe(200);
+      expect(french.body).toContain('<html lang="fr" dir="ltr">');
+    });
+
+    it('chooses at the plain address without letting a shared cache keep the answer', async () => {
+      const browser = await page('/', { headers: { 'accept-language': 'fr-CA' } });
+      const remembered = await page('/', {
+        cookies: { [LANGUAGE_COOKIE]: 'ar' },
+        headers: { 'accept-language': 'fr' },
+      });
+
+      expect(browser.headers.location).toBe('/fr');
+      expect(remembered.headers.location).toBe('/ar');
+      expect(browser.headers['cache-control']).toBe(PRIVATE_CACHE_CONTROL);
+      expect(browser.headers.vary).toContain('Accept-Language, Cookie');
+    });
+
+    it('remembers what the switcher was used to choose', async () => {
+      const chosen = await page('/fr?choose=1');
+
+      expect(chosen.headers.location).toBe('/fr');
+      expect(chosen.cookies).toContainEqual(
+        expect.objectContaining({
+          name: LANGUAGE_COOKIE,
+          value: 'fr',
+          path: '/',
+          httpOnly: true,
+          secure: true,
+          sameSite: 'Lax',
+        }),
+      );
+    });
+
+    it('serves a French version, links it for search engines and finds it in French', async () => {
+      await ok('PUT', hc(`/articles/${publicArticle.id}/versions/fr`), ada, {
+        title: 'Délais de remboursement',
+        description: 'Délais.',
+        bodyHtml: '<p>Trois à cinq jours ouvrés pour les remboursements.</p>',
+      });
+      await ok('PUT', hc(`/articles/${publicArticle.id}/versions/fr/status`), ada, {
+        status: 'published',
+      });
+      await deliverPageEvents();
+      await withSystem(runtime.db, seeded.brandId, (tx) => reindexArticles(tx));
+
+      const article = await page(`/fr/articles/${publicArticle.slug}`);
+      const sitemap = await page('/sitemap.xml');
+      const search = await page('/fr/search?q=remboursement');
+
+      expect(article.body).toContain('Trois à cinq jours ouvrés');
+      expect(article.body).toContain(
+        `hreflang="fr" href="https://help.acme.test/fr/articles/${publicArticle.slug}"`,
+      );
+      expect(sitemap.body).toContain(
+        `<loc>https://help.acme.test/fr/articles/${publicArticle.slug}</loc>`,
+      );
+      expect(search.body).toContain(`/fr/articles/${publicArticle.slug}?sid=`);
+    });
+
+    it('gives another brand none of them', async () => {
+      const other = await app.inject({
+        method: 'GET',
+        url: `/hc/${otherBrandId}/fr`,
+        headers: { host: 'support.example.com' },
+      });
+
+      expect(other.statusCode).toBe(302);
+      expect(other.headers.location).toBe(`/hc/${otherBrandId}/en`);
+    });
+
+    it('hides a stopped language: its address redirects and search engines lose it', async () => {
+      await languages(['en', 'ar']);
+
+      const article = await page(`/fr/articles/${publicArticle.slug}`);
+      const english = await page(`/en/articles/${publicArticle.slug}`);
+      const sitemap = await page('/sitemap.xml');
+
+      expect(article.statusCode).toBe(302);
+      expect(article.headers.location).toBe(`/en/articles/${publicArticle.slug}`);
+      expect(english.body).not.toContain('hreflang="fr"');
+      expect(sitemap.body).not.toContain('/fr');
     });
   });
 

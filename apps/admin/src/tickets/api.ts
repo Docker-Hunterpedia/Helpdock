@@ -1,9 +1,9 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   AssignableAgentList,
   BulkRequest,
   BulkResponse,
   BulkUndoResponse,
-  MacroLocale,
   MacroRunRequest,
   MacroRunResponse,
   MarkSpamRequest,
@@ -181,7 +181,7 @@ export interface TicketsApi {
     brandId: string,
     ticketId: string,
     macroId: string,
-    locale?: MacroLocale,
+    locale?: CustomerLocale,
   ): Promise<RenderedMacro>;
   /** The reply and the kept actions, in one request and one activity entry. */
   runMacro(brandId: string, ticketId: string, request: MacroRunRequest): Promise<MacroRunResponse>;

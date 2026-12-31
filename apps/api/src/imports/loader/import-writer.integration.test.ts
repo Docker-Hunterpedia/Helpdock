@@ -3787,8 +3787,44 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
       visibility: 'internal',
       publishedTitle: 'Updated source title',
     });
+    // M17-10: a source knows English and Arabic only; a changed one keeps the rest.
+    await owner.db
+      .update(hcCategories)
+      .set({
+        names: { en: 'Knowledge', ar: 'المعرفة', fr: 'Savoir' },
+        descriptions: { en: '', ar: '', fr: 'Guides' },
+      })
+      .where(eq(hcCategories.id, category.id));
+    categoryInput.record.names = { en: 'Library' };
+    await withSystem(app.db, BRAND, (tx) => writer.category(tx, categoryInput));
+    const [renamed] = await owner.db
+      .select()
+      .from(hcCategories)
+      .where(eq(hcCategories.id, category.id));
+    expect(renamed?.names).toEqual({ en: 'Library', ar: '', fr: 'Savoir' });
+    expect(renamed?.descriptions).toMatchObject({ fr: 'Guides' });
     expect(await owner.db.select().from(outbox)).toEqual([]);
     expect(await redis.dbsize()).toBe(0);
+    const french = articleLoadSchema.parse({
+      ...scope,
+      record: {
+        externalId: 'kb-article-fr',
+        translationOf: 'kb-article-en',
+        sectionExternalId: 'kb-section',
+        locale: 'fr',
+        title: 'Réponse originale',
+        bodyHtml: '<p>Les remboursements</p>',
+        draft: false,
+        internal: false,
+        createdAt: '2019-01-01T00:00:00Z',
+        updatedAt: '2020-01-01T00:00:00Z',
+      },
+      preparedBodyHtml: '<p>Les remboursements</p>',
+    });
+    expect(await withSystem(app.db, BRAND, (tx) => writer.article(tx, french))).toMatchObject({
+      id: english.id,
+      outcome: 'created',
+    });
   });
 
   it('retains nested category breadcrumbs and rejects cycles without rewriting local names on a repeated source', async () => {
@@ -6330,6 +6366,7 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
         },
       };
       const first = await createImportConnectorRuntime(deps, transport)(scope);
+      expect(first.context.locales).toEqual(['en', 'ar']);
       const reader = first.connector.extract(first.context, 'user', null)[Symbol.asyncIterator]();
       const firstPage = await reader.next();
       await reader.return?.();
@@ -8679,7 +8716,7 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
         name: 'Source person',
         emails: ['PROFILE@example.com'],
         phones: ['+963931234567', 'local-only'],
-        locale: 'fr',
+        locale: 'it',
         timezone: 'Invalid/Zone',
         custom: {},
       },
@@ -8693,7 +8730,7 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
       custom: { tier: 'gold' },
       importedDetails: {
         phones: ['+963931234567', 'local-only'],
-        locale: 'fr',
+        locale: 'it',
         timezone: 'Invalid/Zone',
       },
     });

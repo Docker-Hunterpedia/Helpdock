@@ -1,5 +1,6 @@
 import { auditLog, type DbTransaction, type WebFormSettingsRow } from '@helpdock/db';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import {
   WEB_FORM_REFERENCE_PLACEHOLDER,
   type WebFormSettings,
@@ -7,6 +8,7 @@ import {
   type WebFormThankYou,
 } from '@helpdock/schemas';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { mergeTranslations, readBrandLocales, withTranslations } from '../brands/translations.js';
 import type { CaptchaKeysReader } from '../captcha/captcha-keys.js';
 import { layoutFromUpdate, resolveFields, WebFormLayoutError } from './layout.js';
 import type { WebFormRepository } from './web-form.repository.js';
@@ -22,7 +24,7 @@ export interface WebFormSettingsContext {
  * own. The placeholder is handed back to itself: it is the Admin's to see and
  * the page's to fill, not i18next's.
  */
-export const defaultThankYou = (locale: Locale): string =>
+export const defaultThankYou = (locale: CustomerLocale): string =>
   createI18n({ lng: locale }).getFixedT(locale, 'webform')('success.defaultThankYou', {
     ticket: { number: WEB_FORM_REFERENCE_PLACEHOLDER },
   });
@@ -93,12 +95,13 @@ export class WebFormSettingsService {
     }
 
     const before = await this.#repository.settings(tx, brandId);
+    const { enabledLocales } = await readBrandLocales(tx, brandId);
     await this.#repository.flagWebFormFields(tx, layout.shownKeys);
     const row = await this.#repository.saveSettings(tx, brandId, {
       enabled: update.enabled,
       departmentId: update.departmentId,
       captchaEnabled: update.captchaEnabled,
-      thankYou: thankYouToStore(update.thankYou),
+      thankYou: thankYouToStore(before?.thankYou, update.thankYou, enabledLocales),
       fields: layout.layout,
       updatedBy: context.actorId,
     });
@@ -145,6 +148,7 @@ export class WebFormSettingsService {
       thankYou: {
         en: row?.thankYou.en ?? defaultThankYou('en'),
         ar: row?.thankYou.ar ?? defaultThankYou('ar'),
+        ...withTranslations(otherThankYous(row?.thankYou)),
       },
       fields: resolveFields(row?.fields ?? [], defs),
       updatedAt: row?.updatedAt.toISOString() ?? null,
@@ -152,11 +156,23 @@ export class WebFormSettingsService {
   }
 }
 
+const otherThankYous = (stored: StoredThankYou | undefined): Record<string, string> => {
+  const { en: _en, ar: _ar, ...others } = stored ?? {};
+  return others as Record<string, string>;
+};
+
 /**
  * The catalog's default is not stored, so a brand that keeps it follows the
  * shipped wording as it improves — as the auto-reply templates do.
  */
-const thankYouToStore = (thankYou: WebFormThankYou): { en?: string; ar?: string } => ({
+const thankYouToStore = (
+  stored: StoredThankYou | undefined,
+  thankYou: WebFormThankYou,
+  enabled: readonly CustomerLocale[],
+): StoredThankYou => ({
   ...(thankYou.en === defaultThankYou('en') ? {} : { en: thankYou.en }),
   ...(thankYou.ar === defaultThankYou('ar') ? {} : { ar: thankYou.ar }),
+  ...mergeTranslations(otherThankYous(stored), thankYou.translations, enabled),
 });
+
+type StoredThankYou = WebFormSettingsRow['thankYou'];

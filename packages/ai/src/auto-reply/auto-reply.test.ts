@@ -207,3 +207,31 @@ describe('the prompt', () => {
     expect(messages.at(-1)).toEqual({ role: 'user', text: '9' });
   });
 });
+
+describe('the language the assistant is told to answer in', () => {
+  it.each([
+    ['en', 'English'],
+    ['ar', 'Arabic'],
+    ['fr', 'French'],
+    ['es', 'Spanish'],
+    ['de', 'German'],
+    ['pt-BR', 'Brazilian Portuguese'],
+    ['tr', 'Turkish'],
+    ['id', 'Indonesian'],
+    ['fa', 'Persian'],
+  ] as const)('names %s as %s', (locale, name) => {
+    expect(autoReplyInstructions([], locale)).toContain(
+      `- Reply in ${name}, the language of the customer's message.`,
+    );
+    expect(autoReplyInstructions([], locale, undefined, { mirror: true })).toContain(
+      `- Reply in the language of the customer's latest message. If you cannot tell which it is, use ${name}.`,
+    );
+  });
+
+  it('hands a request for a person over only where the patterns cannot read the language', () => {
+    const rule = 'When the customer asks for a person instead of you, in any language';
+
+    expect(autoReplyInstructions([], 'fr', undefined, { mirror: true })).toContain(rule);
+    expect(autoReplyInstructions([], 'en')).not.toContain(rule);
+  });
+});

@@ -8,9 +8,11 @@ import {
   uuidv7,
   withTenant,
 } from '@helpdock/db';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import { customKeyOfRef, type HcLocale, type WebFormFieldError } from '@helpdock/schemas';
 import { and, asc, eq } from 'drizzle-orm';
+import { nameFor, readBrandLocales } from '../brands/brand-locales.js';
 import type { StorageAttachmentSink } from '../channels/inbound/attachment-sink.js';
 import { isUniqueViolation } from '../channels/pg-errors.js';
 import type { CsatRepository } from '../csat/csat.repository.js';
@@ -471,22 +473,36 @@ export class DbTicketWriter implements PortalWrites {
     locale: HcLocale,
   ): Promise<{ id: string; name: string }[]> {
     const rows = await tx
-      .select({ id: departments.id, name: departments.name, nameAr: departments.nameAr })
+      .select({
+        id: departments.id,
+        name: departments.name,
+        nameAr: departments.nameAr,
+        translations: departments.translations,
+      })
       .from(departments)
       .where(eq(departments.brandId, scope.brandId))
       .orderBy(asc(departments.sortOrder), asc(departments.name));
+    const brand = await readBrandLocales(tx, scope.brandId);
     const allowed = scope.departmentIds;
     return rows
       .filter((row) => allowed === 'all' || allowed.includes(row.id))
-      .map((row) => ({ id: row.id, name: locale === 'ar' ? (row.nameAr ?? row.name) : row.name }));
+      .map((row) => ({
+        id: row.id,
+        name: nameFor(
+          { en: row.name, ar: row.nameAr, translations: row.translations },
+          locale,
+          brand,
+        ),
+      }));
   }
 
   /** The web form's shown fields, without the two a signed-in customer has already answered. */
-  async #fields(tx: DbTransaction, brandId: string, locale: Locale) {
+  async #fields(tx: DbTransaction, brandId: string, locale: CustomerLocale) {
     const row = await this.#deps.forms.settings(tx, brandId);
     const defs = await this.#deps.forms.ticketFieldDefs(tx);
     const options = new Map(defs.map((def) => [def.key, def.options]));
     const t = createI18n({ lng: locale }).getFixedT(locale, 'webform');
+    const brand = await readBrandLocales(tx, brandId);
     return resolveFields(row?.fields ?? [], defs)
       .filter((field) => field.shown && field.field !== 'email' && field.field !== 'name')
       .map((field): PageField & ShownField => {
@@ -496,9 +512,11 @@ export class DbTicketWriter implements PortalWrites {
           label:
             key === null
               ? t(`fields.${field.field as 'subject' | 'message'}`)
-              : locale === 'ar'
-                ? (field.labelAr ?? field.label)
-                : field.label,
+              : nameFor(
+                  { en: field.label, ar: field.labelAr, translations: field.translations },
+                  locale,
+                  brand,
+                ),
           type: field.type,
           required: field.required,
           options: key === null ? [] : (options.get(key) ?? []),

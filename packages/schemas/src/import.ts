@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { customerLocaleSchema } from './brand.js';
 
 export const importSourceSchema = z.enum([
   'zendesk',
@@ -327,7 +328,7 @@ export const importArticleSchema = z
   .strictObject({
     externalId,
     sectionExternalId: externalId,
-    locale: z.enum(['en', 'ar']),
+    locale: customerLocaleSchema,
     title: z.string().min(1).max(500),
     bodyHtml: body,
     assetOrigin: assetOrigin.optional(),

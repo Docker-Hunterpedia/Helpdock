@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@helpdock/config": "workspace:*",
+    "@helpdock/i18n": "workspace:*",
     "@mariozechner/pi-ai": "0.73.1",
     "@notionhq/client": "5.26.0",
     "cheerio": "1.2.0",

@@ -1,10 +1,14 @@
+import { CUSTOMER_LOCALES } from '@helpdock/i18n/registry';
 import { z } from 'zod';
 import { contentPolicySchema } from './media.js';
 import { portalSettingsSchema } from './portal.js';
 import { priorityLabelsSchema } from './priority-labels.js';
 
-/** The interface and content languages Helpdock ships with (REQUIREMENTS §3). */
+/** The staff app's languages: `users.locale`, staff email and the admin (REQUIREMENTS §3). */
 export const localeSchema = z.enum(['en', 'ar']);
+
+/** Every language a customer may be spoken to in (M17-01): the registry of `@helpdock/i18n`. */
+export const customerLocaleSchema = z.enum(CUSTOMER_LOCALES);
 
 /** `deleting` is the 30-day grace window of DOMAIN-RULES §11. */
 export const brandStatusSchema = z.enum(['active', 'deleting', 'deleted']);
@@ -243,7 +247,13 @@ export const brandSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   prefix: z.string(),
-  defaultLocale: localeSchema,
+  defaultLocale: customerLocaleSchema,
+  /**
+   * The languages customers are offered (M17-10): what every brand-text form
+   * draws. The api always sends it; optional so a client built before it
+   * still type-checks.
+   */
+  enabledLocales: z.array(customerLocaleSchema).optional(),
   timezone: z.string(),
   status: brandStatusSchema,
   /** Per-brand ticketing behaviour (M1-01); see {@link brandSettingsSchema}. */
@@ -255,6 +265,65 @@ export const brandListSchema = z.object({
   brands: z.array(brandSchema),
 });
 export type BrandList = z.infer<typeof brandListSchema>;
+
+/** One language on `Admin/Brand-Languages` (M17-01). */
+export const brandLanguageSchema = z.object({
+  locale: customerLocaleSchema,
+  /** Share of the chat's and pages' own words that are translated, as a whole percentage. */
+  completeness: z.int().min(0).max(100),
+  /** Below 100 %: what is missing shows in English. */
+  beta: z.boolean(),
+  /** Whether the AI quality set covers this language (DOMAIN-RULES §9). */
+  aiEvaluated: z.boolean(),
+  /** Published article versions in this language. */
+  publishedArticles: z.int().nonnegative(),
+});
+export type BrandLanguage = z.infer<typeof brandLanguageSchema>;
+
+/** A kind of text a brand writes for customers, which the admin names and links to its form. */
+export const brandTextKindSchema = z.enum([
+  'chat_greeting',
+  'email_acknowledgment',
+  'email_out_of_hours',
+  'web_form_thank_you',
+  'ai_handoff',
+  'telegram_welcome',
+  'department_name',
+  'field_label',
+  'category_name',
+  'category_description',
+  'section_name',
+  'help_center_link',
+  'canned_response',
+  'macro',
+]);
+export type BrandTextKind = z.infer<typeof brandTextKindSchema>;
+
+/** A language the brand offers, with what it has written in it (M17-10). */
+export const enabledBrandLanguageSchema = brandLanguageSchema.extend({
+  /** Texts the brand wrote in at least one language, and how many this one lacks. */
+  texts: z.object({ total: z.int().nonnegative(), missing: z.int().nonnegative() }),
+  /** What is missing, one row per kind. `id` and `name` are the first of them. */
+  missingTexts: z.array(
+    z.object({
+      kind: brandTextKindSchema,
+      count: z.int().positive(),
+      id: z.uuid().nullable(),
+      name: z.string().nullable(),
+    }),
+  ),
+});
+export type EnabledBrandLanguage = z.infer<typeof enabledBrandLanguageSchema>;
+
+/** `GET /api/brands/:brandId/languages`. */
+export const brandLanguagesSchema = z.object({
+  defaultLocale: customerLocaleSchema,
+  totalArticles: z.int().nonnegative(),
+  enabled: z.array(enabledBrandLanguageSchema),
+  /** Languages Helpdock offers that the brand has not turned on. */
+  available: z.array(brandLanguageSchema),
+});
+export type BrandLanguages = z.infer<typeof brandLanguagesSchema>;
 
 /** The `:brandId` path parameter, which is also what the permission guard scopes on. */
 export const brandIdParamSchema = z.object({
@@ -315,7 +384,9 @@ export type BrandDeletion = z.infer<typeof brandDeletionSchema>;
 export const brandUpdateRequestSchema = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),
-    defaultLocale: localeSchema.optional(),
+    defaultLocale: customerLocaleSchema.optional(),
+    /** The languages customers are offered (M17-01). Must keep the default. */
+    enabledLocales: z.array(customerLocaleSchema).min(1).optional(),
     // The wizard's own rule, imported rather than restated: a zone the wizard
     // accepts and this route refuses — or the other way round — would be two
     // answers to one question, and SLA clocks run on this value.

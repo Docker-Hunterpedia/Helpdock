@@ -623,6 +623,7 @@ describe.skipIf(!hasDocker)('the api', () => {
         name: 'Acme',
         prefix: 'ACME',
         defaultLocale: 'en',
+        enabledLocales: ['en', 'ar'],
         timezone: 'UTC',
         status: 'active',
         // A brand created before M1-01 has an empty `settings` column, and the

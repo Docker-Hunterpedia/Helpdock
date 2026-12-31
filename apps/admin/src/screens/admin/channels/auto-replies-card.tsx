@@ -1,19 +1,23 @@
-import type { Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
 import {
   AUTO_REPLY_CAP_MAX,
   AUTO_REPLY_CAP_MIN,
   type AutoReplies,
   type AutoReplyKind,
-  type AutoReplyTemplate,
+  type AutoReplyTemplates,
+  autoReplyKindSchema,
   type EmailOutgoingSettings,
 } from '@helpdock/schemas';
 import { Box, Button, Link, Switch, TextField, Typography } from '@mui/material';
 import { Clock, FileText, ShieldCheck } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useT } from '../../../app/i18n.js';
 import { useSemanticTokens } from '../../../app/tokens.js';
 import { useEmailApi } from '../../../auth/session.tsx';
 import { isDirty } from '../../../ui/dirty.js';
+import { languageLayout, withEnglish } from '../../../ui/translated-value.js';
+import { useBrandTextLanguages } from '../../../ui/use-brand-text-languages.js';
 import { SectionCard, useEmailAction } from './section-card.tsx';
 import { TemplateDialog } from './template-dialog.tsx';
 
@@ -62,7 +66,14 @@ export function AutoRepliesCard({
   const stored = settings.autoReplies;
   const [draft, setDraft] = useState<AutoDraft>(() => draftOf(stored));
   const [capWrong, setCapWrong] = useState(false);
-  const [editing, setEditing] = useState<{ kind: AutoReplyKind; locale: Locale } | null>(null);
+  const brand = useBrandTextLanguages();
+  // `?template=acknowledgment&lang=fr` is what "Write it" on the Languages screen opens.
+  const [params] = useSearchParams();
+  const asked = autoReplyKindSchema.safeParse(params.get('template')).data;
+  const [editing, setEditing] = useState<{
+    kind: AutoReplyKind;
+    locale: CustomerLocale | undefined;
+  } | null>(asked === undefined ? null : { kind: asked, locale: undefined });
 
   useEffect(() => {
     setDraft(draftOf(stored));
@@ -97,31 +108,54 @@ export function AutoRepliesCard({
 
   const dirty = isDirty(draft, draftOf(stored));
 
+  const languages = { ...brand, languages: withEnglish(brand.languages) };
+  const layout = languageLayout(languages.languages, languages.defaultLanguage);
+
+  const templateLink = (kind: AutoReplyKind, locale: CustomerLocale | undefined): ReactNode => {
+    const kindName = t(`channels:template.kinds.${kind}`);
+    const isStaffLanguage = locale === 'en' || locale === 'ar';
+    let text: ReactNode = t('channels:autoReplies.template');
+    let label = t('channels:autoReplies.editTemplateAll', { kind: kindName });
+    if (isStaffLanguage) {
+      text =
+        locale === 'en' ? (
+          t('channels:autoReplies.templateEn')
+        ) : (
+          <span lang="ar">{t('channels:autoReplies.templateAr')}</span>
+        );
+      label = t('channels:autoReplies.editTemplate', {
+        kind: kindName,
+        language: t(`channels:template.languages.${locale}`),
+      });
+    } else if (locale !== undefined) {
+      const language = t(`common:translated.language.${locale}`);
+      text = t('channels:autoReplies.templateIn', { language });
+      label = t('channels:autoReplies.editTemplate', { kind: kindName, language });
+    }
+
+    return (
+      <Link
+        key={locale ?? 'all'}
+        component="button"
+        type="button"
+        variant="body2"
+        aria-label={label}
+        onClick={() => {
+          setEditing({ kind, locale });
+        }}
+        sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}
+      >
+        <FileText size={14} aria-hidden="true" />
+        {text}
+      </Link>
+    );
+  };
+
   const templateLinks = (kind: AutoReplyKind): ReactNode => (
     <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBlockStart: 1 }}>
-      {(['en', 'ar'] as const).map((locale) => (
-        <Link
-          key={locale}
-          component="button"
-          type="button"
-          variant="body2"
-          aria-label={t('channels:autoReplies.editTemplate', {
-            kind: t(`channels:template.kinds.${kind}`),
-            language: t(`channels:template.languages.${locale}`),
-          })}
-          onClick={() => {
-            setEditing({ kind, locale });
-          }}
-          sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}
-        >
-          <FileText size={14} aria-hidden="true" />
-          {locale === 'en' ? (
-            t('channels:autoReplies.templateEn')
-          ) : (
-            <span lang="ar">{t('channels:autoReplies.templateAr')}</span>
-          )}
-        </Link>
-      ))}
+      {layout.mode === 'tabs'
+        ? templateLink(kind, undefined)
+        : layout.languages.map((locale) => templateLink(kind, locale))}
     </Box>
   );
 
@@ -247,19 +281,20 @@ export function AutoRepliesCard({
       {editing === null ? null : (
         <TemplateDialog
           kind={editing.kind}
-          locale={editing.locale}
-          template={stored[editing.kind].templates[editing.locale]}
+          locale={
+            editing.locale ??
+            (layout.mode === 'pair' ? (brand.initialLanguage ?? brand.defaultLanguage) : undefined)
+          }
+          languages={languages}
+          templates={stored[editing.kind].templates}
           busy={saveTemplate.isPending}
           onCancel={() => {
             setEditing(null);
           }}
-          onSave={(template: AutoReplyTemplate) => {
+          onSave={(templates: AutoReplyTemplates) => {
             saveTemplate.mutate({
               ...stored,
-              [editing.kind]: {
-                ...stored[editing.kind],
-                templates: { ...stored[editing.kind].templates, [editing.locale]: template },
-              },
+              [editing.kind]: { ...stored[editing.kind], templates },
             });
           }}
         />

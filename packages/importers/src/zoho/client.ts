@@ -20,6 +20,10 @@ export class ZohoDeskClient {
     this.origin = new URL(apiRoot ?? ZOHO_REGIONS[this.credentials.region].desk).origin;
   }
 
+  get locales() {
+    return this.context.locales ?? [];
+  }
+
   url(path: string, query: Record<string, string> = {}): string {
     const url = new URL(path, this.origin);
     if (

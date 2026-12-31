@@ -13,6 +13,7 @@ import {
   ticketStatuses,
   tickets,
 } from '@helpdock/db';
+import { type BrandLocales, type CustomerLocale, customerLocaleFor } from '@helpdock/i18n/registry';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 
 /**
@@ -30,8 +31,10 @@ export interface AssistTicket {
   readonly subject: string;
   readonly closed: boolean;
   readonly closedAt: Date | null;
-  /** The contact's language, else the brand's. */
-  readonly locale: 'en' | 'ar';
+  /** The contact's language while the brand offers it, else the brand's. */
+  readonly locale: CustomerLocale;
+  /** The brand's enabled languages. */
+  readonly languages: readonly CustomerLocale[];
 }
 
 export interface AssistMessage {
@@ -47,6 +50,13 @@ export interface Named {
   readonly name: string;
 }
 
+/**
+ * English and Arabic are kept even where the brand does not offer them, as
+ * before M17-04; any other language only while the brand has it enabled.
+ */
+const ticketLanguage = (locale: CustomerLocale, brand: BrandLocales): CustomerLocale =>
+  locale === 'en' || locale === 'ar' ? locale : customerLocaleFor(locale, brand);
+
 export class AssistRepository {
   async ticket(tx: DbTransaction, ticketId: string): Promise<AssistTicket | undefined> {
     const [row] = await tx
@@ -61,6 +71,7 @@ export class AssistRepository {
         systemState: ticketStatuses.systemState,
         contactLocale: contacts.locale,
         brandLocale: brands.defaultLocale,
+        brandLanguages: brands.enabledLocales,
       })
       .from(tickets)
       .innerJoin(ticketStatuses, eq(ticketStatuses.id, tickets.statusId))
@@ -79,7 +90,11 @@ export class AssistRepository {
       subject: row.subject,
       closed: row.systemState === 'closed',
       closedAt: row.closedAt,
-      locale: row.contactLocale ?? row.brandLocale,
+      locale: ticketLanguage(row.contactLocale ?? row.brandLocale, {
+        defaultLocale: row.brandLocale,
+        enabledLocales: row.brandLanguages,
+      }),
+      languages: row.brandLanguages,
     };
   }
 

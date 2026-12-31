@@ -41,8 +41,7 @@ export const trigramNormalized = (column: string): string =>
  * version through `readableVersions(audience)`, so a row that is a few
  * seconds stale can never show a visitor what the live row no longer allows.
  *
- * `search` is weighted title (A) over description (B) over body (C), in the
- * language's own configuration: `arabic` for `ar`, `english` for `en`.
+ * `search` is weighted title (A) over description (B) over body (C).
  */
 export const hcSearchDocuments = pgTable(
   'hc_search_documents',
@@ -64,12 +63,12 @@ export const hcSearchDocuments = pgTable(
     titleNormalized: text('title_normalized').generatedAlwaysAs(
       (): SQL => sql.raw(trigramNormalized('"title"')),
     ),
-    search: tsvector('search').generatedAlwaysAs(
-      (): SQL =>
-        sql.raw(`setweight(to_tsvector(case when "locale" = 'ar' then 'arabic'::regconfig else 'english'::regconfig end, "title"), 'A')
-      || setweight(to_tsvector(case when "locale" = 'ar' then 'arabic'::regconfig else 'english'::regconfig end, "description"), 'B')
-      || setweight(to_tsvector(case when "locale" = 'ar' then 'arabic'::regconfig else 'english'::regconfig end, "body_text"), 'C')`),
-    ),
+    /**
+     * Weighted title, description and body, in the language's own
+     * configuration (`public.hd_regconfig`). Written by the
+     * `hc_search_documents_search_vector` trigger, never by a caller.
+     */
+    search: tsvector('search'),
     /** The version's `changed_at` this row was built from; a re-index skips a row already current. */
     sourceChangedAt: timestamp('source_changed_at', { withTimezone: true }).notNull(),
     indexedAt: timestamp('indexed_at', { withTimezone: true }).notNull().defaultNow(),

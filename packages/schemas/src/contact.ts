@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localeSchema } from './brand.js';
+import { customerLocaleSchema } from './brand.js';
 
 /**
  * Contacts and accounts (M1-04): the identifiers a person is recognised by, the
@@ -377,7 +377,7 @@ export const contactMergeSummarySchema = z.object({
 export type ContactMergeSummary = z.infer<typeof contactMergeSummarySchema>;
 
 export const contactDetailSchema = contactSummarySchema.extend({
-  locale: localeSchema.nullable(),
+  locale: customerLocaleSchema.nullable(),
   timezone: z.string().max(64).nullable(),
   externalId: z.string().max(MAX_IDENTITY_LENGTH).nullable(),
   custom: z.record(z.string(), z.unknown()),
@@ -575,7 +575,7 @@ export type ContactIdentityInput = z.infer<typeof contactIdentityInputSchema>;
 export const contactCreateRequestSchema = z.object({
   name: z.string().trim().min(1).max(200),
   accountId: z.uuid().nullish(),
-  locale: localeSchema.nullish(),
+  locale: customerLocaleSchema.nullish(),
   timezone: z.string().max(64).nullish(),
   externalId: z.string().max(MAX_IDENTITY_LENGTH).nullish(),
   identities: z.array(contactIdentityInputSchema).max(20).default([]),
@@ -592,7 +592,7 @@ export const contactUpdateRequestSchema = z
   .object({
     name: z.string().trim().min(1).max(200).optional(),
     accountId: z.uuid().nullish(),
-    locale: localeSchema.nullish(),
+    locale: customerLocaleSchema.nullish(),
     timezone: z.string().max(64).nullish(),
     externalId: z.string().max(MAX_IDENTITY_LENGTH).nullish(),
     /**

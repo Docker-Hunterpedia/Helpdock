@@ -123,6 +123,7 @@ function BotForm({
   const [draft, setDraft] = useState<BotDraft>(saved);
   const [errors, setErrors] = useState<BotDraftErrors>({});
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [deleting, setDeleting] = useState(false);
   const [now] = useState(Date.now);
 
@@ -141,6 +142,7 @@ function BotForm({
       const checked = validateDraft(draft, bot.displayName);
       if (!checked.ok) {
         setErrors(checked.errors);
+        setAttempt((held) => held + 1);
         return undefined;
       }
       return api.updateBot(brand.id, bot.id, checked.request);
@@ -290,6 +292,7 @@ function BotForm({
 
           <WelcomeSection
             draft={draft}
+            submitAttempt={attempt}
             errors={{
               languagePrompt:
                 errors.languagePrompt === undefined

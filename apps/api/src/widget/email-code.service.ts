@@ -51,6 +51,7 @@ import type { TicketWithStatus } from './widget.repository.js';
 import type { WidgetConversationsService } from './widget-conversations.service.js';
 import { WidgetFailure } from './widget-failure.js';
 import type { VisitorScope, WidgetGate, WidgetRequestFacts } from './widget-gate.js';
+import { offeredLocale } from './widget-settings.repository.js';
 
 /**
  * A chat visitor proving their email with a one-time code (M24-13,
@@ -135,7 +136,7 @@ export class WidgetEmailCodeService {
           to: address.value,
           code,
           expiresAt,
-          locale,
+          locale: offeredLocale(scope.brand, locale),
         });
       }
       return 'sent';

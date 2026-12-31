@@ -16,6 +16,7 @@ import {
   type WidgetVisitor,
   widgetVisitors,
 } from '@helpdock/db';
+import { type BrandLocales, type CustomerLocale, customerLocaleFor } from '@helpdock/i18n';
 import {
   and,
   asc,
@@ -79,6 +80,7 @@ export interface StaffIdentityRow {
   readonly publicName: string | null;
   readonly jobTitleEn: string | null;
   readonly jobTitleAr: string | null;
+  readonly jobTitleTranslations?: Readonly<Partial<Record<string, string>>> | null;
   readonly photoKey: string | null;
 }
 
@@ -404,6 +406,7 @@ export class WidgetRepository {
         publicName: users.publicName,
         jobTitleEn: users.jobTitleEn,
         jobTitleAr: users.jobTitleAr,
+        jobTitleTranslations: users.jobTitleTranslations,
         photoKey: users.photoKey,
       })
       .from(users)
@@ -412,19 +415,28 @@ export class WidgetRepository {
   }
 
   /**
-   * The language a ticket's replies are written in, for the title under an
-   * agent's name: the contact's, then the brand's (as `readRenderTicket` does).
+   * Which of an agent's job titles goes under their name on a ticket: the
+   * contact's language, as the ticket's brand offers it.
    */
-  async ticketLanguage(tx: DbTransaction, ticketId: string): Promise<'en' | 'ar'> {
+  async ticketReader(
+    tx: DbTransaction,
+    ticketId: string,
+  ): Promise<BrandLocales & { readonly locale: CustomerLocale }> {
     const [row] = await tx
-      .select({ contact: contacts.locale, brand: brands.defaultLocale })
+      .select({
+        contact: contacts.locale,
+        defaultLocale: brands.defaultLocale,
+        enabledLocales: brands.enabledLocales,
+      })
       .from(tickets)
       .innerJoin(brands, eq(brands.id, tickets.brandId))
       .leftJoin(contacts, eq(contacts.id, tickets.contactId))
       .where(eq(tickets.id, ticketId))
       .limit(1);
 
-    return (row?.contact ?? row?.brand) === 'ar' ? 'ar' : 'en';
+    return row === undefined
+      ? { locale: 'en', defaultLocale: 'en', enabledLocales: ['en'] }
+      : { ...row, locale: customerLocaleFor(row.contact, row) };
   }
 
   /** The department a new widget conversation is filed in: the brand's first. */

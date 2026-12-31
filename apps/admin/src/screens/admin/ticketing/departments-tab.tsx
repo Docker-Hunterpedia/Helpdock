@@ -25,6 +25,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useT } from '../../../app/i18n.js';
 import { useSemanticTokens } from '../../../app/tokens.js';
 import { currentBrand, useSession, useTicketingApi } from '../../../auth/session.tsx';
@@ -66,7 +67,9 @@ export function DepartmentsTab(): ReactNode {
   const report = useTicketingReport();
 
   const brand = currentBrand(session);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // `?id=` is how "Write it" on the Languages screen names a department.
+  const [params] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(params.get('id'));
   const [creating, setCreating] = useState(false);
   const [menuFor, setMenuFor] = useState<{
     department: DepartmentSummary;
@@ -103,7 +106,11 @@ export function DepartmentsTab(): ReactNode {
 
   const create = useTicketingAction(
     (draft: DepartmentDraft) =>
-      api.createDepartment(brand.id, { name: draft.name, nameAr: draft.nameAr }),
+      api.createDepartment(brand.id, {
+        name: draft.name,
+        nameAr: draft.nameAr,
+        ...(draft.translations === undefined ? {} : { translations: draft.translations }),
+      }),
     (draft) => t('ticketing:toast.departmentCreated', { name: draft.name }),
     refresh,
     report,

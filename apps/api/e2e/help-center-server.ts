@@ -36,6 +36,7 @@ import {
 } from '../src/testing/memory-portal.ts';
 import {
   HELP_CENTER_FONT_PORTS,
+  HELP_CENTER_LANGUAGES_PORT,
   HELP_CENTER_PORT,
   HELP_CENTER_PORTAL_PORT,
   HELP_CENTER_WALL_PORT,
@@ -78,10 +79,16 @@ const siteOver = (
   port: number,
   font?: 'noto-sans' | 'vazirmatn',
   portal?: PortalSite,
+  enabledLocales?: readonly ('en' | 'ar' | 'fr' | 'fa')[],
 ) =>
   new HelpCenterSite({
     content: withImportedArticle(
-      memorySiteContent({ access, font, portalEnabled: portal !== undefined }).content,
+      memorySiteContent({
+        access,
+        font,
+        portalEnabled: portal !== undefined,
+        ...(enabledLocales === undefined ? {} : { enabledLocales }),
+      }).content,
     ),
     ...(portal === undefined ? {} : { portal }),
     hosts: { brandOf: async () => null },
@@ -290,5 +297,9 @@ await serve(siteOver('internal_only', HELP_CENTER_WALL_PORT), HELP_CENTER_WALL_P
 await serve(
   siteOver('public', HELP_CENTER_PORTAL_PORT, undefined, portalSite),
   HELP_CENTER_PORTAL_PORT,
+);
+await serve(
+  siteOver('public', HELP_CENTER_LANGUAGES_PORT, undefined, undefined, ['en', 'ar', 'fr', 'fa']),
+  HELP_CENTER_LANGUAGES_PORT,
 );
 await serve(siteOver('public', HELP_CENTER_PORT), HELP_CENTER_PORT);

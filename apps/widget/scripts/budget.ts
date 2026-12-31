@@ -4,16 +4,22 @@ import { gzipSync } from 'node:zlib';
 
 /**
  * DOMAIN-RULES §14: the initial `widget.js` is ≤ 40 KB gzipped; each lazy
- * chunk ≤ 20 KB and all of them together ≤ 100 KB. Source maps do not count;
- * browsers fetch them only with dev tools open.
+ * chunk ≤ 20 KB and all of them together ≤ 100 KB. A language's words are a
+ * chunk of ≤ 4 KB, and since a visitor loads one at most, only the largest of
+ * them counts towards the total (ADR 0047). Source maps do not count; browsers
+ * fetch them only with dev tools open.
  */
 export const BUDGET = {
   entryBytes: 40 * 1024,
   chunkBytes: 20 * 1024,
   chunksTotalBytes: 100 * 1024,
+  wordsBytes: 4 * 1024,
 } as const;
 
 export const ENTRY = 'widget.js';
+
+/** One language's catalog, as `vite.config.ts` names it. */
+export const WORDS_CHUNK = /^chunks\/words-[\w-]+\.js$/;
 
 /**
  * The real transport (`src/transport/remote.ts`: socket.io-client, the SSE
@@ -59,14 +65,23 @@ export function overBudget(files: readonly BuiltFile[]): string[] {
   if (entry && !transport) {
     problems.push('the transport is not a lazy chunk of its own (chunks/remote-*.js)');
   }
+  let total = 0;
+  let largestWords = 0;
   for (const chunk of chunks) {
-    if (chunk.gzipBytes > BUDGET.chunkBytes) {
+    const words = WORDS_CHUNK.test(chunk.name);
+    const cap = words ? BUDGET.wordsBytes : BUDGET.chunkBytes;
+    if (chunk.gzipBytes > cap) {
       problems.push(
-        `${chunk.name} is ${kb(chunk.gzipBytes)} gzipped; a lazy chunk may be ${kb(BUDGET.chunkBytes)}`,
+        `${chunk.name} is ${kb(chunk.gzipBytes)} gzipped; a ${words ? 'language' : 'lazy'} chunk may be ${kb(cap)}`,
       );
     }
+    if (words) {
+      largestWords = Math.max(largestWords, chunk.gzipBytes);
+    } else {
+      total += chunk.gzipBytes;
+    }
   }
-  const total = chunks.reduce((sum, chunk) => sum + chunk.gzipBytes, 0);
+  total += largestWords;
   if (total > BUDGET.chunksTotalBytes) {
     problems.push(
       `the lazy chunks total ${kb(total)} gzipped; the budget is ${kb(BUDGET.chunksTotalBytes)}`,

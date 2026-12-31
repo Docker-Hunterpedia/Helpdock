@@ -986,4 +986,23 @@ describe.skipIf(!hasDocker)('the hosted web form', () => {
     });
     expect(crossed.statusCode).toBe(404);
   });
+  it('serves the form in French once the brand offers it, to a French browser (M17-01)', async () => {
+    const offer = (enabledLocales: ('en' | 'ar' | 'fr')[]) =>
+      withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx.update(brands).set({ enabledLocales }).where(eq(brands.id, seeded.brandId)),
+      );
+    await offer(['en', 'ar', 'fr']);
+
+    const page = await app.inject({
+      method: 'GET',
+      url: formPath(),
+      headers: { 'accept-language': 'fr-FR' },
+    });
+    await offer(['en', 'ar']);
+    const stopped = await app.inject({ method: 'GET', url: `${formPath()}?lang=fr` });
+
+    expect(page.body).toContain('<html lang="fr" dir="ltr">');
+    expect(page.body).toContain('<details class="hd-languages">');
+    expect(stopped.body).toContain('<html lang="en" dir="ltr">');
+  });
 });

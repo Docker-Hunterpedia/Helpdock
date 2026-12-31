@@ -16,9 +16,14 @@ import type {
  * in both languages. Used by the unit tests and the Playwright harness only;
  * none of it reaches `widget.js`.
  */
+/** The languages the sample content is written in; any other reads the English. */
+type SampleLocale = 'en' | 'ar';
+export const sampleLocaleOf = (locale: WidgetLocale): SampleLocale =>
+  locale === 'ar' ? 'ar' : 'en';
+
 /** M7-06: `Widget/AI-EN` and `-AR` board 1, the assistant's answer and its two sources. */
 export const SAMPLE_AI_ANSWER: Record<
-  WidgetLocale,
+  SampleLocale,
   { readonly body: string; readonly ai: AiPart }
 > = {
   en: {
@@ -66,14 +71,14 @@ export const SAMPLE_AI_ANSWER: Record<
 };
 
 /** Board 3: the brand's handoff text, in the same bubble. */
-export const SAMPLE_AI_HANDOFF: Record<WidgetLocale, string> = {
+export const SAMPLE_AI_HANDOFF: Record<SampleLocale, string> = {
   en: "I'm not sure about this one, so I'm passing you to the team rather than guess. Someone will reply here shortly.",
   ar: 'لست متأكداً من الإجابة، لذلك سأحوّلك إلى الفريق بدلاً من التخمين. سيرد عليك أحدهم هنا قريباً.',
 };
 
 /** M24-09: `Widget/AI-Record-Answer` board 1, an answer from the customer's own order. */
 export const SAMPLE_AI_RECORD_ANSWER: Record<
-  WidgetLocale,
+  SampleLocale,
   { readonly body: string; readonly ai: AiPart }
 > = {
   en: {
@@ -87,18 +92,18 @@ export const SAMPLE_AI_RECORD_ANSWER: Record<
 };
 
 /** Board 6: the handoff when the shop could not be asked. */
-export const SAMPLE_AI_RECORDS_DOWN: Record<WidgetLocale, string> = {
+export const SAMPLE_AI_RECORDS_DOWN: Record<SampleLocale, string> = {
   en: 'We could not check your order just now. A person will reply here.',
   ar: 'تعذّر التحقق من طلبك الآن. سيرد عليك موظف هنا.',
 };
 
 /** M24-13: what the assistant writes to ask for an email, and when nothing is found. */
-export const SAMPLE_AI_EMAIL_OFFER: Record<WidgetLocale, string> = {
+export const SAMPLE_AI_EMAIL_OFFER: Record<SampleLocale, string> = {
   en: 'To look up your order, confirm your email. We will send you a code.',
   ar: 'للبحث عن طلبك، أكّد بريدك الإلكتروني. سنرسل إليك رمزًا.',
 };
 
-export const SAMPLE_AI_NO_RECORDS: Record<WidgetLocale, string> = {
+export const SAMPLE_AI_NO_RECORDS: Record<SampleLocale, string> = {
   en: 'I found no orders for this email.',
   ar: 'لم أجد طلبات لهذا البريد.',
 };
@@ -154,7 +159,7 @@ export function sampleAvailability(state: AvailabilityState): Availability {
   };
 }
 
-const ARTICLES: Record<WidgetLocale, ArticleDetail[]> = {
+const ARTICLES: Record<SampleLocale, ArticleDetail[]> = {
   en: [
     {
       id: 'refund-timelines',
@@ -246,12 +251,12 @@ const ARTICLES: Record<WidgetLocale, ArticleDetail[]> = {
 /** The popular list is the first three; the fourth is found only by searching (M5-10). */
 const POPULAR = 3;
 
-const GREETING: Record<WidgetLocale, string> = {
+const GREETING: Record<SampleLocale, string> = {
   en: 'Hi, welcome to Helpdock support. Ask us about orders, returns or your account and someone from the team will answer here.',
   ar: 'مرحباً بك في دعم Helpdock. اسألنا عن الطلبات أو الإرجاع أو حسابك وسيجيبك أحد أعضاء الفريق هنا.',
 };
 
-const ORDER_FIELD: Record<WidgetLocale, string> = { en: 'Order number', ar: 'رقم الطلب' };
+const ORDER_FIELD: Record<SampleLocale, string> = { en: 'Order number', ar: 'رقم الطلب' };
 
 export interface SampleOptions {
   readonly mode?: WidgetMode;
@@ -265,10 +270,12 @@ export interface SampleOptions {
 }
 
 export function sampleConfig(locale: WidgetLocale, options: SampleOptions = {}): WidgetConfig {
+  const content = sampleLocaleOf(locale);
   return {
     brand: { id: 'brand-helpdock', name: 'Helpdock' },
     mode: options.mode ?? 'chat',
     default_locale: 'en',
+    locale,
     theme: {
       mode: options.scheme ?? 'light',
       tokens: { light: semantic.light, dark: semantic.dark },
@@ -277,22 +284,22 @@ export function sampleConfig(locale: WidgetLocale, options: SampleOptions = {}):
       fonts: [],
       launcher: { style: 'icon', label: null, position: 'inline-end' },
     },
-    greeting: GREETING[locale],
+    greeting: GREETING[content],
     availability: sampleAvailability(options.availability ?? 'online'),
     pre_chat: {
       enabled: options.preChat ?? false,
-      fields: [{ key: 'order', label: ORDER_FIELD[locale], type: 'text', required: false }],
+      fields: [{ key: 'order', label: ORDER_FIELD[content], type: 'text', required: false }],
     },
     contact_form: {
-      fields: [{ key: 'order', label: ORDER_FIELD[locale], type: 'text', required: false }],
+      fields: [{ key: 'order', label: ORDER_FIELD[content], type: 'text', required: false }],
     },
     content_policy: options.policy ?? samplePolicy,
     transcript_enabled: options.transcript ?? true,
     captcha: options.captcha === 'pow' ? { provider: 'pow', site_key: '' } : null,
-    popular_articles: ARTICLES[locale]
+    popular_articles: ARTICLES[content]
       .slice(0, POPULAR)
       .map(({ body_html, updated_at, reading_minutes, ...summary }) => summary),
-    help_center_url: `https://help.example.com/${locale}`,
+    help_center_url: `https://help.example.com/${content}`,
     show_powered_by: true,
   };
 }
@@ -300,6 +307,6 @@ export function sampleConfig(locale: WidgetLocale, options: SampleOptions = {}):
 export function sampleMockOptions(locale: WidgetLocale, options: SampleOptions = {}): MockOptions {
   return {
     config: (requested) => sampleConfig(requested, options),
-    articles: ARTICLES[locale],
+    articles: ARTICLES[sampleLocaleOf(locale)],
   };
 }

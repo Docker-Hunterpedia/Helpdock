@@ -1,5 +1,5 @@
 import type { ImportRecord } from '@helpdock/schemas';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ImportCursor } from '../connector.js';
 import { exportZohoArticles } from './articles-export.js';
 import { zohoArticleFixture } from './testing/article-fixture.js';
@@ -173,4 +173,37 @@ it('emits the reviewed fallback relationship when English is added to a source w
   ]);
   expect(delta[1]?.payload).toMatchObject({ translationOf: 'article:7001:en' });
   expect(fake.calls.some((call) => call.path.includes('/translations/fr-FR'))).toBe(false);
+});
+
+describe('a brand with French enabled', () => {
+  /** Both revisions of the English article, as a translation of their own. */
+  const frenchRows = (locale: string, translationId: string) =>
+    (fake.fixture.articles ?? [])
+      .filter((row) => row.id === '7001' && row.locale === 'en-US')
+      .map((row) => ({ ...structuredClone(row), locale, translationId }));
+
+  async function frenchExport() {
+    const { client, context } = zohoTestConnection(fake);
+    context.locales = ['en', 'ar', 'fr'];
+    const rows: ImportRecord[] = [];
+    for await (const page of exportZohoArticles(client, null)) rows.push(...page.records);
+    return rows.filter((row) => row.payload.externalId.startsWith('article:7001:'));
+  }
+
+  it('imports the French translation beside the other two', async () => {
+    fake.fixture.articles?.push(...frenchRows('fr-ca', '8091'));
+    const rows = await frenchExport();
+    expect(rows.map((row) => row.payload.externalId)).toEqual([
+      'article:7001:en',
+      'article:7001:ar',
+      'article:7001:fr',
+    ]);
+    expect(rows[2]?.payload).toMatchObject({ locale: 'fr', translationOf: 'article:7001:en' });
+  });
+
+  it('refuses two French translations of one article rather than dropping one', async () => {
+    fake.fixture.articles?.push(...frenchRows('fr-ca', '8091'));
+    fake.fixture.articles?.push(...frenchRows('fr-FR', '8092'));
+    await expect(frenchExport()).rejects.toMatchObject({ code: 'invalid-response' });
+  });
 });

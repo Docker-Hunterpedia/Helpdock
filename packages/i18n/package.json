@@ -3,12 +3,20 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "English and Arabic catalogs for every app and email template.",
+  "description": "Catalogs and the customer language registry for every app and email template.",
   "license": "AGPL-3.0-only",
   "exports": {
     ".": {
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
+    },
+    "./registry": {
+      "types": "./dist/src/locales.d.ts",
+      "default": "./dist/src/locales.js"
+    },
+    "./server": {
+      "types": "./dist/src/server.d.ts",
+      "default": "./dist/src/server.js"
     },
     "./locales/*": "./locales/*"
   },

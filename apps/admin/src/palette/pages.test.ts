@@ -263,6 +263,7 @@ describe('pagesFor', () => {
     expect(ids({ role: 'admin', installAdmin: false })).toEqual(
       expect.arrayContaining([
         'brandGeneral',
+        'brandLanguages',
         'brandDomains',
         'brandImport',
         'brandConnections',

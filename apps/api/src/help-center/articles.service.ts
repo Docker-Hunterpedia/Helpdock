@@ -1,5 +1,5 @@
 import { SanitizeLimitError, sanitizeArticleHtml } from '@helpdock/channels';
-import type { DbTransaction, HcArticleVersion } from '@helpdock/db';
+import { brands, type DbTransaction, type HcArticleVersion } from '@helpdock/db';
 import {
   HC_MAX_ARTICLES,
   type HcArticle,
@@ -11,6 +11,7 @@ import {
   type HcVisibility,
 } from '@helpdock/schemas';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
 import { editedRecently, type HcActor, readActivity, writeHcAudit } from './audit.js';
 import { enqueueArticleChanged } from './events.js';
 import type { HelpCenterRepository } from './help-center.repository.js';
@@ -19,6 +20,27 @@ import { publishVersion } from './publish.js';
 import { resolveSlug } from './slugs.js';
 import type { HelpCenterContext } from './structure.service.js';
 import { toVersion } from './views.js';
+
+/**
+ * An article is started only in a language the brand offers (M17-01). One
+ * already written in a language since stopped stays editable.
+ */
+export const LANGUAGE_NOT_OFFERED = 'This brand does not offer that language';
+
+export const requireEnabledLocale = async (
+  tx: DbTransaction,
+  brandId: string,
+  locale: HcLocale,
+): Promise<void> => {
+  const [brand] = await tx
+    .select({ enabledLocales: brands.enabledLocales })
+    .from(brands)
+    .where(eq(brands.id, brandId))
+    .limit(1);
+  if (!brand?.enabledLocales.includes(locale)) {
+    throw new BadRequestException(LANGUAGE_NOT_OFFERED);
+  }
+};
 
 /**
  * One article in the editor (M5-01, M5-02, M5-09): its versions, the working
@@ -54,6 +76,7 @@ export class HelpCenterArticlesService {
 
   async create(context: HelpCenterContext, request: HcArticleCreateRequest): Promise<HcArticle> {
     const { tx, brandId, actorId } = context;
+    await requireEnabledLocale(tx, brandId, request.locale);
     if ((await this.#repository.section(tx, request.sectionId)) === undefined) {
       throw new NotFoundException('No such section');
     }
@@ -160,6 +183,7 @@ export class HelpCenterArticlesService {
     const existing = await this.#repository.version(tx, id, locale);
 
     if (existing === undefined) {
+      await requireEnabledLocale(tx, brandId, locale);
       await this.#repository.insertVersion(tx, {
         brandId,
         articleId: id,

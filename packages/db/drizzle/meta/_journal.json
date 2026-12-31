@@ -610,6 +610,20 @@
       "when": 1798672225593,
       "tag": "0088_signed_chats",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798682476627,
+      "tag": "0089_customer_languages",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798686169633,
+      "tag": "0090_brand_text_translations",
+      "breakpoints": true
     }
   ]
 }

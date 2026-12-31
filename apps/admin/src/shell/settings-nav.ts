@@ -19,6 +19,7 @@ import {
   IdCard,
   Inbox,
   KeyRound,
+  Languages,
   LayoutTemplate,
   ListFilter,
   ListOrdered,
@@ -134,6 +135,7 @@ const ICON_OF: Readonly<Record<string, LucideIcon>> = {
   accountSecurity: Shield,
   accountSignature: PenLine,
   brandGeneral: SlidersHorizontal,
+  brandLanguages: Languages,
   brandDomains: Globe,
   brandConnections: Cable,
   brandRetention: Archive,
@@ -244,6 +246,13 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   entry('accountSignature', 'account', ROUTES.signature, 'me:account.tabs.signature', everyone),
 
   entry('brandGeneral', 'brand', brandRoute('general'), 'brand:tabs.general', offeredBy('brand')),
+  entry(
+    'brandLanguages',
+    'brand',
+    brandRoute('languages'),
+    'brand:tabs.languages',
+    offeredBy('brand'),
+  ),
   entry('brandDomains', 'brand', brandRoute('domains'), 'brand:tabs.domains', offeredBy('brand')),
   entry(
     'brandConnections',

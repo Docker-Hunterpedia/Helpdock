@@ -112,3 +112,20 @@ describe('WebFormPublicService.submit before anything is read', () => {
     expect(limiter.consume).not.toHaveBeenCalled();
   });
 });
+
+describe('pageLocale for a brand with more languages (M17-01)', () => {
+  const enabled = ['en', 'ar', 'fr', 'de'] as const;
+
+  it.each([
+    ['the address', 'de', { remembered: 'fr', acceptLanguage: 'ar' }, 'de'],
+    ['the remembered choice', undefined, { remembered: 'fr', acceptLanguage: 'ar' }, 'fr'],
+    ['the browser', 'tr', { acceptLanguage: 'tr, de-AT;q=0.8' }, 'de'],
+    ['the default', undefined, { acceptLanguage: 'tr' }, 'ar'],
+  ])('takes %s', (_name, requested, preference, expected) => {
+    expect(pageLocale(requested, 'ar', enabled, preference)).toBe(expected);
+  });
+
+  it('leaves the browser out for a brand with English and Arabic only', () => {
+    expect(pageLocale(undefined, 'ar', ['en', 'ar'], { acceptLanguage: 'en' })).toBe('ar');
+  });
+});

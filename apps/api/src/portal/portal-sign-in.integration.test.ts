@@ -530,6 +530,29 @@ describe.skipIf(!hasDocker)('customer sign-in (M21-02)', () => {
     });
   });
 
+  describe('in a language the brand adds (M17-01)', () => {
+    const offer = (brandId: string, locales: string) =>
+      owner.db.execute(sql`update brands set enabled_locales = ${locales} where id = ${brandId}`);
+
+    it('serves the sign-in page and its email link in French, on that brand only', async () => {
+      const email = 'french@acme.example';
+      await addContact(brandA(), email);
+      await offer(brandA(), '{en,ar,fr}');
+
+      const page = await get(HOST_A, '/sign-in?lang=fr');
+      const other = await get(HOST_B, '/sign-in?lang=fr');
+      await ask(HOST_A, email, { lang: 'fr' });
+      await linkFor(brandA(), email);
+      const [mail] = (await sealed(brandA())).filter((candidate) => candidate.to === email);
+      await offer(brandA(), '{en,ar}');
+
+      expect(page.body).toContain('<html lang="fr" dir="ltr">');
+      expect(other.body).toContain('<html lang="en" dir="ltr">');
+      expect(mail?.row.payload).toMatchObject({ locale: 'fr' });
+      expect(mail?.url).toContain('lang=fr');
+    });
+  });
+
   describe('who gets a link', () => {
     it('sends nothing for an unknown address, and answers it exactly like a known one', async () => {
       const unknown = 'nobody@elsewhere.example';

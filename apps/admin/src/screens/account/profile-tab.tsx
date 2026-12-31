@@ -26,6 +26,14 @@ import { isDirty } from '../../ui/dirty.js';
 import { Field } from '../../ui/field.tsx';
 import { Switch } from '../../ui/switch.tsx';
 import { useToast } from '../../ui/toasts.tsx';
+import { TranslatedField } from '../../ui/translated-field.tsx';
+import {
+  splitTranslatedValue,
+  type Translations,
+  toTranslatedValue,
+  translationsField,
+} from '../../ui/translated-value.js';
+import { useOwnTextLanguages } from '../../ui/use-brand-text-languages.js';
 import { TimeZoneSelect } from '../admin/ticketing/time-zone-select.tsx';
 
 /**
@@ -47,6 +55,8 @@ interface Draft {
   readonly publicName: string;
   readonly jobTitleEn: string;
   readonly jobTitleAr: string;
+  /** Present once there was one, so removing the last sends `{}`. */
+  readonly jobTitleTranslations?: Translations;
   readonly phone: string;
   readonly timeZone: string;
 }
@@ -64,6 +74,9 @@ const draftOf = (profile: Profile): Draft => ({
   publicName: profile.publicName ?? '',
   jobTitleEn: profile.jobTitleEn ?? '',
   jobTitleAr: profile.jobTitleAr ?? '',
+  ...(profile.jobTitleTranslations === undefined
+    ? {}
+    : { jobTitleTranslations: profile.jobTitleTranslations }),
   phone: profile.phone ?? '',
   timeZone: profile.timeZone ?? browserTimeZone(),
 });
@@ -95,6 +108,7 @@ export function ProfileTab(): ReactNode {
   const id = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const { setLocale } = usePreferences();
+  const languages = useOwnTextLanguages();
   const localeId = useId();
 
   const stored = useQuery({ queryKey: PROFILE_KEY, queryFn: () => api.profile() });
@@ -221,14 +235,19 @@ export function ProfileTab(): ReactNode {
       publicName: orNull(draft.publicName),
       jobTitleEn: orNull(draft.jobTitleEn),
       jobTitleAr: orNull(draft.jobTitleAr),
+      ...(draft.jobTitleTranslations === undefined
+        ? {}
+        : { jobTitleTranslations: draft.jobTitleTranslations }),
       phone,
       timeZone: draft.timeZone,
     });
   };
 
-  const set = (key: keyof Draft) => (event: { target: { value: string } }) => {
-    setDraft((held) => (held === null ? held : { ...held, [key]: event.target.value }));
-  };
+  const set =
+    (key: Exclude<keyof Draft, 'jobTitleTranslations'>) =>
+    (event: { target: { value: string } }) => {
+      setDraft((held) => (held === null ? held : { ...held, [key]: event.target.value }));
+    };
 
   const card = {
     borderRadius: '10px',
@@ -371,28 +390,39 @@ export function ProfileTab(): ReactNode {
                 }}
               />
             </Field>
-            <Field id={`${id}-title-en`} label={t('me:profile.jobTitleEn')}>
-              <TextField
-                id={`${id}-title-en`}
-                size="small"
-                value={draft.jobTitleEn}
-                onChange={set('jobTitleEn')}
-                slotProps={{
-                  htmlInput: { dir: 'ltr', lang: 'en', maxLength: JOB_TITLE_MAX_LENGTH },
-                }}
-              />
-            </Field>
-            <Field id={`${id}-title-ar`} label={t('me:profile.jobTitleAr')}>
-              <TextField
-                id={`${id}-title-ar`}
-                size="small"
-                value={draft.jobTitleAr}
-                onChange={set('jobTitleAr')}
-                slotProps={{
-                  htmlInput: { dir: 'rtl', lang: 'ar', maxLength: JOB_TITLE_MAX_LENGTH },
-                }}
-              />
-            </Field>
+            <TranslatedField
+              {...languages}
+              label={t('me:profile.jobTitle')}
+              maxLength={JOB_TITLE_MAX_LENGTH}
+              requiredLanguages={[]}
+              value={toTranslatedValue(
+                { en: draft.jobTitleEn, ar: draft.jobTitleAr },
+                draft.jobTitleTranslations,
+              )}
+              perLanguage={{
+                en: { label: t('me:profile.jobTitleEn') },
+                ar: { label: t('me:profile.jobTitleAr') },
+              }}
+              onChange={(value) => {
+                const { en, ar, translations } = splitTranslatedValue(value);
+                setDraft((held) => {
+                  if (held === null) {
+                    return held;
+                  }
+                  const { jobTitleTranslations: _previous, ...rest } = held;
+                  return {
+                    ...rest,
+                    jobTitleEn: en,
+                    jobTitleAr: ar,
+                    ...translationsField(
+                      'jobTitleTranslations',
+                      translations,
+                      profile.jobTitleTranslations,
+                    ),
+                  };
+                });
+              }}
+            />
             <Field
               id={`${id}-phone`}
               label={t('me:profile.phone')}

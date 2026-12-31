@@ -14,6 +14,7 @@ import { uuidv7 } from '../uuid.js';
 import { brands } from './brands.js';
 import { assignmentModeEnum, onUnassignEnum } from './enums.js';
 import { teams } from './teams.js';
+import { isJsonObject, translationsColumn } from './translations.js';
 
 /**
  * The unit a Team Leader leads, an Agent belongs to, and a ticket is filed
@@ -48,6 +49,8 @@ export const departments = pgTable(
      * the screens fall back to `name` rather than printing a blank cell.
      */
     nameAr: varchar('name_ar', { length: 120 }),
+    /** The name in the brand's other customer languages (M17-10). */
+    translations: translationsColumn('translations'),
     /**
      * The team a ticket in this department falls to when nothing else picks one
      * (M1-07). The reference is declared lazily because `teams` points back at
@@ -91,6 +94,7 @@ export const departments = pgTable(
   // in the chip picker, which is the only place a person ever chooses one.
   (table) => [
     unique('departments_brand_name_key').on(table.brandId, table.name),
+    check('departments_translations_object', isJsonObject(table.translations)),
     check('departments_load_cap_positive', sql`${table.loadCap} IS NULL OR ${table.loadCap} > 0`),
     // A day at most: "offline for a week" is not an assignment rule, it is a
     // deactivation, and DOMAIN-RULES §12 has its own row for that.

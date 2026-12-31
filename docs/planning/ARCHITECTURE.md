@@ -130,7 +130,7 @@ All tenant tables have `brand_id uuid not null` + RLS policy `brand_id = ANY(cur
 
 ```
 users, user_brand_roles(user_id, brand_id, role, department_ids[])
-brands, brand_domains(domain, kind: helpcenter|widget_origin, verified_at, txt_token)
+brands(default_locale, enabled_locales), brand_domains(domain, kind: helpcenter|widget_origin, verified_at, txt_token)
 departments, teams, team_members
 contacts(brand_id, primary_email, phone, telegram_chat_id, external_id, visitor_ids[], account_id, account_role: member|manager)   -- account_role: M21-01, ADR 0060; reset to member by trigger when account_id changes (M21-08)
 accounts(brand_id, name, domain, portal_visibility: own|managers|all)   -- portal_visibility: M21-01, default own, ADR 0060
@@ -175,7 +175,7 @@ ai_calls(brand_id, ticket_id, purpose, model, tokens_in, tokens_out, cost, sourc
 csat_responses, notifications, notification_prefs, audit_log, settings(key, value_encrypted, is_secret, updated_by)
 ```
 
-Search: `tickets.search` and the help center index `hc_search_documents.search` (M5-05, one row per published article version, kept current from the `help_center.*` events) are generated tsvectors using `english` or `arabic` config by locale; trigram GIN on subjects/titles for fuzzy matching; semantic search via `knowledge_chunks`. Under `FORCE`d row-level security Postgres cannot use those GIN indexes ahead of a policy (their operators are not `LEAKPROOF`), so the ticket list searches through `ticket_search_tokens`, one row per lexeme of a ticket's subject and first message, compared with a leakproof `=` ([ADR 0011](../decisions/0011-ticket-search-token-table.md)). The help center has no such token table: a brand has at most 5 000 articles in two languages, so its search narrows by brand and language on a btree and matches what is left, and its trigram match is on titles only.
+Search: `tickets.search` and the help center index `hc_search_documents.search` (M5-05, one row per published article version, kept current from the `help_center.*` events) are tsvectors stemmed by the row's language through the SQL function `hd_regconfig` (M17-01; `simple` for Persian): `tickets.search` is generated with `english` for every language, `hc_search_documents.search` and `knowledge_chunks.search` are written by triggers; trigram GIN on subjects/titles for fuzzy matching; semantic search via `knowledge_chunks`. Under `FORCE`d row-level security Postgres cannot use those GIN indexes ahead of a policy (their operators are not `LEAKPROOF`), so the ticket list searches through `ticket_search_tokens`, one row per lexeme of a ticket's subject and first message, compared with a leakproof `=` ([ADR 0011](../decisions/0011-ticket-search-token-table.md)). The help center has no such token table: a brand has at most 5 000 articles in two languages, so its search narrows by brand and language on a btree and matches what is left, and its trigram match is on titles only.
 
 ---
 

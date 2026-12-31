@@ -1,10 +1,12 @@
 import { type CaptchaRenderConfig, escapeHtml, type PowChallenge } from '@helpdock/channels';
-import { createI18n, dir, type Locale } from '@helpdock/i18n';
+import { type CustomerLocale, dir, LOCALE_REGISTRY } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import {
   WEB_FORM_REFERENCE_PLACEHOLDER,
   type WebFormFieldError,
   type WebFormFormError,
 } from '@helpdock/schemas';
+import { languageMenu } from '../../help-center/site/render/language-switcher.js';
 import { ATTACHMENTS_FIELD } from '../submission.js';
 import { countryOptions } from './country-options.js';
 import { POW_SCRIPT } from './pow-script.js';
@@ -66,7 +68,9 @@ export type PageState =
   | { readonly kind: 'closed' | 'unavailable' | 'not_found' };
 
 export interface PageView {
-  readonly locale: Locale;
+  readonly locale: CustomerLocale;
+  /** The languages the brand offers (M17-01); English and Arabic when omitted. */
+  readonly languages?: readonly CustomerLocale[];
   /** Null for the page that names no brand at all. */
   readonly brandName: string | null;
   /** The form's own path, without a query: where it posts and where "Send another" goes. */
@@ -93,8 +97,6 @@ export const POW_CHALLENGE_PATH = '/challenge';
 /** A DOM id for a field reference: `custom:order_number` → `wf-custom-order_number`. */
 export const fieldId = (field: string): string => `wf-${field.replace(/[^a-z0-9_-]/gi, '-')}`;
 
-const OTHER_LOCALE: Readonly<Record<Locale, Locale>> = { en: 'ar', ar: 'en' };
-
 const ALERT_ICON =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>';
 const SMALL_ALERT_ICON = ALERT_ICON.replaceAll('"16"', '"14"');
@@ -116,7 +118,7 @@ const RETRY_ICON =
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-const translator = (locale: Locale): Translate => {
+const translator = (locale: CustomerLocale): Translate => {
   const t = createI18n({ lng: locale }).getFixedT(locale, 'webform');
   // i18next's key union is checked where the keys are literals; here they are
   // built from codes, so the call goes through a looser signature.
@@ -127,12 +129,34 @@ const translator = (locale: Locale): Translate => {
 export const thankYouText = (template: string, reference: string): string =>
   template.replaceAll(WEB_FORM_REFERENCE_PLACEHOLDER, reference);
 
-const langHref = (path: string, locale: Locale): string => `${path}?${LANG_FIELD}=${locale}`;
+const langHref = (path: string, locale: CustomerLocale): string =>
+  `${path}?${LANG_FIELD}=${locale}`;
+
+/**
+ * The way to another language (`HC/LanguageSwitcher`): one link between two,
+ * a menu from three. English and Arabic alone keep the link they always had.
+ */
+const languageSwitcher = (view: PageView, t: Translate): string => {
+  const languages = view.languages ?? ['en', 'ar'];
+  if (languages.length > 2) {
+    return languageMenu(
+      view.locale,
+      languages.map((locale) => ({ locale, href: langHref(view.path, locale) })),
+      t('language.label'),
+    );
+  }
+  const other = languages.find((locale) => locale !== view.locale);
+  if (other === undefined || languages.length < 2) {
+    return '';
+  }
+  const pair = languages.every((locale) => locale === 'en' || locale === 'ar');
+  const name = pair ? t('otherLanguage') : LOCALE_REGISTRY[other].nativeName;
+  return `<a class="hd-lang" href="${escapeHtml(langHref(view.path, other))}" lang="${other}" hreflang="${other}">${escapeHtml(name)}</a>`;
+};
 
 const header = (view: PageView, t: Translate): string => {
   const brand = view.brandName ?? '';
   const initial = escapeHtml(Array.from(brand.trim())[0]?.toUpperCase() ?? 'H');
-  const other = OTHER_LOCALE[view.locale];
   const home = view.helpCenterHref ?? langHref(view.path, view.locale);
   const helpCenter =
     view.helpCenterHref === null
@@ -142,7 +166,7 @@ const header = (view: PageView, t: Translate): string => {
   return `<header class="hd-header">
 <a class="hd-brand" href="${escapeHtml(home)}"><span class="hd-mark" aria-hidden="true">${initial}</span>${escapeHtml(brand)}</a>
 <nav class="hd-nav" aria-label="${escapeHtml(t('nav.label'))}">${helpCenter}<a href="${escapeHtml(langHref(view.path, view.locale))}" aria-current="page">${escapeHtml(t('nav.contact'))}</a></nav>
-<a class="hd-lang" href="${escapeHtml(langHref(view.path, other))}" lang="${other}" hreflang="${other}">${escapeHtml(t('otherLanguage'))}</a>
+${languageSwitcher(view, t)}
 </header>`;
 };
 
@@ -162,7 +186,7 @@ const control = (
   value: readonly string[],
   error: WebFormFieldError | undefined,
   t: Translate,
-  locale: Locale,
+  locale: CustomerLocale,
 ): string => {
   const id = fieldId(field.field);
   const errorId = `${id}-e`;

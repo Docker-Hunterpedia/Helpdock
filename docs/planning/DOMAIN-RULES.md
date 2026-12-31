@@ -538,6 +538,33 @@ M21-02, [ADR 0059](../decisions/0059-customer-sessions-by-emailed-link.md). Appl
 - The customer portal (M21-02, §4.9) adds pages of its own to the help center: `/sign-in`, `/sign-in/confirm`, `/tickets` and the sign-out forms are `private, no-store`, `noindex` and never stored. The header of a **public** page carries the same "My tickets" and "Sign in" links for every visitor when the brand has the portal on, so the cached page never depends on a session; the signed-in menu is drawn only on portal pages.
 - Agent assist (audience `staff`) may use internal sources, and its suggested replies show which citations are internal so the agent does not paste internal content to a customer without noticing. The "insert into reply" action strips internal citations.
 
+### 5.1 Customer languages (M17-01)
+
+A brand has one list of languages, `brands.enabled_locales`, for every customer surface. Staff screens and staff email stay English and Arabic. Rules 1 to 3 are enforced by the api and the database; rule 4 is the widget's with the chat configuration (rule 8).
+
+1. The default language is always in the list: a change that removes it is refused unless it names another default from the new list. The list is never empty, and a new brand starts with English and Arabic.
+2. A language can be **added** only while it is offered: at least 90 % of its customer catalogs are translated. Below 100 % it is marked beta. One already on a brand stays on whatever its catalogs become.
+3. Stopping a language hides its articles and texts and deletes nothing. A new article or a new language version is refused in a language the brand does not offer; an existing version can still be edited. A visitor reads and searches an article version only while the brand offers its language; staff still find it.
+4. The widget takes `data-locale`, then the page's `lang`, then the browser's languages, then the brand's default: the first one the brand offers.
+5. In the help center the address (`/fr/…`) wins. The plain address uses the remembered choice, then the browser, then the default. A language the brand has stopped redirects (302) to the same page in the default language.
+6. A missing catalog key falls back to English. A missing brand text falls back to the brand's default language, then English, then any language that has it. A text Helpdock also ships wording for (auto-replies, the web form thank-you, the Telegram welcome, the assistant's handoff message) stops at English: when the brand wrote none of those three, the reader gets the shipped wording in their own language. The handoff message's shipped wording exists in English and Arabic only. A catalog word shown in English on a help center or portal page carries `lang="en"`, except in attributes, titles and options.
+7. A contact's stored language is used only while the brand offers it; otherwise the brand's default.
+8. The chat configuration takes `?locales=`, the visitor's languages in order (at most five are read, unknown codes skipped), and answers in the first the brand offers.
+
+9. Content (M17-04). An article, a proposal, an assistant draft and an import are written in any language the brand offers; anything else is refused (imports skip or refuse it, as the [importing guide](../guides/importing.md#languages) says). Article search uses the language's `hd_regconfig` configuration. A knowledge chunk takes its article version's language. A web page or file is labelled by its script: Persian is told from Arabic by its own letters, and Latin-script languages cannot be told apart, so the text gets the brand's default language if that is one of them, else English. Retrieval ranks the customer's language first and never filters on it. Turning a language on or off re-indexes nothing: the audience filter reads the brand's list at query time.
+
+The remembered choice is the `hd_hc_lang` cookie: strictly functional, HttpOnly, SameSite=Lax, one year, set only when a visitor picks from the menu of a brand with three languages or more.
+
+**Brand texts (M17-10, [ADR 0063](../decisions/0063-brand-texts-in-more-languages.md)).** What a brand writes for customers keeps its English and Arabic fields and gains a `translations` object for the other languages.
+
+- **Writing.** A write without `translations` leaves the stored ones as they are. A write with it replaces every language the brand offers, and an empty entry removes that language. The text of a language the brand has stopped stays stored: it may be sent back unchanged, so a form can still be saved, and any other value for it is refused with a 400 naming the language. Admin reads return everything stored.
+- **Reading.** An empty text counts as missing, and a language the brand has stopped is skipped. English and Arabic are the text's own fields and can still be the fallback where the brand does not offer them. An English or Arabic reader whose own field is empty gets the brand's default language first when that is a third one, else what they got before the other languages existed.
+- **Canned replies and macros** name the language used. An English or Arabic variant that is empty, in a brand whose default has none either, is answered in English.
+- **Handoff message.** Sent in the language the assistant answers in: an Arabic-script message is Arabic (or Persian), any other takes the contact's language, then the brand's default. The built-in wording comes from the `ticket` catalog, so a language that lacks it gets English.
+- **A person's signature and job title** may be written in any language one of their brands offers (any brand's, for someone in none), and are read by the languages of the ticket's brand.
+- **Imports** carry English and Arabic. A re-import that changes a category or section keeps its other languages.
+- **Counts.** `GET /api/brands/:brandId/languages` counts, per offered language, the texts written in at least one language that this one lacks. Signatures, job titles, personal canned replies, and fields no customer form asks for are not counted. Texts the catalogs answer (auto-replies, thank-you, handoff, Telegram welcome) are never missing in English or Arabic.
+
 ---
 
 ## 6. Transactional outbox
@@ -702,7 +729,7 @@ The numbers in the PRD are measured under these conditions; a change to the cond
 - **Host**: 2 vCPU, 4 GB RAM, SSD, Linux. Compose with 2 `api` replicas, 1 `worker`, Postgres and Redis on the same host. No CDN.
 - **Dataset**: 5 brands; the measured brand has 50 000 tickets, 200 000 messages, 20 000 contacts, 2 000 articles in two locales, 50 000 knowledge chunks.
 - **Load**: 50 concurrent staff sessions listing and opening tickets; 200 concurrent widget sessions sending one message per minute. Measured over 10 minutes after 2 minutes of warm-up; p95 reported.
-- **Widget**: the initial `widget.js` is ≤ 40 KB gzipped and contains everything needed for the chat mode's first paint. Lazy chunks (voice recorder, help center browser, emoji picker, file upload) are each ≤ 20 KB gzipped and ≤ 100 KB in total. First paint is measured with Playwright's "Slow 3G" preset on a page with nothing else on it.
+- **Widget**: the initial `widget.js` is ≤ 40 KB gzipped and contains everything needed for the chat mode's first paint. Lazy chunks (voice recorder, help center browser, emoji picker, file upload) are each ≤ 20 KB gzipped and ≤ 100 KB in total. `en` and `ar` words are in `widget.js`; every other language's words are a lazy chunk of ≤ 4 KB gzipped, and only the largest of those counts towards the 100 KB total, because a visitor loads one at most (ADR 0047). First paint is measured with Playwright's "Slow 3G" preset on a page with nothing else on it.
 - **Help center TTFB** is measured on a cached page; cold render must stay under 800 ms.
 - **Realtime latency** is agent reply submit → widget render, same host, no throttling.
 
@@ -923,3 +950,4 @@ Chat answers are never emailed, so a record answer reaches no typed address.
 | 2026-12-29 | §22: connecting a Shopify shop, refusing keys that can write, and saying a 60-day limit (M24-04). |
 | 2026-12-29 | §4.4 and §22 (M24-13 review): a code changes no contact; limits per source and address, per IP and per brand; an ignored request is not repeated; which message is answered. |
 | 2026-12-31 | §4.1 and §4.2: a chat written signed in is hidden from a browser that is not signed in as that customer, and an expired identity keeps an existing link (M24-14, D-78). |
+| 2026-12-31 | The new §5.1 Customer languages: one list per brand, what may be added, what stopping one does, and the order a visitor's language is chosen in (M17-01, D-80). |

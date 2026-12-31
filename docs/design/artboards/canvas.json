@@ -1107,6 +1107,48 @@
    "w": 2340,
    "x": 5360,
    "y": 115700
+  },
+  "AdminBrandLanguages.dc.html": {
+   "h": 3060,
+   "title": "Admin/Brand-Languages",
+   "w": 1780,
+   "x": 0,
+   "y": 117880
+  },
+  "AdminTranslatedTexts.dc.html": {
+   "h": 1500,
+   "title": "Admin/Translated-Texts",
+   "w": 1700,
+   "x": 1860,
+   "y": 117880
+  },
+  "AdminHelpCenterArticleLanguages.dc.html": {
+   "h": 1240,
+   "title": "Admin/HelpCenter-ArticleLanguages",
+   "w": 1980,
+   "x": 3640,
+   "y": 117880
+  },
+  "HelpCenterLanguageSwitcher.dc.html": {
+   "h": 1840,
+   "title": "HC/LanguageSwitcher",
+   "w": 2040,
+   "x": 0,
+   "y": 121020
+  },
+  "HelpCenterArticleFA.dc.html": {
+   "h": 960,
+   "title": "HC/Article-FA",
+   "w": 2440,
+   "x": 2120,
+   "y": 121020
+  },
+  "WidgetLocaleFA.dc.html": {
+   "h": 1500,
+   "title": "Widget/Locale-FA",
+   "w": 1700,
+   "x": 4640,
+   "y": 121020
   }
  },
  "createdOnFiles": {
@@ -1343,6 +1385,14 @@
    "w": 240,
    "x": 0,
    "y": 112960
+  },
+  "m17": {
+   "kind": "title1",
+   "maxW": 6400,
+   "text": "M17 Languages — brand languages, texts and articles in more languages, help center switcher, chat in French and Persian (1.11)",
+   "w": 240,
+   "x": 0,
+   "y": 117580
   }
  },
  "order": [
@@ -1503,7 +1553,13 @@
   "WidgetRecordAnswerEN.dc.html",
   "WidgetRecordAnswerAR.dc.html",
   "EmailWidgetCode.dc.html",
-  "WordPressSettings.dc.html"
+  "WordPressSettings.dc.html",
+  "AdminBrandLanguages.dc.html",
+  "AdminTranslatedTexts.dc.html",
+  "AdminHelpCenterArticleLanguages.dc.html",
+  "HelpCenterLanguageSwitcher.dc.html",
+  "HelpCenterArticleFA.dc.html",
+  "WidgetLocaleFA.dc.html"
  ],
  "pages": [],
  "title": "Helpdock Design System"

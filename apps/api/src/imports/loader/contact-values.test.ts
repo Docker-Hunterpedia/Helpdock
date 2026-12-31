@@ -6,7 +6,10 @@ import { contactLoadSchema } from './profile-contracts.js';
 it.each([
   ['ar-SY', 'ar', 'Asia/Damascus'],
   ['en_US', 'en', 'UTC'],
-  ['fr', null, 'Invalid/Zone'],
+  ['fr', 'fr', 'Europe/Paris'],
+  ['pt_BR', 'pt-BR', 'America/Sao_Paulo'],
+  ['pt-PT', 'pt-BR', 'Europe/Lisbon'],
+  ['it', null, 'Invalid/Zone'],
 ])(
   'maps supported regional locale %s without discarding the original profile value',
   (language, locale, timezone) => {

@@ -26,6 +26,7 @@ const form = (overrides: Partial<LoadedForm> = {}): LoadedForm => ({
     id: BRAND,
     name: 'Helpdock',
     defaultLocale: 'en',
+    enabledLocales: ['en', 'ar'],
     prefix: 'HD',
     active: true,
     contentPolicy: {},

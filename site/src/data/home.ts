@@ -473,7 +473,7 @@ export const HOME: Record<Locale, HomeCopy> = {
       },
       {
         q: 'Which languages does it speak?',
-        a: 'English and Arabic, with right-to-left layouts, across the admin app, help center, widget and emails. More languages are proposed for a later 1.x release.',
+        a: 'English and Arabic, with right-to-left layouts, across the admin app, help center, widget and emails. A brand can also offer French to its customers, in beta; the admin app stays in English and Arabic. More languages are planned for later 1.x releases.',
       },
       {
         q: 'Can I bring my tickets from another help desk?',
@@ -840,7 +840,7 @@ export const HOME: Record<Locale, HomeCopy> = {
       },
       {
         q: 'ما اللغات المدعومة؟',
-        a: 'العربية والإنجليزية، بتخطيطات من اليمين إلى اليسار، في لوحة الإدارة ومركز المساعدة ونافذة الدردشة ورسائل البريد. ولغات أخرى مقترحة لإصدار لاحق من 1.x.',
+        a: 'العربية والإنجليزية، بتخطيطات من اليمين إلى اليسار، في لوحة الإدارة ومركز المساعدة ونافذة الدردشة ورسائل البريد. ويمكن للعلامة التجارية أيضاً أن تقدّم الفرنسية لعملائها بنسخة تجريبية، وتبقى لوحة الإدارة بالعربية والإنجليزية. ولغات أخرى مخطط لها في إصدارات لاحقة من 1.x.',
       },
       {
         q: 'هل يمكنني نقل تذاكري من مكتب دعم آخر؟',

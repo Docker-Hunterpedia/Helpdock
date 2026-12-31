@@ -9,12 +9,22 @@ import {
 } from '@helpdock/channels';
 import type { EmailDelivery } from '@helpdock/db';
 import {
+  type BrandLocales,
+  type CustomerLocale,
+  LOCALE_REGISTRY,
+  resolveStoredText,
+  writtenTextFor,
+} from '@helpdock/i18n';
+import {
+  type AutoReplyKind,
+  type AutoReplyTemplate,
   type AutoReplyTemplates,
   agentPlaceholderValues,
   CSAT_TOKEN_TTL_DAYS,
   publicNameOf,
   renderSignature,
 } from '@helpdock/schemas';
+import { jobTitleIn } from '../brands/brand-locales.js';
 import { SiteLinks } from '../help-center/site/paths.js';
 import { helpCenterSiteUrl } from '../help-center/site/site-url.js';
 import { parseTicketReference } from '../portal/ticket-reference.js';
@@ -23,6 +33,7 @@ import {
   type CustomerCopy,
   csatSurveyCopy,
   customerCopy,
+  defaultAutoReplyTemplate,
   fillPlaceholders,
   firstNameOf,
   transcriptCopy,
@@ -71,9 +82,20 @@ const SURVEY_HEADERS: Readonly<Record<string, string>> = Object.freeze({
 
 /** What a signature's placeholders may name beyond the author. */
 export interface SignatureContext {
+  readonly brandLocale?: CustomerLocale;
+  readonly enabledLocales?: readonly CustomerLocale[] | undefined;
   readonly brandName: string;
   readonly departmentName: string;
 }
+
+/** The languages of the brand a message goes out for. */
+const brandOf = (of: {
+  readonly brandLocale?: CustomerLocale;
+  readonly enabledLocales?: readonly CustomerLocale[] | undefined;
+}): BrandLocales => {
+  const defaultLocale = of.brandLocale ?? 'en';
+  return { defaultLocale, enabledLocales: of.enabledLocales ?? [defaultLocale] };
+};
 
 /**
  * The signature in the customer's language, with its placeholders filled in
@@ -84,15 +106,21 @@ export interface SignatureContext {
  */
 export const signatureFor = (
   author: SendFacts['author'],
-  locale: 'en' | 'ar',
+  locale: CustomerLocale,
   context: SignatureContext,
 ): string | null => {
   if (author === null) {
     return null;
   }
-  const preferred = locale === 'ar' ? author.signatureAr : author.signatureEn;
-  const chosen = preferred === null || preferred.trim() === '' ? author.signatureEn : preferred;
-  if (chosen === null || chosen.trim() === '') {
+  const brand = brandOf(context);
+  // The English signature stands in for a missing one, as it did with two languages.
+  const chosen = resolveStoredText(
+    { en: author.signatureEn, ar: author.signatureAr, translations: author.signatureTranslations },
+    locale,
+    brand,
+    () => author.signatureEn,
+  );
+  if (chosen === undefined || chosen.trim() === '') {
     return null;
   }
 
@@ -103,11 +131,10 @@ export const signatureFor = (
         {
           fullName: author.name,
           publicName: author.publicName,
-          jobTitleEn: author.jobTitleEn,
-          jobTitleAr: author.jobTitleAr,
+          jobTitleEn: jobTitleIn(author, locale, brand),
           phone: author.publicPhone,
         },
-        locale,
+        'en',
         context.departmentName,
       ),
       ['brand.name', context.brandName],
@@ -185,6 +212,8 @@ const renderMessage = (input: RenderInput): EmailMessage => {
     signature: auto
       ? null
       : signatureFor(facts.author, locale, {
+          brandLocale: facts.brandLocale ?? 'en',
+          enabledLocales: facts.enabledLocales,
           brandName: facts.brandName,
           departmentName: facts.departmentName,
         }),
@@ -304,13 +333,35 @@ const renderSurvey = (input: RenderInput): EmailMessage => {
   };
 };
 
+/** What the brand wrote for the reader, else the shipped wording in their language. */
+const templateIn = (
+  kind: AutoReplyKind,
+  templates: AutoReplyTemplates,
+  locale: CustomerLocale,
+  brand: BrandLocales,
+): AutoReplyTemplate => {
+  // The settings answer the shipped wording where the brand wrote none.
+  const own = (pair: 'en' | 'ar') => {
+    const shipped = defaultAutoReplyTemplate(kind, pair);
+    const { subject, body } = templates[pair];
+    return subject === shipped.subject && body === shipped.body ? null : templates[pair];
+  };
+  return (
+    writtenTextFor<AutoReplyTemplate>(
+      { ...templates.translations, en: own('en'), ar: own('ar') },
+      locale,
+      brand,
+    ) ?? defaultAutoReplyTemplate(kind, locale)
+  );
+};
+
 const autoReplyContent = (
   delivery: EmailDelivery,
   facts: SendFacts,
   templates: RenderInput['templates'],
 ): { subject: string; bodyHtml: string; bodyText: string } => {
   const kind = delivery.kind === 'out_of_hours' ? 'outOfHours' : 'acknowledgment';
-  const template = templates(kind)[delivery.locale];
+  const template = templateIn(kind, templates(kind), delivery.locale, brandOf(facts));
   const values = {
     ticketNumber: facts.ticket.reference,
     contactFirstName: firstNameOf(delivery.toName ?? facts.contactName, delivery.locale),
@@ -340,7 +391,10 @@ const transcriptContent = (
     brandName: facts.brandName,
     reference: facts.ticket.reference,
   });
-  const time = new Intl.DateTimeFormat(delivery.locale, {
+  // English and Arabic keep the tags they were always sent with.
+  const { locale } = delivery;
+  const tag = locale === 'en' || locale === 'ar' ? locale : LOCALE_REGISTRY[locale].intlLocale;
+  const time = new Intl.DateTimeFormat(tag, {
     dateStyle: 'medium',
     timeStyle: 'short',
   });

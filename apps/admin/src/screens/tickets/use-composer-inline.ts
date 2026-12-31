@@ -1,3 +1,4 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import { type Macro, splitName } from '@helpdock/schemas';
 import { useMemo } from 'react';
 import { useTicketsApi } from '../../auth/session.tsx';
@@ -26,7 +27,7 @@ export interface UseComposerInlineArgs {
   readonly contact: { readonly name: string; readonly email: string | null } | null;
   readonly viewerName: string;
   /** The language the reply is filled in for. */
-  readonly locale: 'en' | 'ar';
+  readonly locale: CustomerLocale;
   /** The composer's text now, read when the reply arrives. */
   readonly body: string;
   setBody(update: (held: string) => string): void;

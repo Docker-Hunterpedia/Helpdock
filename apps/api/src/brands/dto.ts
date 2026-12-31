@@ -1,6 +1,7 @@
 import {
   brandCreateRequestSchema,
   brandIdParamSchema,
+  brandLanguagesSchema,
   brandListSchema,
   brandSchema,
   brandUpdateRequestSchema,
@@ -30,6 +31,7 @@ import { createZodDto } from 'nestjs-zod';
  */
 
 export class BrandDto extends createZodDto(brandSchema) {}
+export class BrandLanguagesDto extends createZodDto(brandLanguagesSchema) {}
 export class BrandListDto extends createZodDto(brandListSchema) {}
 export class BrandIdParamDto extends createZodDto(brandIdParamSchema) {}
 export class BrandUpdateRequestDto extends createZodDto(brandUpdateRequestSchema) {}

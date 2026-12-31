@@ -1,10 +1,10 @@
 import { auditLog, type DbTransaction, users } from '@helpdock/db';
 import {
+  customerLocaleSchema,
   HC_ACTIVITY_LIMIT,
   type HcActivityAction,
   type HcActivityEntry,
   hcActivityActionSchema,
-  localeSchema,
 } from '@helpdock/schemas';
 import { and, desc, eq, sql } from 'drizzle-orm';
 
@@ -135,7 +135,7 @@ export const readActivity = async (
     if (!row.action.startsWith(PREFIX) || !action.success) {
       return [];
     }
-    const locale = localeSchema.safeParse(row.meta.locale);
+    const locale = customerLocaleSchema.safeParse(row.meta.locale);
     const detail = row.meta.scheduledAt ?? row.meta.visibility ?? row.meta.slug ?? null;
 
     return [

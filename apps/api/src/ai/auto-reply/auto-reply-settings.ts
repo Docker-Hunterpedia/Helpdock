@@ -1,5 +1,6 @@
-import type { KnowledgeLocale } from '@helpdock/ai';
 import { aiSettings, type DbTransaction } from '@helpdock/db';
+import { type BrandLocales, type CustomerLocale, writtenTextFor } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import {
   type AiAutoReplyChannel,
   parseAiAssistantModes,
@@ -15,8 +16,11 @@ import { eq } from 'drizzle-orm';
  */
 export interface AutoReplySettings {
   readonly threshold: number;
-  /** The brand's handoff wording in that language, or the built-in one. */
-  handoffMessage(locale: KnowledgeLocale): string;
+  /**
+   * The brand’s handoff wording for the language the customer is answered in,
+   * or the built-in one.
+   */
+  handoffMessage(reader: BrandLocales & { readonly locale: CustomerLocale }): string;
 }
 
 export type AutoReplySettingsReader = (
@@ -26,10 +30,8 @@ export type AutoReplySettingsReader = (
 ) => Promise<AutoReplySettings | null>;
 
 /** What the assistant says when it hands off and the brand wrote nothing of its own. */
-export const DEFAULT_HANDOFF_MESSAGES: Readonly<Record<KnowledgeLocale, string>> = {
-  en: "I'm not sure about this one, so I'm passing you to the team rather than guess. Someone will reply here shortly.",
-  ar: 'لست متأكداً من الإجابة، لذلك سأحوّلك إلى الفريق بدلاً من التخمين. سيرد عليك أحدهم هنا قريباً.',
-};
+export const builtInHandoff = (locale: CustomerLocale): string =>
+  createI18n({ lng: locale }).getFixedT(locale, 'ticket')('system.aiHandoff');
 
 /** The ticket channels auto-reply answers on, by the name the modes give them. */
 const MODE_CHANNEL: Partial<Record<TicketChannel, AiAutoReplyChannel>> = {
@@ -55,9 +57,12 @@ export const readAutoReplySettings: AutoReplySettingsReader = async (tx, brandId
   }
   return {
     threshold,
-    handoffMessage: (locale) =>
-      modes.handoffMessage[locale].trim() === ''
-        ? DEFAULT_HANDOFF_MESSAGES[locale]
-        : modes.handoffMessage[locale].trim(),
+    handoffMessage: (reader) => {
+      const { en, ar, translations } = modes.handoffMessage;
+      return (
+        writtenTextFor({ ...translations, en, ar }, reader.locale, reader)?.trim() ??
+        builtInHandoff(reader.locale)
+      );
+    },
   };
 };

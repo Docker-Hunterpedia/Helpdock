@@ -9,7 +9,7 @@ import {
   type WebFormSettingsRow,
   webFormSettings,
 } from '@helpdock/db';
-import type { Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { and, asc, eq, inArray, isNotNull, ne, notInArray } from 'drizzle-orm';
 import type { WebFormFieldDef } from './layout.js';
 
@@ -17,7 +17,9 @@ import type { WebFormFieldDef } from './layout.js';
 export interface WebFormBrand {
   readonly id: string;
   readonly name: string;
-  readonly defaultLocale: Locale;
+  readonly defaultLocale: CustomerLocale;
+  /** The languages the brand offers (M17-01). */
+  readonly enabledLocales: readonly CustomerLocale[];
   readonly prefix: string;
   readonly active: boolean;
   readonly contentPolicy: unknown;
@@ -77,6 +79,7 @@ export class WebFormRepository {
           key: customFieldDefs.key,
           label: customFieldDefs.label,
           labelAr: customFieldDefs.labelAr,
+          translations: customFieldDefs.translations,
           type: customFieldDefs.type,
           options: customFieldDefs.options,
           webForm: customFieldDefs.webForm,
@@ -138,6 +141,7 @@ export class WebFormRepository {
         id: brands.id,
         name: brands.name,
         defaultLocale: brands.defaultLocale,
+        enabledLocales: brands.enabledLocales,
         prefix: brands.prefix,
         status: brands.status,
         deletedAt: brands.deletedAt,
@@ -155,6 +159,7 @@ export class WebFormRepository {
       id: row.id,
       name: row.name,
       defaultLocale: row.defaultLocale,
+      enabledLocales: row.enabledLocales,
       prefix: row.prefix,
       active: row.status === 'active' && row.deletedAt === null,
       contentPolicy: (row.settings as { contentPolicy?: unknown }).contentPolicy,

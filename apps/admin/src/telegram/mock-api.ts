@@ -179,7 +179,13 @@ export class MockTelegramApi implements TelegramApi {
       displayName: request.displayName,
       departmentId: request.departmentId,
       tokenHint: request.token.slice(-TELEGRAM_TOKEN_HINT_LENGTH),
-      welcome: { en: request.welcomeEn, ar: request.welcomeAr },
+      welcome: {
+        en: request.welcomeEn,
+        ar: request.welcomeAr,
+        ...(request.welcomeTranslations === undefined
+          ? {}
+          : { translations: request.welcomeTranslations }),
+      },
       languagePrompt: blank(request.languagePrompt),
       languagePick: request.languagePick,
     });
@@ -208,7 +214,15 @@ export class MockTelegramApi implements TelegramApi {
       displayName: request.displayName,
       departmentId: request.departmentId,
       departmentName: departmentName(request.departmentId),
-      welcome: { en: blank(request.welcomeEn), ar: blank(request.welcomeAr) },
+      welcome: {
+        en: blank(request.welcomeEn),
+        ar: blank(request.welcomeAr),
+        ...(request.welcomeTranslations === undefined
+          ? stored.bot.welcome.translations === undefined
+            ? {}
+            : { translations: stored.bot.welcome.translations }
+          : { translations: request.welcomeTranslations }),
+      },
       languagePrompt: blank(request.languagePrompt),
       languagePick: request.languagePick,
       ...(request.token === undefined

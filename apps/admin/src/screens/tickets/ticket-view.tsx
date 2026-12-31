@@ -1,4 +1,4 @@
-import { dir } from '@helpdock/i18n';
+import { dir, staffLocaleOf } from '@helpdock/i18n';
 import type {
   Attachment,
   Macro,
@@ -751,7 +751,8 @@ export function TicketView({
     mode,
     body,
     setBody,
-    contactLocale: contact.data?.locale ?? brand.data?.defaultLocale ?? 'en',
+    contactLocale: staffLocaleOf(contact.data?.locale ?? brand.data?.defaultLocale ?? 'en'),
+    customerLocale: contact.data?.locale ?? brand.data?.defaultLocale ?? 'en',
     tags: directory.tags,
     departments: directory.departments,
     updateTicket: (patch) => update.mutateAsync(patch),

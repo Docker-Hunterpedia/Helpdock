@@ -1,6 +1,7 @@
 import { classifySmtpError, describeSmtpError } from '@helpdock/channels';
 import { encryptSecret, type Keyring } from '@helpdock/config';
 import { auditLog, type DbTransaction } from '@helpdock/db';
+import { staffLocaleOf } from '@helpdock/i18n';
 import {
   type AutoReplies,
   EMAIL_SEND_ATTEMPTS,
@@ -16,6 +17,12 @@ import {
 } from '@helpdock/schemas';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { escapeHtml } from '../auth/email-templates.js';
+import {
+  enabledFor,
+  mergeTranslations,
+  readStaffLocales,
+  withTranslations,
+} from '../brands/translations.js';
 import { SetupFailure } from '../install/setup-failure.js';
 import type { EmailRepository } from './email.repository.js';
 import { outgoingTestCopy } from './email-copy.js';
@@ -244,7 +251,11 @@ export class EmailSettingsService {
       acknowledgmentEnabled: body.acknowledgment.enabled,
       outOfHoursEnabled: body.outOfHours.enabled,
       autoReplyHourlyCap: body.perSenderHourlyCap,
-      autoReplyTemplates: storedTemplatesFrom(body),
+      autoReplyTemplates: storedTemplatesFrom(
+        body,
+        await this.#repository.settings(tx, brandId),
+        await enabledFor(tx, brandId, body.acknowledgment.templates, body.outOfHours.templates),
+      ),
     });
     await this.#audit(tx, brandId, actorId, 'email.auto_replies.updated', {
       acknowledgment: body.acknowledgment.enabled,
@@ -296,7 +307,7 @@ export class EmailSettingsService {
 
   async signature(tx: DbTransaction, userId: string): Promise<EmailSignature> {
     const row = await this.#repository.signature(tx, userId);
-    return { en: row?.en ?? '', ar: row?.ar ?? '' };
+    return { en: row?.en ?? '', ar: row?.ar ?? '', ...withTranslations(row?.translations) };
   }
 
   async saveSignature(
@@ -304,9 +315,18 @@ export class EmailSettingsService {
     userId: string,
     body: EmailSignature,
   ): Promise<EmailSignature> {
+    const translations =
+      body.translations === undefined
+        ? undefined
+        : mergeTranslations(
+            (await this.#repository.signature(tx, userId))?.translations,
+            body.translations,
+            await readStaffLocales(tx, userId),
+          );
     await this.#repository.saveSignature(tx, userId, {
       en: emptyToNull(body.en),
       ar: emptyToNull(body.ar),
+      ...(translations === undefined ? {} : { translations }),
     });
     return this.signature(tx, userId);
   }
@@ -356,10 +376,12 @@ export class EmailSettingsService {
           : mailboxSenderKey(mailbox.id),
       to: addressing.contact,
       signature: signatureFor(author, addressing.locale, {
+        brandLocale: brand?.defaultLocale ?? 'en',
+        enabledLocales: brand?.enabledLocales ?? [],
         brandName: brand?.name ?? '',
         departmentName: addressing.departmentName,
       }),
-      locale: addressing.locale,
+      locale: staffLocaleOf(addressing.locale),
       deliveries: deliveries.flatMap((delivery) =>
         delivery.ticketMessageId === null
           ? []

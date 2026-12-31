@@ -30,6 +30,7 @@ export interface WebFormFieldDef {
   readonly key: string;
   readonly label: string;
   readonly labelAr: string | null;
+  readonly translations?: Readonly<Partial<Record<string, string>>>;
   readonly type: CustomFieldType;
   readonly options: readonly string[];
   readonly webForm: boolean;
@@ -76,6 +77,7 @@ const customField = (def: WebFormFieldDef, required: boolean): WebFormField => (
   kind: 'custom',
   label: def.label,
   labelAr: def.labelAr,
+  ...(Object.keys(def.translations ?? {}).length > 0 ? { translations: def.translations } : {}),
   type: def.type,
   shown: def.webForm,
   required: def.webForm && required,

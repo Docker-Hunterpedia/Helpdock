@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { localeSchema, timezoneSchema } from './brand.js';
 import { ticketPrefixSchema } from './install.js';
 import { brandRoleSchema } from './principal.js';
+import { translationsOf, translationsSchema } from './translations.js';
 
 /**
  * How a brand's work is shaped and routed (M1-01): departments, the teams
@@ -65,6 +66,8 @@ export type DepartmentList = z.infer<typeof departmentListSchema>;
  */
 export const departmentSummarySchema = departmentSchema.extend({
   nameAr: z.string().min(1).max(DEPARTMENT_NAME_MAX_LENGTH).nullable(),
+  /** The name in the brand's other languages; absent when there is none. */
+  translations: translationsSchema.optional(),
   /** Position in the brand's list. Dense and zero-based after every reorder. */
   sortOrder: z.int().nonnegative(),
   /** The team a ticket goes to when no rule picks one. Null until one is set. */
@@ -89,6 +92,7 @@ export type DepartmentSummaryList = z.infer<typeof departmentSummaryListSchema>;
 export const departmentCreateRequestSchema = z.object({
   name: departmentNameSchema,
   nameAr: departmentNameSchema.nullish(),
+  translations: translationsOf(departmentNameSchema).optional(),
 });
 export type DepartmentCreateRequest = z.infer<typeof departmentCreateRequestSchema>;
 
@@ -103,6 +107,7 @@ export const departmentUpdateRequestSchema = z
   .object({
     name: departmentNameSchema.optional(),
     nameAr: departmentNameSchema.nullable().optional(),
+    translations: translationsOf(departmentNameSchema).optional(),
     defaultTeamId: z.uuid().nullable().optional(),
   })
   .refine(

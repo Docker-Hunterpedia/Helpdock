@@ -9,7 +9,7 @@ import {
   MockCsatApi,
 } from '../../csat/mock-api.js';
 import { CSAT_PREVIEW_TOKEN } from '../../csat/preview-api.js';
-import { CsatApp } from './csat-app.tsx';
+import { CSAT_CATALOGS, CsatApp } from './csat-app.tsx';
 
 /**
  * The public rating page against its fixture (`CsatEN`, `CsatAR`): the form,
@@ -250,5 +250,42 @@ describe('the preview (M1-15 part 2)', () => {
 
     expect(await screen.findByText('شكراً، تم إرسال تقييمك.')).toBeVisible();
     expect(document.documentElement).toHaveAttribute('dir', 'rtl');
+  });
+});
+
+describe('a customer language the bundle leaves out (M17-01)', () => {
+  const offered: CsatApi = {
+    survey: async (_token, lang) => ({
+      state: 'open',
+      brand: {
+        name: 'Helpdock',
+        locale: lang === 'fr' ? 'fr' : 'en',
+        accent: null,
+        helpCenterUrl: null,
+      },
+      ticket: MOCK_CSAT_TICKET,
+    }),
+    rate: () => Promise.reject(new CsatLinkError('unavailable')),
+  };
+
+  it('asks the server for it and loads its words', async () => {
+    renderPage(MOCK_CSAT_TOKENS.open, { search: '?lang=fr', api: offered });
+
+    expect(
+      await screen.findByRole('heading', {
+        name: /Comment avez-vous trouvé notre aide/,
+      }),
+    ).toBeVisible();
+    expect(document.documentElement).toHaveAttribute('lang', 'fr');
+  });
+
+  it('has a loader for every catalog the package ships beyond English and Arabic', () => {
+    const shipped = Object.keys(
+      import.meta.glob('../../../../../packages/i18n/locales/*/csat.json'),
+    ).map((path) => path.split('/').at(-2));
+
+    expect(Object.keys(CSAT_CATALOGS).sort()).toEqual(
+      shipped.filter((locale) => locale !== 'en' && locale !== 'ar').sort(),
+    );
   });
 });

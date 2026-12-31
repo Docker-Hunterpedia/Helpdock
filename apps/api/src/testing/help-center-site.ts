@@ -1,3 +1,4 @@
+import { staffLocaleOf } from '@helpdock/i18n';
 import type {
   HcAccess,
   HcArticleLookup,
@@ -109,6 +110,7 @@ export const ARTICLES: Article[] = [
         'Refund timelines',
         '<p>Once we receive your return, we issue the refund.</p><table><thead><tr><th>Method</th><th>Time</th></tr></thead><tbody><tr><td>Card</td><td>3–5 days</td></tr></tbody></table><div data-callout="tip"><p>Count business days from the refund email.</p></div><h2 id="longer">If it has been longer</h2><p>Check with your bank, then <a href="/en/articles/how-to-start-a-return">start a return</a>.</p><div data-video="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"></div>',
       ),
+      published('fr', 'Délais de remboursement', '<p>Nous remboursons le moyen de paiement.</p>'),
       published(
         'ar',
         'مواعيد استرداد المبلغ',
@@ -170,6 +172,8 @@ export interface MemorySiteOptions {
   font?: 'ibm-plex' | 'noto-sans' | 'vazirmatn';
   /** M21-02: the brand has the customer portal on. */
   portalEnabled?: boolean;
+  /** M17-01: the brand's languages; English and Arabic when omitted. */
+  enabledLocales?: readonly HcLocale[];
 }
 
 const readable = (version: Version, audience: HcAudience, access: HcAccess): boolean =>
@@ -199,6 +203,12 @@ const sectionOf = (sectionId: string) => {
   throw new Error(`no section ${sectionId}`);
 };
 
+/** A name as the content service answers it: marked when it is shown in another language. */
+const named = (names: Record<'en' | 'ar', string>, locale: HcLocale) => ({
+  name: names[staffLocaleOf(locale)],
+  ...(locale === 'en' || locale === 'ar' ? {} : { nameLang: 'en' as const }),
+});
+
 /** A `SiteContent` over the arrays above; the brand's options change per test. */
 export const memorySiteContent = (options: MemorySiteOptions = {}) => {
   const state = { access: options.access ?? 'public' } as { access: HcAccess };
@@ -218,13 +228,13 @@ export const memorySiteContent = (options: MemorySiteOptions = {}) => {
     const categories = CATEGORIES.map((category) => ({
       id: category.id,
       slug: category.slug,
-      name: category.names[locale],
-      description: category.descriptions[locale],
+      ...named(category.names, locale),
+      description: category.descriptions[staffLocaleOf(locale)],
       sections: category.sections
         .map((section) => ({
           id: section.id,
           slug: section.slug,
-          name: section.names[locale],
+          ...named(section.names, locale),
           articles: ARTICLES.filter((article) => article.sectionId === section.id).flatMap(
             (article) => {
               const version = pick(article, audience, state.access, locale);
@@ -289,8 +299,8 @@ export const memorySiteContent = (options: MemorySiteOptions = {}) => {
         locales: found.versions
           .filter((candidate) => readable(candidate, audience, state.access))
           .map((candidate) => candidate.locale),
-        section: { id: section.id, slug: section.slug, name: section.names[locale] },
-        category: { id: category.id, slug: category.slug, name: category.names[locale] },
+        section: { id: section.id, slug: section.slug, ...named(section.names, locale) },
+        category: { id: category.id, slug: category.slug, ...named(category.names, locale) },
       },
     });
   };
@@ -323,6 +333,7 @@ export const memorySiteContent = (options: MemorySiteOptions = {}) => {
                 brandId: HC_BRAND,
                 brandName: 'Helpdock',
                 defaultLocale: 'en' as const,
+                enabledLocales: options.enabledLocales ?? (['en', 'ar'] as const),
                 timezone: 'Asia/Riyadh',
                 access: state.access,
                 theme: {
@@ -376,7 +387,7 @@ export const memorySiteContent = (options: MemorySiteOptions = {}) => {
                 locale: version.locale,
                 retiredAt: new Date('2026-09-03T10:00:00Z'),
                 sectionId: found.sectionId,
-                sectionName: sectionOf(found.sectionId).section.names[scope.locale],
+                sectionName: sectionOf(found.sectionId).section.names[staffLocaleOf(scope.locale)],
               },
         );
       },
@@ -404,8 +415,16 @@ export const memorySiteContent = (options: MemorySiteOptions = {}) => {
           scheduledAt: null,
           publishedAt: null,
           updatedAt: new Date('2026-09-20T08:00:00Z'),
-          section: { id: section.id, slug: section.slug, name: section.names[scope.locale] },
-          category: { id: category.id, slug: category.slug, name: category.names[scope.locale] },
+          section: {
+            id: section.id,
+            slug: section.slug,
+            name: section.names[staffLocaleOf(scope.locale)],
+          },
+          category: {
+            id: category.id,
+            slug: category.slug,
+            name: category.names[staffLocaleOf(scope.locale)],
+          },
         });
       },
     },

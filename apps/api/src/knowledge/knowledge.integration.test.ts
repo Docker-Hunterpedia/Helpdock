@@ -6,6 +6,7 @@ import path from 'node:path';
 import { craftedZip, fakeService, type HttpTransport, minimalPdf } from '@helpdock/ai';
 import { createKeyring, decodeMasterKey, type Env } from '@helpdock/config';
 import {
+  brands,
   createDb,
   type DbHandle,
   knowledgeChunks,
@@ -747,6 +748,74 @@ describe.skipIf(!hasDocker)('knowledge ingest and retrieval (M7-03, M7-04)', () 
 
       expect(response.status).toBe(409);
       expect(response.body.error.knowledge?.reason).toBe('article-source-fixed');
+    });
+  });
+
+  describe('a brand language beyond English and Arabic (M17-04)', () => {
+    const BODY = '<p>Gift vouchers expire after twelve months.</p>';
+    let article: HcArticle;
+    const offer = (enabledLocales: ('en' | 'ar' | 'fr')[]) =>
+      owner.db.update(brands).set({ enabledLocales }).where(eq(brands.id, brandId()));
+    const ask = (audience: 'visitor' | 'staff', locale: 'en' | 'fr') =>
+      retriever.retrieve({
+        brandId: brandId(),
+        query: 'gift vouchers expire twelve months',
+        audience,
+        locale,
+        k: 20,
+      });
+    const versionsFound = async (audience: 'visitor' | 'staff', locale: 'en' | 'fr') =>
+      (await ask(audience, locale)).chunks
+        .filter((chunk) => chunk.articleId === article.id)
+        .map((chunk) => chunk.locale);
+
+    beforeAll(async () => {
+      await offer(['en', 'ar', 'fr']);
+      const hc = (suffix: string) => base(`/help-center${suffix}`);
+      const category = await ok<HcCategory>('POST', hc('/categories'), {
+        names: { en: 'Vouchers', ar: 'القسائم' },
+      });
+      const section = await ok<HcSection>('POST', hc('/sections'), {
+        categoryId: category.id,
+        names: { en: 'Gifts', ar: 'الهدايا' },
+      });
+      article = await ok<HcArticle>('POST', hc('/articles'), {
+        sectionId: section.id,
+        locale: 'en',
+        title: 'Vouchers',
+      });
+      // The same words in both versions, so only the language can order them.
+      for (const locale of ['en', 'fr']) {
+        await ok('PUT', hc(`/articles/${article.id}/versions/${locale}`), {
+          title: 'Vouchers',
+          description: '',
+          bodyHtml: BODY,
+        });
+        await ok('PUT', hc(`/articles/${article.id}/versions/${locale}/status`), {
+          status: 'published',
+        });
+      }
+      await runSubscribers();
+      await embedPending({ db: runtime.db, ai: ai(), brandId: brandId(), jobId: 'embed-fr' });
+    });
+
+    it('labels an article’s chunks with its version’s language, whatever the words', async () => {
+      expect((await versionsFound('visitor', 'en')).toSorted()).toEqual(['en', 'fr']);
+    });
+
+    it('ranks the customer’s language first', async () => {
+      expect((await versionsFound('visitor', 'fr'))[0]).toBe('fr');
+      expect((await versionsFound('visitor', 'en'))[0]).toBe('en');
+    });
+
+    it('drops a stopped language from visitors at once, and keeps it for staff', async () => {
+      await offer(['en', 'ar']);
+
+      expect(await versionsFound('visitor', 'fr')).toEqual(['en']);
+      expect((await versionsFound('staff', 'fr')).toSorted()).toEqual(['en', 'fr']);
+
+      await offer(['en', 'ar', 'fr']);
+      expect((await versionsFound('visitor', 'fr')).toSorted()).toEqual(['en', 'fr']);
     });
   });
 

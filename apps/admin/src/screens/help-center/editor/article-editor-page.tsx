@@ -9,7 +9,7 @@ import {
 import { Box, Button, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Editor } from '@tiptap/core';
-import { ArrowLeft, Check, Eye, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Eye, LoaderCircle } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useT } from '../../../app/i18n.js';
@@ -20,6 +20,11 @@ import { useSession } from '../../../auth/session.tsx';
 import { helpCenterKeys, isHelpCenterError } from '../../../help-center/api.js';
 import { useToast } from '../../../ui/toasts.tsx';
 import { breadcrumb } from '../article-rows.js';
+import {
+  defaultFirst,
+  offersMoreThanEnglishAndArabic,
+  useContentLanguageName,
+} from '../content-language.js';
 import { managesHelpCenter } from '../help-center-page.tsx';
 import { openHelpCenterHref } from '../site/site-draft.js';
 import { fromWallClock, toWallClock } from '../time.js';
@@ -61,11 +66,13 @@ export function ArticleEditorPage({ articleId }: { readonly articleId: string })
     ) : null;
   }
 
+  // The reader's language if it is written, else the first written one the brand
+  // still offers; a version in a stopped language only when there is no other.
+  const { defaultLocale, enabledLocales } = structure.data;
+  const written = article.data.versions.map((version) => version.locale);
+  const offered = written.filter((language) => enabledLocales.includes(language));
   const active =
-    locale ??
-    (article.data.versions.some((version) => version.locale === reader)
-      ? reader
-      : (article.data.versions[0]?.locale ?? structure.data.defaultLocale));
+    locale ?? (offered.includes(reader) ? reader : (offered[0] ?? written[0] ?? defaultLocale));
 
   return (
     <LocaleEditor
@@ -100,6 +107,7 @@ function LocaleEditor({
   const { locale: reader } = usePreferences();
   const { brand, api } = useHelpCenter();
   const editable = managesHelpCenter(session.user.role);
+  const languageName = useContentLanguageName();
   const version: HcVersion | undefined = article.versions.find((row) => row.locale === locale);
 
   const [title, setTitle] = useState(version?.title ?? '');
@@ -243,6 +251,25 @@ function LocaleEditor({
     },
     [api, brand.id, report, t, toast],
   );
+
+  // "Start from the English text" (`Admin/HelpCenter-ArticleLanguages`): the
+  // default language's working copy, saved as a draft like anything typed here.
+  const source = article.versions.find((row) => row.locale === structure.defaultLocale);
+  const canStartFromSource =
+    editable &&
+    version === undefined &&
+    !dirty &&
+    source !== undefined &&
+    source.locale !== locale &&
+    offersMoreThanEnglishAndArabic(structure.enabledLocales);
+  const startFromSource = (from: HcVersion): void => {
+    editorRef.current?.commands.setContent(from.bodyHtml, { emitUpdate: false });
+    setTitle(from.title);
+    setDescription(from.description);
+    setHtml(from.bodyHtml);
+    setDirty(true);
+    setRevision((current) => current + 1);
+  };
 
   const busy = status.isPending || visibility.isPending || rename.isPending;
   const published = version?.status === 'published';
@@ -399,6 +426,21 @@ function LocaleEditor({
           title={title}
           html={html}
           editable={editable}
+          titlePlaceholder={
+            version === undefined && offersMoreThanEnglishAndArabic(structure.enabledLocales)
+              ? t('helpCenter:editor.titleIn', { language: languageName(locale) })
+              : undefined
+          }
+          beforeBody={
+            canStartFromSource ? (
+              <StartFromSource
+                source={source.locale}
+                onStart={() => {
+                  startFromSource(source);
+                }}
+              />
+            ) : null
+          }
           onTitle={(next) => {
             setTitle(next);
             setDirty(true);
@@ -417,6 +459,8 @@ function LocaleEditor({
         <SettingsPanel
           locale={locale}
           defaultLocale={structure.defaultLocale}
+          languages={defaultFirst(structure)}
+          listedLanguages={structure.enabledLocales}
           timezone={structure.timezone}
           versions={article.versions}
           version={version}
@@ -483,6 +527,33 @@ function LocaleEditor({
           onExportMarkdown={exportMarkdown}
         />
       </Box>
+    </Box>
+  );
+}
+
+function StartFromSource({
+  source,
+  onStart,
+}: {
+  readonly source: HcLocale;
+  onStart(): void;
+}): ReactNode {
+  const t = useT();
+  const languageName = useContentLanguageName();
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+      <Button
+        variant="outlined"
+        startIcon={<Copy size={16} aria-hidden="true" />}
+        onClick={onStart}
+      >
+        {source === 'en' || source === 'ar'
+          ? t(`helpCenter:editor.startFrom.${source}`)
+          : t('helpCenter:editor.startFrom.other', { language: languageName(source) })}
+      </Button>
+      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 400 }}>
+        {t('helpCenter:editor.startFromNote')}
+      </Typography>
     </Box>
   );
 }

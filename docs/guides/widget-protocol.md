@@ -312,7 +312,31 @@ a page can no longer be trusted.
 ## Configuration
 
 `GET /config?locale=en|ar` needs no visitor. It returns `widgetConfigSchema`,
-everything the first paint needs:
+everything the first paint needs.
+
+### Choosing the language
+
+> Built by both halves in 1.11: the widget's half is in this release's
+> `widget.js`, and the server's half ships in the same release. A server older
+> than 1.11 ignores `locales` and answers as described under `locale`.
+
+| Query parameter | What the client sends |
+|---|---|
+| `locales` | The visitor's languages, best first, without duplicates: at most five registry codes (`en`, `ar`, `fr`, `es`, `de`, `pt-BR`, `tr`, `id`, `fa`) joined by commas. Left out when there are none |
+| `locale` | The first of them that is `en` or `ar`, else `en`. This is what a server older than 1.11 reads |
+
+The widget builds the list from `data-locale` (or the element's `locale`
+attribute), the page's `<html lang>`, then `navigator.languages`, each matched to
+the registry: `fa-IR` is `fa`, `pt` and `pt-PT` are `pt-BR`, and a language the
+registry lacks is dropped.
+
+The server answers with `locale`, the language it chose: the first of `locales`
+that the brand has enabled, else the brand's default. The client uses it for its
+words, direction and dates, and sends it on every later request that takes a
+language. If the answer has no `locale`, or one the client does not know, the
+client keeps the `locale` it sent.
+
+### Fields
 
 | Field | What it holds |
 |---|---|

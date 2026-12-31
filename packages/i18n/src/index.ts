@@ -1,31 +1,11 @@
 import { createInstance, type i18n, type Resource } from 'i18next';
-import {
-  DEFAULT_NS,
-  FALLBACK_LNG,
-  type Locale,
-  NAMESPACES,
-  resources,
-  SUPPORTED_LNGS,
-} from './resources.js';
+import { DEFAULT_NS, FALLBACK_LNG, NAMESPACES, resources, SUPPORTED_LNGS } from './resources.js';
 import './types.js';
-
-export type TextDirection = 'ltr' | 'rtl';
-
-const RTL_LANGUAGES = new Set(['ar']);
-
-/**
- * The `dir` attribute for a locale. Everything downstream — `<html dir>`, the
- * Emotion cache in `@helpdock/ui`, the widget's Shadow DOM host — reads this
- * one function so the direction can never disagree with the language.
- */
-export function dir(lng: string): TextDirection {
-  const [language = ''] = lng.toLowerCase().split('-');
-
-  return RTL_LANGUAGES.has(language) ? 'rtl' : 'ltr';
-}
+import { CUSTOMER_LOCALES, type CustomerLocale, LOCALE_REGISTRY } from './locales.js';
 
 export interface CreateI18nOptions {
-  readonly lng?: Locale;
+  /** A customer language without catalogs reads in English, key by key. */
+  readonly lng?: CustomerLocale;
   /** Replaces the bundled catalogs. Tests and Storybook use this. */
   readonly resources?: Resource;
 }
@@ -44,7 +24,7 @@ export function createI18n({
   void instance.init({
     lng,
     fallbackLng: FALLBACK_LNG,
-    supportedLngs: [...SUPPORTED_LNGS],
+    supportedLngs: [...CUSTOMER_LOCALES],
     ns: [...NAMESPACES],
     defaultNS: DEFAULT_NS,
     resources: catalogs,
@@ -58,8 +38,27 @@ export function createI18n({
       escapeValue: false,
     },
   });
+  applyRegistryDigits(instance, lng);
 
   return instance;
+}
+
+/**
+ * Where a language's `Intl` locale is not its own code (Persian, which would
+ * otherwise print Persian digits), `{{count, number}}` and `{{date, datetime}}`
+ * format with the registry's.
+ */
+function applyRegistryDigits(instance: i18n, lng: CustomerLocale): void {
+  const { intlLocale } = LOCALE_REGISTRY[lng];
+  if (intlLocale === lng) {
+    return;
+  }
+  instance.services.formatter?.add('number', (value, _lng, options) =>
+    new Intl.NumberFormat(intlLocale, options).format(value),
+  );
+  instance.services.formatter?.add('datetime', (value, _lng, options) =>
+    new Intl.DateTimeFormat(intlLocale, options).format(value),
+  );
 }
 
 /**
@@ -73,6 +72,40 @@ export function defaultLanguagePrompt(): string {
   return SUPPORTED_LNGS.map((lng) => resources[lng].telegram.bot.languagePrompt).join(' · ');
 }
 
+export {
+  customerNumberLocale,
+  formatCustomerDate,
+  formatCustomerDateTime,
+  formatCustomerMessageTime,
+  zoneOrUtc,
+} from './dates.js';
+export type {
+  BrandLocales,
+  BrandTexts,
+  CustomerLocale,
+  LocaleEntry,
+  ResolvedBrandText,
+  StoredBrandText,
+  TextDirection,
+  TranslationLocale,
+} from './locales.js';
+export {
+  acceptedLanguages,
+  CUSTOMER_LOCALES,
+  customerLocaleFor,
+  dir,
+  firstEnabledLocale,
+  isCustomerLocale,
+  LOCALE_REGISTRY,
+  negotiateLocale,
+  offeredTexts,
+  resolveBrandText,
+  resolveStoredText,
+  staffLocaleOf,
+  storedTextLocale,
+  TRANSLATION_LOCALES,
+  writtenTextFor,
+} from './locales.js';
 export type { CatalogShape, Locale, Namespace, Resources } from './resources.js';
 export {
   DEFAULT_NS,

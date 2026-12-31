@@ -11,6 +11,7 @@ import type {
   WidgetSigningSecret,
 } from '@helpdock/schemas';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { mergeTranslations, readBrandLocales, withTranslations } from '../brands/translations.js';
 import { readContentPolicy } from '../media/content-policy.js';
 import { readFieldRules } from '../ticketing/custom-values.js';
 import { canBeAskedInPrechat } from './prechat-fields.js';
@@ -110,8 +111,23 @@ export class WidgetSettingsService {
     context: WidgetAdminContext,
     appearance: WidgetAppearance,
   ): Promise<WidgetSettings> {
-    await this.#repository.upsert(context.tx, context.brandId, { appearance });
-    await this.#audit(context, 'widget.appearance_updated', { ...appearance });
+    const { greetingTranslations: incoming, ...rest } = appearance;
+    const before = resolveWidgetSettings(
+      await this.#repository.row(context.tx, context.brandId),
+    ).appearance;
+    const next = {
+      ...rest,
+      ...withTranslations(
+        mergeTranslations(
+          before.greetingTranslations,
+          incoming,
+          (await readBrandLocales(context.tx, context.brandId)).enabledLocales,
+        ),
+        'greetingTranslations',
+      ),
+    };
+    await this.#repository.upsert(context.tx, context.brandId, { appearance: next });
+    await this.#audit(context, 'widget.appearance_updated', { ...next });
     return this.view(context);
   }
 

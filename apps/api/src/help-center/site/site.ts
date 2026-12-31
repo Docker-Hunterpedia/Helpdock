@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
+import { acceptedLanguages, firstEnabledLocale } from '@helpdock/i18n';
 import type {
   HcArticleLookup,
   HcAudience,
@@ -6,7 +7,7 @@ import type {
   HcSitemapEntry,
   HcTreeCategory,
 } from '@helpdock/schemas';
-import { hcFeedbackFormSchema, localeSchema } from '@helpdock/schemas';
+import { hcFeedbackFormSchema } from '@helpdock/schemas';
 import { z } from 'zod';
 import { normaliseHost } from '../../domains/brand-host.js';
 import type {
@@ -23,7 +24,14 @@ import {
   nextFeedbackStep,
 } from './feedback-step.js';
 import { type CachedPage, etagOf, type PageCache, type PageCacheKey } from './page-cache.js';
-import { HC_FALLBACK_PREFIX, parseSitePath, SiteLinks, type SiteRoute } from './paths.js';
+import {
+  CHOOSE_PARAM,
+  HC_FALLBACK_PREFIX,
+  type PageSiteRoute,
+  parseSitePath,
+  SiteLinks,
+  type SiteRoute,
+} from './paths.js';
 import { NONCE } from './render/layout.js';
 import { robotsTxt, sitemapXml } from './render/seo.js';
 import type { SiteConfig } from './site-config.js';
@@ -68,6 +76,10 @@ type PageRoute = Extract<
  * | any page for staff, a preview | 200 / 404 / 410 | `private, no-store` | never |
  * | the internal-only wall | 401 | `private, no-store` | never |
  * | search results | 200 | `private, no-store` | never: every query reaches search's log |
+ * | a redirect (language, casing, a stopped language) | 302 | `private, no-store` + `Vary` | never |
+ *
+ * A page's language is the one in its address, so a cached page never depends
+ * on who asks. Only redirects read the visitor's choice.
  *
  * Every html answer carries its own CSP with a fresh nonce; a cached page
  * keeps a placeholder where the nonce goes (`render/layout.ts`).
@@ -78,6 +90,17 @@ export const PRIVATE_CACHE_CONTROL = 'private, no-store';
 /** The first-party cookie that tells one visitor's votes apart. Set only when they vote. */
 export const VISITOR_COOKIE = 'hd_hc_v';
 const VISITOR_COOKIE_TTL_SECONDS = 365 * 24 * 60 * 60;
+
+/**
+ * The language a visitor chose in the switcher (M17-01). Strictly functional:
+ * a language code and nothing about the visitor, set only when a brand offers
+ * three or more languages and one is picked there.
+ */
+export const LANGUAGE_COOKIE = 'hd_hc_lang';
+const LANGUAGE_COOKIE_TTL_SECONDS = 365 * 24 * 60 * 60;
+
+/** The portal's own pages, which carry their language in `?lang=`. */
+const PORTAL_PAGE_PATH = /^\/(?:sign-in|tickets)(?:\/[A-Za-z0-9-]+)*$/;
 
 /** What the pages read: `HelpCenterContentService` and the two reads of `site-reads.ts`. */
 export interface SiteContent {
@@ -230,6 +253,11 @@ export class HelpCenterSite {
       requestOrigin: this.#requestOrigin(request),
     };
 
+    const chosen = this.#choose(request, where, config);
+    if (chosen !== null) {
+      return chosen;
+    }
+
     const portal = await this.#portal(request, where, config);
     if (portal !== null) {
       return portal;
@@ -252,20 +280,105 @@ export class HelpCenterSite {
       case 'sitemap':
         return config.access === 'internal_only'
           ? plain(404, 'Not found')
-          : text(
-              200,
-              sitemapXml(await this.#deps.content.sitemap(where.brandId), where.seo, ['en', 'ar']),
-              'application/xml',
-            );
+          : text(200, await this.#sitemap(where, config), 'application/xml');
       case 'root':
-        return redirect(
-          302,
-          links.home(pickLocale(request.headers.acceptLanguage, config.defaultLocale)),
-          true,
-        );
-      default:
+        return languageRedirect(links.home(visitorLocale(request, config)), config);
+      case 'recase':
+        return this.#toAddress(request, links, config, route.route);
+      case 'unknown':
         return this.#page(request, where, config, route);
+      default:
+        return config.enabledLocales.includes(route.locale) ||
+          (await this.#isStaffPreview(request, where, route))
+          ? this.#page(request, where, config, route)
+          : this.#toAddress(request, links, config, route);
     }
+  }
+
+  /**
+   * To a page's own address, in the brand's default language when the one
+   * asked for is not offered. Built from the parsed route, never from the
+   * path as sent, so it cannot leave the site.
+   */
+  #toAddress(
+    request: SiteRequest,
+    links: SiteLinks,
+    config: SiteConfig,
+    route: PageSiteRoute,
+  ): SiteResponse {
+    const locale = config.enabledLocales.includes(route.locale)
+      ? route.locale
+      : config.defaultLocale;
+    return languageRedirect(
+      `${links.page({ ...route, locale })}${queryString(request.query)}`,
+      config,
+    );
+  }
+
+  /** The editor's Preview of a version written in a language the brand has since stopped. */
+  async #isStaffPreview(
+    request: SiteRequest,
+    where: Where,
+    route: PageSiteRoute,
+  ): Promise<boolean> {
+    return (
+      route.kind === 'article' &&
+      request.query.preview === '1' &&
+      (await this.#deps.staff.readerOf(request.cookies[STAFF_COOKIE], where.brandId)) !== null
+    );
+  }
+
+  /**
+   * A switcher link: remembers the language its address is in and sends the
+   * reader to that address without the marker. Null for anything else.
+   */
+  #choose(request: SiteRequest, where: Where, config: SiteConfig): SiteResponse | null {
+    if (
+      request.method !== 'GET' ||
+      request.query[CHOOSE_PARAM] === undefined ||
+      config.enabledLocales.length <= 2
+    ) {
+      return null;
+    }
+    const query = queryString({ ...request.query, [CHOOSE_PARAM]: undefined });
+    const route = parseSitePath(where.rest);
+    let target: { locale: string; path: string } | null = null;
+    if (
+      route.kind === 'home' ||
+      route.kind === 'category' ||
+      route.kind === 'section' ||
+      route.kind === 'article' ||
+      route.kind === 'search'
+    ) {
+      target = { locale: route.locale, path: where.links.page(route) };
+    } else if (PORTAL_PAGE_PATH.test(where.rest) && request.query.lang !== undefined) {
+      target = { locale: request.query.lang, path: `${where.links.base}${where.rest}` };
+    }
+    const locale = config.enabledLocales.find((candidate) => candidate === target?.locale);
+    if (target === null || locale === undefined) {
+      return null;
+    }
+    return {
+      ...languageRedirect(`${target.path}${query}`, config),
+      cookies: [
+        {
+          name: LANGUAGE_COOKIE,
+          value: locale,
+          path: where.links.base === '' ? '/' : where.links.base,
+          maxAge: LANGUAGE_COOKIE_TTL_SECONDS,
+          secure: this.#secure,
+        },
+      ],
+    };
+  }
+
+  /** The brand's languages only: a stopped one has no address to offer a search engine. */
+  async #sitemap(where: Where, config: SiteConfig): Promise<string> {
+    const offered = (locale: HcLocale) => config.enabledLocales.includes(locale);
+    const entries = (await this.#deps.content.sitemap(where.brandId))
+      .filter((entry) => offered(entry.locale))
+      .map((entry) => ({ ...entry, alternates: entry.alternates.filter(offered) }));
+    return sitemapXml(entries, where.seo, config.enabledLocales);
   }
 
   /**
@@ -356,12 +469,7 @@ export class HelpCenterSite {
       config,
       byHost: request.byHost,
       secure,
-      locale: (requested) => {
-        const parsed = localeSchema.safeParse(requested);
-        return parsed.success
-          ? parsed.data
-          : pickLocale(request.headers.acceptLanguage, config.defaultLocale);
-      },
+      locale: (requested) => visitorLocale(request, config, requested),
       context,
       respond,
       notFound: (locale, session, csrf) =>
@@ -407,7 +515,10 @@ export class HelpCenterSite {
   ): Promise<SiteResponse> {
     const staff = await this.#deps.staff.readerOf(request.cookies[STAFF_COOKIE], where.brandId);
     const audience: HcAudience = staff === null ? 'public' : 'internal';
-    const locale = route.kind === 'unknown' ? (route.locale ?? config.defaultLocale) : route.locale;
+    const locale =
+      route.kind === 'unknown'
+        ? (firstEnabledLocale([route.locale], config.enabledLocales) ?? config.defaultLocale)
+        : route.locale;
 
     if (config.access === 'internal_only' && staff === null) {
       const context = await this.#context(where, config, locale, audience, staff);
@@ -555,7 +666,7 @@ export class HelpCenterSite {
   }
 
   async #render(
-    route: SiteRoute,
+    route: PageRoute,
     context: PageContext,
     brandId: string,
     feedback: FeedbackStep,
@@ -885,6 +996,34 @@ const redirect = (status: number, location: string, noStore: boolean): SiteRespo
   cookies: [],
 });
 
+/** A redirect chosen by the visitor's language, which no shared cache may hand to another. */
+const languageRedirect = (location: string, config: SiteConfig): SiteResponse => {
+  const response = redirect(302, location, true);
+  // Only a brand with a switcher has a remembered choice to vary by.
+  return config.enabledLocales.length > 2
+    ? { ...response, headers: { ...response.headers, vary: 'Accept-Language, Cookie' } }
+    : response;
+};
+
+/**
+ * The language of a page whose address names none (`/`, the portal): the one
+ * asked for, else the remembered choice, else the browser's, else the brand's
+ * default — the first of them the brand offers.
+ */
+export const visitorLocale = (
+  request: Pick<SiteRequest, 'headers' | 'cookies'>,
+  config: Pick<SiteConfig, 'defaultLocale' | 'enabledLocales'>,
+  requested?: string,
+): HcLocale =>
+  firstEnabledLocale(
+    [
+      requested,
+      config.enabledLocales.length > 2 ? request.cookies[LANGUAGE_COOKIE] : undefined,
+      ...acceptedLanguages(request.headers.acceptLanguage),
+    ],
+    config.enabledLocales,
+  ) ?? config.defaultLocale;
+
 const queryString = (query: Readonly<Record<string, string | undefined>>): string => {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
@@ -896,28 +1035,12 @@ const queryString = (query: Readonly<Record<string, string | undefined>>): strin
   return search === '' ? '' : `?${search}`;
 };
 
-/** The first of the reader's languages the help center speaks, else the brand's default. */
-export const pickLocale = (acceptLanguage: string | undefined, fallback: HcLocale): HcLocale => {
-  const ranked = (acceptLanguage ?? '')
-    .split(',')
-    .map((part) => {
-      const [tag = '', ...params] = part.trim().split(';');
-      const q = params.map((param) => /^q=([\d.]+)$/.exec(param.trim())?.[1]).find(Boolean);
-      return {
-        language: tag.toLowerCase().split('-')[0] ?? '',
-        q: q === undefined ? 1 : Number(q),
-      };
-    })
-    .filter((entry) => entry.language !== '' && entry.q > 0)
-    .sort((a, b) => b.q - a.q);
-  for (const entry of ranked) {
-    const parsed = localeSchema.safeParse(entry.language);
-    if (parsed.success) {
-      return parsed.data;
-    }
-  }
-  return fallback;
-};
+/** The first of the reader's languages the brand offers, else its default. */
+export const pickLocale = (
+  acceptLanguage: string | undefined,
+  fallback: HcLocale,
+  enabled: readonly HcLocale[] = ['en', 'ar'],
+): HcLocale => firstEnabledLocale(acceptedLanguages(acceptLanguage), enabled) ?? fallback;
 
 /** The two video players an article may embed (`videoEmbedUrl`). */
 const VIDEO_FRAMES = ['https://www.youtube-nocookie.com', 'https://player.vimeo.com'];

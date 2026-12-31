@@ -54,7 +54,7 @@ The decisions listed as open in [ARCHITECTURE.md §19](../planning/ARCHITECTURE.
 | [0044](0044-supported-deploy-targets.md) | Supported deploy targets: Compose through the installer, Coolify and cloud-init | proposed |
 | [0045](0045-import-provenance-ledger-and-undo.md) | Import provenance ledger and undo (amends 0027) | proposed |
 | [0046](0046-imported-configuration-as-disabled-drafts.md) | Imported macros, SLA policies and automations as disabled drafts | proposed |
-| [0047](0047-locale-registry-and-lazy-widget-locales.md) | A locale registry, UI and content locales, and lazy widget locale chunks | proposed |
+| [0047](0047-locale-registry-and-lazy-widget-locales.md) | A locale registry, UI and content locales, and lazy widget locale chunks | accepted |
 | [0048](0048-translations-through-hosted-weblate.md) | Translations through Hosted Weblate | accepted |
 | [0049](0049-installable-admin-before-native-agent-apps.md) | An installable admin (PWA) before native agent apps, and no push relay | proposed |
 | [0050](0050-passkeys-for-staff-over-webauthn.md) | Passkeys for staff over WebAuthn | accepted |
@@ -70,6 +70,7 @@ The decisions listed as open in [ARCHITECTURE.md §19](../planning/ARCHITECTURE.
 | [0060](0060-account-wide-ticket-visibility.md) | Company-wide ticket visibility is a setting per account, enforced by row-level security | accepted |
 | [0061](0061-read-only-look-ups-without-ai-tools.md) | Helpdock looks customer records up itself; the model gets text, not a tool | accepted |
 | [0062](0062-wordpress-plugin-in-the-repository.md) | The WordPress plugin lives in this repository, in PHP, under the GPL | accepted |
+| [0063](0063-brand-texts-in-more-than-two-languages.md) | Brand texts in more than two languages | accepted |
 
 ADRs 0028 to 0057 were written on 2026-10-20 with the plans of [PRD Phase 5](../planning/PRD.md#phase-5--1x), one milestone after another (M12: 0028–0031, M13: 0032–0034, M14: 0035–0038, M15: 0039–0044, M16: 0045–0046, M17: 0047–0049, M18: 0050–0053, M19: 0054–0055, M20: 0056–0057). Each stays proposed until its milestone builds it (0035 was accepted with M14-02, 0036 with M14-03, 0037 with M14-10, 0038 with M14-01 and M14-05), except 0032, 0033, 0040, 0048, 0052, 0053, 0054, 0055 and 0056, which the owner accepted on 2026-10-20 ([decisions](../planning/decisions-1-x.md)). 0051 was accepted and its OAuth binding built ahead of M18, as a 1.0.1 security fix; Microsoft remains M18 work. 0050 was accepted with M18-01, the WebAuthn foundation. 0045, 0052 and 0053 amend accepted or earlier records (0027, 0003, 0026) without editing them.
 

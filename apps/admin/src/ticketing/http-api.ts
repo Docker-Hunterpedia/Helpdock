@@ -6,6 +6,7 @@ import type {
   BlockedSenderCreateRequest,
   BlockedSenderList,
   Brand,
+  BrandLanguages,
   BrandSettings,
   BrandUpdateRequest,
   BusinessHoursOverview,
@@ -68,6 +69,7 @@ import {
   assignmentAgentSchema,
   blockedSenderListSchema,
   blockedSenderSchema,
+  brandLanguagesSchema,
   brandSchema,
   brandSettingsSchema,
   businessHoursOverviewSchema,
@@ -232,6 +234,12 @@ export class HttpTicketingApi implements TicketingApi {
 
   async updateBrand(brandId: string, request: BrandUpdateRequest): Promise<Brand> {
     return brandSchema.parse(await this.#transport.request('PATCH', this.#brand(brandId), request));
+  }
+
+  async brandLanguages(brandId: string): Promise<BrandLanguages> {
+    return brandLanguagesSchema.parse(
+      await this.#transport.request('GET', `${this.#brand(brandId)}/languages`),
+    );
   }
 
   // ------------------------------------------------------------------ M1-14

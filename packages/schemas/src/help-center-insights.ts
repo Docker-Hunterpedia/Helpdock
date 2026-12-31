@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localeSchema } from './brand.js';
+import { customerLocaleSchema } from './brand.js';
 
 /**
  * Help center search, feedback and insights (M5-05, M5-08; REQUIREMENTS §4.5).
@@ -49,7 +49,7 @@ export type HcInsightsSort = z.infer<typeof hcInsightsSortSchema>;
 export const hcInsightsQuerySchema = z.object({
   days: hcInsightsPeriodSchema.default(30),
   /** Absent: every language. */
-  locale: localeSchema.optional(),
+  locale: customerLocaleSchema.optional(),
   sort: hcInsightsSortSchema.default('views'),
 });
 export type HcInsightsQuery = z.infer<typeof hcInsightsQuerySchema>;
@@ -60,7 +60,7 @@ export const HC_INSIGHTS_ARTICLE_ROWS = 20;
 
 export const hcTopSearchSchema = z.object({
   query: z.string(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   searches: z.int().nonnegative(),
   /** Share of these searches after which the visitor opened a hit, 0 to 1. */
   openedRate: z.number().min(0).max(1),
@@ -69,7 +69,7 @@ export type HcTopSearch = z.infer<typeof hcTopSearchSchema>;
 
 export const hcZeroResultSearchSchema = z.object({
   query: z.string(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   searches: z.int().nonnegative(),
   lastSearchedAt: z.iso.datetime(),
 });
@@ -90,7 +90,7 @@ export type HcArticleStats = z.infer<typeof hcArticleStatsSchema>;
 
 export const hcInsightsSchema = z.object({
   days: z.int(),
-  locale: localeSchema.nullable(),
+  locale: customerLocaleSchema.nullable(),
   topSearches: z.array(hcTopSearchSchema),
   zeroResultSearches: z.array(hcZeroResultSearchSchema),
   articles: z.array(hcArticleStatsSchema),

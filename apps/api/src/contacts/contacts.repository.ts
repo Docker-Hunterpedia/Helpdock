@@ -18,6 +18,7 @@ import {
   importRuns,
   users,
 } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import {
   and,
   asc,
@@ -339,7 +340,7 @@ export class ContactsRepository {
     changes: {
       readonly name?: string;
       readonly accountId?: string | null;
-      readonly locale?: 'en' | 'ar' | null;
+      readonly locale?: CustomerLocale | null;
       readonly timezone?: string | null;
       readonly externalId?: string | null;
     },

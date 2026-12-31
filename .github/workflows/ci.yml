@@ -142,6 +142,11 @@ jobs:
       - name: Check app import boundaries
         run: pnpm check:boundaries
 
+      # ADR 0048: translations arrive from people who do not write code, so this
+      # runs on every change, whatever the scope job selected.
+      - name: Check translation catalogs
+        run: pnpm check:catalogs
+
       # DOMAIN-RULES §1.3: "Missing decorator fails the request in development
       # and in CI." The permission guard is the runtime half; this is CI's.
       - name: Check route permission declarations

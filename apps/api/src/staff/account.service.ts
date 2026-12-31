@@ -16,6 +16,7 @@ import { AuthFailure } from '../auth/auth-failure.js';
 import type { PasskeyService } from '../auth/passkeys/passkey.service.js';
 import { PROFILE_PHOTO_RULE, type RateLimiter } from '../auth/rate-limit.js';
 import type { SessionService } from '../auth/session/session.service.js';
+import { mergeTranslations, readStaffLocales, withTranslations } from '../brands/translations.js';
 import { runAfterCommit } from '../context/after-commit.js';
 import type { Logger } from '../logging/logger.js';
 import {
@@ -81,6 +82,7 @@ export class AccountService {
       displayName: publicNameOf({ fullName: user.name, publicName: user.publicName }),
       jobTitleEn: user.jobTitleEn,
       jobTitleAr: user.jobTitleAr,
+      ...withTranslations(user.jobTitleTranslations, 'jobTitleTranslations'),
       phone: user.publicPhone,
       timeZone: user.timeZone,
       photo: await this.#parts.photos.urls(user.photoKey),
@@ -92,7 +94,16 @@ export class AccountService {
     userId: string,
     request: ProfileUpdateRequest,
   ): Promise<Profile> {
+    const jobTitleTranslations =
+      request.jobTitleTranslations === undefined
+        ? undefined
+        : mergeTranslations(
+            (await this.#parts.staff.findUser(tx, userId))?.jobTitleTranslations,
+            request.jobTitleTranslations,
+            await readStaffLocales(tx, userId),
+          );
     await this.#parts.staff.updateProfile(tx, userId, {
+      ...(jobTitleTranslations === undefined ? {} : { jobTitleTranslations }),
       ...(request.name === undefined ? {} : { name: request.name }),
       ...(request.locale === undefined ? {} : { locale: request.locale }),
       ...(request.publicName === undefined ? {} : { publicName: request.publicName }),

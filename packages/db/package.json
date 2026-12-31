@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@helpdock/config": "workspace:*",
+    "@helpdock/i18n": "workspace:*",
     "drizzle-orm": "0.45.2",
     "postgres": "3.4.9"
   },

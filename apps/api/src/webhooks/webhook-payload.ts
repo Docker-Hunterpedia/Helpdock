@@ -9,6 +9,7 @@ import {
 import {
   type AdditionalWebhookEvent,
   additionalWebhookDataSchemas,
+  customerLocaleSchema,
   type WebhookEvent,
   webhookSourcePayloadSchemas,
 } from '@helpdock/schemas';
@@ -35,7 +36,7 @@ const replyRef = ticketRef.extend({
 });
 const contactRef = z.object({ contactId: z.uuid() });
 const csatRef = z.object({ surveyId: z.uuid() });
-const articleRef = z.object({ articleId: z.uuid(), locale: z.enum(['en', 'ar']).nullable() });
+const articleRef = z.object({ articleId: z.uuid(), locale: customerLocaleSchema.nullable() });
 
 const tickets = new TicketRepository();
 

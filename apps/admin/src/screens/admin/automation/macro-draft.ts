@@ -1,3 +1,4 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import {
   type Macro,
   type MacroAction,
@@ -11,6 +12,12 @@ import {
   snoozePresetKeySchema,
   type TicketPriority,
 } from '@helpdock/schemas';
+import { isDirty } from '../../../ui/dirty.js';
+import {
+  type TranslatedValue,
+  type Translations,
+  toTranslatedValue,
+} from '../../../ui/translated-value.js';
 
 /**
  * The Macros tab's editor as plain values (M3-06): what the form holds, how it
@@ -36,6 +43,8 @@ export interface MacroDraft {
   readonly departmentId: string;
   readonly en: string;
   readonly ar: string;
+  /** The reply in the brand's other languages; absent when there never was one. */
+  readonly translations?: Translations | undefined;
   /** M14-14: what is typed after `/`; '' is none. Held without the slash. */
   readonly shortcut: string;
   readonly actions: readonly DraftAction[];
@@ -81,6 +90,7 @@ export const draftOf = (macro: Macro): MacroDraft => ({
   departmentId: macro.departmentId ?? '',
   en: macro.bodies.en,
   ar: macro.bodies.ar,
+  ...(macro.bodies.translations === undefined ? {} : { translations: macro.bodies.translations }),
   shortcut: macro.shortcut ?? '',
   actions: macro.actions.map((action) => ({ type: action.type, value: selectValueOf(action) })),
 });
@@ -140,13 +150,26 @@ export const shortcutProblem = (raw: string): boolean => {
   return word !== '' && !macroShortcutSchema.safeParse(word).success;
 };
 
+/** The draft's reply in every language it has been written in. */
+export const repliesOf = (draft: Pick<MacroDraft, 'en' | 'ar' | 'translations'>): TranslatedValue =>
+  toTranslatedValue({ en: draft.en, ar: draft.ar }, draft.translations);
+
 /** The placeholder problems of each reply, with the language they are in. */
 export const draftPlaceholderProblems = (
-  draft: Pick<MacroDraft, 'en' | 'ar'>,
-): readonly { readonly locale: 'en' | 'ar'; readonly problem: PlaceholderProblem }[] =>
-  (['en', 'ar'] as const).flatMap((locale) =>
-    placeholderProblems(draft[locale]).map((problem) => ({ locale, problem })),
+  draft: Pick<MacroDraft, 'en' | 'ar' | 'translations'>,
+): readonly { readonly locale: CustomerLocale; readonly problem: PlaceholderProblem }[] =>
+  Object.entries(repliesOf(draft)).flatMap(([locale, text]) =>
+    placeholderProblems(text).map((problem) => ({ locale: locale as CustomerLocale, problem })),
   );
+
+/** Whether the reply differs from the saved one in any language. */
+export const repliesChanged = (
+  draft: Pick<MacroDraft, 'en' | 'ar' | 'translations'>,
+  saved: Pick<Macro, 'bodies'>,
+): boolean =>
+  draft.en !== saved.bodies.en ||
+  draft.ar !== saved.bodies.ar ||
+  isDirty(draft.translations ?? {}, saved.bodies.translations ?? {});
 
 export const problemOf = (
   draft: MacroDraft,
@@ -165,14 +188,14 @@ export const problemOf = (
   if (draft.kind === 'macro' && draft.en.trim() === '' && draft.actions.length === 0) {
     return 'nothingToDo';
   }
-  if (draft.en.trim() === '' && draft.ar.trim() !== '') {
+  const others = Object.values(draft.translations ?? {});
+  if (draft.en.trim() === '' && (draft.ar.trim() !== '' || others.length > 0)) {
     return 'arabicWithoutEnglish';
   }
   if (shortcutProblem(draft.shortcut)) {
     return 'shortcutInvalid';
   }
-  const textChanged =
-    saved === null || draft.en !== saved.bodies.en || draft.ar !== saved.bodies.ar;
+  const textChanged = saved === null || repliesChanged(draft, saved);
   if (textChanged && draftPlaceholderProblems(draft).length > 0) {
     return 'placeholders';
   }
@@ -190,7 +213,11 @@ export const requestOf = (draft: MacroDraft): MacroCreateRequest => {
     scope: draft.scope,
     departmentId:
       draft.scope === 'personal' || draft.departmentId === '' ? null : draft.departmentId,
-    bodies: { en: draft.en, ar: draft.ar },
+    bodies: {
+      en: draft.en,
+      ar: draft.ar,
+      ...(draft.translations === undefined ? {} : { translations: draft.translations }),
+    },
     shortcut: shortcut === '' ? null : macroShortcutSchema.parse(shortcut),
     actions:
       draft.kind === 'canned'

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PowChallenge } from '@helpdock/channels';
+import type { CustomerLocale } from '@helpdock/i18n';
 import type { RateLimitRule } from '../auth/rate-limit.js';
 import type {
   ConfirmOutcome,
@@ -391,7 +392,7 @@ export class MemoryPortalStore implements PortalStore, PortalWrites {
   ticket(
     session: LiveSession,
     reference: TicketReference,
-    _locale: 'en' | 'ar' = 'en',
+    _locale: CustomerLocale = 'en',
   ): Promise<TicketLookup> {
     const wanted = `${reference.prefix}-${String(reference.number)}`;
     const ticket = this.#visible(session, 'company').find((entry) => entry.reference === wanted);
@@ -542,7 +543,7 @@ export class MemoryPortalStore implements PortalStore, PortalWrites {
 
   newTicketForm(
     session: LiveSession,
-    _locale: 'en' | 'ar',
+    _locale: CustomerLocale,
     about: TicketReference | null,
   ): Promise<NewTicketForm | null> {
     if (this.departments.length === 0) {
@@ -576,7 +577,7 @@ export class MemoryPortalStore implements PortalStore, PortalWrites {
 
   createTicket(
     session: LiveSession,
-    _locale: 'en' | 'ar',
+    _locale: CustomerLocale,
     input: Parameters<PortalWrites['createTicket']>[2],
   ): ReturnType<PortalWrites['createTicket']> {
     if (this.departments.length === 0) {

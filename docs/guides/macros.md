@@ -1,7 +1,7 @@
 # Macros and canned responses
 
 A **canned response** is a reply agents send often, written once with
-placeholders and in both languages. A **macro** is the same reply (optional)
+placeholders, in English and in the brand's other languages. A **macro** is the same reply (optional)
 plus actions: set the status, set the priority, add or remove a tag, assign,
 snooze by one of the Snooze menu's times ([snooze.md](snooze.md)).
 Both are deliverable M3-06 (REQUIREMENTS §4.1), and both live on
@@ -34,7 +34,7 @@ The allow-list is M1-06's template list plus the sender:
 | `{{agent.first_name}}` | The first word of the sender's full name. For a rule, the sender is the ticket's assignee |
 | `{{agent.name}}` | The name the sender chose for customers, their **public name** (their first name until they set one) |
 | `{{agent.full_name}}` | The sender's full name, for the rare reply that should carry it |
-| `{{agent.title}}` | The sender's job title in the language of the reply; English when there is no Arabic one; nothing when neither is set |
+| `{{agent.title}}` | The sender's job title in the language of the reply; else the brand default language's, then English; nothing when none is set |
 | `{{agent.phone}}` | The sender's phone, in international form; nothing when unset |
 | `{{department.name}}` | The ticket's department, in the language of the reply |
 
@@ -120,7 +120,10 @@ from the sender's profile.
 
 ## Languages
 
-Each item has an English and an Arabic body. The variant used is the one asked
+Each item has an English and an Arabic body, and one for each other language the
+brand offers ([languages](languages.md#texts-you-write)). A canned response, and
+a reply written in any language, needs the English one. The
+picker switches between the contact's language and English. The variant used is the one asked
 for, else the contact's language, else the brand's default. An empty Arabic
 variant falls back to English, and the picker says so.
 

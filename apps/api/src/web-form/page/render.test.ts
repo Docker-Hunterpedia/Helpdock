@@ -249,3 +249,31 @@ describe('a Country field (M23-03)', () => {
     expect(html.match(/<option /g)).toHaveLength(250);
   });
 });
+
+describe('the language of the page (M17-01)', () => {
+  it('lists every language the brand offers, each by its own name', () => {
+    const html = renderWebFormPage(
+      view(FORM, { locale: 'fr', languages: ['en', 'ar', 'fr', 'fa'] }),
+    );
+
+    expect(html).toContain('<details class="hd-languages">');
+    expect(html).toContain(
+      'href="/contact/brand-1?lang=fa" lang="fa" hreflang="fa" dir="rtl"><span>فارسی</span>',
+    );
+    expect(html).toContain('aria-current="true"><span>Français</span>');
+  });
+
+  it('lays a Persian page out right to left', () => {
+    const html = renderWebFormPage(view(FORM, { locale: 'fa', languages: ['en', 'fa'] }));
+
+    expect(html).toContain('<html lang="fa" dir="rtl">');
+    expect(html).toContain('lang="en" hreflang="en">English</a>');
+  });
+
+  it('offers no other language when the brand has one', () => {
+    const html = renderWebFormPage(view(FORM, { languages: ['en'] }));
+
+    expect(html).not.toContain('class="hd-lang"');
+    expect(html).not.toContain('<details class="hd-languages">');
+  });
+});

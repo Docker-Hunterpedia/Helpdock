@@ -194,11 +194,15 @@ export const createMockEvalModel = (
 };
 
 /** A question outside the set is answered as unanswerable. */
-const unknownItem = (question: string): EvalItem => ({
-  id: `${detectLocale(question)}-unknown-00`,
-  locale: detectLocale(question),
-  category: 'unanswerable',
-  question,
-  expectedSources: [],
-  keyFacts: [],
-});
+const unknownItem = (question: string): EvalItem => {
+  // The evaluation set is in English and Arabic only.
+  const locale = detectLocale(question) === 'ar' ? 'ar' : 'en';
+  return {
+    id: `${locale}-unknown-00`,
+    locale,
+    category: 'unanswerable',
+    question,
+    expectedSources: [],
+    keyFacts: [],
+  };
+};

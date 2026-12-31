@@ -1,4 +1,4 @@
-import type { Brand, BrandList } from '@helpdock/schemas';
+import type { Brand, BrandLanguages, BrandList } from '@helpdock/schemas';
 import {
   Body,
   Controller,
@@ -13,11 +13,13 @@ import { ZodSerializerDto, ZodValidationPipe } from 'nestjs-zod';
 import { brandsOf, requireStaffPrincipalId } from '../auth/principal.js';
 import { Authenticated, Requires } from '../auth/route-declaration.js';
 import { getTx, requireRequestContext } from '../context/request-context.js';
+import { readBrandLanguages } from './brand-languages.js';
 import { BrandsService } from './brands.service.js';
 import {
   BrandCreateRequestDto,
   BrandDto,
   BrandIdParamDto,
+  BrandLanguagesDto,
   BrandListDto,
   BrandUpdateRequestDto,
 } from './dto.js';
@@ -107,8 +109,18 @@ export class BrandsController {
     return brand;
   }
 
+  /** `Admin/Brand-Languages`: what the brand offers its customers, and what it could add. */
+  @Get('brands/:brandId/languages')
+  @Requires('brand:manage')
+  @ZodSerializerDto(BrandLanguagesDto)
+  languages(
+    @Param(new ZodValidationPipe(BrandIdParamDto)) { brandId }: BrandIdParamDto,
+  ): Promise<BrandLanguages> {
+    return readBrandLanguages(getTx(), brandId);
+  }
+
   /**
-   * The brand's name, default locale, time zone and ticketing settings.
+   * The brand's name, languages, time zone and ticketing settings.
    *
    * `brand:manage`, which only an Admin holds: DOMAIN-RULES §1.2 gives a Team
    * Leader "departments they lead", not the brand. The one field in `settings`

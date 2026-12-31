@@ -122,6 +122,7 @@ export class DepartmentsRepository {
       readonly brandId: string;
       readonly name: string;
       readonly nameAr: string | null;
+      readonly translations: Department['translations'];
       readonly sortOrder: number;
     },
   ): Promise<Department> {
@@ -146,6 +147,7 @@ export class DepartmentsRepository {
     changes: {
       readonly name?: string | undefined;
       readonly nameAr?: string | null | undefined;
+      readonly translations?: Department['translations'] | undefined;
       readonly defaultTeamId?: string | null | undefined;
     },
   ): Promise<void> {

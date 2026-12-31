@@ -4,7 +4,8 @@ import type {
   TicketStatus as TicketStatusRow,
 } from '@helpdock/db';
 import { withWidenedDepartments } from '@helpdock/db';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import { type BrandSettings, BULK_UNDO_WINDOW_SECONDS, isSpamStatus } from '@helpdock/schemas';
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { enqueueWebhookEvent } from '../../webhooks/enqueue-webhook-event.js';
@@ -730,7 +731,7 @@ export class TicketLifecycleService {
     context: LifecycleContext,
     closed: TicketRow,
     created: TicketRow,
-    locale: Locale,
+    locale: CustomerLocale,
     inbound?: ArrivalEntryPoint,
   ): Promise<void> {
     await this.#writeContinuationMessage(context, created, 'continuedFrom', locale, closed);
@@ -767,7 +768,7 @@ export class TicketLifecycleService {
     context: LifecycleContext,
     into: TicketRow,
     key: 'continuedFrom' | 'continuedIn',
-    locale: Locale,
+    locale: CustomerLocale,
     other: TicketRow,
   ): Promise<void> {
     const t = createI18n({ lng: locale }).getFixedT(locale, 'ticket');

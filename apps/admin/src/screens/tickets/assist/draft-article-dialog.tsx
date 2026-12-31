@@ -1,3 +1,4 @@
+import { type CustomerLocale, LOCALE_REGISTRY } from '@helpdock/i18n';
 import type { DraftArticleResult, HcStructure, ProposalCreateRequest } from '@helpdock/schemas';
 import { ARTICLE_DRAFT_BODY_MAX, ARTICLE_DRAFT_TITLE_MAX } from '@helpdock/schemas';
 import {
@@ -44,7 +45,7 @@ export function DraftArticleDialog({
   readonly draft: DraftArticleResult | null;
   readonly drafting: boolean;
   readonly sending: boolean;
-  onDraft(locale: 'en' | 'ar'): void;
+  onDraft(locale: CustomerLocale): void;
   onSend(request: ProposalCreateRequest): void;
   onClose(): void;
 }): ReactNode {
@@ -52,7 +53,8 @@ export function DraftArticleDialog({
   const { locale: uiLocale } = usePreferences();
   const titleId = useId();
   const [sectionId, setSectionId] = useState('');
-  const [locale, setLocale] = useState<'en' | 'ar'>('en');
+  const [locale, setLocale] = useState<CustomerLocale>('en');
+  const languages = structure?.enabledLocales ?? (['en', 'ar'] as const);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [note, setNote] = useState('');
@@ -154,15 +156,16 @@ export function DraftArticleDialog({
               label={t('tickets:assist.draft.language')}
               value={locale}
               onChange={(event) => {
-                const next = event.target.value === 'ar' ? 'ar' : 'en';
+                const next = event.target.value as CustomerLocale;
                 setLocale(next);
                 onDraft(next);
               }}
             >
-              <MenuItem value="en">English</MenuItem>
-              <MenuItem value="ar" lang="ar">
-                العربية
-              </MenuItem>
+              {languages.map((language) => (
+                <MenuItem key={language} value={language} lang={language}>
+                  {LOCALE_REGISTRY[language].nativeName}
+                </MenuItem>
+              ))}
             </TextField>
           </Box>
 

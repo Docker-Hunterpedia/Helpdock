@@ -58,14 +58,31 @@ Never put markup in a catalog. A string with a link inside it is a `<Trans>`
 component in the app with the text as one key — and in an email template, a
 plain string the renderer escapes and puts inside the markup it owns.
 
-## Partial locales
+## Customer languages
 
-A folder under `locales/` that is not in `SUPPORTED_LNGS` is a partial locale
-(ADR 0047 §5): its catalogs are not loaded by the apps yet, may leave keys out,
-and fall back key by key to English once M17-01 wires them in. `catalogs.test.ts`
-still checks what they carry: only keys English has, the same `{{placeholders}}`,
-every plural form `Intl.PluralRules` gives that language, and `{{count}}` in the
-`_other` form.
+`src/locales.ts` is the registry of the languages a brand may offer its
+customers: `en`, `ar`, `fr`, `es`, `de`, `pt-BR`, `tr`, `id` and `fa`, with each
+one's native name, direction, Postgres search configuration and `Intl` locale.
+It imports no catalog, so `@helpdock/i18n/registry` is safe in any bundle. The
+staff app's `Locale` stays `en | ar`; `staffLocaleOf` maps a customer's language
+to it.
+
+| Entry | Catalogs | For |
+|---|---|---|
+| `@helpdock/i18n` | `en`, `ar` | The admin and the widget. |
+| `@helpdock/i18n/server` | every folder under `locales/` | The api. A missing key reads in English. |
+
+`LOCALE_COMPLETENESS` (server entry) is computed from the catalog files at
+start-up: the share of English's keys a language has in the namespaces a
+customer reads, counted by base key, without the sections only staff read
+(`src/completeness.ts` lists both). A brand may turn a language on from 90 %,
+and it is marked beta below 100 %.
+
+A new language is a folder under `locales/`, imported in `src/server.ts` (a test
+compares the two). A folder other than `en` and `ar` may leave keys out.
+`catalogs.test.ts` still checks what it carries: only keys English has, the same
+`{{placeholders}}`, every plural form `Intl.PluralRules` gives that language,
+and `{{count}}` in the `_other` form.
 
 `fr` is the first one. It covers the customer-facing namespaces of M17-03:
 `widget`, `webform`, `csat`, `hcSite`, `email`, `ticket`, `telegram`, `meta` and

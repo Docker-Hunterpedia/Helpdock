@@ -1,4 +1,5 @@
 import { iconMask, LIGHTBULB_PATHS, TRIANGLE_ALERT_PATHS } from './icons.js';
+import { LANGUAGE_CSS } from './language-switcher.js';
 
 /**
  * The help center's stylesheet (DESIGN §6.7; artboards `HelpCenter/*`): the
@@ -19,7 +20,7 @@ body {
   background: var(--hd-bg-canvas); color: var(--hd-text-primary);
   font-family: var(--hd-font-sans); font-size: 16px; line-height: 24px;
 }
-:lang(ar) { font-family: var(--hd-font-arabic); letter-spacing: 0; }
+:lang(ar), :lang(fa) { font-family: var(--hd-font-arabic); letter-spacing: 0; }
 a { color: var(--hd-text-link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 :focus-visible { outline: var(--hd-focus-width) var(--hd-focus-style) var(--hd-border-focus); outline-offset: var(--hd-focus-offset); }
@@ -102,6 +103,8 @@ h1, h2, h3 { text-wrap: pretty; }
   border: 0; border-radius: var(--hd-radius-md); background: transparent; color: var(--hd-text-primary); font: inherit; font-size: 14px; text-align: start;
 }
 .hd-menu-panel button:hover { background: var(--hd-bg-muted); }
+
+${LANGUAGE_CSS}
 
 .hd-preview {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-block: 12px; padding-inline: 64px; font-size: 14px; line-height: 20px;
@@ -202,7 +205,7 @@ a.hd-card:hover { text-decoration: none; border-color: var(--hd-border-strong); 
 .hd-side-nav a { padding-block: 8px; padding-inline: 8px; border-radius: var(--hd-radius-md); color: var(--hd-text-secondary); display: flex; align-items: center; gap: 8px; }
 .hd-side-nav a[aria-current] { background: var(--hd-bg-muted); color: var(--hd-text-primary); font-weight: 500; }
 .hd-side-heading { padding-inline: 8px; padding-block-end: 8px; font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--hd-text-secondary); }
-:lang(ar) .hd-side-heading { letter-spacing: 0; text-transform: none; }
+:lang(ar) .hd-side-heading, :lang(fa) .hd-side-heading { letter-spacing: 0; text-transform: none; }
 .hd-count { font-family: var(--hd-font-mono); font-size: 12px; color: var(--hd-text-secondary); }
 
 .hd-breadcrumb { font-size: 13px; line-height: 20px; color: var(--hd-text-secondary); }
@@ -318,6 +321,8 @@ mark { background: var(--hd-status-warning-tint); color: var(--hd-text-primary);
   .hd-header, .hd-hero, .hd-main, .hd-page, .hd-footer, .hd-preview { padding-inline: 16px; }
   .hd-cards, .hd-cards-2 { grid-template-columns: minmax(0, 1fr); }
   .hd-nav { margin-inline-start: 0; }
+  /* The list opens across the header's width, in two columns. */
+  .hd-header { position: relative; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hd-button, .hd-button-secondary { transition: none; }

@@ -1,6 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { CaptchaRenderConfig, PowChallenge } from '@helpdock/channels';
-import type { Locale } from '@helpdock/i18n';
 import { webFormPageParamSchema } from '@helpdock/schemas';
 import {
   type FormCaptcha,
@@ -17,7 +16,7 @@ import {
   type UploadedFile,
 } from './submission.js';
 import type { LoadedForm, SubmitResult, WebFormPost } from './web-form-public.service.js';
-import { pageLocale } from './web-form-public.service.js';
+import { type LanguagePreference, pageLocale } from './web-form-public.service.js';
 
 /**
  * The public page's request handling (M4-09), apart from Nest so the same code
@@ -41,7 +40,11 @@ export const WEB_FORM_PATH = '/contact';
 export const WEB_FORM_BODY_LIMIT = 30 * 1024 * 1024;
 
 export interface WebFormForms {
-  load(brandId: string, lang: string | undefined): Promise<LoadedForm | null>;
+  load(
+    brandId: string,
+    lang: string | undefined,
+    preference?: LanguagePreference,
+  ): Promise<LoadedForm | null>;
   submit(form: LoadedForm, post: WebFormPost): Promise<SubmitResult>;
   /** The per-IP budget on new built-in challenges: true when one more is allowed, and counts it. */
   allowChallenge(brandId: string, ip: string): Promise<boolean>;
@@ -65,6 +68,7 @@ export interface WebFormPageRequest {
   /** From `/contact/<brandId>`; absent on `/contact`. */
   readonly brandId?: string | undefined;
   readonly lang: string | undefined;
+  readonly preference?: LanguagePreference;
   /** `?article=`: the help center article "Still need help?" came from (M5-08). */
   readonly article?: string | undefined;
   readonly ip: string;
@@ -163,7 +167,11 @@ export class WebFormPage {
       request.brandId === undefined ? WEB_FORM_PATH : `${WEB_FORM_PATH}/${request.brandId}`;
     const lang = request.body?.fields.get(LANG_FIELD)?.[0] ?? request.lang;
 
-    const form = brandId === null ? null : await this.#deps.forms.load(brandId, lang);
+    const { preference } = request;
+    const form =
+      brandId === null
+        ? null
+        : await this.#deps.forms.load(brandId, lang, ...(preference ? [preference] : []));
     if (form === null) {
       return this.#respond(404, {
         locale: pageLocale(lang, 'en'),
@@ -177,6 +185,7 @@ export class WebFormPage {
 
     const view = {
       locale: form.locale,
+      languages: form.brand.enabledLocales,
       brandName: form.brand.name,
       path,
       helpCenterHref: hostBrand === form.brand.id ? '/' : null,
@@ -264,7 +273,7 @@ export class WebFormPage {
     };
   }
 
-  #respond(status: number, view: PageView & { locale: Locale }): WebFormPageResponse {
+  #respond(status: number, view: PageView): WebFormPageResponse {
     const captcha = view.state.kind === 'form' ? view.state.captcha : null;
     return {
       status,

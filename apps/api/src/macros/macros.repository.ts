@@ -13,7 +13,8 @@ import {
   userBrandRoles,
   users,
 } from '@helpdock/db';
-import type { MacroKind, MacroLocale } from '@helpdock/schemas';
+import { type BrandLocales, type CustomerLocale, customerLocaleFor } from '@helpdock/i18n';
+import type { MacroKind } from '@helpdock/schemas';
 import { and, asc, count, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 
 /**
@@ -218,6 +219,7 @@ export interface RenderAgent {
   readonly publicName: string | null;
   readonly jobTitleEn: string | null;
   readonly jobTitleAr: string | null;
+  readonly jobTitleTranslations?: Readonly<Partial<Record<string, string>>> | null;
   readonly phone: string | null;
 }
 
@@ -226,6 +228,7 @@ const renderAgentColumns = {
   publicName: users.publicName,
   jobTitleEn: users.jobTitleEn,
   jobTitleAr: users.jobTitleAr,
+  jobTitleTranslations: users.jobTitleTranslations,
   phone: users.publicPhone,
 } as const;
 
@@ -236,9 +239,15 @@ export interface RenderTicket {
   readonly reference: string;
   readonly contactId: string | null;
   /** The contact's language, then the brand's: who the reply is written to. */
-  readonly locale: MacroLocale;
-  /** The department's name in `locale`, for `{{department.name}}`. */
-  readonly departmentName: string;
+  readonly locale: CustomerLocale;
+  /** The brand's default language and the ones it offers. */
+  readonly brand: BrandLocales;
+  /** For `{{department.name}}`, in whichever language the reply ends up in. */
+  readonly department: {
+    readonly en: string;
+    readonly ar: string | null;
+    readonly translations: Readonly<Partial<Record<string, string>>>;
+  };
   /** The assignee, whom a reply sent by a rule speaks as. */
   readonly assignee: RenderAgent | null;
 }
@@ -266,6 +275,8 @@ export const readRenderTicket = async (
       brandLocale: brands.defaultLocale,
       departmentName: departments.name,
       departmentNameAr: departments.nameAr,
+      departmentTranslations: departments.translations,
+      enabledLocales: brands.enabledLocales,
       assigneeId: users.id,
       ...renderAgentColumns,
     })
@@ -281,16 +292,20 @@ export const readRenderTicket = async (
   if (row === undefined) {
     return undefined;
   }
-  const locale: MacroLocale = row.contactLocale ?? row.brandLocale;
+  const brand = { defaultLocale: row.brandLocale, enabledLocales: row.enabledLocales };
 
   return {
     brandId: row.brandId,
     departmentId: row.departmentId,
     reference: `${row.prefix}-${String(row.number)}`,
     contactId: row.contactId,
-    locale,
-    departmentName:
-      locale === 'ar' && row.departmentNameAr !== null ? row.departmentNameAr : row.departmentName,
+    locale: customerLocaleFor(row.contactLocale, brand),
+    brand,
+    department: {
+      en: row.departmentName,
+      ar: row.departmentNameAr,
+      translations: row.departmentTranslations,
+    },
     assignee:
       row.assigneeId === null
         ? null
@@ -299,6 +314,7 @@ export const readRenderTicket = async (
             publicName: row.publicName,
             jobTitleEn: row.jobTitleEn,
             jobTitleAr: row.jobTitleAr,
+            jobTitleTranslations: row.jobTitleTranslations,
             phone: row.phone,
           },
   };

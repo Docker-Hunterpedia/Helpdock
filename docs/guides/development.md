@@ -44,6 +44,7 @@ Run these from the repository root.
 | `pnpm test:integration` | The Testcontainers suites. Needs Docker; skips itself without it. |
 | `pnpm test:watch` | Vitest in watch mode. |
 | `pnpm check:boundaries` | Enforces the app import rule described below. |
+| `pnpm check:catalogs` | Checks every translated catalog against English and prints completeness ([maintaining translations](maintaining-translations.md#what-ci-checks)). |
 | `pnpm check:routes` | Fails when a controller handler declares neither `@Requires`, `@Authenticated` nor `@Public`. |
 | `pnpm check:validation` | Fails when a `@Param`, `@Query` or `@Body` on a controller handler names no Zod schema. |
 | `pnpm design:render` | Renders the artboard sources in `docs/design/artboards/` to PNGs in `docs/design/screens/`. See [docs/design/](../design/README.md). |
@@ -1007,7 +1008,7 @@ command you can run locally:
 
 | Job | Steps |
 |---|---|
-| `checks` | `pnpm lint`, `pnpm check:boundaries`, `pnpm check:routes`, `pnpm check:validation`, `pnpm typecheck`, `pnpm audit --audit-level high` |
+| `checks` | `pnpm lint`, `pnpm check:boundaries`, `pnpm check:catalogs`, `pnpm check:routes`, `pnpm check:validation`, `pnpm typecheck`, `pnpm audit --audit-level high` |
 | `semgrep` | `semgrep scan --test .semgrep`, then Helpdock's rules over `apps`, `packages` and `scripts` ([security scanning](security-scanning.md#semgrep)) |
 | `unit` | `vitest run --coverage --project='!integration' --project='!@helpdock/api' --project='!@helpdock/admin'`: the `packages/*` 80 % gate |
 | `admin-unit` | `pnpm --filter @helpdock/admin test:coverage`: the admin's 85 % gate |

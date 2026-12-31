@@ -119,19 +119,20 @@ export class WidgetController {
   }
 
   /**
-   * The first paint's everything, in `?locale=`, with an `ETag` so a reload
+   * The first paint's everything, in `?locale=` or the first offered of
+   * `?locales=`, with an `ETag` so a reload
    * costs a 304 (ARCHITECTURE §12).
    */
   @Get('config')
   @Public()
   async config(
     @Param(new ZodValidationPipe(WidgetBrandParamDto)) { brandId }: WidgetBrandParamDto,
-    @Query(new ZodValidationPipe(WidgetConfigQueryDto)) { locale }: WidgetConfigQueryDto,
+    @Query(new ZodValidationPipe(WidgetConfigQueryDto)) asked: WidgetConfigQueryDto,
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<WidgetConfig | undefined> {
     const config = WidgetConfigDto.schema.parse(
-      await this.#config.config(brandId, factsOf(request), locale),
+      await this.#config.config(brandId, factsOf(request), asked),
     ) as WidgetConfig;
     const etag = `"${createHash('sha256').update(JSON.stringify(config)).digest('base64url').slice(0, 27)}"`;
     void reply.header('etag', etag).header('cache-control', 'no-cache');

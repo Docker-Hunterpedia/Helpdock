@@ -8,6 +8,10 @@ import {
   createDb,
   type DbHandle,
   departments,
+  hcArticles,
+  hcArticleVersions,
+  hcCategories,
+  hcSections,
   INSTALL_SCOPE_BRAND_ID,
   seedBrandStatuses,
   ticketStatuses,
@@ -15,7 +19,13 @@ import {
   userBrandRoles,
   withSystem,
 } from '@helpdock/db';
-import type { Brand, DepartmentSummaryList, EligibleMemberList, TeamList } from '@helpdock/schemas';
+import type {
+  Brand,
+  BrandLanguages,
+  DepartmentSummaryList,
+  EligibleMemberList,
+  TeamList,
+} from '@helpdock/schemas';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { eq, inArray, sql } from 'drizzle-orm';
@@ -853,6 +863,129 @@ describe.skipIf(!hasDocker)('brands, departments and teams', () => {
       });
 
       expect(response.statusCode).toBe(403);
+    });
+  });
+
+  describe('the brand’s languages (M17-01)', () => {
+    const languagesUrl = (brandId = seeded.brandId): string => `/api/brands/${brandId}/languages`;
+
+    const read = async (brandId?: string): Promise<BrandLanguages> => {
+      const response = await request('GET', languagesUrl(brandId), { token: adminToken });
+      expect(response.statusCode).toBe(200);
+
+      return response.json() as BrandLanguages;
+    };
+
+    const patch = (body: unknown, token = adminToken) =>
+      request('PATCH', `/api/brands/${seeded.brandId}`, { token, body });
+
+    /** One article published in `published` and still a draft in French. */
+    const writeArticle = async (brandId: string, published: 'en' | 'ar'): Promise<void> => {
+      await withSystem(runtime.db, brandId, async (tx) => {
+        const slug = freshPrefix();
+        const [category] = await tx.insert(hcCategories).values({ brandId, slug }).returning();
+        const [section] = await tx
+          .insert(hcSections)
+          .values({ brandId, categoryId: category?.id ?? '', slug })
+          .returning();
+        const [article] = await tx
+          .insert(hcArticles)
+          .values({ brandId, sectionId: section?.id ?? '', slug })
+          .returning();
+        const version = { brandId, articleId: article?.id ?? '', title: 'Refunds' };
+        await tx.insert(hcArticleVersions).values([
+          { ...version, locale: published, status: 'published' },
+          { ...version, locale: 'fr' },
+        ]);
+      });
+    };
+
+    beforeEach(async () => {
+      await runtime.db
+        .update(brands)
+        .set({ defaultLocale: 'en', enabledLocales: ['en', 'ar'] })
+        .where(eq(brands.id, seeded.brandId));
+    });
+
+    it('lists what is on with its counts, and what is offered and not yet on', async () => {
+      const before = await read();
+      await writeArticle(seeded.brandId, 'ar');
+
+      const languages = await read();
+
+      expect(languages.defaultLocale).toBe('en');
+      expect(languages.totalArticles).toBe(before.totalArticles + 1);
+      expect(languages.enabled).toMatchObject([
+        { locale: 'en', completeness: 100, beta: false, aiEvaluated: true },
+        { locale: 'ar', completeness: 100, beta: false, aiEvaluated: true },
+      ]);
+      expect(languages.enabled[1]?.publishedArticles).toBe(
+        (before.enabled[1]?.publishedArticles ?? 0) + 1,
+      );
+      // French is the one other language with catalogs; its draft is not counted.
+      expect(languages.available).toMatchObject([
+        { locale: 'fr', aiEvaluated: false, publishedArticles: 0 },
+      ]);
+    });
+
+    it('turns French on, makes it the default, and audits both', async () => {
+      const response = await patch({ defaultLocale: 'fr', enabledLocales: ['en', 'fr'] });
+
+      expect(response.statusCode).toBe(200);
+      expect((response.json() as Brand).defaultLocale).toBe('fr');
+      expect((response.json() as Brand).enabledLocales).toEqual(['en', 'fr']);
+      expect((await read()).enabled.map((language) => language.locale)).toEqual(['en', 'fr']);
+      const [audited] = await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx
+          .select({ meta: auditLog.meta })
+          .from(auditLog)
+          .where(eq(auditLog.targetId, seeded.brandId))
+          .orderBy(sql`${auditLog.createdAt} desc`)
+          .limit(1),
+      );
+      expect(audited?.meta).toMatchObject({
+        languages: {
+          from: { defaultLocale: 'en', enabledLocales: ['en', 'ar'] },
+          to: { defaultLocale: 'fr', enabledLocales: ['en', 'fr'] },
+        },
+      });
+    });
+
+    it.each([
+      ['a language Helpdock does not offer yet', { enabledLocales: ['en', 'ar', 'de'] }],
+      ['removing the default language', { enabledLocales: ['ar'] }],
+      ['a default the brand has not turned on', { defaultLocale: 'fr' }],
+      ['an empty list', { enabledLocales: [] }],
+      ['a language that is not in the registry', { enabledLocales: ['en', 'he'] }],
+    ])('refuses %s and changes nothing', async (_case, body) => {
+      const response = await patch(body);
+
+      expect(response.statusCode).toBe(400);
+      expect(await read()).toMatchObject({
+        defaultLocale: 'en',
+        enabled: [{ locale: 'en' }, { locale: 'ar' }],
+      });
+    });
+
+    it('is refused to a Team Leader, to read and to change', async () => {
+      const readBack = await request('GET', languagesUrl(), { token: leaderToken });
+      const change = await patch({ enabledLocales: ['en', 'ar', 'fr'] }, leaderToken);
+
+      expect([readBack.statusCode, change.statusCode]).toEqual([403, 403]);
+    });
+
+    it('neither shows nor counts another brand’s languages and articles', async () => {
+      const [other] = await runtime.db
+        .insert(brands)
+        .values({ name: 'Other languages', prefix: freshPrefix() })
+        .returning({ id: brands.id });
+      const before = await read();
+      await writeArticle(other?.id ?? '', 'en');
+
+      expect(await read()).toEqual(before);
+      expect(
+        (await request('GET', languagesUrl(other?.id), { token: adminToken })).statusCode,
+      ).toBe(403);
     });
   });
 

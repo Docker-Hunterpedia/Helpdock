@@ -1,4 +1,5 @@
 import { type DbTransaction, tickets } from '@helpdock/db';
+import { staffLocaleOf } from '@helpdock/i18n';
 import type { TelegramDeliveryList, TelegramTicketContextResponse } from '@helpdock/schemas';
 import { NotFoundException } from '@nestjs/common';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -44,7 +45,7 @@ export class TelegramDeliveriesService {
               chatId: found.chat.chatId,
               username: found.chat.username,
               name: found.name,
-              locale: found.locale,
+              locale: found.locale === null ? null : staffLocaleOf(found.locale),
               languageChosenAt: found.chat.languageChosenAt?.toISOString() ?? null,
             },
       deliveries: items,

@@ -1,6 +1,7 @@
 import type {
   HcArticleStatus,
   HcArticleSummary,
+  HcLocale,
   HcStructure,
   HcVisibility,
 } from '@helpdock/schemas';
@@ -17,7 +18,7 @@ import {
 } from '@mui/material';
 import { Book, EllipsisVertical, File, Pencil, Search, Trash2, X } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useT } from '../../app/i18n.js';
 import { usePreferences } from '../../app/providers.tsx';
 import { articleRoute } from '../../app/route-paths.js';
@@ -29,14 +30,16 @@ import {
   type ArticleFilters,
   breadcrumb,
   filterArticles,
-  HC_LOCALES,
+  filterLanguages,
   type LanguageFilter,
+  languageChips,
   NO_FILTERS,
   nameIn,
   primaryVersion,
   titleOf,
 } from './article-rows.js';
-import { ArticleStatusBadge, LanguageChip, VisibilityLabel } from './badges.tsx';
+import { ArticleStatusBadge, LanguageChip, LanguageCountChip, VisibilityLabel } from './badges.tsx';
+import { offersMoreThanEnglishAndArabic, useContentLanguageName } from './content-language.js';
 import { NewArticleButton } from './new-article-button.tsx';
 import { NewCategoryButton } from './new-category-button.tsx';
 import { StructureTree } from './structure-tree.tsx';
@@ -118,7 +121,12 @@ function ArticleList({
   const tokens = useSemanticTokens();
   const { locale } = usePreferences();
   const { brand, api } = useHelpCenter();
-  const [filters, setFilters] = useState<Omit<ArticleFilters, 'sectionId'>>(NO_FILTERS);
+  const name = useContentLanguageName();
+  const [search] = useSearchParams();
+  const [filters, setFilters] = useState<Omit<ArticleFilters, 'sectionId'>>(() => ({
+    ...NO_FILTERS,
+    language: languageFilterOf(search.get('missing'), structure.enabledLocales),
+  }));
   const [menuFor, setMenuFor] = useState<{ article: HcArticleSummary; anchor: HTMLElement } | null>(
     null,
   );
@@ -222,8 +230,13 @@ function ArticleList({
           filters.language,
           [
             ['any', t('helpCenter:filters.anyLanguage')],
-            ['missing_ar', t('helpCenter:filters.missing_ar')],
-            ['missing_en', t('helpCenter:filters.missing_en')],
+            ...filterLanguages(structure.enabledLocales).map((language): [string, string] => [
+              `missing_${language}`,
+              (language === 'en' || language === 'ar') &&
+              !offersMoreThanEnglishAndArabic(structure.enabledLocales)
+                ? t(`helpCenter:filters.missing_${language}`)
+                : t('helpCenter:filters.missingIn', { language: name(language) }),
+            ]),
           ],
           (value) => {
             setFilters({ ...filters, language: value as LanguageFilter });
@@ -406,17 +419,7 @@ function ArticleList({
                         )}
                       </td>
                       <td>
-                        <Box sx={{ display: 'flex', gap: 1 }}>
-                          {HC_LOCALES.map((candidate) => (
-                            <LanguageChip
-                              key={candidate}
-                              locale={candidate}
-                              present={article.versions.some(
-                                (version) => version.locale === candidate,
-                              )}
-                            />
-                          ))}
-                        </Box>
+                        <ArticleLanguages article={article} enabled={structure.enabledLocales} />
                       </td>
                       <td>
                         {primary === undefined ? null : (
@@ -507,6 +510,45 @@ function ArticleList({
           setDeleting(null);
         }}
       />
+    </Box>
+  );
+}
+
+/** The filter a `?missing=fr` address asks for: the Languages screen's "French articles". */
+const languageFilterOf = (asked: string | null, enabled: readonly HcLocale[]): LanguageFilter => {
+  const language = enabled.find((locale) => locale === asked);
+  return language === undefined ? 'any' : `missing_${language}`;
+};
+
+function ArticleLanguages({
+  article,
+  enabled,
+}: {
+  readonly article: HcArticleSummary;
+  readonly enabled: readonly HcLocale[];
+}): ReactNode {
+  const present = (locale: HcLocale) =>
+    article.versions.some((version) => version.locale === locale);
+  const chip = (locale: HcLocale) => (
+    <LanguageChip key={locale} locale={locale} present={present(locale)} />
+  );
+  const { written, more, missing } = languageChips(article, enabled);
+
+  return (
+    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+      {enabled.length <= 2 ? (
+        enabled.map(chip)
+      ) : (
+        <>
+          {written.map(chip)}
+          {more.length === 0 ? null : <LanguageCountChip kind="more" locales={more} />}
+          {missing.length > 1 ? (
+            <LanguageCountChip kind="missing" locales={missing} />
+          ) : (
+            missing.map(chip)
+          )}
+        </>
+      )}
     </Box>
   );
 }

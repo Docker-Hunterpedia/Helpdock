@@ -67,14 +67,26 @@ export const locationText = (point: TelegramPoint, label: string): string =>
     mapLinkFor(point),
   ].join('\n');
 
-/** M6-04: English / العربية under the welcome, each naming itself in its own language. */
-export const languageKeyboard = (): InlineKeyboardMarkup => ({
-  inline_keyboard: [
-    [
-      { text: 'English', callback_data: 'lang:en' },
-      { text: 'العربية', callback_data: 'lang:ar' },
-    ],
-  ],
+/** A language button: the code the press sends back, and the language's own name. */
+export interface LanguageButton {
+  readonly locale: string;
+  readonly name: string;
+}
+
+const DEFAULT_LANGUAGE_BUTTONS: readonly LanguageButton[] = [
+  { locale: 'en', name: 'English' },
+  { locale: 'ar', name: 'العربية' },
+];
+
+/** M6-04: the languages under the prompt, two to a row, each naming itself. */
+export const languageKeyboard = (
+  buttons: readonly LanguageButton[] = DEFAULT_LANGUAGE_BUTTONS,
+): InlineKeyboardMarkup => ({
+  inline_keyboard: Array.from({ length: Math.ceil(buttons.length / 2) }, (_, row) =>
+    buttons
+      .slice(row * 2, row * 2 + 2)
+      .map((button) => ({ text: button.name, callback_data: `lang:${button.locale}` })),
+  ),
 });
 
 /**

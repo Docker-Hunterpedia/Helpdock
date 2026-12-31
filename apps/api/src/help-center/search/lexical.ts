@@ -38,8 +38,7 @@ import {
 /** `word_similarity` a title needs to match on trigrams alone: one typo in a short word passes. */
 export const FUZZY_THRESHOLD = 0.4;
 
-const configFor = (locale: SQL): SQL =>
-  sql`(case when ${locale} = 'ar' then 'arabic' else 'english' end)::regconfig`;
+const configFor = (locale: SQL): SQL => sql`public.hd_regconfig(${locale})`;
 
 /** The shared opening of the candidate and the detail queries. */
 export const matchedDocuments = (scope: CandidateScope, terms: SearchTerms): SQL => sql`

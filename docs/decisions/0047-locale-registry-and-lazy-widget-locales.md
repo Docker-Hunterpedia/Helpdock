@@ -1,6 +1,6 @@
 # 0047 A locale registry, UI and content locales, and lazy widget locale chunks
 
-Status: proposed
+Status: accepted (2026-12-31, amended)
 Date: 2026-10-20
 
 ## Context
@@ -42,6 +42,17 @@ Planned in [M17 Apps and languages](../in-development/M17-apps-and-languages.md)
 5. **Completeness gates shipping.** The parity test stays strict for `en` and
    `ar`; other locales may fall back key by key to `en`, and a locale is
    `shipped` on a surface only at 100 % of that surface's keys.
+
+## Amendment (2026-12-31)
+
+Point 2 is simplified: a brand has **one** list, `enabled_locales`, for the
+interface and its own content. Two lists would let a brand offer French
+articles behind an English page, or the reverse, with nothing gained. The staff
+app keeps its own type, `Locale` (`en`, `ar`); customer surfaces use
+`CustomerLocale`. A locale is offered from 90 % complete, as beta (D-48).
+
+Point 4 as built: the widget's initial bundle carries `en` and `ar`, whatever
+the brand's default; every other catalog is a lazy chunk.
 
 ## Consequences
 

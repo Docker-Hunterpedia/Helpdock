@@ -1,3 +1,4 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   AssignmentAgent,
   AssignmentAgentList,
@@ -6,6 +7,7 @@ import type {
   BlockedSenderCreateRequest,
   BlockedSenderList,
   Brand,
+  BrandLanguages,
   BrandSettings,
   BrandUpdateRequest,
   BusinessHoursOverview,
@@ -93,6 +95,7 @@ import {
   seedContactFieldBrand,
   seedContactFieldScenario,
 } from './mock-contact-fields.js';
+import { MockBrandLanguages } from './mock-languages.js';
 import { MockMacros } from './mock-macros.js';
 import { MockSlaSettings } from './mock-sla.js';
 
@@ -504,6 +507,7 @@ export class MockTicketingApi implements TicketingApi {
   #templates = seedTemplates();
   /** M1-11. Shared with `MockTicketsApi` when `createApis` builds the pair. */
   readonly #blockList: MockBlockList;
+  readonly #languages = new MockBrandLanguages();
   /**
    * How many tickets sit in each status, so the delete confirmation has a
    * number to print. The real count comes from a `COUNT(*)` the api runs.
@@ -567,6 +571,7 @@ export class MockTicketingApi implements TicketingApi {
       id: newId('dd'),
       name: request.name,
       nameAr: request.nameAr ?? null,
+      ...(request.translations === undefined ? {} : { translations: request.translations }),
       sortOrder: this.#departments.length,
       defaultTeamId: null,
       defaultTeamName: null,
@@ -595,6 +600,7 @@ export class MockTicketingApi implements TicketingApi {
       ...department,
       ...(request.name === undefined ? {} : { name: request.name }),
       ...(request.nameAr === undefined ? {} : { nameAr: request.nameAr }),
+      ...(request.translations === undefined ? {} : { translations: request.translations }),
       ...(request.defaultTeamId === undefined ? {} : { defaultTeamId: request.defaultTeamId }),
     };
     this.#departments = this.#departments.map((row) => (row.id === departmentId ? updated : row));
@@ -743,10 +749,19 @@ export class MockTicketingApi implements TicketingApi {
   }
 
   async brand(_brandId: string): Promise<Brand> {
-    return this.#brand;
+    return { ...this.#brand, enabledLocales: this.#languages.enabled() };
+  }
+
+  enabledLanguages(): readonly CustomerLocale[] {
+    return this.#languages.enabled();
+  }
+
+  async brandLanguages(_brandId: string): Promise<BrandLanguages> {
+    return this.#languages.read(this.#brand.defaultLocale);
   }
 
   async updateBrand(_brandId: string, request: BrandUpdateRequest): Promise<Brand> {
+    this.#languages.apply(this.#brand, request);
     this.#brand = {
       ...this.#brand,
       ...(request.name === undefined ? {} : { name: request.name }),
@@ -1099,6 +1114,7 @@ export class MockTicketingApi implements TicketingApi {
       key: request.key,
       label: request.label,
       labelAr: request.labelAr ?? null,
+      ...(request.translations === undefined ? {} : { translations: request.translations }),
       type: request.type,
       options: [...request.options],
       optionCodes: { ...request.optionCodes },
@@ -1143,6 +1159,7 @@ export class MockTicketingApi implements TicketingApi {
       ...field,
       ...(request.label === undefined ? {} : { label: request.label }),
       ...(request.labelAr === undefined ? {} : { labelAr: request.labelAr }),
+      ...(request.translations === undefined ? {} : { translations: request.translations }),
       ...(request.type === undefined ? {} : { type: request.type }),
       ...(request.options === undefined ? {} : { options: [...request.options] }),
       optionCodes: codesAfter(field, request),

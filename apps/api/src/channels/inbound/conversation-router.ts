@@ -11,7 +11,8 @@ import {
   users,
   uuidv7,
 } from '@helpdock/db';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import type { EmailMessageMeta } from '@helpdock/schemas';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AssignmentRepository } from '../../assignment/assignment.repository.js';
@@ -509,7 +510,7 @@ export class ConversationRouter {
     actor: ActivityActor,
     ticket: TicketRow,
     referenced: TicketRow,
-    locale: Locale,
+    locale: CustomerLocale,
   ): Promise<void> {
     const reference = `${referenced.prefix}-${String(referenced.number)}`;
     const t = createI18n({ lng: locale }).getFixedT(locale, 'ticket');
@@ -603,7 +604,7 @@ const lifecycleContext = (context: RouteContext, actor: ActivityActor): Lifecycl
 });
 
 /** A subject, or the brand language's "(no subject)"; `tickets.subject` is required. */
-export const subjectOf = (subject: string, locale: Locale): string => {
+export const subjectOf = (subject: string, locale: CustomerLocale): string => {
   const trimmed = subject.trim().slice(0, 500);
   if (trimmed !== '') {
     return trimmed;

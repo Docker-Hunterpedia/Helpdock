@@ -849,10 +849,9 @@ name, default locale and time zone. **The prefix is not editable**: it is
 printed in every ticket number the brand has ever issued, so REQUIREMENTS §3
 fixes it at creation.
 
-> The screen for the brand's own fields belongs on **Settings → Brand**, rather than
-> among the Inbox pages. That page is still the
-> milestone placeholder and has no artboard yet, so M1-01 ships the endpoint and
-> leaves the tab to the deliverable that designs that screen.
+Admins edit the brand's own fields under **Settings → Brand**: the name and time
+zone on **General**, and the default language and the other languages customers
+are offered on **Languages** ([Customer languages](languages.md)).
 
 DOMAIN-RULES §2.3 lets a Team Leader set the reopen policy. `PATCH
 /api/brands/:brandId` is `brand:manage`, which only an Admin holds, because the
@@ -909,7 +908,8 @@ there as well as in the brand it creates.
 | `PATCH …/ticketing/reply-behaviour` | `@Requires('ticketing:manage')` | The two settings of §2.3. Team Leaders included. |
 | `PUT …/priority-labels` | `@Requires('ticketing:manage')` | The whole four-row map of priority names; an empty row or language goes back to the default. 400 with the field path for a name that is too long or taken. Team Leaders included (M1-02). |
 | `PATCH …/ticketing/feedback` | `@Requires('ticketing:manage')` | CSAT, time tracking and the composer timer (M1-12). Team Leaders included. |
-| `PATCH /api/brands/:brandId` | `@Requires('brand:manage')` | Name, default locale, time zone, settings. Never the prefix. |
+| `PATCH /api/brands/:brandId` | `@Requires('brand:manage')` | Name, default locale, offered languages, time zone, settings. Never the prefix. |
+| `GET /api/brands/:brandId/languages` | `@Requires('brand:manage')` | The languages offered and those that can be added ([Customer languages](languages.md)). |
 | `POST /api/install/brands` | `@Requires('install:admin')` | An additional brand. Audited. |
 | `GET /api/brands/:brandId/tags` | `@Requires('ticket:read')` | The brand's tags with their ticket counts. |
 | `POST /api/brands/:brandId/tags` | `@Requires('ticketing:manage')` | Creates one at the end of the list. |

@@ -4,6 +4,9 @@
     "internal": "قاعدة معرفة فريق {{brand}}"
   },
   "otherLanguage": "English",
+  "language": {
+    "label": "اللغة"
+  },
   "languageName": {
     "en": "الإنجليزية",
     "ar": "العربية"

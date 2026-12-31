@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localeSchema } from './brand.js';
+import { customerLocaleSchema } from './brand.js';
 import { CSAT_RATING_MAX, CSAT_RATING_MIN } from './csat.js';
 import { ticketChannelSchema, ticketPrioritySchema, ticketSystemStateSchema } from './ticket.js';
 
@@ -240,9 +240,16 @@ export const reportSummarySchema = z.object({
   ),
   searches: z.object({
     top: z.array(
-      z.object({ query: z.string(), locale: localeSchema, searches: count, openedRate: share }),
+      z.object({
+        query: z.string(),
+        locale: customerLocaleSchema,
+        searches: count,
+        openedRate: share,
+      }),
     ),
-    zeroResult: z.array(z.object({ query: z.string(), locale: localeSchema, searches: count })),
+    zeroResult: z.array(
+      z.object({ query: z.string(), locale: customerLocaleSchema, searches: count }),
+    ),
   }),
   ai: reportAiSchema,
 });

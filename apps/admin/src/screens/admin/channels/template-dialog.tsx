@@ -1,8 +1,9 @@
-import type { Locale } from '@helpdock/i18n';
+import { type CustomerLocale, LOCALE_REGISTRY, type Locale, staffLocaleOf } from '@helpdock/i18n';
 import {
   AUTO_REPLY_PLACEHOLDERS,
   type AutoReplyKind,
   type AutoReplyTemplate,
+  type AutoReplyTemplates,
   autoReplyTemplateSchema,
 } from '@helpdock/schemas';
 import {
@@ -17,16 +18,20 @@ import {
 } from '@mui/material';
 import { Eye } from 'lucide-react';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useT } from '../../../app/i18n.js';
 import { useSemanticTokens } from '../../../app/tokens.js';
 import { Field } from '../../../ui/field.tsx';
+import { TranslatedGroup } from '../../../ui/translated-field.tsx';
+import { type TranslatedValue, translationsField } from '../../../ui/translated-value.js';
+import type { BrandTextLanguages } from '../../../ui/use-brand-text-languages.js';
 
 /**
  * The template editor of `Admin/Channels · Outgoing email`: a 720 px Dialog
  * (DESIGN §6.4) with the subject, the plain-text body, the placeholders it may
  * use, and a Preview filled with a sample ticket in the template's own
- * language.
+ * language. A brand with up to two languages opens it for one of them; with
+ * more, subject and body share one row of language tabs
+ * (`Admin/Translated-Texts`).
  *
  * The preview fills the placeholders the way the api does
  * (`apps/api/src/email/email-copy.ts`): the four named ones, and nothing else.
@@ -53,47 +58,143 @@ export const fillSample = (text: string, locale: Locale): string =>
     text,
   );
 
+interface Texts {
+  readonly subject: TranslatedValue;
+  readonly body: TranslatedValue;
+}
+
+const textsOf = (templates: AutoReplyTemplates): Texts => {
+  const all: Partial<Record<string, AutoReplyTemplate>> = {
+    ...templates.translations,
+    en: templates.en,
+    ar: templates.ar,
+  };
+  const pick = (part: keyof AutoReplyTemplate): TranslatedValue =>
+    Object.fromEntries(
+      Object.entries(all).map(([language, template]) => [language, template?.[part] ?? '']),
+    );
+
+  return { subject: pick('subject'), body: pick('body') };
+};
+
+const isBlank = (text: string | undefined): boolean => (text ?? '').trim() === '';
+
+/**
+ * English and Arabic need both halves. Another language is written whole or
+ * not at all.
+ */
+const isComplete = (texts: Texts, language: CustomerLocale): boolean => {
+  const subject = texts.subject[language];
+  const body = texts.body[language];
+  const written = !isBlank(subject) || !isBlank(body);
+
+  return language !== 'en' && language !== 'ar' && !written
+    ? true
+    : autoReplyTemplateSchema.safeParse({ subject, body }).success;
+};
+
+/** The templates to save, with `edited` languages taken from what was typed. */
+const templatesOf = (
+  stored: AutoReplyTemplates,
+  texts: Texts,
+  edited: readonly CustomerLocale[],
+): AutoReplyTemplates => {
+  const next: Partial<Record<string, AutoReplyTemplate>> = { ...stored.translations };
+  const columns = { en: stored.en, ar: stored.ar };
+
+  for (const language of edited) {
+    const template = {
+      subject: (texts.subject[language] ?? '').trim(),
+      body: (texts.body[language] ?? '').trim(),
+    };
+    if (language === 'en' || language === 'ar') {
+      columns[language] = template;
+    } else if (template.subject === '' && template.body === '') {
+      delete next[language];
+    } else {
+      next[language] = template;
+    }
+  }
+
+  return {
+    ...columns,
+    ...translationsField('translations', next, stored.translations),
+  };
+};
+
 export function TemplateDialog({
   kind,
   locale,
-  template,
+  languages,
+  templates,
   busy,
   onCancel,
   onSave,
 }: {
   readonly kind: AutoReplyKind;
-  readonly locale: Locale;
-  readonly template: AutoReplyTemplate;
+  /** The one language edited; left out, every language shares the dialog. */
+  readonly locale: CustomerLocale | undefined;
+  readonly languages: BrandTextLanguages;
+  readonly templates: AutoReplyTemplates;
   readonly busy: boolean;
   onCancel(): void;
-  onSave(template: AutoReplyTemplate): void;
+  onSave(templates: AutoReplyTemplates): void;
 }): ReactNode {
   const t = useT();
-  const { i18n } = useTranslation();
   const tokens = useSemanticTokens();
   const id = useId();
-  const [subject, setSubject] = useState(template.subject);
-  const [body, setBody] = useState(template.body);
-  const [wrong, setWrong] = useState(false);
+  const [texts, setTexts] = useState(() => textsOf(templates));
+  const [attempt, setAttempt] = useState(0);
+  const [wrong, setWrong] = useState<readonly CustomerLocale[]>([]);
   const [preview, setPreview] = useState(false);
-  const dir = i18n.dir(locale);
+  const [shown, setShown] = useState<CustomerLocale>(
+    languages.initialLanguage ?? languages.defaultLanguage,
+  );
+
+  const previewed = locale ?? shown;
+  const dir = LOCALE_REGISTRY[previewed].dir;
+  const subject = texts.subject[previewed] ?? '';
+  const body = texts.body[previewed] ?? '';
+  const write = (part: keyof Texts, text: string): void => {
+    setTexts((held) => ({ ...held, [part]: { ...held[part], [previewed]: text } }));
+  };
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     // The dialog is portalled, but React still bubbles its submit through the
     // Auto-replies form it is rendered from; that form must not save too.
     event.stopPropagation();
-    const parsed = autoReplyTemplateSchema.safeParse({ subject, body });
-    setWrong(!parsed.success);
-    if (parsed.success) {
-      onSave(parsed.data);
+    const edited = locale === undefined ? languages.languages : [locale];
+    const incomplete = edited.filter((language) => !isComplete(texts, language));
+    setWrong(incomplete);
+    setAttempt((held) => held + 1);
+    if (incomplete.length === 0) {
+      onSave(templatesOf(templates, texts, edited));
     }
   };
 
-  const title = t('channels:template.title', {
-    kind: t(`channels:template.kinds.${kind}`),
-    language: t(`channels:template.languages.${locale}`),
+  const kindName = t(`channels:template.kinds.${kind}`);
+  const title =
+    locale === undefined
+      ? kindName
+      : t('channels:template.title', {
+          kind: kindName,
+          language:
+            locale === 'en' || locale === 'ar'
+              ? t(`channels:template.languages.${locale}`)
+              : t(`common:translated.language.${locale}`),
+        });
+  const required = t('channels:template.required');
+  const errorsFor = (part: keyof Texts): Partial<Record<CustomerLocale, string>> =>
+    Object.fromEntries(
+      wrong
+        .filter((language) => isBlank(texts[part][language]))
+        .map((language) => [language, required]),
+    );
+  const placeholders = t('channels:template.placeholders', {
+    list: AUTO_REPLY_PLACEHOLDERS.join(', '),
   });
+  const isWrong = wrong.includes(previewed);
 
   return (
     <Dialog
@@ -108,48 +209,74 @@ export function TemplateDialog({
           {title}
         </DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <Field
-            id={`${id}-subject`}
-            label={t('channels:template.subject')}
-            error={wrong ? t('channels:template.required') : undefined}
-          >
-            <TextField
-              id={`${id}-subject`}
-              size="small"
-              value={subject}
-              error={wrong && subject.trim() === ''}
-              onChange={(event) => {
-                setSubject(event.target.value);
-              }}
-              slotProps={{ htmlInput: { maxLength: 200, dir, lang: locale } }}
+          {locale === undefined ? (
+            <TranslatedGroup
+              languages={languages.languages}
+              defaultLanguage={languages.defaultLanguage}
+              initialLanguage={languages.initialLanguage}
+              submitAttempt={attempt}
+              onShownChange={setShown}
+              fields={[
+                {
+                  name: 'subject',
+                  label: t('channels:template.subject'),
+                  value: texts.subject,
+                  maxLength: 200,
+                  requiredLanguages: ['en', 'ar'],
+                  errors: errorsFor('subject'),
+                },
+                {
+                  name: 'body',
+                  label: t('channels:template.body'),
+                  value: texts.body,
+                  maxLength: 4000,
+                  multiline: true,
+                  rows: 6,
+                  requiredLanguages: ['en', 'ar'],
+                  errors: errorsFor('body'),
+                  perLanguage: Object.fromEntries(
+                    languages.languages.map((language) => [language, { hint: placeholders }]),
+                  ),
+                },
+              ]}
+              onChange={(changed) => setTexts((held) => ({ ...held, ...changed }))}
             />
-          </Field>
-          <Field
-            id={`${id}-body`}
-            label={t('channels:template.body')}
-            hint={t('channels:template.placeholders', {
-              list: AUTO_REPLY_PLACEHOLDERS.join(', '),
-            })}
-          >
-            <TextField
-              id={`${id}-body`}
-              multiline
-              minRows={6}
-              value={body}
-              error={wrong && body.trim() === ''}
-              onChange={(event) => {
-                setBody(event.target.value);
-              }}
-              slotProps={{ htmlInput: { maxLength: 4000, dir, lang: locale } }}
-            />
-          </Field>
+          ) : (
+            <>
+              <Field
+                id={`${id}-subject`}
+                label={t('channels:template.subject')}
+                error={isWrong ? required : undefined}
+              >
+                <TextField
+                  id={`${id}-subject`}
+                  size="small"
+                  value={subject}
+                  error={isWrong && isBlank(subject)}
+                  onChange={(event) => write('subject', event.target.value)}
+                  slotProps={{ htmlInput: { maxLength: 200, dir, lang: locale } }}
+                />
+              </Field>
+              <Field id={`${id}-body`} label={t('channels:template.body')} hint={placeholders}>
+                <TextField
+                  id={`${id}-body`}
+                  multiline
+                  minRows={6}
+                  value={body}
+                  error={isWrong && isBlank(body)}
+                  onChange={(event) => write('body', event.target.value)}
+                  slotProps={{ htmlInput: { maxLength: 4000, dir, lang: locale } }}
+                />
+              </Field>
+            </>
+          )}
 
           {preview ? (
             <Box
               component="section"
               aria-label={t('channels:template.previewHeading')}
               dir={dir}
-              lang={locale}
+              lang={previewed}
               sx={{
                 padding: 4,
                 borderRadius: '6px',
@@ -163,9 +290,11 @@ export function TemplateDialog({
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                 {t('channels:template.previewHeading')}
               </Typography>
-              <Typography variant="bodyStrong">{fillSample(subject, locale)}</Typography>
+              <Typography variant="bodyStrong">
+                {fillSample(subject, staffLocaleOf(previewed))}
+              </Typography>
               <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>
-                {fillSample(body, locale)}
+                {fillSample(body, staffLocaleOf(previewed))}
               </Typography>
             </Box>
           ) : null}

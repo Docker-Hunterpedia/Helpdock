@@ -2,7 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { CaptchaTransport } from '@helpdock/channels';
 import { createCaptchaProvider } from '@helpdock/channels';
 import { type Db, type DbTransaction, systemContext, withTenant } from '@helpdock/db';
-import { createI18n, type Locale, SUPPORTED_LNGS } from '@helpdock/i18n';
+import {
+  acceptedLanguages,
+  type BrandLocales,
+  type CustomerLocale,
+  firstEnabledLocale,
+  writtenTextFor,
+} from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import {
   type ContentPolicy,
   customKeyOfRef,
@@ -11,6 +18,7 @@ import {
 } from '@helpdock/schemas';
 import { z } from 'zod';
 import type { RateLimiter, RateLimitRule } from '../auth/rate-limit.js';
+import { nameFor } from '../brands/brand-locales.js';
 import type { BrandCaptchaKeys, CaptchaKeysReader } from '../captcha/captcha-keys.js';
 import type { PowCaptcha } from '../captcha/pow-captcha.js';
 import type { StorageAttachmentSink } from '../channels/inbound/attachment-sink.js';
@@ -82,7 +90,7 @@ export const WEB_FORM_ADDRESS_RULE: RateLimitRule = {
 
 export interface LoadedForm {
   readonly brand: WebFormBrand;
-  readonly locale: Locale;
+  readonly locale: CustomerLocale;
   readonly state: 'open' | 'closed' | 'unavailable';
   readonly fields: readonly (PageField & ShownField)[];
   readonly attachments: PageAttachments | null;
@@ -132,11 +140,43 @@ export interface WebFormPublicServiceOptions {
 
 const uuidSchema = z.uuid();
 
-const LOCALES: readonly string[] = SUPPORTED_LNGS;
+/** What a visitor's browser says about language, for an address that names none. */
+export interface LanguagePreference {
+  readonly acceptLanguage?: string | undefined;
+  /** The help center's remembered choice, sent only on the brand's own host. */
+  readonly remembered?: string | undefined;
+}
 
-/** `?lang=` when it names a shipped locale, otherwise the brand's language (as ADR 0010). */
-export const pageLocale = (requested: string | undefined, fallback: Locale): Locale =>
-  requested !== undefined && LOCALES.includes(requested) ? (requested as Locale) : fallback;
+interface AskedLanguage {
+  readonly lang: string | undefined;
+  readonly preference: LanguagePreference | undefined;
+}
+
+/**
+ * `?lang=` when the brand offers it. Without one, a brand with more languages
+ * than English and Arabic takes the remembered choice, then the browser's, as
+ * the help center does; the default otherwise (as ADR 0010).
+ */
+export const pageLocale = (
+  requested: string | undefined,
+  fallback: CustomerLocale,
+  enabled: readonly CustomerLocale[] = ['en', 'ar'],
+  preference: LanguagePreference = {},
+): CustomerLocale => {
+  const asked = enabled.find((locale) => locale === requested);
+  if (asked !== undefined) {
+    return asked;
+  }
+  if (enabled.every((locale) => locale === 'en' || locale === 'ar')) {
+    return fallback;
+  }
+  return (
+    firstEnabledLocale(
+      [preference.remembered, ...acceptedLanguages(preference.acceptLanguage)],
+      enabled,
+    ) ?? fallback
+  );
+};
 
 const MIME_LABELS: Readonly<Record<string, string>> = {
   'image/jpeg': 'JPG',
@@ -163,7 +203,10 @@ export const megabytes = (bytes: number): string =>
   `⁨${String(Math.round((bytes / MIB) * 10) / 10)} MB⁩`;
 
 /** The attachments control, worded for the page, or null when the brand takes no files. */
-export const attachmentsFor = (policy: ContentPolicy, locale: Locale): PageAttachments | null => {
+export const attachmentsFor = (
+  policy: ContentPolicy,
+  locale: CustomerLocale,
+): PageAttachments | null => {
   const max = maxFilesFor(policy);
   const kinds = WEB_FORM_ATTACHMENT_KINDS.filter((kind) => policy[kind].enabled);
   if (max === 0 || kinds.length === 0) {
@@ -195,6 +238,19 @@ export const attachmentsFor = (policy: ContentPolicy, locale: Locale): PageAttac
   };
 };
 
+/**
+ * The brand's own thank-you message in the page's language, else the one it
+ * wrote in its default language; the catalog's when it wrote none. English and
+ * Arabic never borrow from each other, as before (M17-01).
+ */
+const thankYouFor = (
+  own: Readonly<Partial<Record<CustomerLocale, string>>> | undefined,
+  locale: CustomerLocale,
+  brand: BrandLocales,
+): string => {
+  return writtenTextFor(own ?? {}, locale, brand) ?? defaultThankYou(locale);
+};
+
 export class WebFormPublicService {
   readonly #options: WebFormPublicServiceOptions;
 
@@ -203,9 +259,13 @@ export class WebFormPublicService {
   }
 
   /** The form in the page's language, or null when no active brand has this id. */
-  async load(brandId: string, lang: string | undefined): Promise<LoadedForm | null> {
+  async load(
+    brandId: string,
+    lang: string | undefined,
+    preference?: LanguagePreference,
+  ): Promise<LoadedForm | null> {
     const keys = await this.#options.captchaKeys.forBrand(brandId);
-    return this.#inBrand(brandId, (tx) => this.#read(tx, brandId, lang, keys));
+    return this.#inBrand(brandId, (tx) => this.#read(tx, brandId, { lang, preference }, keys));
   }
 
   allowChallenge(brandId: string, ip: string): Promise<boolean> {
@@ -292,7 +352,7 @@ export class WebFormPublicService {
   async #read(
     tx: DbTransaction,
     brandId: string,
-    lang: string | undefined,
+    { lang, preference }: AskedLanguage,
     keys: BrandCaptchaKeys | null,
   ): Promise<LoadedForm | null> {
     const { repository } = this.#options;
@@ -301,7 +361,7 @@ export class WebFormPublicService {
       return null;
     }
 
-    const locale = pageLocale(lang, brand.defaultLocale);
+    const locale = pageLocale(lang, brand.defaultLocale, brand.enabledLocales, preference);
     const row = await repository.settings(tx, brandId);
     const policy = readContentPolicy(brand.contentPolicy);
     const t = createI18n({ lng: locale }).getFixedT(locale, 'webform');
@@ -327,9 +387,11 @@ export class WebFormPublicService {
           const label =
             key === null
               ? t(`fields.${field.field as 'name' | 'email' | 'subject' | 'message'}`)
-              : locale === 'ar'
-                ? (field.labelAr ?? field.label)
-                : field.label;
+              : nameFor(
+                  { en: field.label, ar: field.labelAr, translations: field.translations },
+                  locale,
+                  brand,
+                );
           return {
             field: field.field,
             label,
@@ -340,7 +402,7 @@ export class WebFormPublicService {
         }),
       attachments: attachmentsFor(policy, locale),
       captcha: captchaOn && keys !== null ? this.#formCaptcha(brandId, keys, locale) : null,
-      thankYou: row?.thankYou[locale] ?? defaultThankYou(locale),
+      thankYou: thankYouFor(row?.thankYou, locale, brand),
       departmentId: row?.departmentId ?? null,
       policy,
       keys: captchaOn ? keys : null,
@@ -350,7 +412,7 @@ export class WebFormPublicService {
     };
   }
 
-  #formCaptcha(brandId: string, keys: BrandCaptchaKeys, locale: Locale): FormCaptcha {
+  #formCaptcha(brandId: string, keys: BrandCaptchaKeys, locale: CustomerLocale): FormCaptcha {
     return keys.provider === 'pow'
       ? {
           provider: 'pow',

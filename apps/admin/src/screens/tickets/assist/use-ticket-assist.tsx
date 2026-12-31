@@ -1,8 +1,10 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   AssistTone,
   Department,
   DraftArticleResult,
   FieldSuggestions,
+  HcStructure,
   ProposalCreateRequest,
   RewriteResult,
   SuggestReplyResult,
@@ -26,6 +28,7 @@ import { helpCenterKeys } from '../../../help-center/api.js';
 import { useHelpCenterApi } from '../../../help-center/context.tsx';
 import { usePriorityLabel } from '../../../ticketing/priority-labels.tsx';
 import { useToast } from '../../../ui/toasts.tsx';
+import { useContentLanguageName } from '../../help-center/content-language.js';
 import type { ThreadAssist } from '../thread.tsx';
 import { AssistLogDisclosure } from './ai-log-disclosure.tsx';
 import { AISuggestionCard } from './ai-suggestion-card.tsx';
@@ -80,6 +83,8 @@ export interface TicketAssistInput {
   setBody(body: string): void;
   /** The customer's language, which "Translate reply" translates into. */
   readonly contactLocale: 'en' | 'ar';
+  /** The customer's own language, which an article drafted from the ticket is written in. */
+  readonly customerLocale: CustomerLocale;
   readonly tags: readonly TagSummary[];
   readonly departments: readonly Department[];
   updateTicket(patch: TicketUpdateRequest): Promise<unknown>;
@@ -101,6 +106,7 @@ export function useTicketAssist(input: TicketAssistInput): TicketAssist {
   const t = useT();
   const priorityLabel = usePriorityLabel();
   const { locale } = usePreferences();
+  const languageName = useContentLanguageName();
   const api = useAssistApi();
   const helpCenter = useHelpCenterApi();
   const queryClient = useQueryClient();
@@ -198,7 +204,7 @@ export function useTicketAssist(input: TicketAssistInput): TicketAssist {
     onError: failed,
   });
   const draftArticle = useMutation({
-    mutationFn: (draftLocale: 'en' | 'ar') => api.draftArticle(brandId, ticketId, draftLocale),
+    mutationFn: (draftLocale: CustomerLocale) => api.draftArticle(brandId, ticketId, draftLocale),
     onSuccess: setDraft,
     onError: failed,
   });
@@ -252,7 +258,7 @@ export function useTicketAssist(input: TicketAssistInput): TicketAssist {
       case 'draft-article':
         setDraft(null);
         setDialogOpen(true);
-        draftArticle.mutate(input.contactLocale);
+        draftArticle.mutate(draftLanguage(input.customerLocale, structure.data));
         return;
     }
   };
@@ -342,7 +348,7 @@ export function useTicketAssist(input: TicketAssistInput): TicketAssist {
           <AISuggestionCard
             title={t('tickets:assist.reply.title')}
             caption={t('tickets:assist.reply.caption', {
-              language: t(`tickets:assist.languages.${card.result.locale}`),
+              language: languageName(card.result.locale),
               count: card.result.citations.length,
             })}
             lang={card.result.locale}
@@ -585,3 +591,12 @@ function MessageFacts({
     />
   );
 }
+
+/** A language the brand offers: the customer's, else the brand's default. */
+const draftLanguage = (
+  customer: CustomerLocale,
+  structure: HcStructure | undefined,
+): CustomerLocale =>
+  structure === undefined || structure.enabledLocales.includes(customer)
+    ? customer
+    : structure.defaultLocale;

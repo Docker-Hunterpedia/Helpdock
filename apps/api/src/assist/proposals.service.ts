@@ -1,6 +1,7 @@
 import { draftMarkdownToHtml, type PiiKind } from '@helpdock/ai';
 import { sanitizeArticleHtml } from '@helpdock/channels';
 import { auditLog, type DbTransaction } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   ProposalApproveRequest,
   ProposalApproveResult,
@@ -12,7 +13,10 @@ import type {
   ProposalSummary,
 } from '@helpdock/schemas';
 import { NotFoundException } from '@nestjs/common';
-import type { HelpCenterArticlesService } from '../help-center/articles.service.js';
+import {
+  type HelpCenterArticlesService,
+  requireEnabledLocale,
+} from '../help-center/articles.service.js';
 import { writeTicketActivity } from '../tickets/ticket-activity.js';
 import type { AssistRepository } from './assist.repository.js';
 import { AssistFailure } from './assist-failure.js';
@@ -104,6 +108,7 @@ export class ProposalsService {
     if (await this.#proposals.waitingFor(tx, ticketId)) {
       throw new AssistFailure('proposal-exists');
     }
+    await requireEnabledLocale(tx, brandId, request.locale);
     const id = await this.#proposals.insert(tx, {
       brandId,
       ticketId,
@@ -223,7 +228,7 @@ export class ProposalsService {
       readonly articleId: string | null;
       readonly rejectReason: string | null;
       readonly sectionId: string | null;
-      readonly locale: 'en' | 'ar';
+      readonly locale: CustomerLocale;
     },
   ): Promise<void> {
     const settled = await this.#proposals.decide(tx, id, {

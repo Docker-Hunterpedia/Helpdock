@@ -12,7 +12,8 @@ const script = [...document.querySelectorAll<HTMLScriptElement>('script[src]')].
 
 defineWidgetElement({
   createTransport: (brand) => createTransport({ apiOrigin: self.origin, brand }),
-  pageLocale: () => document.documentElement.lang || navigator.language,
+  pageLocale: () => document.documentElement.lang,
+  browserLocales: () => navigator.languages,
 });
 installCommandApi(window as unknown as Record<string, unknown>);
 

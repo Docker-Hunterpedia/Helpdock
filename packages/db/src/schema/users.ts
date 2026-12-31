@@ -12,6 +12,7 @@ import {
 import { uuidv7 } from '../uuid.js';
 import { bytea } from './bytea.js';
 import { localeEnum, userStatusEnum } from './enums.js';
+import { isJsonObject, translationsColumn } from './translations.js';
 
 /**
  * Staff accounts. Global rather than tenant-scoped: sign-in happens before any
@@ -35,7 +36,7 @@ export const users = pgTable(
       .$type<string[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
-    locale: localeEnum('locale').notNull().default('en'),
+    locale: localeEnum('locale').$type<'en' | 'ar'>().notNull().default('en'),
     status: userStatusEnum('status').notNull().default('invited'),
     /** The only principal that may run "all brands" paths (DOMAIN-RULES §1.1). */
     installAdmin: boolean('install_admin').notNull().default(false),
@@ -52,6 +53,7 @@ export const users = pgTable(
      */
     signatureEn: text('signature_en'),
     signatureAr: text('signature_ar'),
+    signatureTranslations: translationsColumn('signature_translations'),
     /**
      * M18-01. The WebAuthn user handle: 32 random bytes, drawn when the first
      * passkey is registered. Not the account id, because a UUIDv7 carries the
@@ -73,6 +75,7 @@ export const users = pgTable(
     publicName: text('public_name'),
     jobTitleEn: text('job_title_en'),
     jobTitleAr: text('job_title_ar'),
+    jobTitleTranslations: translationsColumn('job_title_translations'),
     /** E.164, normalised as a contact's phone is (ADR 0008). Shown only where a signature uses it. */
     publicPhone: text('public_phone'),
     /**
@@ -93,6 +96,10 @@ export const users = pgTable(
       'users_webauthn_user_handle_length_check',
       sql`octet_length(${table.webauthnUserHandle}) = 32`,
     ),
+    // The staff app is in English and Arabic; the enum also holds the customer languages.
+    check('users_signature_translations_object', isJsonObject(table.signatureTranslations)),
+    check('users_job_title_translations_object', isJsonObject(table.jobTitleTranslations)),
+    check('users_locale_check', sql`${table.locale} in ('en', 'ar')`),
   ],
 );
 

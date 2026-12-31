@@ -22,6 +22,10 @@ export class ZendeskClient {
         : `Basic ${Buffer.from(`${credentials.email}/token:${credentials.apiToken}`).toString('base64')}`;
   }
 
+  get locales() {
+    return this.context.locales ?? [];
+  }
+
   init(): SafeFetchInit {
     return { signal: this.context.signal, headers: { authorization: this.authorization } };
   }

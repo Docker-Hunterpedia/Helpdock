@@ -18,6 +18,7 @@ import {
   encodeAuditCursor,
   InvalidAuditCursorError,
 } from '../audit/audit-cursor.js';
+import { mergeTranslations, readBrandLocales, withTranslations } from '../brands/translations.js';
 import type { AiRepository, AiSettingsValues } from './ai.repository.js';
 import type { BudgetMeter } from './budget-meter.js';
 import type { InstallAiService } from './install-ai.service.js';
@@ -137,7 +138,17 @@ export class BrandAiService {
   ): Promise<BrandAiSettings> {
     const before = parseAiAssistantModes((await this.#repository.settings(tx, brandId))?.modes);
     const brandSettings = await this.#repository.brandSettings(tx, brandId);
-    await this.#repository.saveModes(tx, brandId, modes, actorId);
+    const { translations: incoming, ...handoff } = modes.handoffMessage;
+    const stored = mergeTranslations(
+      before.handoffMessage.translations,
+      incoming,
+      (await readBrandLocales(tx, brandId)).enabledLocales,
+    );
+    const next = {
+      ...modes,
+      handoffMessage: { ...handoff, ...withTranslations(stored) },
+    };
+    await this.#repository.saveModes(tx, brandId, next, actorId);
     if (brandSettings.aiCountsAsFirstResponse !== aiCountsAsFirstResponse) {
       await this.#repository.saveBrandSettings(tx, brandId, {
         ...brandSettings,
@@ -146,7 +157,7 @@ export class BrandAiService {
     }
     await this.#audit(tx, brandId, actorId, 'ai.modes.updated', {
       before: { ...before, aiCountsAsFirstResponse: brandSettings.aiCountsAsFirstResponse },
-      after: { ...modes, aiCountsAsFirstResponse },
+      after: { ...next, aiCountsAsFirstResponse },
     });
     return this.view(tx, brandId);
   }

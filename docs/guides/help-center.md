@@ -16,7 +16,11 @@ oversized article bodies and category/section names must be resolved before load
 | `https://<help center host>/` | The brand has a verified help center domain (Brand › Domains). Every path on that host is the help center's. |
 | `<APP_URL>/hc/<brandId>/` | Always, including before the brand has a domain. Once it has one, these pages point search engines at the domain. |
 
-`/` sends the reader to `/en` or `/ar` by their browser's languages, else the brand's default. The pages are:
+Every language the brand offers has its own addresses (`/en/…`, `/fr/…`, `/pt-BR/…`; other casing redirects). `/` sends the reader to the language they picked before, then their browser's, then the brand's default. An address of a language the brand does not offer, or has stopped, redirects (302) to the same page in the default language.
+
+With two languages the header links to the other one. From three it has a language menu that lists each by its own name and leads to the same page. Picking from the menu stores `hd_hc_lang`, a strictly functional cookie (HttpOnly, SameSite=Lax, one year, `Secure` over https) that only decides where `/` goes. Dates use the language's own formats; Persian uses the Persian calendar with Latin digits. A word the catalog lacks shows in English; category, section and link names you have not written in a language read as [your other texts do](languages.md#texts-you-write).
+
+The pages are:
 
 | Path | Page |
 |---|---|
@@ -47,6 +51,28 @@ Notes are counted on Help center › Insights. Staff answering on their own help
 
 One address may send 30 answers in 15 minutes to one brand's help center; past that the post is answered 429 and nothing is recorded, and the refusal is counted as `rate_limit_refusals_total{bucket="hc-feedback-ip"}`. There is no CAPTCHA on the card: one on a "Was this helpful?" button would cost more answers than it saves.
 
+## Writing in more than one language
+
+An article has one version per language, each with its own title, text,
+visibility and status. **Help center › Articles** lists a chip per language.
+
+With three languages or more:
+
+- several missing versions share one chip, such as "2 missing";
+- in the editor there is one row per language with its state, the default first.
+
+With any language besides English and Arabic:
+
+- the **Language** filter offers "Missing in …" for each language, and
+  "… articles" on [Brand › Languages](languages.md) opens the list filtered that
+  way;
+- **Start from the … text** on a version that is not written yet copies the
+  default language's title, description and body into a draft. Nothing is
+  published.
+
+A version in a language the brand has stopped is hidden from customers and kept.
+The editor says so under the language rows and opens it from there.
+
 ## Staff on the help center
 
 Staff read internal articles, with an **Internal** badge, and an internal-only help center, once they open it from the admin:
@@ -66,7 +92,7 @@ When a brand has the [customer portal](customer-portal.md) on, public pages show
 
 ## Search engines
 
-- Every page a visitor may read has its canonical address, `hreflang` alternates for English, Arabic and `x-default`, Open Graph tags and structured data (`WebSite` with search on home, `BreadcrumbList`, `Article`).
+- Every page a visitor may read has its canonical address, `hreflang` alternates (each published version of an article, each of the brand's languages for other pages) and `x-default`, Open Graph tags and structured data (`WebSite` with search on home, `BreadcrumbList`, `Article`).
 - `sitemap.xml` lists the home pages and every public article in each language it is published in. It is empty of internal articles by construction, and answers 404 while the help center is internal-only.
 - `robots.txt` keeps crawlers out of search results and names the sitemap; for an internal-only help center it disallows everything.
 - Search results, the states and anything seen as staff are `noindex`.
@@ -79,7 +105,7 @@ Admins and Team Leaders (`help_center:manage`); a Viewer sees the cards read-onl
 |---|---|
 | Theme | Accent (refused if it is below 3:1 against the page; the card shows how white text reads on it), surface tone, corner radius 0–12, light, dark or auto, the typeface pair, logo and favicon (PNG, JPEG, WebP or GIF, re-encoded and scaled to 512 px at most). The pairs are IBM Plex, Noto Sans (with Noto Sans Arabic) and Vazirmatn, all self-hosted; Arabic pages use the pair's Arabic companion. |
 | Home page | Category cards, up to six featured articles in order (move one with the arrow keys on its handle), popular articles. Search is always shown. |
-| Header and footer links | Up to eight each: an English and an Arabic label and an `https://`, `http://` or `mailto:` address. |
+| Header and footer links | Up to eight each: a label per language (from three languages, one Label column under language tabs) and an `https://`, `http://` or `mailto:` address. |
 | Custom CSS | Up to 20 000 characters, applied after the theme. Saving keeps only plain style rules and `@media` blocks; it removes `@import` and other at-rules, `url()` other than an inline image or an image uploaded here, `expression()` and script addresses, `position: fixed`, and anything with a backslash or a `<`. The card lists what it removed and why. |
 
 The help center's address and certificate are on **Brand › Domains**; the widget's own theme is on **Channels › Chat widget**.

@@ -46,13 +46,19 @@ export const createWidgetMessageHandler =
     }
     const settings = resolveWidgetSettings(await new WidgetSettingsRepository().row(tx, brandId));
     const files = await widget.attachmentsOf(tx, [row.id]);
-    const agents =
-      row.authorType === 'staff' && row.authorId !== null && settings.conversation.showAgentIdentity
-        ? await cards.of(
-            await widget.staffIdentities(tx, [row.authorId]),
-            await widget.ticketLanguage(tx, row.ticketId),
-          )
-        : new Map();
+    let agents: Awaited<ReturnType<AgentCards['of']>> = new Map();
+    if (
+      row.authorType === 'staff' &&
+      row.authorId !== null &&
+      settings.conversation.showAgentIdentity
+    ) {
+      const reader = await widget.ticketReader(tx, row.ticketId);
+      agents = await cards.of(
+        await widget.staffIdentities(tx, [row.authorId]),
+        reader.locale,
+        reader,
+      );
+    }
     const message = toWidgetMessage(row, files.get(row.id) ?? [], {
       agents,
       showAgentIdentity: settings.conversation.showAgentIdentity,

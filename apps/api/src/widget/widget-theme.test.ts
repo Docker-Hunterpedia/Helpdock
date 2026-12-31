@@ -47,7 +47,27 @@ describe('greetingIn', () => {
     expect(greetingIn({ ...appearance, greetingAr: 'أهلاً' }, 'ar')).toBe('أهلاً');
   });
 
+  it('gives a third language the brand’s default greeting of the two', () => {
+    const both = { ...appearance, greetingAr: 'أهلاً' };
+
+    expect(greetingIn(both, 'fr', 'ar')).toBe('أهلاً');
+    expect(greetingIn(both, 'fr', 'de')).toBe('Hi there');
+    expect(greetingIn({ ...appearance, greetingEn: '', greetingAr: '' }, 'fr', 'ar')).toBeNull();
+  });
+
   it('has no greeting when the brand left it empty', () => {
     expect(greetingIn({ ...appearance, greetingEn: '' }, 'en')).toBeNull();
+  });
+});
+
+describe('greetingIn another language (M17-10)', () => {
+  const written = { ...appearance, greetingTranslations: { fr: 'Bonjour' } };
+
+  it('reads the language’s own greeting while the brand offers it', () => {
+    expect(greetingIn(written, 'fr', 'en', ['en', 'fr'])).toBe('Bonjour');
+  });
+
+  it('skips it once the brand stops the language', () => {
+    expect(greetingIn(written, 'fr', 'en', ['en'])).toBe(appearance.greetingEn);
   });
 });

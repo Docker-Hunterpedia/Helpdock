@@ -71,3 +71,11 @@ describe('the task instructions', () => {
     expect(draftArticleInstructions('en')).toContain('"title"');
   });
 });
+
+describe('a suggested reply for a brand with more languages', () => {
+  it('mirrors the customer’s message and keeps the detected language as the fallback', () => {
+    expect(suggestReplyInstructions('fr', { mirror: true })).toContain(
+      "Write it in the language of the customer's latest message. If you cannot tell which it is, use French.",
+    );
+  });
+});

@@ -1,4 +1,6 @@
 import {
+  brands,
+  contacts,
   type DbTransaction,
   type TicketMessage as TicketMessageRow,
   type Ticket as TicketRow,
@@ -7,6 +9,7 @@ import {
   ticketStatuses,
   tickets,
 } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n/registry';
 import { and, desc, eq, gt, inArray, lte, or, sql } from 'drizzle-orm';
 import type { StoredAiMeta } from './ai-meta.js';
 
@@ -15,6 +18,13 @@ import type { StoredAiMeta } from './ai-meta.js';
 export interface ConversationRow {
   readonly ticket: TicketRow;
   readonly status: TicketStatusRow;
+}
+
+/** The brand's languages and the customer's own, for reading an unlabelled message. */
+export interface ConversationLanguages {
+  readonly offered: readonly CustomerLocale[];
+  readonly fallback: CustomerLocale;
+  readonly contact: CustomerLocale | null;
 }
 
 /** The `ai_meta` kinds that reply to a message. Asking for an email is not one. */
@@ -33,6 +43,31 @@ export class AutoReplyRepository {
       .where(eq(tickets.id, ticketId))
       .limit(1);
     return row;
+  }
+
+  async languages(
+    tx: DbTransaction,
+    brandId: string,
+    contactId: string | null,
+  ): Promise<ConversationLanguages> {
+    const [brand] = await tx
+      .select({ offered: brands.enabledLocales, fallback: brands.defaultLocale })
+      .from(brands)
+      .where(eq(brands.id, brandId))
+      .limit(1);
+    const [contact] =
+      contactId === null
+        ? []
+        : await tx
+            .select({ locale: contacts.locale })
+            .from(contacts)
+            .where(eq(contacts.id, contactId))
+            .limit(1);
+    return {
+      offered: brand?.offered ?? ['en', 'ar'],
+      fallback: brand?.fallback ?? 'en',
+      contact: contact?.locale ?? null,
+    };
   }
 
   async message(tx: DbTransaction, messageId: string): Promise<TicketMessageRow | undefined> {

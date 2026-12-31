@@ -1,6 +1,8 @@
+import { CUSTOMER_LOCALES, type CustomerLocale } from '@helpdock/i18n/registry';
 import { z } from 'zod';
 import { ConnectorError } from '../errors.js';
 import { hashImportValue } from '../hash.js';
+import { importLocale } from '../import-locale.js';
 import {
   type ZohoArticleIndex,
   zohoArticleIndexSchema,
@@ -13,7 +15,6 @@ import {
   readZohoArticleListStep,
   zohoArticleListCursorSchema,
 } from './article-list.js';
-import { zohoArticleLocale } from './article-record.js';
 import type { ZohoDeskClient } from './client.js';
 import { zohoIdSchema } from './contracts.js';
 
@@ -39,7 +40,7 @@ export const zohoArticleGroupSchema = z.strictObject({
   listing: zohoArticleListCursorSchema.nullable(),
   hints: z.array(zohoArticleTranslationHintSchema).max(1001),
   hintOffset: z.int().min(0).max(1001),
-  indices: z.array(zohoArticleIndexSchema).max(2),
+  indices: z.array(zohoArticleIndexSchema).max(CUSTOMER_LOCALES.length),
 });
 export type ZohoArticleGroup = z.infer<typeof zohoArticleGroupSchema>;
 type ListCache = NonNullable<Parameters<typeof readZohoArticleListStep>[3]>;
@@ -49,6 +50,7 @@ export function initialZohoArticleGroup(input: {
   sourceLocale: string;
   hints: Hint[];
   primary?: ZohoArticleIndex;
+  locales?: readonly CustomerLocale[];
 }): ZohoArticleGroup {
   if (new Set(input.hints.map((hint) => hint.translationId)).size !== input.hints.length)
     throw new ConnectorError('invalid-response');
@@ -58,7 +60,8 @@ export function initialZohoArticleGroup(input: {
     hints: input.hints,
     listing: initialZohoArticleList(),
     hintOffset: 0,
-    indices: input.primary && zohoArticleLocale(input.primary.locale) ? [input.primary] : [],
+    indices:
+      input.primary && importLocale(input.primary.locale, input.locales) ? [input.primary] : [],
   });
 }
 
@@ -67,12 +70,17 @@ function indexHash(index: ZohoArticleIndex): string {
   return hashImportValue(identity);
 }
 
-function includeTranslation(group: ZohoArticleGroup, index: ZohoArticleIndex): ZohoArticleGroup {
+/** Two source languages that are one Helpdock language in the same article stop the export. */
+function includeTranslation(
+  group: ZohoArticleGroup,
+  index: ZohoArticleIndex,
+  enabled: readonly CustomerLocale[],
+): ZohoArticleGroup {
   if (index.id !== group.articleId || index.sourceLocale !== group.sourceLocale)
     throw new ConnectorError('invalid-response');
-  const locale = zohoArticleLocale(index.locale);
+  const locale = importLocale(index.locale, enabled);
   if (!locale) return group;
-  const known = group.indices.find((row) => zohoArticleLocale(row.locale) === locale);
+  const known = group.indices.find((row) => importLocale(row.locale, enabled) === locale);
   if (known) {
     if (indexHash(known) !== indexHash(index)) throw new ConnectorError('invalid-response');
     return group;
@@ -81,14 +89,15 @@ function includeTranslation(group: ZohoArticleGroup, index: ZohoArticleIndex): Z
     ...group,
     indices: [...group.indices, index].sort(
       (left, right) =>
-        translationOrder(left, group.sourceLocale) - translationOrder(right, group.sourceLocale),
+        translationOrder(left, group.sourceLocale) - translationOrder(right, group.sourceLocale) ||
+        left.locale.localeCompare(right.locale),
     ),
   };
 }
 
 function translationOrder(index: ZohoArticleIndex, sourceLocale: string): number {
   if (index.locale === sourceLocale) return 0;
-  return zohoArticleLocale(index.locale) === 'en' ? 1 : 2;
+  return importLocale(index.locale) === 'en' ? 1 : 2;
 }
 
 async function hintIndex(
@@ -113,7 +122,7 @@ async function hintIndex(
   return zohoArticleIndexSchema.parse(row);
 }
 
-/** Only two supported indices survive in a group; native hints can recover siblings omitted by live lists. */
+/** One index per imported language survives in a group; native hints can recover siblings omitted by live lists. */
 export async function readZohoArticleGroupStep(
   client: ZohoDeskClient,
   raw: ZohoArticleGroup,
@@ -126,21 +135,25 @@ export async function readZohoArticleGroupStep(
       (row) =>
         row.id !== group.articleId ||
         row.sourceLocale !== group.sourceLocale ||
-        zohoArticleLocale(row.locale) === null,
+        importLocale(row.locale, client.locales) === null,
     ) ||
-    new Set(group.indices.map((row) => zohoArticleLocale(row.locale))).size !== group.indices.length
+    new Set(group.indices.map((row) => importLocale(row.locale, client.locales))).size !==
+      group.indices.length
   )
     throw new ConnectorError('invalid-response');
   if (group.listing !== null) {
     const step = await readZohoArticleListStep(client, group.listing, group.articleId, cache);
     const next = { ...group, listing: step.next };
-    if (step.row && zohoArticleLocale(step.row.locale) === null)
+    if (step.row && importLocale(step.row.locale, client.locales) === null)
       await client.warnKnowledge(
         'import.knowledge.locale-unsupported',
         'article',
         `article:${group.articleId}:${step.row.locale}`,
       );
-    return { group: step.row ? includeTranslation(next, step.row) : next, done: false };
+    return {
+      group: step.row ? includeTranslation(next, step.row, client.locales) : next,
+      done: false,
+    };
   }
   const hint = group.hints[group.hintOffset];
   if (!hint) return { group, done: true };
@@ -153,7 +166,7 @@ async function resolvedTranslationHint(
   hint: Hint,
 ): Promise<ZohoArticleGroup> {
   const next = { ...group, hintOffset: group.hintOffset + 1 };
-  const locale = zohoArticleLocale(hint.locale);
+  const locale = importLocale(hint.locale, client.locales);
   if (!locale) {
     await client.warnKnowledge(
       'import.knowledge.locale-unsupported',
@@ -162,7 +175,7 @@ async function resolvedTranslationHint(
     );
     return next;
   }
-  const known = group.indices.find((row) => zohoArticleLocale(row.locale) === locale);
+  const known = group.indices.find((row) => importLocale(row.locale, client.locales) === locale);
   if (known) {
     if (
       known.locale !== hint.locale ||
@@ -173,5 +186,5 @@ async function resolvedTranslationHint(
       throw new ConnectorError('invalid-response');
     return next;
   }
-  return includeTranslation(next, await hintIndex(client, group.articleId, hint));
+  return includeTranslation(next, await hintIndex(client, group.articleId, hint), client.locales);
 }

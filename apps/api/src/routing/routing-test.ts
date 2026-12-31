@@ -1,5 +1,5 @@
 import type { DbTransaction } from '@helpdock/db';
-import type { Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
 import {
   evaluateConditions,
   type RoutingDepartmentRef,
@@ -80,7 +80,11 @@ const storedRuleSchema = z.object({
  * for no subject; the first line of a chat, Telegram or Meta message; and the
  * API's, as given. The functions are the channels' own.
  */
-const subjectFor = (entry: ResolvedEntry, request: RoutingTestInput, locale: Locale): string => {
+const subjectFor = (
+  entry: ResolvedEntry,
+  request: RoutingTestInput,
+  locale: CustomerLocale,
+): string => {
   switch (entry.entry) {
     case 'mailbox':
       return subjectOf(request.subject, locale);
@@ -101,8 +105,8 @@ const localeOf = async (
   tx: DbTransaction,
   brandId: string,
   requested: RoutingTestInput['language'],
-  contactLocale: Locale | null,
-): Promise<Locale> => {
+  contactLocale: CustomerLocale | null,
+): Promise<CustomerLocale> => {
   if (requested === 'en' || requested === 'ar') {
     return requested;
   }

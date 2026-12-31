@@ -34,9 +34,9 @@ The routes behind the dialog:
 | `displayName` | What the Channels list calls it. |
 | `token` | BotFather's token. Helpdock calls `getMe` with it before saving: a token Telegram does not know is refused (`token-invalid`), and a bot already connected to any brand is refused (`bot-taken`). |
 | `departmentId` | Where a new conversation from this bot is filed. A reply stays in its ticket's department. |
-| `welcomeEn`, `welcomeAr` | The welcome, per language, sent in the contact's language: after the contact picks one when the bot asks for a language, at once when it does not. Leave one empty for the default text in that language. |
-| `languagePrompt` | The question `/start` asks first when `languagePick` is on: one text for both languages, up to 200 characters. Empty or `null` sends the default, "Choose your language · اختر لغتك". |
-| `languagePick` | Whether `/start` asks for a language, with **English** / **العربية** buttons, before the welcome. Defaults to on. |
+| `welcomeEn`, `welcomeAr`, `welcomeTranslations` | The welcome, per language (the last is keyed by language code, for the brand's other languages), sent in the contact's language: after the contact picks one when the bot asks for a language, at once when it does not. Leave one empty for the default text in that language. |
+| `languagePrompt` | The question `/start` asks first when `languagePick` is on: one text for every language, up to 200 characters. Empty or `null` sends the default, which asks in each of the brand's languages ("Choose your language · اختر لغتك" with English and Arabic). |
+| `languagePick` | Whether `/start` asks for a language, with a button for each language the brand offers, before the welcome. Defaults to on. |
 
 The token is encrypted with `APP_MASTER_KEY` and never returned; a read says only `tokenSet: true`, the bot's username, and the token's last four characters (`tokenHint`) so two tokens can be told apart. To replace it (after `/revoke` in BotFather), open the bot's page, press **Replace** next to the masked token, paste the new one and **Save** (`PUT …/bots/:botId` with `token`). A token for a *different* bot is refused (`token-other-bot`): that is a new bot, so add it as one.
 
@@ -49,7 +49,7 @@ Open a bot from the list. One form, saved with **Save** at its foot (Discard put
 | Connection | The token as `•••• 4f2a` with **Replace**, and **Test connection**: `getMe` with the saved token, answered in place ("Connected · 14:36 — getMe returned @acme_support_bot · “Acme Support” · id 7310042215", or Telegram's refusal). Nothing is sent to any chat. |
 | Webhook | The address Telegram should post to, with Copy; whether Telegram has it ("Set", "Not set", "Telegram posts to another address" or "Polling"); the pending updates and Telegram's last delivery error from `getWebhookInfo`; and **Set webhook**, which is off on an install that polls. |
 | Routing | The department new conversations from this bot open tickets in. |
-| Welcome and language | Whether `/start` asks for a language, the **Language prompt** it asks with (one text for both languages, shown as the contact will see it), and the welcome per language. Clear the prompt, or leave the default in it, to send the default; leave a welcome empty to send the default welcome. Changes apply to the next `/start`. |
+| Welcome and language | Whether `/start` asks for a language, the **Language prompt** it asks with (one text for every language, shown as the contact will see it), and the welcome per language. Clear the prompt, or leave the default in it, to send the default; leave a welcome empty to send the default welcome. Changes apply to the next `/start`. |
 
 Beside the form, **Activity** shows when the last update arrived and the last reply was delivered, the replies that failed in the last 24 hours, and the open tickets of the bot's chats, with a link to the failed jobs on the System page. **Delete bot…** is under it (see [Removing a bot](#removing-a-bot)).
 
@@ -126,12 +126,16 @@ A tap records the score at once. The bot then removes the score buttons, keeps *
 
 When a customer opens the bot, Telegram sends `/start`. Helpdock records the contact and the chat and opens no ticket. What the bot says next depends on **Ask for a language, then send a welcome** (`languagePick`, on by default):
 
-- **On.** The bot first sends the language prompt: one line that names both languages, with two buttons that name each language in its own script, **English** and **العربية**. The welcome waits for the answer. The prompt is "Choose your language · اختر لغتك" unless the bot has its own in **Language prompt**.
-- **Off.** The bot sends the welcome at once, in the contact's language: the one they chose before, else the language of their Telegram app if it is English or Arabic, else the brand's default language.
+- **On.** The bot first sends the language prompt: one line that asks in the brand's languages, with a button for each language the brand offers, two to a row, each naming itself in its own script (**English** and **العربية** for a brand with those two). The welcome waits for the answer. With English and Arabic the prompt is "Choose your language · اختر لغتك"; with more languages it asks in each that has the question. A prompt the bot has of its own in **Language prompt** replaces it.
+- **Off.** The bot sends the welcome at once, in the contact's language: the one they chose before, else the language of their Telegram app if the brand offers it, else the brand's default language. A stored language the brand no longer offers is not used.
+
+`/start` also saves the Telegram app's language on a contact who has none yet, when the brand offers it.
 
 Pressing a button sets the contact's language, which is also the language of their email and survey texts. The bot then rewrites the prompt to "Language: English" (or "اللغة: العربية"), which takes its buttons away so it cannot be pressed twice, and sends the welcome in the language chosen: the bot's own text for that language, or the default if it has none. If Telegram refuses the rewrite, the welcome is still sent, and the refusal is logged as `telegram language prompt could not be rewritten` unless Telegram only said the prompt already reads that way.
 
-The prompt is one text for both languages because the contact's language is not known yet. Write your own in **Language prompt** on the bot's page (up to 200 characters, plain text). The field starts with the default; clear it, or leave the default in it, and the bot keeps sending the default, which is built from the two catalogs and follows them. The field is off while the bot does not ask for a language. A change applies to the next `/start`; chats that already picked a language keep it. The default texts are in the `telegram` namespace of `packages/i18n`.
+The bot keeps a welcome per language the brand offers. A contact whose language has none reads the one in the brand's default language, else English; when the bot has neither, they read the catalog's welcome in their own language. The default prompt asks once in each enabled language that has the question; the admin screen's placeholder shows the English and Arabic one.
+
+The prompt is one text for every language because the contact's language is not known yet. Write your own in **Language prompt** on the bot's page (up to 200 characters, plain text). The field starts with the default; clear it, or leave the default in it, and the bot keeps sending the default, which is built from the catalogs of the brand's languages and follows them. The field is off while the bot does not ask for a language. A change applies to the next `/start`; chats that already picked a language keep it. The default texts are in the `telegram` namespace of `packages/i18n`.
 
 ## Development: long polling
 

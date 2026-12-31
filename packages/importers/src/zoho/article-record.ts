@@ -1,14 +1,10 @@
 import { type ImportRecord, importRecordSchema } from '@helpdock/schemas';
 import { ConnectorError } from '../errors.js';
+import { importLocale } from '../import-locale.js';
 import { zohoArticleAttachmentRefs } from './article-attachments.js';
 import { validateZohoArticleVersions, type ZohoArticleVersions } from './article-versions.js';
 import type { ZohoDeskClient } from './client.js';
 import { type ZohoKnowledgePrivacy, zohoKnowledgePrivacySchema } from './knowledge-privacy.js';
-
-export function zohoArticleLocale(source: string): 'en' | 'ar' | null {
-  const base = source.toLowerCase().replaceAll('_', '-').split('-')[0];
-  return base === 'en' || base === 'ar' ? base : null;
-}
 
 /** Publication uses the pinned public version; current working changes remain private. */
 export async function zohoArticleRecord(
@@ -20,7 +16,7 @@ export async function zohoArticleRecord(
   const versions = validateZohoArticleVersions(raw);
   const privacy = zohoKnowledgePrivacySchema.parse(rawPrivacy);
   const { index, working, published } = versions;
-  const locale = zohoArticleLocale(index.locale);
+  const locale = importLocale(index.locale, client.locales);
   if (
     !working ||
     !locale ||

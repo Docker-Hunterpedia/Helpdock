@@ -7,7 +7,8 @@ import {
   tickets,
   uuidv7,
 } from '@helpdock/db';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { AssignmentRepository } from '../assignment/assignment.repository.js';
 import { requestAutoAssign } from '../assignment/assignment-events.js';
@@ -69,7 +70,7 @@ export interface WebFormTicketInput {
   /** M14-08: the form's own department, or the brand's first when it names none. */
   readonly departmentReason: 'entry_department' | 'brand_first_department';
   /** The page's language, remembered on a new contact for the acknowledgment. */
-  readonly locale: Locale;
+  readonly locale: CustomerLocale;
   readonly submissionId: string;
   readonly submission: WebFormSubmission;
   readonly sink: AttachmentSink;
@@ -95,7 +96,7 @@ const SUBJECT_FROM_MESSAGE_MAX = 80;
 /** The form's subject, or the message's first line when the form asks for none. */
 export const subjectFor = (
   submission: Pick<WebFormSubmission, 'subject' | 'message'>,
-  locale: Locale,
+  locale: CustomerLocale,
 ): string => {
   if (submission.subject !== null) {
     return submission.subject;

@@ -1,4 +1,4 @@
-import { type Ai, ConnectorAuthError } from '@helpdock/ai';
+import { type Ai, ConnectorAuthError, type LanguageHints } from '@helpdock/ai';
 import { type Db, type DbTransaction, type KnowledgeSource, uuidv7 } from '@helpdock/db';
 import {
   type JobDefinition,
@@ -12,6 +12,7 @@ import type { KnowledgeLogCode, KnowledgeLogLevel } from '@helpdock/schemas';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { withSystemJob } from '../tenant/system-job.js';
 import { injectionFilterOf, syncArticleKnowledge } from './article-knowledge.js';
+import { languageHintsOf } from './brand-languages.js';
 import { embedPending } from './embed-pending.js';
 import { KnowledgeRepository } from './knowledge.repository.js';
 import {
@@ -103,11 +104,14 @@ class SyncRun {
   }
 
   /** The source, claimed for this run, with the brand's injection filter; or why not. */
-  claim(
-    now: Date,
-  ): Promise<
+  claim(now: Date): Promise<
     | { readonly state: 'missing' | 'busy' }
-    | { readonly state: 'claimed'; readonly source: KnowledgeSource; readonly filter: boolean }
+    | {
+        readonly state: 'claimed';
+        readonly source: KnowledgeSource;
+        readonly filter: boolean;
+        readonly languages: LanguageHints;
+      }
   > {
     return this.inBrand(async (tx) => {
       const source = await this.#repository.find(tx, this.#sourceId);
@@ -117,7 +121,12 @@ class SyncRun {
       if (!(await this.#repository.claim(tx, this.#sourceId, now))) {
         return { state: 'busy' };
       }
-      return { state: 'claimed', source, filter: await injectionFilterOf(tx, this.#brandId) };
+      return {
+        state: 'claimed',
+        source,
+        filter: await injectionFilterOf(tx, this.#brandId),
+        languages: await languageHintsOf(tx, this.#brandId),
+      };
     });
   }
 
@@ -125,8 +134,9 @@ class SyncRun {
     source: KnowledgeSource,
     event: Extract<LoadEvent, { type: 'document' }>,
     injectionFilter: boolean,
+    languages: LanguageHints,
   ): Promise<{ chunks: number; changed: boolean }> {
-    const prepared = prepareDocument(event.document, { injectionFilter });
+    const prepared = prepareDocument(event.document, { injectionFilter, languages });
     const outcome = await this.inBrand((tx) =>
       this.#repository.writeDocument(tx, {
         brandId: this.#brandId,
@@ -157,7 +167,11 @@ class SyncRun {
   }
 
   /** Every document of a file, crawl or connector source, then what it no longer has. */
-  async ingest(source: KnowledgeSource, injectionFilter: boolean): Promise<SyncCounts> {
+  async ingest(
+    source: KnowledgeSource,
+    injectionFilter: boolean,
+    languages: LanguageHints,
+  ): Promise<SyncCounts> {
     const counts: SyncCounts = { documents: 0, changed: 0, chunks: 0, removed: 0 };
     const seen: string[] = [];
     const loader = loadSource(source, this.#deps.loaders);
@@ -169,7 +183,7 @@ class SyncRun {
       } else if (event.type === 'progress') {
         await this.setStatus({ progressDone: event.done, progressTotal: event.total });
       } else {
-        const stored = await this.#store(source, event, injectionFilter);
+        const stored = await this.#store(source, event, injectionFilter, languages);
         seen.push(event.externalId);
         counts.documents += 1;
         counts.chunks += stored.chunks;
@@ -258,7 +272,7 @@ export const runSourceSync = async (
     counts =
       claimed.source.kind === 'article'
         ? await run.ingestArticles()
-        : await run.ingest(claimed.source, claimed.filter);
+        : await run.ingest(claimed.source, claimed.filter, claimed.languages);
   } catch (error) {
     await run.fail(error);
     return 'failed';

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { brandIdParamSchema, localeSchema } from './brand.js';
+import { translationsOf, translationsSchema } from './translations.js';
 
 /**
  * M6: Telegram bots (M6-01, M6-05), their health, and the deliveries of
@@ -83,7 +84,11 @@ export const telegramBotSchema = z.object({
   tokenUpdatedAt: z.iso.datetime(),
   tokenUpdatedByName: z.string().nullable(),
   /** M6-04. Null is the default text in the contact's language. */
-  welcome: z.object({ en: z.string().nullable(), ar: z.string().nullable() }),
+  welcome: z.object({
+    en: z.string().nullable(),
+    ar: z.string().nullable(),
+    translations: translationsSchema.optional(),
+  }),
   /**
    * M6-04: what `/start` asks before the contact's language is known, one text
    * for both languages. Null is the catalog's default.
@@ -112,6 +117,7 @@ const botBase = z.object({
   departmentId: z.uuid(),
   welcomeEn: WELCOME.nullable().default(null),
   welcomeAr: WELCOME.nullable().default(null),
+  welcomeTranslations: translationsOf(WELCOME).optional(),
   languagePrompt: LANGUAGE_PROMPT.nullable().default(null),
   languagePick: z.boolean().default(true),
 });

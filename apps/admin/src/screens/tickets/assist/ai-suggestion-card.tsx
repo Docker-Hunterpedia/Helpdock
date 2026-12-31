@@ -1,3 +1,4 @@
+import { type CustomerLocale, dir } from '@helpdock/i18n';
 import { tokens as designTokens } from '@helpdock/ui';
 import { Box, Button, Typography } from '@mui/material';
 import { Sparkles } from 'lucide-react';
@@ -26,7 +27,7 @@ export function AISuggestionCard({
   readonly title: string;
   readonly caption?: string | undefined;
   /** The text's language, for `lang` and `dir`. */
-  readonly lang: 'en' | 'ar';
+  readonly lang: CustomerLocale;
   readonly text: string;
   readonly acceptLabel: string;
   readonly discardLabel: string;
@@ -82,7 +83,7 @@ export function AISuggestionCard({
       <Typography
         component="p"
         lang={lang}
-        dir={lang === 'ar' ? 'rtl' : 'ltr'}
+        dir={lang === undefined ? 'ltr' : dir(lang)}
         sx={{ fontSize: 14, lineHeight: '22px', whiteSpace: 'pre-wrap', margin: 0 }}
       >
         {text}

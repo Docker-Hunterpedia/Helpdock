@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { customerLocaleSchema } from './brand.js';
 import { HC_FEEDBACK_COMMENT_MAX } from './help-center-insights.js';
+import { translationsOf } from './translations.js';
 
 /**
  * The published help center as a site (M5-03, M5-04, M5-06): its theme, its
@@ -126,6 +127,7 @@ export const hcLinkSchema = z
   .object({
     labelEn: z.string().trim().max(HC_LINK_LABEL_MAX),
     labelAr: z.string().trim().max(HC_LINK_LABEL_MAX),
+    translations: translationsOf(z.string().trim().max(HC_LINK_LABEL_MAX)).optional(),
     url: z
       .string()
       .trim()

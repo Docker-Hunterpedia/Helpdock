@@ -7,6 +7,7 @@ import {
   telegramBotHealth,
   telegramWebhookPath,
 } from '@helpdock/schemas';
+import { withTranslations } from '../brands/translations.js';
 import type { BotWithNames } from './telegram.repository.js';
 
 /**
@@ -44,7 +45,11 @@ export const toTelegramBot = (
   tokenHint: tokenHint(plainToken),
   tokenUpdatedAt: bot.tokenUpdatedAt.toISOString(),
   tokenUpdatedByName,
-  welcome: { en: bot.welcomeEn, ar: bot.welcomeAr },
+  welcome: {
+    en: bot.welcomeEn,
+    ar: bot.welcomeAr,
+    ...withTranslations(bot.welcomeTranslations),
+  },
   languagePrompt: bot.languagePrompt,
   languagePick: bot.languagePick,
   webhook: {

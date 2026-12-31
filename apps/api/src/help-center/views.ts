@@ -10,17 +10,16 @@ import type {
   HcVersion,
   HcVersionSummary,
 } from '@helpdock/schemas';
+import { splitLocalized } from '../brands/translations.js';
 import type { VersionRow } from './help-center.repository.js';
 
 /** The rows as the admin reads them. Nothing here decides anything. */
 
-const both = (names: Record<string, string>) => ({ en: names.en ?? '', ar: names.ar ?? '' });
-
 export const toCategory = (row: HcCategoryRow): HcCategory => ({
   id: row.id,
   slug: row.slug,
-  names: both(row.names),
-  descriptions: both(row.descriptions),
+  names: splitLocalized(row.names),
+  descriptions: splitLocalized(row.descriptions),
   position: row.position,
 });
 
@@ -28,7 +27,7 @@ export const toSection = (row: HcSectionRow): HcSection => ({
   id: row.id,
   categoryId: row.categoryId,
   slug: row.slug,
-  names: both(row.names),
+  names: splitLocalized(row.names),
   position: row.position,
 });
 

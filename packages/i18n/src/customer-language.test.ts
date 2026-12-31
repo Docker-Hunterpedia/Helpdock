@@ -4,7 +4,9 @@ import {
   acceptedLanguages,
   customerLocaleFor,
   resolveBrandText,
+  resolveStoredText,
   storedTextLocale,
+  writtenTextFor,
 } from './locales.js';
 
 describe('acceptedLanguages', () => {
@@ -87,5 +89,57 @@ describe('storedTextLocale', () => {
     ['fa', 'fr', 'en'],
   ] as const)('a %s reader of a %s brand reads %s', (locale, defaultLocale, expected) => {
     expect(storedTextLocale(locale, defaultLocale)).toBe(expected);
+  });
+});
+
+describe('resolveStoredText', () => {
+  const brand = { defaultLocale: 'fr', enabledLocales: ['en', 'ar', 'fr', 'de'] } as const;
+  const none = () => null;
+
+  it('gives a third language its own translation', () => {
+    const text = { en: 'Hello', ar: '', translations: { fr: 'Bonjour', de: 'Hallo' } };
+
+    expect(resolveStoredText(text, 'de', brand, none)).toBe('Hallo');
+  });
+
+  it('skips a language the brand stopped', () => {
+    const text = { en: '', ar: '', translations: { tr: 'Merhaba' } };
+
+    expect(resolveStoredText(text, 'de', brand, none)).toBeUndefined();
+  });
+
+  it('gives an English reader the default language before the old fallback', () => {
+    const text = { en: '', ar: 'أهلاً', translations: { fr: 'Bonjour' } };
+
+    expect(resolveStoredText(text, 'en', brand, () => 'old')).toBe('Bonjour');
+  });
+
+  it('keeps the old fallback for a brand with only English and Arabic', () => {
+    const two = { defaultLocale: 'ar', enabledLocales: ['en', 'ar'] } as const;
+
+    expect(resolveStoredText({ en: '', ar: 'أهلاً' }, 'en', two, none)).toBeUndefined();
+  });
+});
+
+describe('writtenTextFor', () => {
+  const brand = { defaultLocale: 'en', enabledLocales: ['en', 'ar', 'fr'] } as const;
+
+  it.each([
+    ['their own language', { en: 'Hi', fr: 'Salut' }, 'fr', 'Salut'],
+    ['the English the brand wrote', { en: 'Hi', ar: 'أهلاً' }, 'fr', 'Hi'],
+    ['the catalog, not the Arabic, when only that was written', { ar: 'أهلاً' }, 'fr', undefined],
+    ['the catalog when their own is blank', { fr: ' ' }, 'fr', undefined],
+    ['the catalog for an Arabic reader of an English text', { en: 'Hi' }, 'ar', undefined],
+  ] as const)('answers %s', (_name, written, locale, expected) => {
+    expect(writtenTextFor(written, locale, brand)).toBe(expected);
+  });
+
+  it('answers an English reader in a default language that is neither', () => {
+    expect(writtenTextFor({ fr: 'Salut' }, 'en', { ...brand, defaultLocale: 'fr' })).toBe('Salut');
+  });
+
+  it('skips a language the brand has stopped', () => {
+    const stopped = { defaultLocale: 'en', enabledLocales: ['en', 'ar'] } as const;
+    expect(writtenTextFor({ fr: 'Salut' }, 'fr', stopped)).toBeUndefined();
   });
 });

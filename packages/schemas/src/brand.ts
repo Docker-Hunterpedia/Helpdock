@@ -274,11 +274,52 @@ export const brandLanguageSchema = z.object({
 });
 export type BrandLanguage = z.infer<typeof brandLanguageSchema>;
 
+/** A kind of text a brand writes for customers, which the admin names and links to its form. */
+export const brandTextKindSchema = z.enum([
+  'chat_greeting',
+  'email_acknowledgment',
+  'email_out_of_hours',
+  'web_form_thank_you',
+  'ai_handoff',
+  'telegram_welcome',
+  'department_name',
+  'field_label',
+  'category_name',
+  'category_description',
+  'section_name',
+  'help_center_link',
+  'canned_response',
+  'macro',
+]);
+export type BrandTextKind = z.infer<typeof brandTextKindSchema>;
+
+/** A language the brand offers, with what it has written in it (M17-10). */
+export const enabledBrandLanguageSchema = brandLanguageSchema.extend({
+  /**
+   * Texts the brand wrote in at least one language, and how many this one
+   * lacks. The api always sends both; optional so a client built before them
+   * still type-checks.
+   */
+  texts: z.object({ total: z.int().nonnegative(), missing: z.int().nonnegative() }).optional(),
+  /** What is missing, one row per kind. `id` and `name` are the first of them. */
+  missingTexts: z
+    .array(
+      z.object({
+        kind: brandTextKindSchema,
+        count: z.int().positive(),
+        id: z.uuid().nullable(),
+        name: z.string().nullable(),
+      }),
+    )
+    .optional(),
+});
+export type EnabledBrandLanguage = z.infer<typeof enabledBrandLanguageSchema>;
+
 /** `GET /api/brands/:brandId/languages`. */
 export const brandLanguagesSchema = z.object({
   defaultLocale: customerLocaleSchema,
   totalArticles: z.int().nonnegative(),
-  enabled: z.array(brandLanguageSchema),
+  enabled: z.array(enabledBrandLanguageSchema),
   /** Languages Helpdock offers that the brand has not turned on. */
   available: z.array(brandLanguageSchema),
 });

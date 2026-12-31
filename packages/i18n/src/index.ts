@@ -85,7 +85,9 @@ export type {
   CustomerLocale,
   LocaleEntry,
   ResolvedBrandText,
+  StoredBrandText,
   TextDirection,
+  TranslationLocale,
 } from './locales.js';
 export {
   acceptedLanguages,
@@ -96,9 +98,13 @@ export {
   isCustomerLocale,
   LOCALE_REGISTRY,
   negotiateLocale,
+  offeredTexts,
   resolveBrandText,
+  resolveStoredText,
   staffLocaleOf,
   storedTextLocale,
+  TRANSLATION_LOCALES,
+  writtenTextFor,
 } from './locales.js';
 export type { CatalogShape, Locale, Namespace, Resources } from './resources.js';
 export {

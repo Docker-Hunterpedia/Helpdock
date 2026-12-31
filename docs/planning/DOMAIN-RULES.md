@@ -547,13 +547,23 @@ A brand has one list of languages, `brands.enabled_locales`, for every customer 
 3. Stopping a language hides its articles and texts and deletes nothing. A new article or a new language version is refused in a language the brand does not offer; an existing version can still be edited. A visitor reads and searches an article version only while the brand offers its language; staff still find it.
 4. The widget takes `data-locale`, then the page's `lang`, then the browser's languages, then the brand's default: the first one the brand offers.
 5. In the help center the address (`/fr/…`) wins. The plain address uses the remembered choice, then the browser, then the default. A language the brand has stopped redirects (302) to the same page in the default language.
-6. A missing catalog key falls back to English. A missing brand text falls back to the brand's default language, then English, then any language that has it.
+6. A missing catalog key falls back to English. A missing brand text falls back to the brand's default language, then English, then any language that has it. A text Helpdock also ships wording for (auto-replies, the web form thank-you, the Telegram welcome, the assistant's handoff message) stops at English: when the brand wrote none of those three, the reader gets the shipped wording in their own language.
 7. A contact's stored language is used only while the brand offers it; otherwise the brand's default.
 8. The chat configuration takes `?locales=`, the visitor's languages in order (at most five are read, unknown codes skipped), and answers in the first the brand offers.
 
 9. Content (M17-04). An article, a proposal, an assistant draft and an import are written in any language the brand offers; anything else is refused (imports skip or refuse it, as the [importing guide](../guides/importing.md#languages) says). Article search uses the language's `hd_regconfig` configuration. A knowledge chunk takes its article version's language. A web page or file is labelled by its script: Persian is told from Arabic by its own letters, and Latin-script languages cannot be told apart, so the text gets the brand's default language if that is one of them, else English. Retrieval ranks the customer's language first and never filters on it. Turning a language on or off re-indexes nothing: the audience filter reads the brand's list at query time.
 
 The remembered choice is the `hd_hc_lang` cookie: strictly functional, HttpOnly, SameSite=Lax, one year, set only when a visitor picks from the menu of a brand with three languages or more.
+
+**Brand texts (M17-10, [ADR 0063](../decisions/0063-brand-texts-in-more-languages.md)).** What a brand writes for customers keeps its English and Arabic fields and gains a `translations` object for the other languages.
+
+- **Writing.** A write without `translations` leaves the stored ones as they are. A write with it replaces every language the brand offers, and an empty entry removes that language. The text of a language the brand has stopped stays stored: it may be sent back unchanged, so a form can still be saved, and any other value for it is refused with a 400 naming the language. Admin reads return everything stored.
+- **Reading.** An empty text counts as missing, and a language the brand has stopped is skipped. English and Arabic are the text's own fields and can still be the fallback where the brand does not offer them. An English or Arabic reader whose own field is empty gets the brand's default language first when that is a third one, else what they got before the other languages existed.
+- **Canned replies and macros** name the language used. An English or Arabic variant that is empty, in a brand whose default has none either, is answered in English.
+- **Handoff message.** Sent in the language the assistant answers in: an Arabic-script message is Arabic (or Persian), any other takes the contact's language, then the brand's default. The built-in wording is English and Arabic.
+- **A person's signature and job title** may be written in any language one of their brands offers (any brand's, for someone in none), and are read by the languages of the ticket's brand.
+- **Imports** carry English and Arabic. A re-import that changes a category or section keeps its other languages.
+- **Counts.** `GET /api/brands/:brandId/languages` counts, per offered language, the texts written in at least one language that this one lacks. Signatures, job titles, personal canned replies, and fields no customer form asks for are not counted. Texts the catalogs answer (auto-replies, thank-you, handoff, Telegram welcome) are never missing in English or Arabic.
 
 ---
 

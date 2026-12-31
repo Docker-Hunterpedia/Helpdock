@@ -18,6 +18,7 @@ const row = (fields: Partial<TelegramBotRow> = {}): TelegramBotRow => ({
   webhookSecret: 'v1.sealed-secret',
   welcomeEn: null,
   welcomeAr: 'أهلا',
+  welcomeTranslations: {},
   languagePrompt: null,
   languagePick: true,
   webhookUrl: null,

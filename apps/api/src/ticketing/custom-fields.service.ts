@@ -21,6 +21,7 @@ import {
 } from '@helpdock/schemas';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TicketingFailure } from '../brands/ticketing-failure.js';
+import { enabledFor, mergeTranslations, withTranslations } from '../brands/translations.js';
 import { isUniqueViolation } from '../http/unique-violation.js';
 import { writeTicketingAudit } from './audit.js';
 import type { CustomFieldsRepository, FieldUsage } from './custom-fields.repository.js';
@@ -141,6 +142,11 @@ export class CustomFieldsService {
       key: request.key,
       label: request.label,
       labelAr: request.labelAr ?? null,
+      translations: mergeTranslations(
+        {},
+        request.translations,
+        await enabledFor(context.tx, context.brandId, request),
+      ),
       type: request.type,
       options: [...request.options],
       optionCodes: request.optionCodes,
@@ -222,6 +228,14 @@ export class CustomFieldsService {
     if (options !== undefined) {
       await this.#applyOptionRemovals(context, def, options, renames, usage, request.force);
     }
+    const translations =
+      request.translations === undefined
+        ? undefined
+        : mergeTranslations(
+            def.translations,
+            request.translations,
+            await enabledFor(context.tx, context.brandId, request),
+          );
     const references =
       renames.length === 0 ? undefined : await this.#renameEverywhere(context, def, renames);
 
@@ -232,6 +246,7 @@ export class CustomFieldsService {
       this.#repository.update(context.tx, fieldId, {
         ...(request.label === undefined ? {} : { label: request.label }),
         ...(request.labelAr === undefined ? {} : { labelAr: request.labelAr }),
+        ...(translations === undefined ? {} : { translations }),
         ...(request.type === undefined ? {} : { type: request.type }),
         ...(options === undefined ? {} : { options }),
         ...(optionCodes === undefined ? {} : { optionCodes }),
@@ -254,6 +269,7 @@ export class CustomFieldsService {
         key: def.key,
         ...(request.label === undefined ? {} : { label: request.label, wasLabelled: def.label }),
         ...(request.labelAr === undefined ? {} : { labelAr: request.labelAr }),
+        ...(translations === undefined ? {} : { translations, hadTranslations: def.translations }),
         ...(request.type === undefined ? {} : { type: request.type, wasTyped: def.type }),
         ...(options === undefined ? {} : { options, wasOptioned: def.options }),
         ...(renames.length === 0 ? {} : { renamedOptions: renames }),
@@ -547,6 +563,7 @@ const toDef = (row: CustomFieldDefRow): CustomFieldDef => ({
   key: row.key,
   label: row.label,
   labelAr: row.labelAr,
+  ...withTranslations(row.translations),
   type: row.type,
   options: row.options,
   optionCodes: row.optionCodes,

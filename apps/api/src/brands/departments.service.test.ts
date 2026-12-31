@@ -30,6 +30,7 @@ const department = (id: string, name: string, sortOrder: number): Department => 
   brandId: BRAND,
   name,
   nameAr: null,
+  translations: {},
   defaultTeamId: null,
   sortOrder,
   assignmentMode: 'manual',
@@ -106,6 +107,7 @@ class FakeRepository {
     const row: Department = {
       ...department(`created-${this.departments.length}`, values.name, values.sortOrder),
       nameAr: values.nameAr,
+      translations: {},
     };
     this.departments.push(row);
     return Promise.resolve(row);

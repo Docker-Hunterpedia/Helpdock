@@ -1,4 +1,5 @@
 import { aiSettings, type DbTransaction } from '@helpdock/db';
+import { type BrandLocales, type CustomerLocale, writtenTextFor } from '@helpdock/i18n';
 import {
   type AiAutoReplyChannel,
   parseAiAssistantModes,
@@ -14,8 +15,11 @@ import { eq } from 'drizzle-orm';
  */
 export interface AutoReplySettings {
   readonly threshold: number;
-  /** The brand's handoff wording in that language, or the built-in one. */
-  handoffMessage(locale: 'en' | 'ar'): string;
+  /**
+   * The brand’s handoff wording for the language the customer is answered in,
+   * or the built-in one, which is English or Arabic.
+   */
+  handoffMessage(reader: BrandLocales & { readonly locale: CustomerLocale }): string;
 }
 
 export type AutoReplySettingsReader = (
@@ -54,9 +58,12 @@ export const readAutoReplySettings: AutoReplySettingsReader = async (tx, brandId
   }
   return {
     threshold,
-    handoffMessage: (locale) =>
-      modes.handoffMessage[locale].trim() === ''
-        ? DEFAULT_HANDOFF_MESSAGES[locale]
-        : modes.handoffMessage[locale].trim(),
+    handoffMessage: (reader) => {
+      const { en, ar, translations } = modes.handoffMessage;
+      return (
+        writtenTextFor({ ...translations, en, ar }, reader.locale, reader)?.trim() ??
+        DEFAULT_HANDOFF_MESSAGES[reader.locale === 'ar' ? 'ar' : 'en']
+      );
+    },
   };
 };

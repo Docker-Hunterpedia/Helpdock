@@ -272,7 +272,14 @@ export class StaffRepository {
     changes: Partial<
       Pick<
         User,
-        'name' | 'locale' | 'publicName' | 'jobTitleEn' | 'jobTitleAr' | 'publicPhone' | 'timeZone'
+        | 'name'
+        | 'locale'
+        | 'publicName'
+        | 'jobTitleEn'
+        | 'jobTitleAr'
+        | 'jobTitleTranslations'
+        | 'publicPhone'
+        | 'timeZone'
       >
     >,
   ): Promise<void> {
@@ -321,11 +328,13 @@ export class StaffRepository {
         publicName: null,
         jobTitleEn: null,
         jobTitleAr: null,
+        jobTitleTranslations: {},
         publicPhone: null,
         photoKey: null,
         timeZone: null,
         signatureEn: null,
         signatureAr: null,
+        signatureTranslations: {},
       })
       .where(and(eq(users.id, userId), eq(users.status, 'deactivated')))
       .returning({ id: users.id });

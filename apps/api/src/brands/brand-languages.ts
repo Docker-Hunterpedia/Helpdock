@@ -4,6 +4,7 @@ import { isBeta, isOffered, LOCALE_COMPLETENESS } from '@helpdock/i18n/server';
 import type { BrandLanguage, BrandLanguages } from '@helpdock/schemas';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { and, count, eq } from 'drizzle-orm';
+import { missingTextsIn, readBrandTexts } from './brand-texts.js';
 
 /**
  * The languages a brand offers its customers (M17-01, `Admin/Brand-Languages`):
@@ -86,10 +87,17 @@ export const readBrandLanguages = async (
   });
   const enabled = CUSTOMER_LOCALES.filter((locale) => brand.enabledLocales.includes(locale));
 
+  const texts = await readBrandTexts(tx, brandId);
+  const withTexts = (locale: CustomerLocale) => {
+    const missingTexts = missingTextsIn(texts, locale);
+    const missing = missingTexts.reduce((sum, group) => sum + group.count, 0);
+    return { ...languageOf(locale), texts: { total: texts.length, missing }, missingTexts };
+  };
+
   return {
     defaultLocale: brand.defaultLocale,
     totalArticles: articles?.total ?? 0,
-    enabled: enabled.map(languageOf),
+    enabled: enabled.map(withTexts),
     available: CUSTOMER_LOCALES.filter(
       (locale) => !enabled.includes(locale) && isOffered(LOCALE_COMPLETENESS[locale]),
     ).map(languageOf),

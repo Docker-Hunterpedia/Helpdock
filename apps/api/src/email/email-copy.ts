@@ -16,7 +16,9 @@ import { type AutoReplyKind, type AutoReplyTemplate, renderTemplate } from '@hel
 const i18n = createI18n();
 
 const raw = (locale: CustomerLocale, key: string): string => {
-  const value: unknown = i18n.getResource(locale, 'email', key);
+  // A language still in beta may lack a key, which is then read in English.
+  const value: unknown =
+    i18n.getResource(locale, 'email', key) ?? i18n.getResource('en', 'email', key);
   if (typeof value !== 'string') {
     throw new Error(`The email catalog has no ${locale} string at ${key}.`);
   }

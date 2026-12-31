@@ -17,6 +17,8 @@ import type {
 } from '@helpdock/schemas';
 import { telegramBotHealth } from '@helpdock/schemas';
 import { NotFoundException } from '@nestjs/common';
+import { readBrandLocales } from '../brands/brand-locales.js';
+import { mergeTranslations } from '../brands/translations.js';
 import type { TicketingContext } from '../ticketing/ticketing-context.js';
 import { apiForBot, type TelegramApiFactory } from './bot-api-factory.js';
 import type { BotWithNames, TelegramRepository } from './telegram.repository.js';
@@ -90,6 +92,7 @@ export class TelegramBotsService {
     const row = await this.#repository.insert(tx, {
       brandId,
       ...this.#common(request),
+      ...(await this.#welcomeTranslations(context, request, {})),
       telegramId: identity.id,
       username: identity.username,
       token: encryptSecret(request.token, this.#keyring),
@@ -115,7 +118,10 @@ export class TelegramBotsService {
     const { bot: current } = await this.#require(tx, id);
     await this.#requireDepartment(tx, request.departmentId);
 
-    const values: Partial<NewTelegramBot> = this.#common(request);
+    const values: Partial<NewTelegramBot> = {
+      ...this.#common(request),
+      ...(await this.#welcomeTranslations(context, request, current.welcomeTranslations)),
+    };
     if (request.token !== undefined) {
       const identity = await this.#identify(request.token);
       // A new token for the same bot (BotFather's "revoke"); another bot is a new bot.
@@ -265,6 +271,22 @@ export class TelegramBotsService {
 
   #toView(row: BotWithNames): TelegramBot {
     return toTelegramBot(row, this.#view, decryptSecret(row.bot.token, this.#keyring));
+  }
+
+  /** Nothing when the request leaves them out, so the stored ones stay. */
+  async #welcomeTranslations(
+    { tx, brandId }: TicketingContext,
+    request: TelegramBotCreateRequest | TelegramBotUpdateRequest,
+    stored: NewTelegramBot['welcomeTranslations'],
+  ): Promise<Pick<NewTelegramBot, 'welcomeTranslations'>> {
+    const { welcomeTranslations } = request;
+    if (welcomeTranslations === undefined) {
+      return {};
+    }
+    const { enabledLocales } = await readBrandLocales(tx, brandId);
+    return {
+      welcomeTranslations: mergeTranslations(stored, welcomeTranslations, enabledLocales),
+    };
   }
 
   #common(request: TelegramBotCreateRequest | TelegramBotUpdateRequest) {

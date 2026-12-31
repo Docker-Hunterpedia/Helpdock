@@ -1,8 +1,9 @@
 import type { EmailOutboundSettings, StoredAutoReplyTemplates } from '@helpdock/db';
-import type { Locale } from '@helpdock/i18n';
+import type { CustomerLocale, Locale } from '@helpdock/i18n';
 import {
   type AutoReplies,
   type AutoReplyKind,
+  type AutoReplyTemplate,
   type AutoReplyTemplates,
   type EmailSender,
   type EmailSenderKey,
@@ -10,6 +11,7 @@ import {
   type OutgoingSmtp,
   smtpTlsModeSchema,
 } from '@helpdock/schemas';
+import { mergeTranslations, withTranslations } from '../brands/translations.js';
 import { defaultAutoReplyTemplate } from './email-copy.js';
 
 /**
@@ -29,7 +31,13 @@ export const templatesFor = (row: Row, kind: AutoReplyKind): AutoReplyTemplates 
   return {
     en: stored?.en ?? defaultAutoReplyTemplate(kind, 'en'),
     ar: stored?.ar ?? defaultAutoReplyTemplate(kind, 'ar'),
+    ...withTranslations(otherTemplates(row, kind)),
   };
+};
+
+const otherTemplates = (row: Row, kind: AutoReplyKind): Record<string, AutoReplyTemplate> => {
+  const { en: _en, ar: _ar, ...others } = row?.autoReplyTemplates[kind] ?? {};
+  return others as Record<string, AutoReplyTemplate>;
 };
 
 export const autoRepliesFrom = (row: Row): AutoReplies => ({
@@ -48,7 +56,11 @@ export const autoRepliesFrom = (row: Row): AutoReplies => ({
  * Only the wording that differs from the catalog is stored, so a brand that
  * saved the default keeps following the shipped wording as it improves.
  */
-export const storedTemplatesFrom = (autoReplies: AutoReplies): StoredAutoReplyTemplates => {
+export const storedTemplatesFrom = (
+  autoReplies: AutoReplies,
+  row?: Row,
+  enabled: readonly CustomerLocale[] = LOCALES,
+): StoredAutoReplyTemplates => {
   const stored: StoredAutoReplyTemplates = {};
   for (const kind of ['acknowledgment', 'outOfHours'] as const) {
     for (const locale of LOCALES) {
@@ -57,6 +69,14 @@ export const storedTemplatesFrom = (autoReplies: AutoReplies): StoredAutoReplyTe
       if (template.subject !== fallback.subject || template.body !== fallback.body) {
         stored[kind] = { ...stored[kind], [locale]: template };
       }
+    }
+    const others = mergeTranslations(
+      otherTemplates(row, kind),
+      autoReplies[kind].templates.translations,
+      enabled,
+    );
+    if (Object.keys(others).length > 0) {
+      stored[kind] = { ...stored[kind], ...others };
     }
   }
   return stored;

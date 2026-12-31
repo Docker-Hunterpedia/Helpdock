@@ -1,5 +1,5 @@
 import type { TelegramBot } from '@helpdock/db';
-import { type CustomerLocale, defaultLanguagePrompt, resolveBrandText } from '@helpdock/i18n';
+import { type CustomerLocale, defaultLanguagePrompt, writtenTextFor } from '@helpdock/i18n';
 import { createI18n } from '@helpdock/i18n/server';
 
 /**
@@ -38,20 +38,21 @@ export const languagePromptText = (
 
 /**
  * M6-04: the bot's own welcome for the language, else the catalog's in that
- * language. The bot keeps an English and an Arabic one; a contact in another
- * language reads the brand's default of the two (M17-01).
+ * language. A contact in a language the bot has no welcome for reads the
+ * brand's default one (M17-01, M17-10).
  */
 export const welcomeText = (
-  bot: Pick<TelegramBot, 'welcomeEn' | 'welcomeAr'>,
+  bot: Pick<TelegramBot, 'welcomeEn' | 'welcomeAr'> &
+    Partial<Pick<TelegramBot, 'welcomeTranslations'>>,
   locale: CustomerLocale,
   defaultLocale: CustomerLocale = 'en',
+  enabledLocales: readonly CustomerLocale[] = [defaultLocale],
 ): string => {
-  const own =
-    locale === 'en' || locale === 'ar'
-      ? locale === 'ar'
-        ? bot.welcomeAr
-        : bot.welcomeEn
-      : resolveBrandText({ en: bot.welcomeEn, ar: bot.welcomeAr }, locale, defaultLocale)?.text;
+  const own = writtenTextFor(
+    { ...bot.welcomeTranslations, en: bot.welcomeEn, ar: bot.welcomeAr },
+    locale,
+    { defaultLocale, enabledLocales },
+  );
   return own !== undefined && filled(own) ? own : telegramText(locale)('bot.welcome');
 };
 

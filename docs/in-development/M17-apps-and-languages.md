@@ -202,11 +202,32 @@ one, has no page for it until the help center task; knowledge chunk and Telegram
 language detection know `en` and `ar`; customer dates and brand texts in other
 languages still follow English outside the catalogs.
 
-**Brand texts (M17-10).** The admin's shared part is built:
-`apps/admin/src/ui/translated-field.tsx` (`TranslatedField`, `TranslatedGroup`)
-and the conversions in `translated-value.ts`. No form uses it yet, because the
-API does not accept the other languages, and it has component tests only: the
-Playwright tests come with the first form that adopts it.
+**Brand texts (M17-10).**
+
+- [x] Admin's shared part: `TranslatedField`, `TranslatedGroup` and the
+      conversions in `translated-value.ts` (component tests only).
+- [x] Database and API: migration 0090 adds the `translations` columns, the
+      write and read rules of DOMAIN-RULES §5.1 apply, and the languages
+      endpoint counts what is missing.
+- [ ] Admin forms, the "Texts you wrote" column and the "Missing in …" dialog,
+      with their Playwright tests.
+- [ ] Custom field **options**. An option is one string that tickets store as
+      the value, with no English and Arabic pair, so ADR 0063 does not cover it
+      and no board shows it. It needs a design decision.
+
+| Text | Stored in |
+|---|---|
+| Chat greeting | `widget_settings.appearance` |
+| Auto-reply wording | `email_outbound_settings.auto_reply_templates` |
+| Web form thank-you | `web_form_settings.thank_you` |
+| Ticket field labels | `custom_field_defs.translations` |
+| Department names | `departments.translations` |
+| Help center category and section names, category descriptions | `hc_categories`, `hc_sections` |
+| Header and footer links | `hc_settings.links` |
+| Canned replies and macros | `canned_responses.bodies` |
+| Assistant handoff message | `ai_settings.modes` |
+| Telegram welcome | `telegram_bots.welcome_translations` |
+| Signature, job title | `users.signature_translations`, `users.job_title_translations` |
 
 **The chat widget (M17-01).** The browser half is built: the language
 candidates, the lazy word chunks and their size cap, and the formats
@@ -237,7 +258,7 @@ M17-04, articles, search, retrieval and importers:
 - [x] Importers take the brand's languages.
 - [ ] Category and section names in further languages (M17-10).
 - [ ] The "not evaluated" note in the AI admin: no board or section says where it goes. Brand › Languages already shows "Not tested".
-- [ ] The handoff message and "ask for a person" detection stay English and Arabic (M17-10).
+- [ ] A customer asking for a person in words is recognised in English and Arabic only; in other languages the model decides.
 
 ## Data model
 

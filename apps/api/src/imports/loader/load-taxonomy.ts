@@ -25,6 +25,12 @@ import { importedSectionNames } from './section-names.js';
 
 const repository = new HelpCenterRepository();
 
+/** A source knows English and Arabic; what staff wrote in other languages stays (M17-10). */
+const otherLanguages = (stored: Record<string, string>) => {
+  const { en: _en, ar: _ar, ...others } = stored;
+  return others;
+};
+
 async function categoryNames(tx: DbTransaction, input: CategoryLoad) {
   const names = importedNames(input.record.names);
   if (!input.record.parentExternalId) return { names, parentHash: null };
@@ -99,8 +105,8 @@ export async function loadImportedCategory(tx: DbTransaction, request: CategoryL
     id = existing.id;
     if (known.payloadHash === payloadHash) return { id, outcome: 'unchanged' as const };
     await repository.updateCategory(tx, id, {
-      names,
-      descriptions,
+      names: { ...otherLanguages(existing.names), ...names },
+      descriptions: { ...otherLanguages(existing.descriptions), ...descriptions },
       importedDescriptions: sourceDescriptions(input.record.descriptions),
       importedParentExternalId: input.record.parentExternalId ?? null,
     });
@@ -161,7 +167,7 @@ export async function loadImportedSection(tx: DbTransaction, request: SectionLoa
     id = existing.id;
     if (known.payloadHash === payloadHash) return { id, outcome: 'unchanged' as const };
     await repository.updateSection(tx, id, {
-      names,
+      names: { ...otherLanguages(existing.names), ...names },
       categoryId: category.id,
       importedDescriptions: sourceDescriptions(input.record.descriptions),
       importedParentSectionExternalId: input.record.parentSectionExternalId ?? null,

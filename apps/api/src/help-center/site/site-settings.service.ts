@@ -1,16 +1,23 @@
 import { type DbTransaction, hcArticles, hcSettings } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   HcAppearance,
   HcAppearanceUpdateRequest,
   HcCustomCssResult,
   HcCustomCssUpdateRequest,
   HcHomeLayout,
+  HcLink,
   HcLinks,
   HcSite,
   HcSiteCard,
 } from '@helpdock/schemas';
 import { NotFoundException } from '@nestjs/common';
 import { inArray } from 'drizzle-orm';
+import {
+  mergeTranslations,
+  readBrandLocales,
+  withTranslations,
+} from '../../brands/translations.js';
 import { writeHcAudit } from '../audit.js';
 import { enqueueSiteChanged } from '../events.js';
 import { HelpCenterFailure } from '../help-center-failure.js';
@@ -94,8 +101,15 @@ export class HelpCenterSiteSettingsService {
   }
 
   async updateLinks(context: HelpCenterContext, request: HcLinks): Promise<HcLinks> {
-    await this.#save(context, 'links', { links: request });
-    return request;
+    const { tx, brandId } = context;
+    const stored = (await this.#config(tx, brandId)).links;
+    const { enabledLocales } = await readBrandLocales(tx, brandId);
+    const links = {
+      header: keptTranslations(stored.header, request.header, enabledLocales),
+      footer: keptTranslations(stored.footer, request.footer, enabledLocales),
+    };
+    await this.#save(context, 'links', { links });
+    return links;
   }
 
   /**
@@ -140,6 +154,30 @@ export class HelpCenterSiteSettingsService {
     await enqueueSiteChanged(tx, brandId, card);
   }
 }
+
+/**
+ * A list of links has no ids, so a saved link takes the other languages of the
+ * stored one with the same address, and failing that the same labels: a client
+ * that knows only English and Arabic loses none by reordering (M17-10).
+ */
+const keptTranslations = (
+  stored: readonly HcLink[],
+  sent: readonly HcLink[],
+  enabled: readonly CustomerLocale[],
+): HcLink[] => {
+  const left = [...stored];
+  return sent.map(({ translations, ...link }) => {
+    const at = [
+      left.findIndex((old) => old.url === link.url),
+      left.findIndex((old) => old.labelEn === link.labelEn && old.labelAr === link.labelAr),
+    ].find((index) => index >= 0);
+    const [before] = at === undefined ? [] : left.splice(at, 1);
+    return {
+      ...link,
+      ...withTranslations(mergeTranslations(before?.translations, translations, enabled)),
+    };
+  });
+};
 
 const appearanceOf = (config: SiteConfig): HcAppearance => ({
   theme: config.theme,

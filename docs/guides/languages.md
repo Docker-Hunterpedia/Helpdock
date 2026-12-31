@@ -49,6 +49,20 @@ stopped: make another language the default first.
 
 A missing word of Helpdock's falls back to English. A missing text of your own
 falls back to the default language, then English, then any language that has it.
+Automatic replies, the web form's thank-you and the Telegram welcome have
+wording of Helpdock's own: a customer gets that, in their language, when you
+wrote none in theirs, in the default language or in English.
+
+## Texts you write
+
+The API accepts your own texts in every language on the list: the chat greeting,
+auto-replies, the web form's thank-you and ticket field labels, department
+names, help center category and section names, descriptions and links, canned
+replies and macros, the assistant's handoff message, the Telegram welcome, and
+each person's signature and job title. The admin's forms still show English and
+Arabic only. Views, tags, statuses and priorities are read by your team and stay
+in English and Arabic, and custom field options are a single text in every
+language.
 
 ## Help center articles
 
@@ -72,6 +86,12 @@ says why and reloads the list.
 
 ## API
 
-`GET /api/brands/:brandId/languages` returns the list, and
+`GET /api/brands/:brandId/languages` returns the list, with how many of your
+texts each offered language lacks (`texts`, `missingTexts`), and
 `PATCH /api/brands/:brandId` changes it with `enabledLocales` and
 `defaultLocale`. Both need `brand:manage`.
+
+The endpoints that save a brand text take an optional `translations` object
+beside `en` and `ar`, keyed by language code (`welcomeTranslations`,
+`greetingTranslations` and `jobTitleTranslations` where the text is a pair of
+fields). Leaving it out keeps what is stored.

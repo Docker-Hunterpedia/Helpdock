@@ -25,6 +25,7 @@ import {
 } from './department-scope.js';
 import type { DepartmentsRepository, DepartmentWithCounts } from './departments.repository.js';
 import { TicketingFailure } from './ticketing-failure.js';
+import { enabledFor, mergeTranslations, withTranslations } from './translations.js';
 
 /**
  * Departments and teams inside one brand (M1-01), the first tab of the
@@ -80,6 +81,11 @@ export class DepartmentsService {
       brandId: context.brandId,
       name: request.name,
       nameAr: request.nameAr ?? null,
+      translations: mergeTranslations(
+        {},
+        request.translations,
+        await enabledFor(context.tx, context.brandId, request),
+      ),
       sortOrder: await this.#repository.nextSortOrder(context.tx),
     });
 
@@ -89,7 +95,7 @@ export class DepartmentsService {
       action: 'department.created',
       targetType: 'department',
       targetId: department.id,
-      meta: { name: department.name },
+      meta: { name: department.name, ...withTranslations(department.translations) },
     });
 
     return toSummary({ department, teamCount: 0, memberCount: 0, defaultTeamName: null });
@@ -122,7 +128,15 @@ export class DepartmentsService {
       }
     }
 
-    await this.#repository.update(context.tx, departmentId, request);
+    const translations =
+      request.translations === undefined
+        ? undefined
+        : mergeTranslations(
+            department.translations,
+            request.translations,
+            await enabledFor(context.tx, context.brandId, request),
+          );
+    await this.#repository.update(context.tx, departmentId, { ...request, translations });
 
     await writeBrandAudit(context.tx, {
       brandId: context.brandId,
@@ -133,6 +147,9 @@ export class DepartmentsService {
       meta: {
         ...(request.name === undefined ? {} : { name: request.name, wasNamed: department.name }),
         ...(request.nameAr === undefined ? {} : { nameAr: request.nameAr }),
+        ...(translations === undefined
+          ? {}
+          : { translations, hadTranslations: department.translations }),
         ...(request.defaultTeamId === undefined
           ? {}
           : { defaultTeamId: request.defaultTeamId, wasDefaultTeamId: department.defaultTeamId }),
@@ -493,6 +510,7 @@ const toSummary = ({
   id: department.id,
   name: department.name,
   nameAr: department.nameAr,
+  ...withTranslations(department.translations),
   sortOrder: department.sortOrder,
   defaultTeamId: department.defaultTeamId,
   defaultTeamName,

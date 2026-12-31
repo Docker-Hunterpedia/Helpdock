@@ -4,10 +4,10 @@ import { createCaptchaProvider } from '@helpdock/channels';
 import { type Db, type DbTransaction, systemContext, withTenant } from '@helpdock/db';
 import {
   acceptedLanguages,
+  type BrandLocales,
   type CustomerLocale,
   firstEnabledLocale,
-  resolveBrandText,
-  storedTextLocale,
+  writtenTextFor,
 } from '@helpdock/i18n';
 import { createI18n } from '@helpdock/i18n/server';
 import {
@@ -18,6 +18,7 @@ import {
 } from '@helpdock/schemas';
 import { z } from 'zod';
 import type { RateLimiter, RateLimitRule } from '../auth/rate-limit.js';
+import { nameFor } from '../brands/brand-locales.js';
 import type { BrandCaptchaKeys, CaptchaKeysReader } from '../captcha/captcha-keys.js';
 import type { PowCaptcha } from '../captcha/pow-captcha.js';
 import type { StorageAttachmentSink } from '../channels/inbound/attachment-sink.js';
@@ -243,15 +244,11 @@ export const attachmentsFor = (
  * Arabic never borrow from each other, as before (M17-01).
  */
 const thankYouFor = (
-  own: { readonly en?: string | undefined; readonly ar?: string | undefined } | undefined,
+  own: Readonly<Partial<Record<CustomerLocale, string>>> | undefined,
   locale: CustomerLocale,
-  defaultLocale: CustomerLocale,
+  brand: BrandLocales,
 ): string => {
-  const written =
-    locale === 'en' || locale === 'ar'
-      ? own?.[locale]
-      : resolveBrandText({ ...own }, locale, defaultLocale)?.text;
-  return written ?? defaultThankYou(locale);
+  return writtenTextFor(own ?? {}, locale, brand) ?? defaultThankYou(locale);
 };
 
 export class WebFormPublicService {
@@ -365,7 +362,6 @@ export class WebFormPublicService {
     }
 
     const locale = pageLocale(lang, brand.defaultLocale, brand.enabledLocales, preference);
-    const stored = storedTextLocale(locale, brand.defaultLocale);
     const row = await repository.settings(tx, brandId);
     const policy = readContentPolicy(brand.contentPolicy);
     const t = createI18n({ lng: locale }).getFixedT(locale, 'webform');
@@ -391,9 +387,11 @@ export class WebFormPublicService {
           const label =
             key === null
               ? t(`fields.${field.field as 'name' | 'email' | 'subject' | 'message'}`)
-              : stored === 'ar'
-                ? (field.labelAr ?? field.label)
-                : field.label;
+              : nameFor(
+                  { en: field.label, ar: field.labelAr, translations: field.translations },
+                  locale,
+                  brand,
+                );
           return {
             field: field.field,
             label,
@@ -404,7 +402,7 @@ export class WebFormPublicService {
         }),
       attachments: attachmentsFor(policy, locale),
       captcha: captchaOn && keys !== null ? this.#formCaptcha(brandId, keys, locale) : null,
-      thankYou: thankYouFor(row?.thankYou, locale, brand.defaultLocale),
+      thankYou: thankYouFor(row?.thankYou, locale, brand),
       departmentId: row?.departmentId ?? null,
       policy,
       keys: captchaOn ? keys : null,

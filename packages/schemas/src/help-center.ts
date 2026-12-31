@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { customerLocaleSchema } from './brand.js';
+import { translationsOf, translationsSchema } from './translations.js';
 
 /**
  * The help center's content (M5-01, M5-02, M5-09; REQUIREMENTS §4.5).
@@ -100,13 +101,14 @@ const nameSchema = z.string().trim().max(HC_NAME_MAX);
 
 /** A name in each language; one of the two may be empty, not both. */
 export const hcNamesSchema = z
-  .object({ en: nameSchema, ar: nameSchema })
+  .object({ en: nameSchema, ar: nameSchema, translations: translationsOf(nameSchema).optional() })
   .refine((names) => names.en !== '' || names.ar !== '', 'must have a name in one language');
 export type HcNames = z.infer<typeof hcNamesSchema>;
 
 export const hcDescriptionsSchema = z.object({
   en: z.string().trim().max(HC_CATEGORY_DESCRIPTION_MAX),
   ar: z.string().trim().max(HC_CATEGORY_DESCRIPTION_MAX),
+  translations: translationsOf(z.string().trim().max(HC_CATEGORY_DESCRIPTION_MAX)).optional(),
 });
 export type HcDescriptions = z.infer<typeof hcDescriptionsSchema>;
 
@@ -136,11 +138,17 @@ export type HcRefusal = z.infer<typeof hcRefusalSchema>;
 // The admin's structure: the tree and the list
 // --------------------------------------------------------------------------
 
+const localizedTextSchema = z.object({
+  en: z.string(),
+  ar: z.string(),
+  translations: translationsSchema.optional(),
+});
+
 export const hcCategorySchema = z.object({
   id: z.uuid(),
   slug: hcSlugSchema,
-  names: z.object({ en: z.string(), ar: z.string() }),
-  descriptions: z.object({ en: z.string(), ar: z.string() }),
+  names: localizedTextSchema,
+  descriptions: localizedTextSchema,
   position: z.int(),
 });
 export type HcCategory = z.infer<typeof hcCategorySchema>;
@@ -149,7 +157,7 @@ export const hcSectionSchema = z.object({
   id: z.uuid(),
   categoryId: z.uuid(),
   slug: hcSlugSchema,
-  names: z.object({ en: z.string(), ar: z.string() }),
+  names: localizedTextSchema,
   position: z.int(),
 });
 export type HcSection = z.infer<typeof hcSectionSchema>;

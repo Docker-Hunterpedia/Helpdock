@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localeSchema } from './brand.js';
+import { customerLocaleSchema, type localeSchema } from './brand.js';
 import { AGENT_PLACEHOLDERS } from './placeholders.js';
 import {
   messageCreateRequestSchema,
@@ -8,6 +8,7 @@ import {
   ticketPrioritySchema,
 } from './ticket.js';
 import { TEMPLATE_PLACEHOLDERS } from './ticket-templates.js';
+import { translationsOf } from './translations.js';
 
 /**
  * Macros and canned responses (M3-06, REQUIREMENTS §4.1).
@@ -156,9 +157,15 @@ export const placeholderProblems = (text: string): PlaceholderProblem[] => {
 export const placeholderProblemSentence = (bodies: {
   readonly en: string;
   readonly ar: string;
+  readonly translations?: Partial<Record<string, string>> | undefined;
 }): string | null => {
-  const lines = (['en', 'ar'] as const).flatMap((locale) =>
-    placeholderProblems(bodies[locale]).map((problem) =>
+  const written: [string, string][] = [
+    ['en', bodies.en],
+    ['ar', bodies.ar],
+    ...(Object.entries(bodies.translations ?? {}) as [string, string][]),
+  ];
+  const lines = written.flatMap(([locale, body]) =>
+    placeholderProblems(body).map((problem) =>
       problem.kind === 'unknown'
         ? `Unknown placeholder ${problem.text} in the ${locale} reply`
         : problem.kind === 'fallback'
@@ -216,6 +223,7 @@ export type MacroActionType = MacroAction['type'];
 export const macroBodiesSchema = z.object({
   en: z.string().max(MACRO_BODY_MAX),
   ar: z.string().max(MACRO_BODY_MAX),
+  translations: translationsOf(z.string().max(MACRO_BODY_MAX)).optional(),
 });
 export type MacroBodies = z.infer<typeof macroBodiesSchema>;
 
@@ -293,7 +301,8 @@ export const macroShapeProblem = (macro: {
   if (macro.scope === 'personal' && macro.departmentId !== null) {
     return 'A personal item is not shared with a department';
   }
-  if (macro.bodies.en.trim() === '' && macro.bodies.ar.trim() !== '') {
+  const others = Object.values(macro.bodies.translations ?? {});
+  if (macro.bodies.en.trim() === '' && (macro.bodies.ar.trim() !== '' || others.length > 0)) {
     return 'English is the default variant; write it before the Arabic one';
   }
 
@@ -345,7 +354,7 @@ export type MacroTicketParam = z.infer<typeof macroTicketParamSchema>;
 
 export const macroRenderQuerySchema = z.object({
   /** Omitted, the contact's language, then the brand's default. */
-  locale: localeSchema.optional(),
+  locale: customerLocaleSchema.optional(),
 });
 export type MacroRenderQuery = z.infer<typeof macroRenderQuerySchema>;
 
@@ -356,7 +365,7 @@ export type MacroRenderQuery = z.infer<typeof macroRenderQuerySchema>;
  */
 export const renderedMacroSchema = z.object({
   /** The variant used. */
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   /** The variant asked for was empty and English was used instead. */
   fellBack: z.boolean(),
   text: z.string(),

@@ -1,5 +1,5 @@
 import type { DbTransaction } from '@helpdock/db';
-import { resolveBrandText } from '@helpdock/i18n';
+import { offeredTexts, resolveBrandText } from '@helpdock/i18n';
 import type {
   HcArticleLookup,
   HcAudience,
@@ -68,6 +68,13 @@ const localesOf = (value: readonly string[] | string | null): HcLocale[] => {
   return [...list].sort() as HcLocale[];
 };
 
+/** A stored text without the languages the brand has stopped (M17-10). */
+const offered = (texts: Names, enabled: string): Names => ({
+  ...offeredTexts(texts as Record<string, string>, localesOf(enabled)),
+  en: texts.en,
+  ar: texts.ar,
+});
+
 export interface ReadScope {
   readonly audience: HcAudience;
   /** What the reader asked for. */
@@ -101,6 +108,7 @@ type TreeRow = {
   readonly category_slug: string;
   readonly category_names: Names;
   readonly category_descriptions: Names;
+  readonly enabled_locales: string;
   readonly section_id: string;
   readonly section_slug: string;
   readonly section_names: Names;
@@ -122,6 +130,7 @@ export const readTree = async (tx: DbTransaction, scope: ReadScope): Promise<HcT
     select
       c.id as category_id, c.slug as category_slug, c.names as category_names,
       c.descriptions as category_descriptions,
+      (select b.enabled_locales::text from brands b where b.id = c.brand_id) as enabled_locales,
       s.id as section_id, s.slug as section_slug, s.names as section_names,
       a.id as article_id, a.slug as article_slug, p.locale, p.title
     from picked p
@@ -139,7 +148,9 @@ export const readTree = async (tx: DbTransaction, scope: ReadScope): Promise<HcT
         id: row.category_id,
         slug: row.category_slug,
         ...named('name', row.category_names, scope),
-        ...named('description', row.category_descriptions, scope),
+        // A description may be in neither English nor Arabic, so unlike a
+        // name it could reach a language the brand has stopped.
+        ...named('description', offered(row.category_descriptions, row.enabled_locales), scope),
         sections: [],
       };
       categories.push(category);

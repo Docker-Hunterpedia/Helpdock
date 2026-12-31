@@ -1,3 +1,4 @@
+import type { TranslationLocale } from '@helpdock/i18n';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -32,7 +33,10 @@ export interface StoredAutoReplyTemplate {
  * editor follows the shipped wording as it improves.
  */
 export type StoredAutoReplyTemplates = Partial<
-  Record<'acknowledgment' | 'outOfHours', Partial<Record<'en' | 'ar', StoredAutoReplyTemplate>>>
+  Record<
+    'acknowledgment' | 'outOfHours',
+    Partial<Record<'en' | 'ar' | TranslationLocale, StoredAutoReplyTemplate>>
+  >
 >;
 
 /**

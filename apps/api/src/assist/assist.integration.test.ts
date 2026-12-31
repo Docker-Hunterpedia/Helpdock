@@ -8,11 +8,11 @@ import {
 } from '@helpdock/ai';
 import { decodeMasterKey, type Env } from '@helpdock/config';
 import {
-  brands,
   aiCalls,
   aiSettings,
   attachments,
   auditLog,
+  brands,
   createDb,
   type Db,
   type DbHandle,

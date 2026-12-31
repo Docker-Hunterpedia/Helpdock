@@ -1,3 +1,4 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import {
   type AssistState,
   assistStateSchema,
@@ -109,7 +110,7 @@ export class HttpAssistApi implements AssistApi {
   async draftArticle(
     brandId: string,
     ticketId: string,
-    locale: 'en' | 'ar',
+    locale: CustomerLocale,
   ): Promise<DraftArticleResult> {
     return draftArticleResultSchema.parse(
       await this.#transport.request('POST', this.#assist(brandId, ticketId, 'draft-article'), {

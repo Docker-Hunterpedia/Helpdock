@@ -1,4 +1,5 @@
 import type { DbTransaction } from '@helpdock/db';
+import { CUSTOMER_LOCALES } from '@helpdock/i18n/registry';
 import {
   HC_MAX_CATEGORIES,
   HC_MAX_SECTIONS,
@@ -54,6 +55,8 @@ export class HelpCenterStructureService {
 
     return {
       defaultLocale: facts.defaultLocale,
+      // In the registry's order, so English and Arabic draw as they always have.
+      enabledLocales: CUSTOMER_LOCALES.filter((locale) => facts.enabledLocales.includes(locale)),
       timezone: facts.timezone,
       categories: categories.map(toCategory),
       sections: sections.map(toSection),

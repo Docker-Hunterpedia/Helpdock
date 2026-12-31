@@ -1,3 +1,4 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   AssistCallMeta,
   AssistState,
@@ -243,7 +244,7 @@ export class MockAssistApi implements AssistApi {
   async draftArticle(
     brandId: string,
     ticketId: string,
-    locale: 'en' | 'ar',
+    locale: CustomerLocale,
   ): Promise<DraftArticleResult> {
     this.#called('draftArticle', { ticketId, locale });
     if ((await this.#ticket(brandId, ticketId))?.status.systemState !== 'closed') {

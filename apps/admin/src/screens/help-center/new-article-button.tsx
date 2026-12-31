@@ -43,7 +43,8 @@ export function NewArticleButton({
     mutationFn: (id: string) =>
       api.createArticle(brand.id, {
         sectionId: id,
-        locale,
+        // A brand that does not offer the reader's language starts in its own.
+        locale: data?.enabledLocales.includes(locale) ? locale : (data?.defaultLocale ?? locale),
         title: t('helpCenter:newArticle.untitled', {
           n: (data === undefined ? 0 : articlesOf(data, id).length) + 1,
         }),

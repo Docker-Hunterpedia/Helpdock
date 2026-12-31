@@ -162,7 +162,8 @@ export function LanguagesTab(): ReactNode {
               busy={save.isPending}
               actions={{
                 onMakeDefault: ({ locale }) => save.mutate({ kind: 'default', locale }),
-                onOpenArticles: () => void navigate(helpCenterRoute('articles')),
+                onOpenArticles: ({ locale }) =>
+                  void navigate(`${helpCenterRoute('articles')}?missing=${locale}`),
                 onStop: (language) => setDialog({ kind: 'stop', language }),
               }}
             />

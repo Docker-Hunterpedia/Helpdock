@@ -95,7 +95,7 @@ describe('opening the help center', () => {
     ).toBeNull();
     expect(openRequestOf(new URLSearchParams({ brand: 'nope' }))).toBeNull();
     expect(
-      openRequestOf(new URLSearchParams({ brand: BRAND, article: ARTICLE, locale: 'fr' })),
+      openRequestOf(new URLSearchParams({ brand: BRAND, article: ARTICLE, locale: 'xx' })),
     ).toBeNull();
   });
 });

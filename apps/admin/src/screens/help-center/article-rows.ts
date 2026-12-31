@@ -7,6 +7,7 @@ import type {
   HcVersionSummary,
   HcVisibility,
 } from '@helpdock/schemas';
+import { offersMoreThanEnglishAndArabic } from './content-language.js';
 
 /**
  * What the Articles tab (`Admin/HelpCenter`) derives from the structure: one
@@ -15,7 +16,7 @@ import type {
  * without drawing it.
  */
 
-export type LanguageFilter = 'any' | 'missing_ar' | 'missing_en';
+export type LanguageFilter = 'any' | `missing_${HcLocale}`;
 
 export interface ArticleFilters {
   readonly q: string;
@@ -33,7 +34,43 @@ export const NO_FILTERS: ArticleFilters = {
   sectionId: null,
 };
 
-export const HC_LOCALES: readonly HcLocale[] = ['en', 'ar'];
+/**
+ * The languages the list's filter offers. A brand with English and Arabic keeps
+ * the order it always had.
+ */
+export const filterLanguages = (enabled: readonly HcLocale[]): readonly HcLocale[] =>
+  offersMoreThanEnglishAndArabic(enabled)
+    ? enabled
+    : (['ar', 'en'] as const).filter((locale) => enabled.includes(locale));
+
+/** The most chips one row of the list draws. */
+const CHIP_LIMIT = 4;
+
+export interface LanguageChips {
+  /** Enabled languages the article is written in, as chips. */
+  readonly written: readonly HcLocale[];
+  /** Written languages past the limit, counted in one chip. */
+  readonly more: readonly HcLocale[];
+  /** Enabled languages it is not written in. */
+  readonly missing: readonly HcLocale[];
+}
+
+/**
+ * What a row's Languages cell draws (`Admin/HelpCenter-ArticleLanguages`): a
+ * brand with two languages has a chip for each; with more, one missing language
+ * has its own dashed chip and several share a "2 missing" chip, four chips at
+ * most. A language the brand has stopped is not listed.
+ */
+export const languageChips = (
+  article: HcArticleSummary,
+  enabled: readonly HcLocale[],
+): LanguageChips => {
+  const written = enabled.filter((locale) => hasLocale(article, locale));
+  const missing = enabled.filter((locale) => !hasLocale(article, locale));
+  const room = CHIP_LIMIT - (missing.length === 0 ? 0 : 1);
+  const shown = written.length > room ? room - 1 : written.length;
+  return { written: written.slice(0, shown), more: written.slice(shown), missing };
+};
 
 /** The name in `locale`, else in the other language: a category named in Arabic alone still has a name. */
 export const nameIn = (
@@ -87,11 +124,9 @@ export const filterArticles = (
       );
     })
     .filter((article) =>
-      filters.language === 'missing_ar'
-        ? !hasLocale(article, 'ar')
-        : filters.language === 'missing_en'
-          ? !hasLocale(article, 'en')
-          : true,
+      structure.enabledLocales.every(
+        (locale) => filters.language !== `missing_${locale}` || !hasLocale(article, locale),
+      ),
     )
     .sort(
       (a, b) =>

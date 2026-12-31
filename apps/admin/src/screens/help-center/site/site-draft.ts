@@ -1,4 +1,5 @@
 import {
+  customerLocaleSchema,
   type HcLink,
   type HcLinks,
   type HcLocale,
@@ -108,8 +109,9 @@ export const openRequestOf = (
   const article = search.get('article');
   const locale = search.get('locale');
   if (article !== null) {
-    return UUID.test(article) && (locale === 'en' || locale === 'ar')
-      ? { brandId, request: { preview: { articleId: article, locale } } }
+    const language = customerLocaleSchema.safeParse(locale);
+    return UUID.test(article) && language.success
+      ? { brandId, request: { preview: { articleId: article, locale: language.data } } }
       : null;
   }
   const path = search.get('path');

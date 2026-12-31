@@ -208,7 +208,7 @@ export function createApis(
     (id) => contacts.nameOf(id),
     ticketing,
   );
-  const helpCenter = new MockHelpCenterApi();
+  const helpCenter = new MockHelpCenterApi(() => ticketing.enabledLanguages());
   const auth = new MockAuthApi(staff);
 
   return {

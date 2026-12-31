@@ -32,6 +32,10 @@ export class MockBrandLanguages {
   #enabled: readonly CustomerLocale[] = ['en', 'ar'];
   #otherAdminDefault: CustomerLocale | null = null;
 
+  get enabled(): readonly CustomerLocale[] {
+    return this.#enabled;
+  }
+
   read(defaultLocale: CustomerLocale): BrandLanguages {
     return {
       defaultLocale: this.#otherAdminDefault ?? defaultLocale,

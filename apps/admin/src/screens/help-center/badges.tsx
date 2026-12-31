@@ -1,4 +1,3 @@
-import { staffLocaleOf } from '@helpdock/i18n';
 import type { HcArticleStatus, HcLocale, HcVisibility } from '@helpdock/schemas';
 import { monoFontStyle } from '@helpdock/ui';
 import { Box } from '@mui/material';
@@ -7,6 +6,7 @@ import type { ReactNode } from 'react';
 import { useT } from '../../app/i18n.js';
 import { useSemanticTokens } from '../../app/tokens.js';
 import { visuallyHidden } from '../../ui/visually-hidden.js';
+import { useContentLanguageName } from './content-language.js';
 
 /**
  * The three marks of an article row (DESIGN §6.2): its status as a
@@ -109,6 +109,57 @@ export function LanguageChip({
   readonly present: boolean;
 }): ReactNode {
   const t = useT();
+  const name = useContentLanguageName();
+  const label = present
+    ? name(locale)
+    : locale === 'en' || locale === 'ar'
+      ? t(`helpCenter:languages.missing.${locale}`)
+      : t('helpCenter:languages.missingNamed', { language: name(locale) });
+  return (
+    <ChipBox dashed={!present}>
+      <Box component="span" sx={visuallyHidden}>
+        {label}{' '}
+      </Box>
+      {present ? null : <Plus size={10} aria-hidden="true" />}
+      <span aria-hidden="true">{locale}</span>
+    </ChipBox>
+  );
+}
+
+/** One chip for several languages: "2 missing", or "+3" past the row's limit. */
+export function LanguageCountChip({
+  kind,
+  locales,
+}: {
+  readonly kind: 'missing' | 'more';
+  readonly locales: readonly HcLocale[];
+}): ReactNode {
+  const t = useT();
+  const name = useContentLanguageName();
+  const languages = locales.map(name).join(t('helpCenter:list.listSeparator'));
+  return (
+    <ChipBox dashed={kind === 'missing'}>
+      <Box component="span" sx={visuallyHidden}>
+        {t(kind === 'missing' ? 'helpCenter:list.missingList' : 'helpCenter:list.moreList', {
+          languages,
+        })}
+      </Box>
+      <span aria-hidden="true">
+        {kind === 'missing'
+          ? t('helpCenter:list.missingCount', { n: locales.length })
+          : `+${String(locales.length)}`}
+      </span>
+    </ChipBox>
+  );
+}
+
+function ChipBox({
+  dashed,
+  children,
+}: {
+  readonly dashed: boolean;
+  readonly children: ReactNode;
+}): ReactNode {
   const tokens = useSemanticTokens();
   return (
     <Box
@@ -117,25 +168,18 @@ export function LanguageChip({
         height: 20,
         paddingInline: '6px',
         borderRadius: '6px',
-        border: `1px ${present ? 'solid' : 'dashed'} ${present ? tokens['border.default'] : tokens['border.strong']}`,
-        backgroundColor: present ? tokens['bg.muted'] : 'transparent',
-        color: present ? 'text.primary' : 'text.secondary',
+        border: `1px ${dashed ? 'dashed' : 'solid'} ${dashed ? tokens['border.strong'] : tokens['border.default']}`,
+        backgroundColor: dashed ? 'transparent' : tokens['bg.muted'],
+        color: dashed ? 'text.secondary' : 'text.primary',
         ...monoFontStyle,
         fontSize: 12,
         display: 'inline-flex',
         alignItems: 'center',
         gap: '2px',
+        whiteSpace: 'nowrap',
       }}
     >
-      <Box component="span" sx={visuallyHidden}>
-        {t(
-          present
-            ? `helpCenter:languages.${staffLocaleOf(locale)}`
-            : `helpCenter:languages.missing.${staffLocaleOf(locale)}`,
-        )}{' '}
-      </Box>
-      {present ? null : <Plus size={10} aria-hidden="true" />}
-      <span aria-hidden="true">{locale}</span>
+      {children}
     </Box>
   );
 }

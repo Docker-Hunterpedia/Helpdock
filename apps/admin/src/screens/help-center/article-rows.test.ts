@@ -1,3 +1,4 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import { describe, expect, it } from 'vitest';
 import { MOCK_HELP_CENTER, MockHelpCenterApi } from '../../help-center/mock-api.js';
 import {
@@ -5,6 +6,8 @@ import {
   breadcrumb,
   countArticles,
   filterArticles,
+  filterLanguages,
+  languageChips,
   NO_FILTERS,
   nameIn,
   orderedCategories,
@@ -72,5 +75,46 @@ describe('the article list’s rules', () => {
       M.sections.damaged,
     ]);
     expect(articlesOf(structure, M.sections.refunds)[0]?.id).toBe(M.articles.timelines);
+  });
+});
+
+describe('the languages a row draws (M17-04)', () => {
+  const written = (...locales: CustomerLocale[]) => {
+    const [first] = structure.articles;
+    const version = first?.versions[0];
+    if (first === undefined || version === undefined) {
+      throw new Error('the fixture has no article');
+    }
+    return { ...first, versions: locales.map((locale) => ({ ...version, locale })) };
+  };
+  const enabled: CustomerLocale[] = ['en', 'ar', 'fr', 'es', 'de', 'tr'];
+
+  it('counts written languages past four chips', () => {
+    expect(languageChips(written(...enabled), enabled)).toEqual({
+      written: ['en', 'ar', 'fr'],
+      more: ['es', 'de', 'tr'],
+      missing: [],
+    });
+  });
+
+  it('keeps the fourth chip for what is missing', () => {
+    expect(languageChips(written('en', 'ar', 'fr', 'es'), enabled)).toEqual({
+      written: ['en', 'ar'],
+      more: ['fr', 'es'],
+      missing: ['de', 'tr'],
+    });
+  });
+
+  it('leaves out a language the brand has stopped', () => {
+    expect(languageChips(written('en', 'fr'), ['en', 'ar'])).toEqual({
+      written: ['en'],
+      more: [],
+      missing: ['ar'],
+    });
+  });
+
+  it('offers the filter in the brand’s languages, two keeping their old order', () => {
+    expect(filterLanguages(['en', 'ar'])).toEqual(['ar', 'en']);
+    expect(filterLanguages(['fr', 'en'])).toEqual(['fr', 'en']);
   });
 });

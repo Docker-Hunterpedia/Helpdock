@@ -27,7 +27,7 @@ interface Column {
 
 export interface LanguageActions {
   onMakeDefault(language: BrandLanguage): void;
-  onOpenArticles(): void;
+  onOpenArticles(language: BrandLanguage): void;
   onStop(language: BrandLanguage): void;
 }
 
@@ -101,7 +101,9 @@ export function LanguagesTable({
         id: 'articles',
         label: t('brand:languages.menu.articles', { language: name }),
         detail: String(language.publishedArticles),
-        onSelect: actions.onOpenArticles,
+        onSelect: () => {
+          actions.onOpenArticles(language);
+        },
       },
       {
         id: 'stop',

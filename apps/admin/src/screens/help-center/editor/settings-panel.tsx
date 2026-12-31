@@ -1,4 +1,3 @@
-import { staffLocaleOf } from '@helpdock/i18n';
 import {
   HC_DESCRIPTION_MAX,
   HC_SLUG_MAX,
@@ -29,7 +28,9 @@ import { ROUTES } from '../../../app/route-paths.js';
 import { useSemanticTokens } from '../../../app/tokens.js';
 import { Field, fieldDescribedBy } from '../../../ui/field.tsx';
 import { visuallyHidden } from '../../../ui/visually-hidden.js';
+import { contentDirection } from '../content-language.js';
 import { formatDay, formatStamp } from '../time.js';
+import { LanguageSection } from './language-section.tsx';
 
 /**
  * The editor's right panel (`Admin/HelpCenter-Editor`, DESIGN §6.3
@@ -45,6 +46,10 @@ export interface ScheduleDraft {
 export interface SettingsPanelProps {
   readonly locale: HcLocale;
   readonly defaultLocale: HcLocale;
+  /** The brand's enabled languages, the default first. */
+  readonly languages: readonly HcLocale[];
+  /** The same as the brand lists them, which two buttons keep. */
+  readonly listedLanguages: readonly HcLocale[];
   readonly timezone: string;
   readonly versions: readonly HcVersion[];
   /** The version being edited; undefined while this language is not written yet. */
@@ -70,8 +75,6 @@ export interface SettingsPanelProps {
   onImportMarkdown(file: File): void;
   onExportMarkdown(): void;
 }
-
-const LOCALES: readonly HcLocale[] = ['en', 'ar'];
 
 export function SettingsPanel(props: SettingsPanelProps): ReactNode {
   const t = useT();
@@ -111,27 +114,6 @@ export function SettingsPanel(props: SettingsPanelProps): ReactNode {
     </Typography>
   );
 
-  // The other language, when it exists and visitors cannot read it yet:
-  // they are shown this one meanwhile (the artboard's "Arabic visitors get
-  // English until Arabic is published").
-  const waiting = props.versions.find(
-    (row) => row.locale !== props.locale && row.status !== 'published',
-  );
-  const languageNote =
-    version === undefined
-      ? t('helpCenter:panel.language.missing', {
-          language: t(`helpCenter:languages.${staffLocaleOf(props.locale)}`),
-          fallback: t(`helpCenter:languages.${staffLocaleOf(props.defaultLocale)}`),
-        })
-      : props.locale === 'ar'
-        ? t('helpCenter:panel.language.rtl')
-        : waiting !== undefined && version.status === 'published'
-          ? t('helpCenter:panel.language.fallback', {
-              language: t(`helpCenter:languages.${staffLocaleOf(waiting.locale)}`),
-              fallback: t(`helpCenter:languages.${staffLocaleOf(props.locale)}`),
-            })
-          : null;
-
   const statusNote =
     version?.publishedAt === null || version?.publishedAt === undefined
       ? null
@@ -154,57 +136,14 @@ export function SettingsPanel(props: SettingsPanelProps): ReactNode {
     >
       {section(
         t('helpCenter:panel.language.heading'),
-        <>
-          <Box
-            role="group"
-            aria-label={t('helpCenter:panel.language.group')}
-            sx={{ display: 'flex', gap: 2 }}
-          >
-            {LOCALES.map((candidate) => {
-              const existing = props.versions.find((row) => row.locale === candidate);
-              const pressed = candidate === props.locale;
-              return (
-                <Button
-                  key={candidate}
-                  variant="outlined"
-                  aria-pressed={pressed}
-                  onClick={() => {
-                    props.onLocale(candidate);
-                  }}
-                  sx={{
-                    flex: 1,
-                    height: 'auto',
-                    minHeight: 48,
-                    flexDirection: 'column',
-                    alignItems: 'flex-start',
-                    paddingBlock: 1,
-                    borderColor: pressed ? tokens['action.primary'] : tokens['border.strong'],
-                    backgroundColor: pressed ? tokens['action.primary.tint'] : 'transparent',
-                    color: 'text.primary',
-                  }}
-                >
-                  <Box component="span" lang={candidate} sx={{ fontWeight: 500 }}>
-                    {t(`helpCenter:languages.native.${staffLocaleOf(candidate)}`)}
-                  </Box>
-                  <Box
-                    component="span"
-                    sx={{
-                      fontSize: 12,
-                      lineHeight: '16px',
-                      color: 'text.secondary',
-                      fontWeight: 400,
-                    }}
-                  >
-                    {existing === undefined
-                      ? t('helpCenter:panel.language.notWritten')
-                      : t(`helpCenter:status.${existing.status}`)}
-                  </Box>
-                </Button>
-              );
-            })}
-          </Box>
-          {languageNote === null ? null : caption(languageNote)}
-        </>,
+        <LanguageSection
+          locale={props.locale}
+          defaultLocale={props.defaultLocale}
+          languages={props.languages}
+          listedLanguages={props.listedLanguages}
+          versions={props.versions}
+          onLocale={props.onLocale}
+        />,
         true,
       )}
 
@@ -376,7 +315,8 @@ export function SettingsPanel(props: SettingsPanelProps): ReactNode {
                 htmlInput: {
                   maxLength: HC_DESCRIPTION_MAX,
                   lang: props.locale,
-                  dir: props.locale === 'ar' ? 'rtl' : 'ltr',
+                  dir: contentDirection(props.locale),
+                  spellCheck: true,
                 },
               }}
             />

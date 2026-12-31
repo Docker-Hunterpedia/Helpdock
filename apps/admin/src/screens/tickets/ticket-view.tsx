@@ -752,6 +752,7 @@ export function TicketView({
     body,
     setBody,
     contactLocale: staffLocaleOf(contact.data?.locale ?? brand.data?.defaultLocale ?? 'en'),
+    customerLocale: contact.data?.locale ?? brand.data?.defaultLocale ?? 'en',
     tags: directory.tags,
     departments: directory.departments,
     updateTicket: (patch) => update.mutateAsync(patch),

@@ -182,6 +182,8 @@ export type HcArticleSummary = z.infer<typeof hcArticleSummarySchema>;
 /** `GET …/help-center/structure`: everything the Articles tab draws. */
 export const hcStructureSchema = z.object({
   defaultLocale: customerLocaleSchema,
+  /** The languages the brand offers its customers, which articles are written in (M17-04). */
+  enabledLocales: z.array(customerLocaleSchema),
   /** The brand's, which a scheduled time is entered and shown in. */
   timezone: z.string(),
   categories: z.array(hcCategorySchema),

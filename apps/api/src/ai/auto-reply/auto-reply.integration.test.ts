@@ -60,7 +60,7 @@ import { DbAiUsage } from '../db-ai-usage.js';
 import { type AutoReplyDeps, runAutoReply } from './auto-reply.job.js';
 import { createAutoReplyDeps } from './auto-reply-deps.js';
 import { registerAutoReplyEventHandlers } from './auto-reply-events.js';
-import { DEFAULT_HANDOFF_MESSAGES, readAutoReplySettings } from './auto-reply-settings.js';
+import { builtInHandoff, readAutoReplySettings } from './auto-reply-settings.js';
 
 /**
  * M7-06 end to end against a real Postgres with pgvector and a real Redis,
@@ -591,7 +591,7 @@ describe.skipIf(!hasDocker)('auto-reply (M7-06)', () => {
     const handoff = (await thread(visitor, conversationId)).at(-1);
     expect(handoff).toMatchObject({
       author: 'ai',
-      text: DEFAULT_HANDOFF_MESSAGES.en,
+      text: builtInHandoff('en'),
       ai: { kind: 'handoff', citations: [] },
     });
     const conversation = await widget<WidgetConversation>(

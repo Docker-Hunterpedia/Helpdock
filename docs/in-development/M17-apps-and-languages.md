@@ -264,8 +264,8 @@ M17-03, French end to end:
 - [ ] A French reviewer.
 - [ ] 50 `hcSite` keys (the portal's reply, rating and new-ticket texts) are not
       translated; Weblate supplies them.
-- [ ] The assistant's built-in handoff message has no French: it is a constant
-      in English and Arabic, not a catalog text.
+- [ ] The assistant's built-in handoff message (`ticket:system.aiHandoff`) is
+      not translated; Weblate supplies it.
 
 M17-04, articles, search, retrieval and importers:
 

@@ -1,7 +1,7 @@
 import type { DbTransaction } from '@helpdock/db';
 import type { CustomerLocale } from '@helpdock/i18n';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_HANDOFF_MESSAGES, readAutoReplySettings } from './auto-reply-settings.js';
+import { builtInHandoff, readAutoReplySettings } from './auto-reply-settings.js';
 
 const handoffOf = async (handoffMessage: unknown) => {
   const modes = { autoReply: { widget: { enabled: true, threshold: 0.5 } }, handoffMessage };
@@ -47,14 +47,20 @@ describe('the handoff message in another language (M17-10)', () => {
   });
 
   it.each([
-    ['ar', 'ar'],
-    ['fr', 'en'],
+    ['en', "I'm not sure about this one"],
+    ['ar', 'لست متأكداً من الإجابة'],
   ] as const)(
     'sends the built-in wording for %s when the brand wrote none',
-    async (locale, builtIn) => {
+    async (locale, text) => {
       const message = await handoffOf({ en: '', ar: '' });
 
-      expect(message(reader(locale))).toBe(DEFAULT_HANDOFF_MESSAGES[builtIn]);
+      expect(message(reader(locale))).toContain(text);
     },
   );
+
+  it('takes the built-in wording from the reader’s catalog', async () => {
+    const message = await handoffOf({ en: '', ar: '' });
+
+    expect(message(reader('fr'))).toBe(builtInHandoff('fr'));
+  });
 });

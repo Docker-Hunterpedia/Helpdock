@@ -668,7 +668,7 @@ should hand off. `decideAutoReply` in `@helpdock/ai` is the whole rule.
 ### Handoff
 
 The assistant hands off — sends the brand's handoff message (or the built-in
-one, which is English and Arabic only: any other language gets the English
+one in the customer's language; a language that lacks it gets the English
 wording) and stops — when:
 
 - the model replied `NO_ANSWER`: the rules tell it to, instead of answering,

@@ -1,5 +1,5 @@
 import type { CsatResponse, DbTransaction } from '@helpdock/db';
-import type { Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { WIDGET_EVENTS } from '@helpdock/schemas';
 import type { OutboundEmailService } from '../email/outbound-email.service.js';
 import type { TelegramRepository } from '../telegram/telegram.repository.js';
@@ -70,7 +70,7 @@ export class CsatDelivery {
         if (chat === undefined) {
           return 'unreachable';
         }
-        const locale: Locale = await this.#deps.locales.localeForContact(
+        const locale: CustomerLocale = await this.#deps.locales.localeForContact(
           tx,
           brandId,
           ticket.contactId,

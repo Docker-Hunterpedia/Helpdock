@@ -13,6 +13,7 @@ import {
   userBrandRoles,
   users,
 } from '@helpdock/db';
+import { staffLocaleOf } from '@helpdock/i18n';
 import type { MacroKind, MacroLocale } from '@helpdock/schemas';
 import { and, asc, count, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 
@@ -281,7 +282,7 @@ export const readRenderTicket = async (
   if (row === undefined) {
     return undefined;
   }
-  const locale: MacroLocale = row.contactLocale ?? row.brandLocale;
+  const locale: MacroLocale = staffLocaleOf(row.contactLocale ?? row.brandLocale);
 
   return {
     brandId: row.brandId,

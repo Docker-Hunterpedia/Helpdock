@@ -8,6 +8,7 @@ import {
   renderCustomerEmail,
 } from '@helpdock/channels';
 import type { EmailDelivery } from '@helpdock/db';
+import { type CustomerLocale, staffLocaleOf } from '@helpdock/i18n';
 import {
   type AutoReplyTemplates,
   agentPlaceholderValues,
@@ -84,7 +85,7 @@ export interface SignatureContext {
  */
 export const signatureFor = (
   author: SendFacts['author'],
-  locale: 'en' | 'ar',
+  locale: CustomerLocale,
   context: SignatureContext,
 ): string | null => {
   if (author === null) {
@@ -107,7 +108,7 @@ export const signatureFor = (
           jobTitleAr: author.jobTitleAr,
           phone: author.publicPhone,
         },
-        locale,
+        staffLocaleOf(locale),
         context.departmentName,
       ),
       ['brand.name', context.brandName],
@@ -310,7 +311,7 @@ const autoReplyContent = (
   templates: RenderInput['templates'],
 ): { subject: string; bodyHtml: string; bodyText: string } => {
   const kind = delivery.kind === 'out_of_hours' ? 'outOfHours' : 'acknowledgment';
-  const template = templates(kind)[delivery.locale];
+  const template = templates(kind)[staffLocaleOf(delivery.locale)];
   const values = {
     ticketNumber: facts.ticket.reference,
     contactFirstName: firstNameOf(delivery.toName ?? facts.contactName, delivery.locale),

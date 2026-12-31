@@ -2373,7 +2373,11 @@ describe.skipIf(!hasDocker)('the chat widget', () => {
       expect(arabic.body.greeting).toBe('مرحباً، كيف نساعدك؟');
       expect(arabic.headers.etag).not.toBe(english.headers.etag);
 
-      const refused = await widget('GET', '/config?locale=fr');
+      // M17-01: a language the brand does not offer is answered in its default,
+      // and one outside the registry is refused.
+      const notOffered = await widget<WidgetConfig>('GET', '/config?locale=fr');
+      expect(notOffered.body).toMatchObject({ locale: english.body.locale });
+      const refused = await widget('GET', '/config?locale=he');
       expect(refused.status).toBe(400);
     });
   });

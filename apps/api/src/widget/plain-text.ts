@@ -1,5 +1,6 @@
 import { escapeHtml } from '@helpdock/channels';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import { DIGIT_GROUPS } from '@helpdock/schemas';
 
 /**
@@ -35,7 +36,7 @@ export const SUBJECT_MAX = 80;
  * message that is only attachments or whitespace gets "Chat conversation" in
  * the brand's language.
  */
-export const subjectFrom = (text: string, locale: Locale): string => {
+export const subjectFrom = (text: string, locale: CustomerLocale): string => {
   const line = text.trim().split(/\r?\n/)[0]?.trim() ?? '';
   if (line === '') {
     return createI18n({ lng: locale }).getFixedT(locale, 'ticket')('system.chatSubject');

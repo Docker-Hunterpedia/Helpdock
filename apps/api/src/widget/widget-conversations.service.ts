@@ -1,5 +1,6 @@
 import type { Keyring } from '@helpdock/config';
 import type { DbTransaction, TicketMessage as TicketMessageRow, WidgetVisitor } from '@helpdock/db';
+import { staffLocaleOf } from '@helpdock/i18n';
 import {
   type AiFeedback,
   type ContentPolicy,
@@ -885,7 +886,7 @@ export class WidgetConversationsService {
         ? new Map()
         : await this.#deps.agents.of(
             await this.#deps.widget.staffIdentities(scope.tx, authorIds),
-            await this.#deps.widget.ticketLanguage(scope.tx, rows[0].ticketId),
+            staffLocaleOf(await this.#deps.widget.ticketLanguage(scope.tx, rows[0].ticketId)),
           );
 
     const visible = await visibleRecordAnswers(scope.tx, rows, recordViewer(scope), {

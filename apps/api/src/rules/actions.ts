@@ -4,6 +4,7 @@ import type {
   Ticket as TicketRow,
   TicketStatus as TicketStatusRow,
 } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { enqueueOutbox } from '@helpdock/jobs';
 import {
   type ActionOutcome,
@@ -605,7 +606,7 @@ const contactLocale = async (
   deps: RuleActionDeps,
   context: RuleActionContext,
   state: RunState,
-): Promise<'en' | 'ar' | null> =>
+): Promise<CustomerLocale | null> =>
   state.ticket.contactId === null
     ? null
     : deps.rules.contactLocale(context.tx, state.ticket.contactId);

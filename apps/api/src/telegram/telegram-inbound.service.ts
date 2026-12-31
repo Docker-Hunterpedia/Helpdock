@@ -19,7 +19,7 @@ import {
   telegramBots,
   ticketMessages,
 } from '@helpdock/db';
-import type { Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { TELEGRAM_ERROR_MAX_LENGTH } from '@helpdock/schemas';
 import { and, eq } from 'drizzle-orm';
 import type { StorageAttachmentSink } from '../channels/inbound/attachment-sink.js';
@@ -355,7 +355,7 @@ export class TelegramInboundService {
   }
 
   /** The contact's language for the words a message is filed with ("Location"). */
-  async #localeOf(tx: DbTransaction, brandId: string, chatId: string): Promise<Locale> {
+  async #localeOf(tx: DbTransaction, brandId: string, chatId: string): Promise<CustomerLocale> {
     const rows = await tx
       .select({ contactId: contactIdentities.contactId })
       .from(contactIdentities)
@@ -404,7 +404,7 @@ export class TelegramInboundService {
 }
 
 /** Telegram's `language_code` for a contact who has not chosen yet. */
-const guessLocale = (languageCode: string | null): Locale | undefined => {
+const guessLocale = (languageCode: string | null): CustomerLocale | undefined => {
   if (languageCode === null) {
     return undefined;
   }

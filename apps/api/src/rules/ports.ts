@@ -1,5 +1,5 @@
 import type { DbTransaction, Ticket as TicketRow } from '@helpdock/db';
-import type { Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
 
 /**
  * What the rules engine needs from two other M3 deliverables, as interfaces,
@@ -26,7 +26,11 @@ export interface RenderedCannedResponse {
 export interface CannedResponseRenderer {
   render(
     id: string,
-    options: { readonly locale: Locale; readonly ticket: TicketRow; readonly tx: DbTransaction },
+    options: {
+      readonly locale: CustomerLocale;
+      readonly ticket: TicketRow;
+      readonly tx: DbTransaction;
+    },
   ): Promise<RenderedCannedResponse | null>;
 }
 

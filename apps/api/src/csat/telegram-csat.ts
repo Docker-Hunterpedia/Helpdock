@@ -1,6 +1,6 @@
 import { csatCommentKeyboard, csatKeyboard, type TelegramBotApi } from '@helpdock/channels';
 import type { DbTransaction } from '@helpdock/db';
-import type { Locale } from '@helpdock/i18n';
+import { type CustomerLocale, LOCALE_REGISTRY } from '@helpdock/i18n';
 import type { JobLogger, TelegramSendPayload } from '@helpdock/jobs';
 import { telegramCsatText } from '../telegram/telegram-text.js';
 import type { CsatRepository } from './csat.repository.js';
@@ -71,8 +71,8 @@ const RATING_WORDS = [
   'csat:ratings.5',
 ] as const;
 
-const dayMonth = (date: Date, locale: Locale): string =>
-  new Intl.DateTimeFormat(locale === 'ar' ? 'ar-u-nu-latn' : 'en-GB', {
+const dayMonth = (date: Date, locale: CustomerLocale): string =>
+  new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : LOCALE_REGISTRY[locale].intlLocale, {
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',

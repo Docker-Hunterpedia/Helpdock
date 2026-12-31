@@ -13,7 +13,7 @@ import {
   users,
   withTenant,
 } from '@helpdock/db';
-import type { Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { publicNameOf } from '@helpdock/schemas';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
@@ -655,7 +655,7 @@ export const readTicket = async (
   scope: CustomerScope,
   reference: TicketReference,
   options: {
-    readonly locale: Locale;
+    readonly locale: CustomerLocale;
     readonly now?: Date;
     /** M24-13: without it an answer proven by an emailed code is not shown. */
     readonly keyring?: Keyring;

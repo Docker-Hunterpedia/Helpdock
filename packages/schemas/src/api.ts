@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localeSchema } from './brand.js';
+import { customerLocaleSchema } from './brand.js';
 import { contactCreateRequestSchema, contactSearchQuerySchema } from './contact.js';
 import { hcPublishedArticleSchema, hcSlugSchema } from './help-center.js';
 import { HC_SEARCH_LIMIT_MAX } from './help-center-insights.js';
@@ -429,7 +429,7 @@ export const v1ContactSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   externalId: z.string().nullable(),
-  locale: localeSchema.nullable(),
+  locale: customerLocaleSchema.nullable(),
   timezone: z.string().nullable(),
   identities: z.array(v1ContactIdentitySchema),
   createdAt: z.iso.datetime(),
@@ -455,7 +455,7 @@ export const v1ContactParamSchema = z.object({ contactId: z.uuid() });
 /** Articles are read as a visitor reads them: published and public only (DOMAIN-RULES §5). */
 export const v1ArticleSearchQuerySchema = z.object({
   q: z.string().trim().min(1).max(200),
-  locale: localeSchema.default('en'),
+  locale: customerLocaleSchema.default('en'),
   limit: z.coerce.number().int().min(1).max(HC_SEARCH_LIMIT_MAX).default(10),
   offset: z.coerce.number().int().min(0).max(1_000).default(0),
 });
@@ -464,7 +464,7 @@ export type V1ArticleSearchQuery = z.infer<typeof v1ArticleSearchQuerySchema>;
 export const v1ArticleHitSchema = z.object({
   articleId: z.uuid(),
   slug: z.string(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   title: z.string(),
   snippet: z.string(),
   sectionTitle: z.string(),
@@ -477,7 +477,7 @@ export const v1ArticleSearchSchema = z.object({
 export type V1ArticleSearch = z.infer<typeof v1ArticleSearchSchema>;
 
 export const v1ArticleParamSchema = z.object({ slug: hcSlugSchema });
-export const v1ArticleQuerySchema = z.object({ locale: localeSchema.default('en') });
+export const v1ArticleQuerySchema = z.object({ locale: customerLocaleSchema.default('en') });
 export type V1ArticleQuery = z.infer<typeof v1ArticleQuerySchema>;
 
 export const v1ArticleSchema = hcPublishedArticleSchema;
@@ -558,7 +558,7 @@ export const webhookDataSchemas = {
     article: z.object({
       id: z.uuid(),
       slug: z.string(),
-      locale: localeSchema,
+      locale: customerLocaleSchema,
       title: z.string().nullable(),
       visibility: z.string(),
       publishedAt: z.iso.datetime().nullable(),

@@ -13,6 +13,7 @@ import {
   webFormSettings,
   workflowRules,
 } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import type { ContactIdentityKind, MetaPlatform, RoutingDepartmentRef } from '@helpdock/schemas';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { WebFormRepository } from '../web-form/web-form.repository.js';
@@ -58,7 +59,7 @@ export interface WebFormEntry {
 export interface ContactSummary {
   readonly id: string;
   readonly name: string;
-  readonly locale: 'en' | 'ar' | null;
+  readonly locale: CustomerLocale | null;
   readonly accountId: string | null;
   readonly emails: string[];
 }

@@ -20,6 +20,7 @@ import type { ResolvedWidgetSettings } from './resolved-settings.js';
 import { WidgetFailure } from './widget-failure.js';
 import type { WidgetGate, WidgetRequestFacts, WidgetScope } from './widget-gate.js';
 import { calendarHours } from './widget-hours.js';
+import { offeredLocale } from './widget-settings.repository.js';
 import { greetingIn, widgetThemeOf } from './widget-theme.js';
 
 /**
@@ -92,7 +93,7 @@ export class WidgetConfigService {
     return this.#gate.brand(brandId, facts, async (scope) => {
       const { tx, brand, settings } = scope;
       const keys = settings.captchaEnabled ? await this.#captcha.forBrand(brandId, tx) : null;
-      const locale = requestedLocale ?? brand.defaultLocale;
+      const locale = offeredLocale(brand, requestedLocale);
       const fields = await prechatFields(tx, settings, locale);
 
       return {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localeSchema } from './brand.js';
+import { customerLocaleSchema } from './brand.js';
 
 /**
  * The help center's content (M5-01, M5-02, M5-09; REQUIREMENTS §4.5).
@@ -36,7 +36,7 @@ export const HC_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 /** Entries the Activity panel shows; the audit log has the rest. */
 export const HC_ACTIVITY_LIMIT = 10;
 
-export type HcLocale = z.infer<typeof localeSchema>;
+export type HcLocale = z.infer<typeof customerLocaleSchema>;
 
 /**
  * Lower-case ASCII words joined by single hyphens. One slug serves every
@@ -156,7 +156,7 @@ export type HcSection = z.infer<typeof hcSectionSchema>;
 
 /** One language of an article, as the list shows it. */
 export const hcVersionSummarySchema = z.object({
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   status: hcArticleStatusSchema,
   visibility: hcVisibilitySchema,
   title: z.string(),
@@ -181,7 +181,7 @@ export type HcArticleSummary = z.infer<typeof hcArticleSummarySchema>;
 
 /** `GET …/help-center/structure`: everything the Articles tab draws. */
 export const hcStructureSchema = z.object({
-  defaultLocale: localeSchema,
+  defaultLocale: customerLocaleSchema,
   /** The brand's, which a scheduled time is entered and shown in. */
   timezone: z.string(),
   categories: z.array(hcCategorySchema),
@@ -240,7 +240,7 @@ export type HcReorderRequest = z.infer<typeof hcReorderRequestSchema>;
 
 export const hcArticleCreateRequestSchema = z.object({
   sectionId: z.uuid(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   title: z.string().trim().min(1).max(HC_TITLE_MAX),
   /** Derived from the title when left out. */
   slug: hcSlugSchema.optional(),
@@ -308,7 +308,7 @@ export type HcActivityAction = z.infer<typeof hcActivityActionSchema>;
 export const hcActivityEntrySchema = z.object({
   id: z.uuid(),
   action: hcActivityActionSchema,
-  locale: localeSchema.nullable(),
+  locale: customerLocaleSchema.nullable(),
   /** Null for the scheduled publish, which no person ran. */
   actorName: z.string().nullable(),
   at: z.iso.datetime(),
@@ -448,7 +448,7 @@ const brand = z.object({ brandId: z.uuid() });
 export const hcCategoryParamSchema = brand.extend({ categoryId: z.uuid() });
 export const hcSectionParamSchema = brand.extend({ sectionId: z.uuid() });
 export const hcArticleParamSchema = brand.extend({ articleId: z.uuid() });
-export const hcVersionParamSchema = hcArticleParamSchema.extend({ locale: localeSchema });
+export const hcVersionParamSchema = hcArticleParamSchema.extend({ locale: customerLocaleSchema });
 export const hcMediaParamSchema = brand.extend({ mediaId: z.uuid() });
 
 // --------------------------------------------------------------------------
@@ -460,7 +460,7 @@ export const hcPublishedArticleSchema = z.object({
   id: z.uuid(),
   slug: hcSlugSchema,
   /** The language of the text, which is the default locale's on a fallback. */
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   /** True when the requested language had no readable version. */
   fallback: z.boolean(),
   visibility: hcVisibilitySchema,
@@ -469,7 +469,7 @@ export const hcPublishedArticleSchema = z.object({
   bodyHtml: z.string(),
   publishedAt: z.iso.datetime(),
   /** Every language this article can be read in by the same audience, for hreflang. */
-  locales: z.array(localeSchema),
+  locales: z.array(customerLocaleSchema),
   section: z.object({ id: z.uuid(), slug: hcSlugSchema, name: z.string() }),
   category: z.object({ id: z.uuid(), slug: hcSlugSchema, name: z.string() }),
 });
@@ -489,7 +489,7 @@ export const hcTreeArticleSchema = z.object({
   id: z.uuid(),
   slug: hcSlugSchema,
   title: z.string(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   fallback: z.boolean(),
 });
 export type HcTreeArticle = z.infer<typeof hcTreeArticleSchema>;
@@ -514,9 +514,9 @@ export type HcTreeCategory = z.infer<typeof hcTreeCategorySchema>;
 /** One sitemap `<url>`: an article in one language, with its alternates. */
 export const hcSitemapEntrySchema = z.object({
   slug: hcSlugSchema,
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   lastModified: z.iso.datetime(),
-  alternates: z.array(localeSchema),
+  alternates: z.array(customerLocaleSchema),
 });
 export type HcSitemapEntry = z.infer<typeof hcSitemapEntrySchema>;
 
@@ -527,7 +527,7 @@ export type HcSitemapEntry = z.infer<typeof hcSitemapEntrySchema>;
  */
 export const hcChangedVersionSchema = z.object({
   articleId: z.uuid(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   visible: z.boolean(),
   slug: hcSlugSchema.nullable(),
   changedAt: z.iso.datetime(),
@@ -569,7 +569,7 @@ export type HcArticleChange = z.infer<typeof hcArticleChangeSchema>;
 export const hcArticleChangedPayloadSchema = z.object({
   articleId: z.uuid(),
   /** Null when the change touches every language, such as a new slug. */
-  locale: localeSchema.nullable(),
+  locale: customerLocaleSchema.nullable(),
   change: hcArticleChangeSchema,
   /** On `scheduled` only: when the version goes live, which the scheduler's delayed job is for. */
   scheduledAt: z.iso.datetime().optional(),

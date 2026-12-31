@@ -1,5 +1,6 @@
 import type { Db } from '@helpdock/db';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { Locale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import {
   createJobProcessor,
   type JobHandler,

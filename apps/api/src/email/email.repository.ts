@@ -18,6 +18,7 @@ import {
   tickets,
   users,
 } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import {
   emailMessageMetaSchema,
   normaliseEmail,
@@ -145,7 +146,7 @@ export interface ReplyAddressing {
   /** In the reply's language, for `{{department.name}}` in a signature. */
   readonly departmentName: string;
   readonly contact: { readonly name: string; readonly address: string } | null;
-  readonly locale: 'en' | 'ar';
+  readonly locale: CustomerLocale;
   readonly cc: readonly string[];
   /** M14-26. The mailbox a rule chose to send replies from; null: the department's sender. */
   readonly replyMailbox: {
@@ -213,7 +214,7 @@ export class EmailRepository {
   async brand(
     tx: DbTransaction,
     brandId: string,
-  ): Promise<{ name: string; defaultLocale: 'en' | 'ar' } | undefined> {
+  ): Promise<{ name: string; defaultLocale: CustomerLocale } | undefined> {
     const [row] = await tx
       .select({ name: brands.name, defaultLocale: brands.defaultLocale })
       .from(brands)

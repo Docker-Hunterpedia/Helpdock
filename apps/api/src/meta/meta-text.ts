@@ -1,5 +1,6 @@
 import type { MetaInboundLabels } from '@helpdock/channels';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import { META_ATTACHMENT_LIMITS, type MetaPlatform } from '@helpdock/schemas';
 import type { MetaSkipReason } from './meta-attachments.js';
 
@@ -19,10 +20,10 @@ import type { MetaSkipReason } from './meta-attachments.js';
 const i18n = createI18n();
 
 /** `t` over the `meta` catalog. */
-export const metaText = (locale: Locale) => i18n.getFixedT(locale, 'meta');
+export const metaText = (locale: CustomerLocale) => i18n.getFixedT(locale, 'meta');
 
 /** The words `toWhatsAppInboundMessage` (and its two siblings) file a message with. */
-export const metaInboundLabels = (locale: Locale): MetaInboundLabels => {
+export const metaInboundLabels = (locale: CustomerLocale): MetaInboundLabels => {
   const t = metaText(locale);
 
   return {
@@ -44,7 +45,7 @@ export type MetaSystemLine =
   | { readonly kind: 'numberChanged'; readonly from: string; readonly to: string };
 
 /** The words of a system line in a locale, as a `ticket_messages.body_text`. */
-export const metaSystemLine = (locale: Locale, line: MetaSystemLine): string => {
+export const metaSystemLine = (locale: CustomerLocale, line: MetaSystemLine): string => {
   const t = metaText(locale);
   switch (line.kind) {
     case 'unsupported':
@@ -76,7 +77,7 @@ const POP_DIRECTIONAL_ISOLATE = '⁩';
  * the name is isolated with the Unicode bidirectional marks `<bdi>` stands for.
  */
 export const fileLeftOutText = (input: {
-  readonly locale: Locale;
+  readonly locale: CustomerLocale;
   readonly platform: MetaPlatform;
   readonly name: string;
   readonly reason: Exclude<MetaSkipReason, 'not-sendable'>;

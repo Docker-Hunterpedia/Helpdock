@@ -40,6 +40,7 @@ const brand = (id: string, name: string, prefix: string): Brand => ({
   name,
   prefix,
   defaultLocale: 'en',
+  enabledLocales: ['en', 'ar'],
   timezone: 'UTC',
   status: 'active',
   settings: {},

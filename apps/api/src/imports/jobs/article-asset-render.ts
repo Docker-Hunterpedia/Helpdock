@@ -1,5 +1,5 @@
 import { articleLinkTargets, sanitizeImportedArticleHtml } from '@helpdock/channels';
-import { createI18n } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import { HC_BODY_MAX, hcImportAssetPath, hcMediaPath } from '@helpdock/schemas';
 import type { ArticleAssetProof } from '../article-asset-proof.js';
 import { articleCopyAssetRequests } from '../article-asset-requests.js';

@@ -9,7 +9,7 @@ import {
   type WebFormSettingsRow,
   webFormSettings,
 } from '@helpdock/db';
-import type { Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { and, asc, eq, inArray, isNotNull, ne, notInArray } from 'drizzle-orm';
 import type { WebFormFieldDef } from './layout.js';
 
@@ -17,7 +17,7 @@ import type { WebFormFieldDef } from './layout.js';
 export interface WebFormBrand {
   readonly id: string;
   readonly name: string;
-  readonly defaultLocale: Locale;
+  readonly defaultLocale: CustomerLocale;
   readonly prefix: string;
   readonly active: boolean;
   readonly contentPolicy: unknown;

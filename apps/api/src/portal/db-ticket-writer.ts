@@ -8,7 +8,8 @@ import {
   uuidv7,
   withTenant,
 } from '@helpdock/db';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import { customKeyOfRef, type HcLocale, type WebFormFieldError } from '@helpdock/schemas';
 import { and, asc, eq } from 'drizzle-orm';
 import type { StorageAttachmentSink } from '../channels/inbound/attachment-sink.js';
@@ -482,7 +483,7 @@ export class DbTicketWriter implements PortalWrites {
   }
 
   /** The web form's shown fields, without the two a signed-in customer has already answered. */
-  async #fields(tx: DbTransaction, brandId: string, locale: Locale) {
+  async #fields(tx: DbTransaction, brandId: string, locale: CustomerLocale) {
     const row = await this.#deps.forms.settings(tx, brandId);
     const defs = await this.#deps.forms.ticketFieldDefs(tx);
     const options = new Map(defs.map((def) => [def.key, def.options]));

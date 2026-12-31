@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { CaptchaTransport } from '@helpdock/channels';
 import { createCaptchaProvider } from '@helpdock/channels';
 import { type Db, type DbTransaction, systemContext, withTenant } from '@helpdock/db';
-import { createI18n, type Locale, SUPPORTED_LNGS } from '@helpdock/i18n';
+import { type CustomerLocale, type Locale, SUPPORTED_LNGS, staffLocaleOf } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import {
   type ContentPolicy,
   customKeyOfRef,
@@ -163,7 +164,10 @@ export const megabytes = (bytes: number): string =>
   `⁨${String(Math.round((bytes / MIB) * 10) / 10)} MB⁩`;
 
 /** The attachments control, worded for the page, or null when the brand takes no files. */
-export const attachmentsFor = (policy: ContentPolicy, locale: Locale): PageAttachments | null => {
+export const attachmentsFor = (
+  policy: ContentPolicy,
+  locale: CustomerLocale,
+): PageAttachments | null => {
   const max = maxFilesFor(policy);
   const kinds = WEB_FORM_ATTACHMENT_KINDS.filter((kind) => policy[kind].enabled);
   if (max === 0 || kinds.length === 0) {
@@ -301,7 +305,7 @@ export class WebFormPublicService {
       return null;
     }
 
-    const locale = pageLocale(lang, brand.defaultLocale);
+    const locale = pageLocale(lang, staffLocaleOf(brand.defaultLocale));
     const row = await repository.settings(tx, brandId);
     const policy = readContentPolicy(brand.contentPolicy);
     const t = createI18n({ lng: locale }).getFixedT(locale, 'webform');

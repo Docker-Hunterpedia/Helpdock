@@ -12,6 +12,7 @@ import {
   userBrandRoles,
   users,
 } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { type CsatAnswerChannel, publicNameOf } from '@helpdock/schemas';
 import { and, desc, eq, gt, isNotNull, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
 
@@ -296,7 +297,7 @@ export class CsatRepository {
   async brand(
     tx: DbTransaction,
     brandId: string,
-  ): Promise<{ name: string; defaultLocale: 'en' | 'ar' } | undefined> {
+  ): Promise<{ name: string; defaultLocale: CustomerLocale } | undefined> {
     const [row] = await tx
       .select({ name: brands.name, defaultLocale: brands.defaultLocale })
       .from(brands)

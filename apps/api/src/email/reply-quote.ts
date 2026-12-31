@@ -1,5 +1,5 @@
 import { COLOURS, escapeHtml } from '@helpdock/channels';
-import type { Locale } from '@helpdock/i18n';
+import { type CustomerLocale, LOCALE_REGISTRY } from '@helpdock/i18n';
 import { customerCopy } from './email-copy.js';
 
 /**
@@ -23,12 +23,6 @@ export interface QuotedMessage {
   /** The message's plain text. */
   readonly text: string;
 }
-
-const INTL_LOCALE: Readonly<Record<Locale, string>> = {
-  en: 'en-GB',
-  // Latin digits, as the rest of the customer email writes them.
-  ar: 'ar-u-nu-latn',
-};
 
 /** Cuts on code points, so a character made of two UTF-16 units is never split. */
 const cut = (value: string, max: number): string => Array.from(value).slice(0, max).join('');
@@ -61,12 +55,13 @@ export const capQuoteText = (text: string): string => {
 };
 
 export const buildReplyQuote = (
-  locale: Locale,
+  locale: CustomerLocale,
   brandName: string,
   quoted: QuotedMessage,
 ): { html: string; text: string } => {
   const copy = customerCopy(locale, brandName);
-  const intlLocale = INTL_LOCALE[locale];
+  // British day-month order for English; the other languages as the registry has them.
+  const intlLocale = locale === 'en' ? 'en-GB' : LOCALE_REGISTRY[locale].intlLocale;
   const date = new Intl.DateTimeFormat(intlLocale, {
     weekday: 'short',
     day: 'numeric',

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { HcAudience, HcLocale } from '@helpdock/schemas';
+import { customerLocaleSchema, type HcAudience, type HcLocale } from '@helpdock/schemas';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
 
@@ -83,7 +83,7 @@ const cachedPageSchema = z.object({
   etag: z.string(),
   noindex: z.boolean(),
   widget: z.boolean(),
-  view: z.object({ articleId: z.uuid(), locale: z.enum(['en', 'ar']) }).nullable(),
+  view: z.object({ articleId: z.uuid(), locale: customerLocaleSchema }).nullable(),
 });
 
 const parseStored = (stored: string): CachedPage | null => {

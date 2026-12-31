@@ -6,7 +6,8 @@ import {
   SecretDecryptionError,
 } from '@helpdock/config';
 import { brands, type Db, type DbTransaction, mailboxes } from '@helpdock/db';
-import { createI18n, type Locale } from '@helpdock/i18n';
+import { type CustomerLocale, dir } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import {
   createJobProcessor,
   enqueueOutbox,
@@ -18,6 +19,7 @@ import {
   widgetCodeEmailJob,
   widgetCodeEmailJobId,
 } from '@helpdock/jobs';
+import { customerLocaleSchema } from '@helpdock/schemas';
 import { fontFallbacks } from '@helpdock/ui/resolve';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { eq, inArray, sql } from 'drizzle-orm';
@@ -42,7 +44,7 @@ import { limitedAddress } from './email-code.js';
 
 export const WIDGET_CODE_EVENT = 'widget.email_code_requested';
 
-const eventSchema = z.object({ locale: z.enum(['en', 'ar']), sealed: z.string().min(1) });
+const eventSchema = z.object({ locale: customerLocaleSchema, sealed: z.string().min(1) });
 const sealedSchema = z.object({
   to: z.string().min(3),
   code: z.string().regex(/^\d{6}$/),
@@ -53,7 +55,7 @@ const sealedSchema = z.object({
 export const queueCodeEmail = async (
   tx: DbTransaction,
   keyring: Keyring,
-  input: { brandId: string; to: string; code: string; expiresAt: Date; locale: Locale },
+  input: { brandId: string; to: string; code: string; expiresAt: Date; locale: CustomerLocale },
 ): Promise<void> => {
   const { brandId, locale, to, code, expiresAt } = input;
   await enqueueOutbox(tx, {
@@ -90,12 +92,12 @@ export const renderCodeEmail = ({
   brandName,
   code,
 }: {
-  readonly locale: Locale;
+  readonly locale: CustomerLocale;
   readonly brandName: string;
   readonly code: string;
 }): Pick<EmailMessage, 'subject' | 'text' | 'html' | 'locale'> => {
   const t = createI18n({ lng: locale }).getFixedT(locale, 'email');
-  const dir = locale === 'ar' ? 'rtl' : 'ltr';
+  const direction = dir(locale);
   const subject = t('widgetCode.subject', { brand: brandName });
   const title = t('widgetCode.title');
   const body = t('widgetCode.body');
@@ -104,9 +106,9 @@ export const renderCodeEmail = ({
   const initial = escapeHtml(Array.from(brandName.trim())[0]?.toUpperCase() ?? 'H');
 
   const html = [
-    `<!doctype html><html lang="${locale}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>`,
+    `<!doctype html><html lang="${locale}" dir="${direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>`,
     `<body style="margin:0;padding:24px 0;background:${COLOURS.page};font-family:${fontFallbacks.sans};color:${COLOURS.text}">`,
-    `<table role="presentation" dir="${dir}" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;margin:0 auto;background:${COLOURS.surface};border:1px solid ${COLOURS.border};border-radius:10px;border-collapse:separate">`,
+    `<table role="presentation" dir="${direction}" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;margin:0 auto;background:${COLOURS.surface};border:1px solid ${COLOURS.border};border-radius:10px;border-collapse:separate">`,
     `<tr><td style="padding:20px 32px;border-bottom:1px solid ${COLOURS.divider}"><span style="display:inline-block;width:32px;height:32px;line-height:32px;border-radius:6px;background:#0F766E;color:#FFFFFF;font-weight:600;text-align:center;vertical-align:middle">${initial}</span>&nbsp;&nbsp;<span style="font-weight:600;font-size:16px;vertical-align:middle">${escapeHtml(brandName)}</span></td></tr>`,
     `<tr><td style="padding:24px 32px;font-size:16px;line-height:24px"><h1 style="margin:0 0 12px 0;font-size:20px;line-height:28px">${escapeHtml(title)}</h1><p style="margin:0 0 20px 0">${escapeHtml(body)}</p><p dir="ltr" style="margin:0 0 20px 0;padding:16px;border:1px solid ${COLOURS.border};border-radius:10px;background:${COLOURS.page};font-size:28px;line-height:36px;font-weight:600;letter-spacing:8px;text-align:center;font-family:${fontFallbacks.mono}">${code}</p><p style="margin:0 0 20px 0">${escapeHtml(expiry)}</p><p style="margin:0;font-size:13px;line-height:20px;color:${COLOURS.secondary}">${escapeHtml(ignore)}</p></td></tr>`,
     '</table></body></html>',

@@ -1,3 +1,4 @@
+import type { CustomerLocale } from '@helpdock/i18n';
 import type {
   Account,
   AccountCreateRequest,
@@ -90,7 +91,7 @@ interface MockContact {
   id: string;
   name: string;
   accountId: string | null;
-  locale: 'en' | 'ar' | null;
+  locale: CustomerLocale | null;
   timezone: string | null;
   externalId: string | null;
   custom: Record<string, unknown>;

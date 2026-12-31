@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { aiFeedbackSchema } from './ai.js';
+import { customerLocaleSchema } from './brand.js';
 import { csatRatingSchema } from './csat.js';
 import { customFieldTypeSchema } from './custom-fields.js';
 import {
@@ -174,7 +175,7 @@ export const widgetConversationHoursSchema = widgetAvailabilitySchema.pick({
 });
 export type WidgetConversationHours = z.infer<typeof widgetConversationHoursSchema>;
 
-export const widgetLocaleSchema = z.enum(['en', 'ar']);
+export const widgetLocaleSchema = customerLocaleSchema;
 export type WidgetLocale = z.infer<typeof widgetLocaleSchema>;
 
 /** `?locale=`: the language the greeting and the field labels come back in. */
@@ -713,7 +714,7 @@ export type WidgetTypingRequest = z.infer<typeof widgetTypingRequestSchema>;
 /** M24-13: `POST …/email-code`. `locale` is the widget's, and the email's. */
 export const widgetEmailCodeRequestSchema = z.object({
   email: z.string().trim().min(3).max(320),
-  locale: z.enum(['en', 'ar']),
+  locale: widgetLocaleSchema,
 });
 export type WidgetEmailCodeRequest = z.infer<typeof widgetEmailCodeRequestSchema>;
 

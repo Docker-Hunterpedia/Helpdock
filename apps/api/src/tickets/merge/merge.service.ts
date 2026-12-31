@@ -5,7 +5,7 @@ import type {
   Ticket as TicketRow,
   TicketStatus as TicketStatusRow,
 } from '@helpdock/db';
-import { createI18n } from '@helpdock/i18n';
+import { createI18n } from '@helpdock/i18n/server';
 import type {
   TicketDetail,
   TicketMergeRequest,

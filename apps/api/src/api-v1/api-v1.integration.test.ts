@@ -747,6 +747,19 @@ describe.skipIf(!hasDocker)('public API, API keys and webhooks', () => {
       expect(found.body.contacts.map((contact) => contact.id)).toContain(created.body.contact.id);
     });
 
+    it('takes any customer language for a contact, and no other (M17-01)', async () => {
+      const { key } = await issueKey(['contacts:read', 'contacts:write']);
+      const upsert = (externalId: string, locale: string) =>
+        call<V1ContactUpsert>('POST', '/api/v1/contacts', key, {
+          name: 'Nadia',
+          externalId,
+          locale,
+        });
+
+      expect((await upsert('crm-fa', 'fa')).body.contact.locale).toBe('fa');
+      expect((await upsert('crm-he', 'he')).status).toBe(400);
+    });
+
     it('reads articles as a visitor does', async () => {
       const { key } = await issueKey(['articles:read']);
 

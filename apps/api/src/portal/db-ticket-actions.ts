@@ -1,5 +1,5 @@
 import { brands, csatResponses, type Db, systemContext, withTenant } from '@helpdock/db';
-import type { Locale } from '@helpdock/i18n';
+import type { CustomerLocale } from '@helpdock/i18n';
 import { parseBrandSettings } from '@helpdock/schemas';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { readContentPolicy } from '../media/content-policy.js';
@@ -89,7 +89,7 @@ export const ticketActions = async (
     readonly brandId: string;
     readonly role: ViewerRole;
     readonly ticket: ActionTicket;
-    readonly locale: Locale;
+    readonly locale: CustomerLocale;
     readonly now: Date;
   },
 ): Promise<PortalTicketActions> => {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localeSchema } from './brand.js';
+import { customerLocaleSchema } from './brand.js';
 
 /**
  * Customer satisfaction (REQUIREMENTS §4.1, M1-12): one survey per close, a
@@ -89,7 +89,7 @@ export type CsatTokenParam = z.infer<typeof csatTokenParamSchema>;
 /** What the page is themed and worded with. */
 export const csatBrandSchema = z.object({
   name: z.string(),
-  locale: localeSchema,
+  locale: customerLocaleSchema,
   /**
    * The brand accent, when the brand has one. Brands carry no theme until the
    * help center and widget themes land (M5, M6), so today this is always null

@@ -1,11 +1,5 @@
 import { createInstance, type i18n, type Resource } from 'i18next';
-import {
-  DEFAULT_NS,
-  FALLBACK_LNG,
-  NAMESPACES,
-  resources,
-  SUPPORTED_LNGS,
-} from './resources.js';
+import { DEFAULT_NS, FALLBACK_LNG, NAMESPACES, resources, SUPPORTED_LNGS } from './resources.js';
 import './types.js';
 import { CUSTOMER_LOCALES, type CustomerLocale, LOCALE_REGISTRY } from './locales.js';
 
@@ -78,14 +72,6 @@ export function defaultLanguagePrompt(): string {
   return SUPPORTED_LNGS.map((lng) => resources[lng].telegram.bot.languagePrompt).join(' · ');
 }
 
-export type { CatalogShape, Locale, Namespace, Resources } from './resources.js';
-export {
-  DEFAULT_NS,
-  FALLBACK_LNG,
-  NAMESPACES,
-  resources,
-  SUPPORTED_LNGS,
-} from './resources.js';
 export type { CustomerLocale, LocaleEntry, TextDirection } from './locales.js';
 export {
   CUSTOMER_LOCALES,
@@ -96,3 +82,11 @@ export {
   negotiateLocale,
   staffLocaleOf,
 } from './locales.js';
+export type { CatalogShape, Locale, Namespace, Resources } from './resources.js';
+export {
+  DEFAULT_NS,
+  FALLBACK_LNG,
+  NAMESPACES,
+  resources,
+  SUPPORTED_LNGS,
+} from './resources.js';

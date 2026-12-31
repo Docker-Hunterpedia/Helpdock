@@ -4,17 +4,7 @@
  * and the admin can read it without bundling any text.
  */
 
-export const CUSTOMER_LOCALES = [
-  'en',
-  'ar',
-  'fr',
-  'es',
-  'de',
-  'pt-BR',
-  'tr',
-  'id',
-  'fa',
-] as const;
+export const CUSTOMER_LOCALES = ['en', 'ar', 'fr', 'es', 'de', 'pt-BR', 'tr', 'id', 'fa'] as const;
 
 /** A language a brand may offer its customers. The staff app's `Locale` is `en | ar`. */
 export type CustomerLocale = (typeof CUSTOMER_LOCALES)[number];

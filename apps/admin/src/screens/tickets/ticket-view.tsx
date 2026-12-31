@@ -1,4 +1,4 @@
-import { dir } from '@helpdock/i18n';
+import { dir, staffLocaleOf } from '@helpdock/i18n';
 import type {
   Attachment,
   Macro,
@@ -556,7 +556,7 @@ export function TicketView({
             email: emailOf(contact.data),
           },
     viewerName: viewer.name,
-    locale: contact.data?.locale ?? brand.data?.defaultLocale ?? 'en',
+    locale: staffLocaleOf(contact.data?.locale ?? brand.data?.defaultLocale ?? 'en'),
     body,
     setBody,
     setStaged,
@@ -751,7 +751,7 @@ export function TicketView({
     mode,
     body,
     setBody,
-    contactLocale: contact.data?.locale ?? brand.data?.defaultLocale ?? 'en',
+    contactLocale: staffLocaleOf(contact.data?.locale ?? brand.data?.defaultLocale ?? 'en'),
     tags: directory.tags,
     departments: directory.departments,
     updateTicket: (patch) => update.mutateAsync(patch),
@@ -1352,7 +1352,9 @@ export function TicketView({
                   brandId={brandId}
                   ticket={ticket}
                   departmentName={departmentName ?? ''}
-                  contactLocale={contact.data?.locale ?? brand.data?.defaultLocale ?? 'en'}
+                  contactLocale={staffLocaleOf(
+                    contact.data?.locale ?? brand.data?.defaultLocale ?? 'en',
+                  )}
                   contactName={contact.data?.name ?? null}
                   lookups={lookups}
                   onApply={applyMacro}

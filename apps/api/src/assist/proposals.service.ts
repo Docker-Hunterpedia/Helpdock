@@ -1,6 +1,7 @@
 import { draftMarkdownToHtml, type PiiKind } from '@helpdock/ai';
 import { sanitizeArticleHtml } from '@helpdock/channels';
 import { auditLog, type DbTransaction } from '@helpdock/db';
+import { type CustomerLocale, staffLocaleOf } from '@helpdock/i18n';
 import type {
   ProposalApproveRequest,
   ProposalApproveResult,
@@ -36,7 +37,7 @@ export interface ProposalContext {
 const summaryOf = (row: ProposalRow): ProposalSummary => ({
   id: row.proposal.id,
   title: row.proposal.title,
-  locale: row.proposal.locale,
+  locale: staffLocaleOf(row.proposal.locale),
   status: row.proposal.status,
   ticket: {
     id: row.proposal.ticketId,
@@ -223,7 +224,7 @@ export class ProposalsService {
       readonly articleId: string | null;
       readonly rejectReason: string | null;
       readonly sectionId: string | null;
-      readonly locale: 'en' | 'ar';
+      readonly locale: CustomerLocale;
     },
   ): Promise<void> {
     const settled = await this.#proposals.decide(tx, id, {

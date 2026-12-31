@@ -73,6 +73,7 @@ const brand = (id = BRAND_ID): Brand => ({
   name: 'Helpdock',
   prefix: 'HD',
   defaultLocale: 'en',
+  enabledLocales: ['en', 'ar'],
   timezone: 'UTC',
   status: 'active',
   settings: {},

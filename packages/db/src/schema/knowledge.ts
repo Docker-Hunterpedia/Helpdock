@@ -1,4 +1,4 @@
-import { type SQL, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
@@ -150,12 +150,6 @@ export const knowledgeSyncLog = pgTable(
 
 export type KnowledgeSyncLogRow = typeof knowledgeSyncLog.$inferSelect;
 
-/** `arabic` for Arabic chunks, `english` for the rest, as the help center index does. */
-const chunkSearch = (): SQL =>
-  sql.raw(
-    `to_tsvector(case when "locale" = 'ar' then 'arabic'::regconfig else 'english'::regconfig end, "content")`,
-  );
-
 /**
  * The unit of retrieval. `visibility` is copied from the source when the chunk
  * is written, for the vector and full-text filters of DOMAIN-RULES §5; an
@@ -187,14 +181,15 @@ export const knowledgeChunks = pgTable(
       .references(() => knowledgeDocuments.id, { onDelete: 'cascade' }),
     articleId: uuid('article_id').references(() => hcArticles.id, { onDelete: 'cascade' }),
     ordinal: integer('ordinal').notNull(),
-    /** BCP 47 language of the text; `ar` and `en` get their own search configuration. */
+    /** BCP 47 language of the text, which chooses the search configuration. */
     locale: text('locale').notNull(),
     visibility: hcVisibilityEnum('visibility').notNull(),
     content: text('content').notNull(),
     contentHash: text('content_hash').notNull(),
     tokenCount: integer('token_count').notNull().default(0),
     suspicious: boolean('suspicious').notNull().default(false),
-    search: tsvector('search').generatedAlwaysAs(chunkSearch()),
+    /** Written by the `knowledge_chunks_search_vector` trigger. */
+    search: tsvector('search'),
     embeddingModel: text('embedding_model'),
     embeddedAt: timestamp('embedded_at', { withTimezone: true }),
     /** Heading path, page number, anchor: whatever a citation shows. */

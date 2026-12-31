@@ -1,0 +1,117 @@
+/**
+ * The registry of customer languages (M17-01, ADR 0047): the one list every
+ * other list derives from. It imports no catalog, so the schemas, the widget
+ * and the admin can read it without bundling any text.
+ */
+
+export const CUSTOMER_LOCALES = [
+  'en',
+  'ar',
+  'fr',
+  'es',
+  'de',
+  'pt-BR',
+  'tr',
+  'id',
+  'fa',
+] as const;
+
+/** A language a brand may offer its customers. The staff app's `Locale` is `en | ar`. */
+export type CustomerLocale = (typeof CUSTOMER_LOCALES)[number];
+
+export type TextDirection = 'ltr' | 'rtl';
+
+export interface LocaleEntry {
+  readonly code: CustomerLocale;
+  readonly nativeName: string;
+  readonly dir: TextDirection;
+  /**
+   * The Postgres text-search configuration. `public.hd_regconfig` in the
+   * database says the same, and an integration test holds the two together.
+   */
+  readonly searchConfig: string;
+  /** For `Intl` dates and numbers. Persian keeps its calendar with Latin digits. */
+  readonly intlLocale: string;
+}
+
+export const LOCALE_REGISTRY: Readonly<Record<CustomerLocale, LocaleEntry>> = {
+  en: { code: 'en', nativeName: 'English', dir: 'ltr', searchConfig: 'english', intlLocale: 'en' },
+  ar: { code: 'ar', nativeName: 'العربية', dir: 'rtl', searchConfig: 'arabic', intlLocale: 'ar' },
+  fr: { code: 'fr', nativeName: 'Français', dir: 'ltr', searchConfig: 'french', intlLocale: 'fr' },
+  es: { code: 'es', nativeName: 'Español', dir: 'ltr', searchConfig: 'spanish', intlLocale: 'es' },
+  de: { code: 'de', nativeName: 'Deutsch', dir: 'ltr', searchConfig: 'german', intlLocale: 'de' },
+  'pt-BR': {
+    code: 'pt-BR',
+    nativeName: 'Português (Brasil)',
+    dir: 'ltr',
+    searchConfig: 'portuguese',
+    intlLocale: 'pt-BR',
+  },
+  tr: { code: 'tr', nativeName: 'Türkçe', dir: 'ltr', searchConfig: 'turkish', intlLocale: 'tr' },
+  id: {
+    code: 'id',
+    nativeName: 'Bahasa Indonesia',
+    dir: 'ltr',
+    searchConfig: 'indonesian',
+    intlLocale: 'id',
+  },
+  // Postgres has no Persian configuration.
+  fa: {
+    code: 'fa',
+    nativeName: 'فارسی',
+    dir: 'rtl',
+    searchConfig: 'simple',
+    intlLocale: 'fa-u-nu-latn',
+  },
+};
+
+const languageOf = (tag: string): string => tag.toLowerCase().split(/[-_]/)[0] ?? '';
+
+export const isCustomerLocale = (value: unknown): value is CustomerLocale =>
+  (CUSTOMER_LOCALES as readonly unknown[]).includes(value);
+
+const RTL_LANGUAGES = new Set(
+  Object.values(LOCALE_REGISTRY)
+    .filter((entry) => entry.dir === 'rtl')
+    .map((entry) => languageOf(entry.code)),
+);
+
+/**
+ * The `dir` attribute for a locale. Everything downstream — `<html dir>`, the
+ * Emotion cache in `@helpdock/ui`, the widget's Shadow DOM host — reads this
+ * one function so the direction can never disagree with the language.
+ */
+export const dir = (lng: string): TextDirection =>
+  RTL_LANGUAGES.has(languageOf(lng)) ? 'rtl' : 'ltr';
+
+/** What a staff surface shows for a customer's language: Arabic, or else English. */
+export const staffLocaleOf = (locale: CustomerLocale): 'en' | 'ar' =>
+  locale === 'ar' ? 'ar' : 'en';
+
+/**
+ * The registry locale a BCP 47 tag asks for: the exact code, or else the code
+ * of the same language (`fa-IR` is `fa`; `pt` and `pt-PT` are `pt-BR`).
+ */
+export const negotiateLocale = (tag: string): CustomerLocale | undefined => {
+  const wanted = tag.trim().toLowerCase();
+
+  return (
+    CUSTOMER_LOCALES.find((code) => code.toLowerCase() === wanted) ??
+    CUSTOMER_LOCALES.find((code) => languageOf(code) === languageOf(wanted))
+  );
+};
+
+/** The first of the candidates, best first, that the brand has enabled. */
+export const firstEnabledLocale = (
+  candidates: readonly (string | null | undefined)[],
+  enabled: readonly CustomerLocale[],
+): CustomerLocale | undefined => {
+  for (const candidate of candidates) {
+    const locale = candidate ? negotiateLocale(candidate) : undefined;
+    if (locale !== undefined && enabled.includes(locale)) {
+      return locale;
+    }
+  }
+
+  return undefined;
+};

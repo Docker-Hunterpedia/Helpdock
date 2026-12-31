@@ -35,7 +35,7 @@ export const users = pgTable(
       .$type<string[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
-    locale: localeEnum('locale').notNull().default('en'),
+    locale: localeEnum('locale').$type<'en' | 'ar'>().notNull().default('en'),
     status: userStatusEnum('status').notNull().default('invited'),
     /** The only principal that may run "all brands" paths (DOMAIN-RULES §1.1). */
     installAdmin: boolean('install_admin').notNull().default(false),
@@ -93,6 +93,8 @@ export const users = pgTable(
       'users_webauthn_user_handle_length_check',
       sql`octet_length(${table.webauthnUserHandle}) = 32`,
     ),
+    // The staff app is in English and Arabic; the enum also holds the customer languages.
+    check('users_locale_check', sql`${table.locale} in ('en', 'ar')`),
   ],
 );
 

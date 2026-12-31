@@ -181,6 +181,30 @@ describe('text that is not plain text', () => {
   });
 });
 
+describe('web and email addresses', () => {
+  it.each([
+    ['a link', 'Voir https://evil.example/x', 'https://evil.example/x'],
+    ['a bare domain', 'Voir evil.com', 'evil.com'],
+    ['an email address', 'Écrire à a@evil.com', 'a@evil.com'],
+  ])('rejects %s that English does not have', (_name, text, address) => {
+    expect(check('fr', { a: 'See the help page' }, { a: text })).toEqual([
+      `a: remove "${address}"; only addresses in the English text may be used`,
+    ]);
+  });
+
+  it('rejects an address that replaces the English one', () => {
+    expect(check('fr', { a: 'See https://helpdock.org' }, { a: 'Voir https://evil.com' })).toEqual([
+      'a: remove "https://evil.com"; only addresses in the English text may be used',
+    ]);
+  });
+
+  it('accepts the English address before Arabic punctuation, and a translated sample email', () => {
+    const english = { a: 'Use https://a.example, then save' };
+    expect(check('ar', english, { a: 'استخدم https://a.example، ثم احفظ' })).toEqual([]);
+    expect(check('fr', { a: 'Like name@example.com' }, { a: 'Comme nom@exemple.com' })).toEqual([]);
+  });
+});
+
 describe('the widget length budget', () => {
   const english = { send: 'Send your message' };
   const limit = widgetBudget(english.send);

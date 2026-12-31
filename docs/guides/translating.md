@@ -56,7 +56,7 @@ A text that counts something has one key per plural form, ending in `_zero`, `_o
 
 ## Text only
 
-A translation is shown as plain text. The check refuses HTML that English does not have, `javascript:`, `$t(`, and invisible control characters that can reorder text. The right-to-left and left-to-right marks and the zero-width non-joiner are allowed.
+A translation is shown as plain text. The check refuses HTML and web addresses that English does not have, `javascript:`, `$t(`, and invisible control characters that can reorder text. The right-to-left and left-to-right marks and the zero-width non-joiner are allowed.
 
 Texts in the chat widget have little room. A `widget` text may be at most one and a half times the length of the English one, plus 20 characters. Placeholders are not counted.
 

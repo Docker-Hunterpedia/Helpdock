@@ -29,6 +29,9 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
  * catalogs need them, and Persian needs the zero-width non-joiner.
  */
 const BIDI_CONTROL = /[\u202a-\u202e\u2066-\u2069]/g;
+/** A web or email address, with or without `https://`. */
+const ADDRESS =
+  /(?:https?:\/\/|www\.)[^\s<>"'،؛]+|[\w.+-]*@?[a-z0-9-]+\.[a-z]{2,}(?:\/[^\s<>"'،؛]*)?/gi;
 const INVISIBLE = /[\u061c\u200b-\u200f\u2060\ufeff]/g;
 
 export interface Catalog {
@@ -84,6 +87,10 @@ function surplus(found: string[], allowed: string[]): string[] {
     return false;
   });
 }
+
+/** Without the punctuation of the sentence around them. */
+const addressesIn = (text: string): string[] =>
+  matches(text, ADDRESS).map((address) => address.replace(/[.,;:!?)\]]+$/, ''));
 
 const codePoint = (character: string): string =>
   `U+${character.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
@@ -157,6 +164,14 @@ function unsafeTextProblems(source: string, text: string): string[] {
     if (matches(text, pattern).length > matches(source, pattern).length) {
       problems.push(`remove "${name}"`);
     }
+  }
+
+  // These strings reach customers by email: a translation may not send them elsewhere.
+  // The sample address of a form field (`you@example.com`) may be translated.
+  const hasSampleEmail = /@example\./i.test(source);
+  for (const address of surplus(addressesIn(text), addressesIn(source))) {
+    if (hasSampleEmail && address.includes('@') && !address.includes('/')) continue;
+    problems.push(`remove "${address}"; only addresses in the English text may be used`);
   }
 
   const hidden = [...matches(text, CONTROL), ...matches(text, BIDI_CONTROL)];

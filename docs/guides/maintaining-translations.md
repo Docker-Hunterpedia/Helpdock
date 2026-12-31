@@ -57,7 +57,7 @@ The same add-on page describes **Cleanup translation files**, which removes keys
 
 Every change runs `pnpm check:catalogs` in the `checks` job. A change to catalogs alone also runs the unit, integration, API, admin, widget, browser, image and Semgrep jobs, because every app depends on `@helpdock/i18n`.
 
-For each language except English the check refuses: invalid JSON; anything but text and nested groups; a key or file English does not have; an empty text; a plural form the language does not use, or a missing one; changed placeholders; markup, `javascript:`, `$t(`, or control and bidi-override characters that the English text of the same key does not have; and a `widget` text over 1.5 times the English length plus 20 characters. Arabic must also be complete. It prints how complete each language is.
+For each language except English the check refuses: invalid JSON; anything but text and nested groups; a key or file English does not have; an empty text; a plural form the language does not use, or a missing one; changed placeholders; markup, `javascript:`, `$t(`, or control and bidi-override characters that the English text of the same key does not have; a web or email address English does not have, except a translated sample such as `you@example.com`; and a `widget` text over 1.5 times the English length plus 20 characters. Arabic must also be complete. It prints how complete each language is.
 
 The length limit comes from the strings in the repository, which Arabic and French pass. Short texts grow the most: the widest French ones are 26 characters against 7 in English, and 59 against 33.
 

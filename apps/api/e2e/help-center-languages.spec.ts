@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { HELP_CENTER_LANGUAGES_URL } from './fixtures.ts';
 import { expect } from '@playwright/test';
+import { HELP_CENTER_LANGUAGES_URL } from './fixtures.ts';
 import { path, test } from './help-center-pages.ts';
 
 /**

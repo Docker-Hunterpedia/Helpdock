@@ -95,7 +95,7 @@ interface Person {
   token: string;
 }
 
-type Method = 'GET' | 'POST' | 'PUT';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
 
 describe.skipIf(!hasDocker)('the help center pages (M5-03, M5-04, M5-06)', () => {
   let postgres: StartedPostgreSqlContainer;

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { brands, type DbTransaction, userBrandRoles } from '@helpdock/db';
 import { type CustomerLocale, LOCALE_REGISTRY, type TranslationLocale } from '@helpdock/i18n';
 import { BadRequestException } from '@nestjs/common';
@@ -10,8 +11,6 @@ import { readBrandLocales } from './brand-locales.js';
  */
 
 type Stored<T> = Readonly<Partial<Record<string, T>>>;
-
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * What the column holds after a write. `incoming` left out keeps everything.
@@ -31,7 +30,8 @@ export const mergeTranslations = <T = string>(
   const offered = enabled as readonly string[];
   const refused = Object.keys(incoming).find(
     (locale) =>
-      !offered.includes(locale) && !same(incoming[locale], before[locale as TranslationLocale]),
+      !offered.includes(locale) &&
+      !isDeepStrictEqual(incoming[locale], before[locale as TranslationLocale]),
   );
   if (refused !== undefined) {
     const name = LOCALE_REGISTRY[refused as CustomerLocale]?.nativeName ?? refused;

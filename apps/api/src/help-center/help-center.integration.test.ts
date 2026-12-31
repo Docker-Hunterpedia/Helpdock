@@ -207,7 +207,7 @@ describe.skipIf(!hasDocker)('the help center content (M5-01, M5-02, M5-09)', () 
     ok<HcCategory>('POST', hc('/categories'), ada, { names: { en: name, ar: '' } });
   const newSection = (categoryId: string, name: string) =>
     ok<HcSection>('POST', hc('/sections'), ada, { categoryId, names: { en: name, ar: '' } });
-  const newArticle = (sectionId: string, title: string, locale: 'en' | 'ar' = 'en') =>
+  const newArticle = (sectionId: string, title: string, locale: 'en' | 'ar' | 'fr' = 'en') =>
     ok<HcArticle>('POST', hc('/articles'), tia, { sectionId, locale, title });
   const save = (articleId: string, locale: 'en' | 'ar', title: string, bodyHtml: string) =>
     ok<HcArticle>('PUT', hc(`/articles/${articleId}/versions/${locale}`), tia, {
@@ -444,6 +444,17 @@ describe.skipIf(!hasDocker)('the help center content (M5-01, M5-02, M5-09)', () 
       const activity = (await ok<HcArticle>('GET', hc(`/articles/${article.id}`), vic)).activity;
       expect(activity.map((entry) => entry.action)).toEqual(['published', 'created']);
       expect(activity[0]).toMatchObject({ actorName: 'Tia Leader', locale: 'en' });
+    });
+
+    it('names a third language in the activity', async () => {
+      const offer = (enabledLocales: ('en' | 'ar' | 'fr')[]) =>
+        owner.db.update(brands).set({ enabledLocales }).where(eq(brands.id, seeded.brandId));
+      await offer(['en', 'ar', 'fr']);
+
+      const article = await newArticle(refunds.id, 'Remboursements', 'fr');
+
+      expect(article.activity[0]).toMatchObject({ action: 'created', locale: 'fr' });
+      await offer(['en', 'ar']);
     });
 
     it('refuses to delete an article that was published, and schedules only in the future', async () => {

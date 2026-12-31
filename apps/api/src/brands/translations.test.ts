@@ -32,8 +32,9 @@ describe('mergeTranslations', () => {
 
   it('compares a template by what it says', () => {
     const template = { subject: 's', body: 'b' };
+    const asStored = { body: 'b', subject: 's' };
 
-    expect(mergeTranslations({ tr: template }, { tr: { ...template } }, enabled)).toEqual({
+    expect(mergeTranslations({ tr: asStored }, { tr: template }, enabled)).toEqual({
       tr: template,
     });
   });

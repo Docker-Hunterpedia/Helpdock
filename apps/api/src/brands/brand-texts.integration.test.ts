@@ -384,6 +384,9 @@ describe.skipIf(!hasDocker)('brand texts in more languages (M17-10)', () => {
     const config = await widgetConfig();
 
     expect(changed.text).toContain('Français (fr) is not a language this brand offers');
+    // Postgres returns the stored template's keys in an order of its own.
+    const { autoReplies } = await ok<{ autoReplies: unknown }>('GET', api('/email/outgoing'));
+    await ok('PUT', api('/email/outgoing/auto-replies'), autoReplies);
     expect(config).not.toContain('Bonjour');
     await offer(['en', 'ar', 'fr']);
     const [row] = await withSystem(runtime.db, seeded.brandId, (tx) =>

@@ -46,10 +46,11 @@ development) is the ordinary case. Every SMTP timer is capped at ten seconds.
 
 ## Signatures
 
-**Your account → Email signature**: up to six lines of plain text in English
-and in Arabic. The reply carries the one in the customer's language (the
-contact's, else the brand's default); an empty Arabic signature falls back to
-the English one. Links become clickable. The composer shows the signature under
+**Your account → Email signature**: up to six lines of plain text in English,
+in Arabic, and in each other language your brands offer. The reply carries the
+one in the customer's language (the contact's, else the brand's default); a
+language with no signature falls back to the default language's, then the
+English one. Links become clickable. The composer shows the signature under
 the reply before it is sent.
 
 A signature may use placeholders, filled from the sender's **Profile** when the
@@ -66,7 +67,7 @@ profile.
 Every customer email is one 600 px column with a plain-text part carrying the
 same words (artboard `EmailCustomer`): the reply marker, the brand, the body,
 the signature, and a reference box with `[HD-1042]` so the customer's answer
-threads. It is written in the customer's language and mirrored for Arabic. An
+threads. It is written in the customer's language, right to left for Arabic and Persian. An
 agent's reply goes out as "Lina via Helpdock Billing": the sender's **public
 name** (their first name until they set one on Your account → Profile), never
 the full name and never an address.

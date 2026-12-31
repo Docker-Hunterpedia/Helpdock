@@ -109,7 +109,7 @@ Update this table in the same PR that changes a milestone's status.
 | 5 1.x | M14 Inbox productivity | M1, M3, M4, M5, M7, M8, M11 | 20–21 | shipped for 1.1 (all 29 deliverables, [#288](https://github.com/Docker-Hunterpedia/Helpdock/issues/288)–[#316](https://github.com/Docker-Hunterpedia/Helpdock/issues/316)); the manual screen-reader run is carried | 2026-10-20 | 2026-11-01 |
 | 5 1.x | M15 Self-host operations | M9, M11 | 13–14 | in progress (#337: M15-08 and platform templates) | | |
 | 5 1.x | M16 More importers and undo | M11 | 15–16 | planned | | |
-| 5 1.x | M17 Apps and languages | M3, M4, M5 | 12 | in progress | 2026-12-31 | |
+| 5 1.x | M17 Apps and languages | M3, M4, M5 | 12 | in progress: M17-01 to M17-04 and M17-10 are built on the 1.11 branch, not released; French (M17-03) waits for a French reviewer | 2026-12-31 | |
 | 5 1.x | M18 Sign-in options | M0, M4, M9, M11 | 5–7 | in development ([#275](https://github.com/Docker-Hunterpedia/Helpdock/issues/275)–[#287](https://github.com/Docker-Hunterpedia/Helpdock/issues/287)) | 2026-10-20 | |
 | 5 1.x | M19 Customer surfaces polish | M2, M4, M5 (M19-08: M15-11) | 9–10 | planned | | |
 | 5 1.x | M20 Native clients and SDKs | M4, M15-01, M17 | 9–11 | planned | | |
@@ -142,8 +142,8 @@ Effort assumes one full-time maintainer working with AI coding agents, including
 | M13-06 | Developer accounts with Linear, GitHub, Jira and Confluence, Sentry, Slack, Notion, Stripe and Zapier to verify each catalog connect flow; whether they gate the release is D-18 | @Docker-Hunterpedia | not started |
 | M15-13 | A Coolify instance to validate the service template | @Docker-Hunterpedia | not started |
 | M16-04 to M16-08 | Trial or sandbox accounts of Help Scout, Intercom, Gorgias, Zammad (self-hosted in CI is possible) and Front, seeded with the reference dataset; not blockers, following the owner's M11 ruling | @Docker-Hunterpedia | not started |
-| M17-02 | A Hosted Weblate project for Helpdock (D-47) | @Docker-Hunterpedia | not started |
-| M17-03 | Translators, or a translation budget, for the wave 1 locales (D-48) | @Docker-Hunterpedia | not started |
+| M17-02 | A Hosted Weblate project for Helpdock (D-47) | @Docker-Hunterpedia | done: [hosted.weblate.org/projects/helpdock](https://hosted.weblate.org/projects/helpdock/) |
+| M17-03 | Translators, or a translation budget, for the wave 1 locales (D-48) | @Docker-Hunterpedia | needed: the French catalogs were contributed (#492) and wait for a French reviewer; no other wave 1 locale has catalogs |
 | M17-08 | An iOS device (16.4 or later) and an Android device for the push matrix | @Docker-Hunterpedia | not started |
 | M20-01, M20-02 | An npm organisation `@helpdock` with two-factor authentication | @Docker-Hunterpedia | not started |
 | M20-04 | An Apple Developer ID and Windows code signing (Azure Trusted Signing) for the desktop app (D-59) | @Docker-Hunterpedia | not started |

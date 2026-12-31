@@ -540,14 +540,14 @@ M21-02, [ADR 0059](../decisions/0059-customer-sessions-by-emailed-link.md). Appl
 
 ### 5.1 Customer languages (M17-01)
 
-A brand has one list of languages, `brands.enabled_locales`, for every customer surface. Staff screens and staff email stay English and Arabic. Rules 1 to 3 are enforced by the api and the database. Rules 5 and 6 hold for the help center, portal, web form, rating page, customer email and Telegram; the widget's half of rule 4 and the other languages of brand texts (M17-10) are still to be built.
+A brand has one list of languages, `brands.enabled_locales`, for every customer surface. Staff screens and staff email stay English and Arabic. Rules 1 to 3 are enforced by the api and the database; rule 4 is the widget's with the chat configuration (rule 8).
 
 1. The default language is always in the list: a change that removes it is refused unless it names another default from the new list. The list is never empty, and a new brand starts with English and Arabic.
 2. A language can be **added** only while it is offered: at least 90 % of its customer catalogs are translated. Below 100 % it is marked beta. One already on a brand stays on whatever its catalogs become.
 3. Stopping a language hides its articles and texts and deletes nothing. A new article or a new language version is refused in a language the brand does not offer; an existing version can still be edited. A visitor reads and searches an article version only while the brand offers its language; staff still find it.
 4. The widget takes `data-locale`, then the page's `lang`, then the browser's languages, then the brand's default: the first one the brand offers.
 5. In the help center the address (`/fr/…`) wins. The plain address uses the remembered choice, then the browser, then the default. A language the brand has stopped redirects (302) to the same page in the default language.
-6. A missing catalog key falls back to English. A missing brand text falls back to the brand's default language, then English, then any language that has it. A text Helpdock also ships wording for (auto-replies, the web form thank-you, the Telegram welcome, the assistant's handoff message) stops at English: when the brand wrote none of those three, the reader gets the shipped wording in their own language.
+6. A missing catalog key falls back to English. A missing brand text falls back to the brand's default language, then English, then any language that has it. A text Helpdock also ships wording for (auto-replies, the web form thank-you, the Telegram welcome, the assistant's handoff message) stops at English: when the brand wrote none of those three, the reader gets the shipped wording in their own language. The handoff message's shipped wording exists in English and Arabic only. A catalog word shown in English on a help center or portal page carries `lang="en"`, except in attributes, titles and options.
 7. A contact's stored language is used only while the brand offers it; otherwise the brand's default.
 8. The chat configuration takes `?locales=`, the visitor's languages in order (at most five are read, unknown codes skipped), and answers in the first the brand offers.
 

@@ -235,15 +235,15 @@ languages still follow English outside the catalogs.
 
 **The chat widget (M17-01).** The browser half is built: the language
 candidates, the lazy word chunks and their size cap, and the formats
-([protocol](../guides/widget-protocol.md#choosing-the-language)). The server
-half of that contract is a later task, so no brand can choose another language
-in the chat yet.
+([protocol](../guides/widget-protocol.md#choosing-the-language)), and the
+server half answers `?locales=`.
 
 **Catalog checks (M17-02).** `pnpm check:catalogs` runs in CI on every change
 ([what it refuses](../guides/maintaining-translations.md#what-ci-checks)), with
 [translator](../guides/translating.md) and
-[maintainer](../guides/maintaining-translations.md) guides. The Weblate project
-itself is not set up, and no language has a second reviewer yet.
+[maintainer](../guides/maintaining-translations.md) guides. Translators work in
+the [Hosted Weblate project](https://hosted.weblate.org/projects/helpdock/); no
+language besides English and Arabic has a second reviewer yet.
 
 M17-01, server half of the customer surfaces:
 
@@ -253,6 +253,19 @@ M17-01, server half of the customer surfaces:
 - [x] `?locales=` on the chat configuration.
 - [x] Brand texts in the other languages (M17-10).
 - [ ] The unsubscribe page stays English and Arabic: only staff receive the email that links to it.
+
+M17-03, French end to end:
+
+- [x] Every customer surface follows the contact's or visitor's French; one
+      integration test runs the web form, acknowledgment, agent reply and survey
+      (`csat/delivery.integration.test.ts`).
+- [x] A help center or portal word French does not have yet shows in English,
+      marked `lang="en"`.
+- [ ] A French reviewer.
+- [ ] 50 `hcSite` keys (the portal's reply, rating and new-ticket texts) are not
+      translated; Weblate supplies them.
+- [ ] The assistant's built-in handoff message has no French: it is a constant
+      in English and Arabic, not a catalog text.
 
 M17-04, articles, search, retrieval and importers:
 
@@ -428,6 +441,6 @@ Listed in M17-09.
 
 | Needed for | Dependency | Owner | Status |
 |---|---|---|---|
-| M17-02 | A Weblate project (Hosted Weblate, libre plan) | @Docker-Hunterpedia | needed |
+| M17-02 | A Weblate project (Hosted Weblate, libre plan) | @Docker-Hunterpedia | done |
 | M17-03, M17-05 | Translators, community or paid, for wave 1 (D-48) | @Docker-Hunterpedia | needed |
 | M17-08 | An iOS device and an Android device for the push matrix | @Docker-Hunterpedia | needed |

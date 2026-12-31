@@ -178,7 +178,7 @@ much it has spent today and this month.
 | Injection filter on ingested content | Admin | On |
 | Daily and monthly budget, US dollars | Admin | No limit |
 | System prompt — tone, language policy, forbidden topics — for English and for Arabic conversations | Admin and Team Leader (`ai:manage`) | Empty; an empty Arabic prompt means the English one serves both |
-| Modes: agent assist, auto-reply per channel (widget, email, Telegram) with a confidence threshold 0–1, the handoff message in English and Arabic, keep agent assist on after the hard stop | Admin | Every mode off; threshold 0.70; built-in handoff wording; keep assist on |
+| Modes: agent assist, auto-reply per channel (widget, email, Telegram) with a confidence threshold 0–1, the handoff message in English, Arabic and the brand's other languages, keep agent assist on after the hard stop | Admin | Every mode off; threshold 0.70; built-in handoff wording; keep assist on |
 | AI reply satisfies the first-response SLA | Admin | On. The same `aiCountsAsFirstResponse` Inbox › SLA policies edits |
 
 PII redaction is not a setting: it runs before every call for every brand (see
@@ -507,8 +507,11 @@ chromium`).
 Each document is cut at its headings into chunks of about 500 tokens with 60
 tokens of overlap, each opening with its heading path
 ([ADR 0020](../decisions/0020-knowledge-chunking-and-fusion.md)). Every chunk is
-screened by the injection filter, labelled Arabic or English, and embedded in
-the install's embedding model. A document whose content has not changed since
+screened by the injection filter, labelled with a language, and embedded in
+the install's embedding model. An article's chunks take its version's language.
+A web page or file is labelled by its script; Latin-script languages cannot be
+told apart, so such text gets the brand's default language if that is one of
+them, else English. A document whose content has not changed since
 the last sync is skipped; documents a finished sync no longer found are
 removed.
 
@@ -665,7 +668,8 @@ should hand off. `decideAutoReply` in `@helpdock/ai` is the whole rule.
 ### Handoff
 
 The assistant hands off — sends the brand's handoff message (or the built-in
-one, in the customer's language) and stops — when:
+one, which is English and Arabic only: any other language gets the English
+wording) and stops — when:
 
 - the model replied `NO_ANSWER`: the rules tell it to, instead of answering,
   when the sources do not answer the customer's exact question — they cover

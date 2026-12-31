@@ -8,11 +8,9 @@ Helpdock is written in English. Every other language is a set of files with the 
 
 ### In Weblate, in your browser
 
-A Hosted Weblate project for Helpdock is being set up ([ADR 0048](../decisions/0048-translations-through-hosted-weblate.md)). It is not open yet, so there is no address to give; this page will link it when it is. Until then, use a pull request, or report a wrong or missing text with the [Translation issue form](https://github.com/Docker-Hunterpedia/Helpdock/issues/new/choose).
+Translators work in the [Helpdock project on Hosted Weblate](https://hosted.weblate.org/projects/helpdock/) ([ADR 0048](../decisions/0048-translations-through-hosted-weblate.md)). To report a wrong or missing text without translating it, use the [Translation issue form](https://github.com/Docker-Hunterpedia/Helpdock/issues/new/choose).
 
-Once it is open:
-
-1. Sign in and choose the Helpdock project, your language, and a component. A component is one file, such as `widget` (the chat on a customer's website).
+1. Sign in and choose your language and a component. A component is one file, such as `widget` (the chat on a customer's website).
 2. Translate one text at a time. The English text is shown beside yours.
 3. Fix what Weblate flags, such as a placeholder that differs from English.
 4. A reviewer approves your text. Only approved texts are sent to the repository.

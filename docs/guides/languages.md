@@ -51,7 +51,13 @@ A missing word of Helpdock's falls back to English. A missing text of your own
 falls back to the default language, then English, then any language that has it.
 Automatic replies, the web form's thank-you and the Telegram welcome have
 wording of Helpdock's own: a customer gets that, in their language, when you
-wrote none in theirs, in the default language or in English.
+wrote none in theirs, in the default language or in English. The assistant's
+handoff message is the exception: Helpdock's own wording of it is English and
+Arabic only, so write your own for each other language.
+
+On a help center or portal page, a word Helpdock has not translated yet is shown
+in English and marked as English for screen readers. Text in an attribute, a
+page title or a drop-down option cannot carry that mark.
 
 ## Texts you write
 

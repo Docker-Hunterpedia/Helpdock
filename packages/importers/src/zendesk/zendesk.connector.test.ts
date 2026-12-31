@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { ConnectorContext, ImportPage } from '../connector.js';
 import { ImportHttp } from '../http.js';
@@ -980,4 +980,67 @@ it('keeps available contact history when a deleted user no longer exposes identi
       }),
     }),
   );
+});
+
+describe('a brand with more languages', () => {
+  const [english] = zendeskCoreFixture.translations?.['articles:1603'] ?? [];
+  const withTranslations = (...locales: string[]) => {
+    if (!english) throw new Error('Missing source translation');
+    fake.replaceFixture({
+      ...zendeskCoreFixture,
+      translations: {
+        ...zendeskCoreFixture.translations,
+        'articles:1603': [
+          english,
+          ...locales.map((locale, index) => ({ ...english, id: 1800 + index, locale })),
+        ],
+      },
+    });
+  };
+  const exported = async (entity: 'article' | 'category') =>
+    (await collectPages(connector.extract(context, entity, null))).flatMap((page) => page.records);
+
+  it('imports a translation in an enabled language under the registry code', async () => {
+    withTranslations('pt-br');
+    context.locales = ['en', 'pt-BR'];
+    expect(await exported('article')).toMatchObject([
+      { payload: { externalId: 'article:1603', locale: 'en' } },
+      {
+        payload: {
+          externalId: 'article:1603:pt-BR',
+          locale: 'pt-BR',
+          translationOf: 'article:1603',
+        },
+      },
+    ]);
+  });
+
+  it('refuses a language the brand has not enabled, as it always refused one', async () => {
+    withTranslations('pt-br');
+    await expect(exported('article')).rejects.toMatchObject({ code: 'invalid-response' });
+  });
+
+  it('refuses two source languages that are one Helpdock language', async () => {
+    withTranslations('pt-br', 'pt-PT');
+    context.locales = ['en', 'pt-BR'];
+    await expect(exported('article')).rejects.toMatchObject({ code: 'invalid-response' });
+  });
+
+  it('keeps category names in English and Arabic only', async () => {
+    const source = zendeskCoreFixture.translations?.['categories:1601'] ?? [];
+    fake.replaceFixture({
+      ...zendeskCoreFixture,
+      translations: {
+        ...zendeskCoreFixture.translations,
+        'categories:1601': [
+          ...source,
+          { ...source[0], id: 1900, locale: 'fr', title: 'Documentation française' },
+        ],
+      },
+    });
+    context.locales = ['en', 'ar', 'fr'];
+    expect(await exported('category')).toMatchObject([
+      { payload: { names: { en: 'Documentation', ar: 'التوثيق' } } },
+    ]);
+  });
 });

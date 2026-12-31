@@ -1,5 +1,5 @@
 import { decryptSecret, type Keyring } from '@helpdock/config';
-import { type Db, importLog } from '@helpdock/db';
+import { brands, type Db, type DbTransaction, importLog } from '@helpdock/db';
 import {
   type Connector,
   type ConnectorContext,
@@ -25,6 +25,7 @@ import {
   importEntitySchema,
   importRequiresTicketInventory,
 } from '@helpdock/schemas';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { ObjectStorage } from '../../media/storage.js';
 import { withSystemJob } from '../../tenant/system-job.js';
@@ -69,6 +70,28 @@ type TestTransport = {
 };
 
 export function createImportConnectorRuntime(deps: Dependencies, transport?: TestTransport) {
+  const connect = connectorRuntime(deps, transport);
+  return async (raw: ImportRunRef) => {
+    const scope = importRunRefSchema.parse(raw);
+    const { connector, context } = await connect(scope);
+    const locales = await withSystemJob(deps.db, scope.brandId, 'import.connection', (tx) =>
+      enabledLocalesOf(tx, scope.brandId),
+    );
+    return { connector, context: { ...context, locales } };
+  };
+}
+
+/** The languages the brand offers, which decide the article languages imported. */
+async function enabledLocalesOf(tx: DbTransaction, brandId: string) {
+  const [brand] = await tx
+    .select({ locales: brands.enabledLocales })
+    .from(brands)
+    .where(eq(brands.id, brandId))
+    .limit(1);
+  return brand?.locales ?? [];
+}
+
+function connectorRuntime(deps: Dependencies, transport?: TestTransport) {
   const limiters = new Map<string, ImportRateLimiter>();
   const inventories = new Map<string, TicketInventory>();
   return async (

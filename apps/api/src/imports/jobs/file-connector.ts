@@ -11,6 +11,7 @@ import {
   createFileRowMapper,
   type ImportCursor,
   type ImportPage,
+  importLocale,
   readImportBundle,
   readImportCsv,
 } from '@helpdock/importers';
@@ -89,6 +90,30 @@ async function* fileRows(file: Binding, path: string, entity: ImportEntity) {
   }
 }
 
+/**
+ * An article in a language the brand has not enabled is left out and named in
+ * the run's report (M17-04). English and Arabic are taken as they always were.
+ */
+export async function offeredArticles(
+  context: ConnectorContext<Credentials>,
+  records: readonly ImportRecord[],
+): Promise<ImportRecord[]> {
+  const offered: ImportRecord[] = [];
+  for (const record of records) {
+    if (record.entity === 'article' && !importLocale(record.payload.locale, context.locales)) {
+      await context.log({
+        level: 'warning',
+        entity: 'article',
+        externalId: record.payload.externalId,
+        message: 'import.knowledge.locale-unsupported',
+      });
+      continue;
+    }
+    offered.push(record);
+  }
+  return offered;
+}
+
 /** Local source adapter: CSV deltas rescan the snapshot and rely on account-scoped load hashes. */
 export class FileImportConnector implements Connector<Credentials> {
   readonly source = 'file';
@@ -129,7 +154,7 @@ export class FileImportConnector implements Connector<Credentials> {
         context.signal.throwIfAborted();
         rowOffset++;
         if (fileIndex === position.fileIndex && rowOffset <= position.rowOffset) continue;
-        records.push(...row);
+        records.push(...(await offeredArticles(context, row)));
         if (records.length >= 500 || rowOffset % 500 === 0) {
           yield { records, cursor: { fileIndex, rowOffset } };
           records = [];

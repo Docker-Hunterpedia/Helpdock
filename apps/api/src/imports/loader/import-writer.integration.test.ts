@@ -8679,7 +8679,7 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
         name: 'Source person',
         emails: ['PROFILE@example.com'],
         phones: ['+963931234567', 'local-only'],
-        locale: 'fr',
+        locale: 'it',
         timezone: 'Invalid/Zone',
         custom: {},
       },
@@ -8693,7 +8693,7 @@ describe.skipIf(!hasDocker)('M11 direct history writer', () => {
       custom: { tier: 'gold' },
       importedDetails: {
         phones: ['+963931234567', 'local-only'],
-        locale: 'fr',
+        locale: 'it',
         timezone: 'Invalid/Zone',
       },
     });

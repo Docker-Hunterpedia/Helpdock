@@ -6,6 +6,7 @@ import {
   hcSections,
   importRecords,
 } from '@helpdock/db';
+import type { CustomerLocale } from '@helpdock/i18n/registry';
 import {
   HC_MAX_ARTICLES,
   HC_MAX_CATEGORIES,
@@ -29,7 +30,7 @@ type KnowledgeRecord = Extract<ImportRecord, { entity: KnowledgeEntity }>;
 type KnowledgeNode = ImportHierarchyNode & {
   containerKey: string | null;
   destinationId: string | null;
-  locale: 'en' | 'ar' | null;
+  locale: CustomerLocale | null;
   ownsDestination: boolean;
 };
 type Issue = Exclude<ReferenceIssue['code'], 'reference-self'>;

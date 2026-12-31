@@ -258,3 +258,38 @@ it('invalidates a resumed export when the configured primary language changes', 
     collectAsync(exportFreshdeskKnowledge(client, 'category', first.value?.cursor ?? null)),
   ).rejects.toMatchObject({ code: 'invalid-response' });
 });
+
+it('imports an article in an enabled language and leaves category names in English and Arabic', async () => {
+  const context = freshdeskTestContext(fake, log);
+  context.locales = ['en', 'ar', 'fr'];
+  const french = new FreshdeskClient(context, fake.server.root);
+  const [article] = fixture.articles['702'];
+  fake.replaceFixture({
+    ...fixture,
+    helpdesk_settings: { primary_language: 'en', supported_languages: ['ar', 'fr-CA'] },
+    translations: {
+      ...fixture.translations,
+      'article:801': {
+        ...fixture.translations['article:801'],
+        'fr-CA': { ...article, title: 'Article original' },
+      },
+    },
+  });
+  const articles = await collectAsync(exportFreshdeskKnowledge(french, 'article', null));
+  expect(articles.flatMap((page) => page.records)).toContainEqual(
+    expect.objectContaining({
+      payload: expect.objectContaining({
+        externalId: 'article:801:fr',
+        locale: 'fr',
+        translationOf: 'article:801:en',
+      }),
+    }),
+  );
+  const categories = await collectAsync(exportFreshdeskKnowledge(french, 'category', null));
+  expect(categories.flatMap((page) => page.records)).toMatchObject([
+    { payload: { names: { en: 'Original help center', ar: 'مركز المساعدة الأصلي' } } },
+  ]);
+  expect(fake.server.calls.map((call) => call.path)).not.toContain(
+    '/api/v2/solutions/categories/601/fr-CA',
+  );
+});

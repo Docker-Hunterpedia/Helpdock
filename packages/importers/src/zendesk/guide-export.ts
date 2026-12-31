@@ -1,8 +1,10 @@
+import type { CustomerLocale } from '@helpdock/i18n/registry';
 import { type ImportRecord, importRecordSchema } from '@helpdock/schemas';
 import { z } from 'zod';
 import type { ImportCursor, ImportPage } from '../connector.js';
 import { ConnectorError } from '../errors.js';
 import { hashImportValue } from '../hash.js';
+import { importLocale } from '../import-locale.js';
 import type { ZendeskClient } from './client.js';
 import { zendeskListEnvelopeSchema } from './contracts.js';
 
@@ -40,12 +42,6 @@ const checkpointSchema = z.strictObject({
 });
 type GuideEntity = 'category' | 'section' | 'article';
 
-function supportedLocale(locale: string): 'en' | 'ar' | null {
-  if (/^en(?:-|$)/i.test(locale)) return 'en';
-  if (/^ar(?:-|$)/i.test(locale)) return 'ar';
-  return null;
-}
-
 async function translations(client: ZendeskClient, entity: GuideEntity, id: number) {
   const path = `/api/v2/help_center/${entity === 'category' ? 'categories' : `${entity}s`}/${id}/translations.json`;
   const schema = zendeskListEnvelopeSchema.extend({
@@ -67,10 +63,14 @@ async function translations(client: ZendeskClient, entity: GuideEntity, id: numb
   }
 }
 
-function localizedTranslations(source: z.infer<typeof translationSchema>[]) {
-  const locales = new Map<'en' | 'ar', z.infer<typeof translationSchema>>();
+/** A language not imported, or two that are one Helpdock language, stops the export. */
+function localizedTranslations(
+  source: z.infer<typeof translationSchema>[],
+  enabled: readonly CustomerLocale[],
+) {
+  const locales = new Map<CustomerLocale, z.infer<typeof translationSchema>>();
   for (const translation of source) {
-    const locale = supportedLocale(translation.locale);
+    const locale = importLocale(translation.locale, enabled);
     if (!locale || locales.has(locale)) throw new ConnectorError('invalid-response');
     locales.set(locale, translation);
   }
@@ -85,7 +85,11 @@ async function taxonomyRecord(
   const source = taxonomySchema.parse(request);
   if (entity === 'section' && source.category_id === undefined)
     throw new ConnectorError('invalid-response');
-  const content = localizedTranslations(await translations(client, entity, source.id));
+  // Category and section names are English and Arabic only, so far.
+  const content = [
+    ...localizedTranslations(await translations(client, entity, source.id), client.locales),
+  ].filter(([locale]) => locale === 'en' || locale === 'ar');
+  if (content.length === 0) throw new ConnectorError('invalid-response');
   return [
     importRecordSchema.parse({
       entity,
@@ -96,10 +100,10 @@ async function taxonomyRecord(
           ? { parentSectionExternalId: `section:${source.parent_section_id}` }
           : {}),
         names: Object.fromEntries(
-          [...content].map(([locale, translation]) => [locale, translation.title]),
+          content.map(([locale, translation]) => [locale, translation.title]),
         ),
         descriptions: Object.fromEntries(
-          [...content].map(([locale, translation]) => [locale, translation.body ?? '']),
+          content.map(([locale, translation]) => [locale, translation.body ?? '']),
         ),
       },
     }),
@@ -108,8 +112,11 @@ async function taxonomyRecord(
 
 async function articleRecords(client: ZendeskClient, request: unknown): Promise<ImportRecord[]> {
   const source = articleSchema.parse(request);
-  const content = localizedTranslations(await translations(client, 'article', source.id));
-  const primary = supportedLocale(source.source_locale);
+  const content = localizedTranslations(
+    await translations(client, 'article', source.id),
+    client.locales,
+  );
+  const primary = importLocale(source.source_locale, client.locales);
   if (!primary || !content.has(primary)) throw new ConnectorError('invalid-response');
   const knownReadership =
     source.user_segment_id !== undefined || source.user_segment_ids !== undefined;

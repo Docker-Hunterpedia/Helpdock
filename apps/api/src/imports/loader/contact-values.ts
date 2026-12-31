@@ -1,9 +1,11 @@
+import { negotiateLocale } from '@helpdock/i18n/registry';
 import { timezoneSchema } from '@helpdock/schemas';
 import type { ContactLoad } from './profile-contracts.js';
 
 export function importedContactValues(input: ContactLoad) {
-  const language = input.record.locale?.trim().replaceAll('_', '-').split('-')[0]?.toLowerCase();
-  const locale: 'en' | 'ar' | null = language === 'en' || language === 'ar' ? language : null;
+  // Any language Helpdock knows: what a customer is sent follows the brand's enabled ones.
+  const tag = input.record.locale?.trim().replaceAll('_', '-');
+  const locale = (tag && negotiateLocale(tag)) || null;
   const timezone =
     input.record.timezone && timezoneSchema.safeParse(input.record.timezone).success
       ? input.record.timezone

@@ -1,8 +1,10 @@
+import type { CustomerLocale } from '@helpdock/i18n/registry';
 import { z } from 'zod';
 import type { ImportCursor, ImportPage } from '../connector.js';
 import { validatedImportCursor } from '../cursor.js';
 import { ConnectorError } from '../errors.js';
 import { hashImportValue } from '../hash.js';
+import { importLocale } from '../import-locale.js';
 import { zohoArticleTranslationHintSchema } from './article-contracts.js';
 import {
   initialZohoArticleFilesScan,
@@ -21,7 +23,7 @@ import {
   readZohoArticleListStep,
   zohoArticleListCursorSchema,
 } from './article-list.js';
-import { zohoArticleLocale, zohoArticleRecord } from './article-record.js';
+import { zohoArticleRecord } from './article-record.js';
 import { readZohoArticleVersionStep, zohoArticleVersionsSchema } from './article-versions.js';
 import type { ZohoDeskClient } from './client.js';
 import { zohoKnowledgePrivacySchema, zohoKnowledgePrivacyStep } from './knowledge-privacy.js';
@@ -65,13 +67,14 @@ function contentCursor(
   group: ZohoArticleGroup,
   offset: number,
   after: DiscoveryCursor | null,
+  enabled: readonly CustomerLocale[],
 ): Cursor | null {
   const index = group.indices[offset];
   if (!index) return after;
   if (
     group.listing !== null ||
     group.hintOffset !== group.hints.length ||
-    !zohoArticleLocale(index.locale)
+    !importLocale(index.locale, enabled)
   )
     throw new ConnectorError('invalid-response');
   return {
@@ -117,6 +120,7 @@ async function activePage(
         sourceLocale: step.row.sourceLocale,
         hints,
         primary: step.row,
+        locales: client.locales,
       }),
     },
   };
@@ -145,7 +149,7 @@ async function groupPage(
   return {
     records: [],
     cursor: step.done
-      ? contentCursor(step.group, 0, cursor.after)
+      ? contentCursor(step.group, 0, cursor.after, client.locales)
       : { ...cursor, group: step.group },
   };
 }
@@ -189,11 +193,11 @@ async function articleContentPage(
   const translationOf =
     cursor.offset === 0
       ? undefined
-      : `article:${cursor.group.articleId}:${zohoArticleLocale(anchor.locale)}`;
+      : `article:${cursor.group.articleId}:${importLocale(anchor.locale, client.locales)}`;
   const record = await zohoArticleRecord(client, cursor.versions, cursor.privacy, translationOf);
   return {
     records: [record],
-    cursor: contentCursor(cursor.group, cursor.offset + 1, cursor.after),
+    cursor: contentCursor(cursor.group, cursor.offset + 1, cursor.after, client.locales),
   };
 }
 

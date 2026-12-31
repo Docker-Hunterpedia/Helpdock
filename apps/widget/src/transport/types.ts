@@ -341,7 +341,9 @@ export type WidgetEvent =
       readonly eta_seconds: number | null;
     }
   | { readonly type: 'conversation'; readonly conversation: ConversationSummary }
-  | { readonly type: 'csat'; readonly csat: CsatCard };
+  | { readonly type: 'csat'; readonly csat: CsatCard }
+  /** M24-14: the server no longer shows this browser the conversation. */
+  | { readonly type: 'gone'; readonly conversationId: string };
 
 export interface Subscription {
   readonly onEvent: (event: WidgetEvent) => void;

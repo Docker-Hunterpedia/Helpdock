@@ -2,7 +2,7 @@
 
 Status: planned (not started)
 Owner: @Docker-Hunterpedia
-Phase: 5 — 1.x. Proposed release: 1.2 (owner decision D-01)
+Phase: 5 — 1.x. Releases: 1.14 and 1.15 (owner decision D-79)
 Depends on: M2 (email), M4 (widget), M5 (help center); M12-03 (personas, picked per widget once M19-02 lands); M14-12 (profile photo and opt-in, for team faces); M15-11 (sample brand, for M19-08)
 Effort: about 47 working days for one person, about 9–10 weeks (see Deliverables)
 PRD: [Phase 5 · M19](../planning/PRD.md#m19-customer-surfaces-polish)
@@ -27,10 +27,9 @@ brand-theming limits of [DESIGN §8](../../DESIGN.md#8-brand-theming) and a widg
 data-model change. Mixed into the milestones above, it would slow every one of
 them.
 
-**Locales.** M19 is proposed for 1.2 and M17 for 1.3, so M19 lands first. Its
-editors and previews read the brand's locales from a list rather than
-hard-coding `en` and `ar`, and pick up the M17-01 locale registry when it
-lands.
+**Locales.** M17 lands first (D-79), so the editors and previews here read the
+brand's locales from the M17-01 locale registry rather than hard-coding `en`
+and `ar`.
 
 Effort is in working days for one experienced contributor working with AI
 agents, with the Definition of done included: tests, docs and review fixes. The

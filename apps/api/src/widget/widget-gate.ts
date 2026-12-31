@@ -172,12 +172,20 @@ export class WidgetGate {
       if (options.write) {
         await this.#throttle(WIDGET_VISITOR_WRITE_RULE, found.id);
       }
-      const visitor =
-        Date.now() - found.lastSeenAt.getTime() > 60_000
-          ? await this.#deps.widget.updateVisitor(tx, found.id, { lastSeenAt: new Date() })
-          : found;
+      return fn({ ...scope, visitor: await this.#asTheyStand(tx, found) });
+    });
+  }
 
-      return fn({ ...scope, visitor });
+  /** The visitor with their signed link brought up to date, written only when something moved. */
+  async #asTheyStand(tx: DbTransaction, found: WidgetVisitor): Promise<WidgetVisitor> {
+    const link = await this.#deps.widget.changedLink(tx, found);
+    const unseen = Date.now() - found.lastSeenAt.getTime() > 60_000;
+    if (link === undefined && !unseen) {
+      return found;
+    }
+    return this.#deps.widget.updateVisitor(tx, found.id, {
+      ...link,
+      ...(unseen ? { lastSeenAt: new Date() } : {}),
     });
   }
 

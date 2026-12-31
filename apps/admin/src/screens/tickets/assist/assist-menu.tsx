@@ -122,7 +122,7 @@ export function AssistMenu({
           borderRadius: '6px',
           backgroundColor: tokens['action.primary.tint'],
           border: `1px solid ${teal.teal200}`,
-          color: teal.teal700,
+          color: tokens['action.primary.active'],
           '&:hover': { backgroundColor: tokens['action.primary.tint'] },
         }}
       >

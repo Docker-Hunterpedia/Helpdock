@@ -2,6 +2,7 @@ import {
   type Attachment as AttachmentRow,
   attachments,
   brands,
+  contactIdentities,
   contacts,
   type DbTransaction,
   departments,
@@ -15,7 +16,19 @@ import {
   type WidgetVisitor,
   widgetVisitors,
 } from '@helpdock/db';
-import { and, asc, desc, eq, gt, inArray, isNull, max, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  inArray,
+  isNull,
+  max,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 /**
  * The widget's own reads and writes: visitors, and a visitor's view of the
@@ -69,6 +82,24 @@ export interface StaffIdentityRow {
   readonly photoKey: string | null;
 }
 
+/** Whom a visitor is signed in as: the contact, and the identity they signed in with. */
+export type VerifiedLink = Pick<WidgetVisitor, 'verifiedContactId' | 'verifiedIdentityId'>;
+
+/** A conversation with the holder of its signed mark, which access turns on (M24-14). */
+export type WidgetTicket = TicketWithStatus & { readonly signedContactId: string | null };
+
+const selectConversations = (tx: DbTransaction) =>
+  tx
+    .select({
+      ticket: getTableColumns(tickets),
+      status: getTableColumns(ticketStatuses),
+      signedContactId: contactIdentities.contactId,
+    })
+    .from(tickets)
+    .innerJoin(ticketStatuses, eq(ticketStatuses.id, tickets.statusId))
+    .leftJoin(contactIdentities, eq(contactIdentities.id, tickets.signedIdentityId))
+    .$dynamic();
+
 export class WidgetRepository {
   // ------------------------------------------------------------- visitors
 
@@ -105,7 +136,9 @@ export class WidgetRepository {
   async updateVisitor(
     tx: DbTransaction,
     visitorId: string,
-    values: Partial<Pick<WidgetVisitor, 'contactId' | 'verifiedContactId' | 'lastSeenAt'>>,
+    values: Partial<
+      Pick<WidgetVisitor, 'contactId' | 'verifiedContactId' | 'verifiedIdentityId' | 'lastSeenAt'>
+    >,
   ): Promise<WidgetVisitor> {
     const [row] = await tx
       .update(widgetVisitors)
@@ -131,7 +164,7 @@ export class WidgetRepository {
     tx: DbTransaction,
     visitor: Pick<WidgetVisitor, 'id' | 'verifiedContactId'>,
     allChannels: boolean,
-  ): Promise<TicketWithStatus[]> {
+  ): Promise<WidgetTicket[]> {
     const verified = visitor.verifiedContactId;
     const byContact =
       verified === null
@@ -139,33 +172,31 @@ export class WidgetRepository {
         : allChannels
           ? eq(tickets.contactId, verified)
           : and(eq(tickets.contactId, verified), eq(tickets.channel, 'chat'));
+    // M24-14: here and not only in `conversation-access.ts`, so hidden chats do
+    // not use up the rows below.
+    const unsigned = isNull(tickets.signedIdentityId);
 
-    const rows = await tx
-      .select()
-      .from(tickets)
-      .innerJoin(ticketStatuses, eq(ticketStatuses.id, tickets.statusId))
+    const rows = await selectConversations(tx)
       .where(
         and(
           isNull(tickets.deletedAt),
           byContact === undefined
             ? eq(tickets.visitorId, visitor.id)
             : or(eq(tickets.visitorId, visitor.id), byContact),
+          verified === null ? unsigned : or(unsigned, eq(contactIdentities.contactId, verified)),
         ),
       )
       .orderBy(desc(tickets.updatedAt))
       .limit(50);
 
-    return rows.map((row) => ({ ticket: row.tickets, status: row.ticket_statuses }));
+    return rows;
   }
 
-  async conversation(tx: DbTransaction, ticketId: string): Promise<TicketWithStatus | undefined> {
-    const [row] = await tx
-      .select()
-      .from(tickets)
-      .innerJoin(ticketStatuses, eq(ticketStatuses.id, tickets.statusId))
+  async conversation(tx: DbTransaction, ticketId: string): Promise<WidgetTicket | undefined> {
+    const [row] = await selectConversations(tx)
       .where(and(eq(tickets.id, ticketId), isNull(tickets.deletedAt)))
       .limit(1);
-    return row === undefined ? undefined : { ticket: row.tickets, status: row.ticket_statuses };
+    return row;
   }
 
   /** The conversation this visitor opened with `clientId` (M4-04), if they did. */
@@ -173,11 +204,8 @@ export class WidgetRepository {
     tx: DbTransaction,
     visitorId: string,
     clientId: string,
-  ): Promise<TicketWithStatus | undefined> {
-    const [row] = await tx
-      .select()
-      .from(tickets)
-      .innerJoin(ticketStatuses, eq(ticketStatuses.id, tickets.statusId))
+  ): Promise<WidgetTicket | undefined> {
+    const [row] = await selectConversations(tx)
       .where(
         and(
           eq(tickets.visitorId, visitorId),
@@ -186,7 +214,68 @@ export class WidgetRepository {
         ),
       )
       .limit(1);
-    return row === undefined ? undefined : { ticket: row.tickets, status: row.ticket_statuses };
+    return row;
+  }
+
+  /**
+   * The signed link as it stands now (M24-14): a contact merge moves the
+   * identity it was made with, and staff may remove it, without touching the
+   * visitor. Answers what to write, or undefined while the link still holds.
+   * A visitor linked before the link recorded an identity gets the oldest a
+   * signed identity left on their contact.
+   */
+  async changedLink(tx: DbTransaction, visitor: VerifiedLink): Promise<VerifiedLink | undefined> {
+    const { verifiedContactId, verifiedIdentityId } = visitor;
+    if (verifiedContactId === null) {
+      return undefined;
+    }
+    const [identity] = await tx
+      .select({ id: contactIdentities.id, contactId: contactIdentities.contactId })
+      .from(contactIdentities)
+      .where(
+        verifiedIdentityId === null
+          ? and(
+              eq(contactIdentities.contactId, verifiedContactId),
+              eq(contactIdentities.kind, 'external'),
+              eq(contactIdentities.verified, true),
+            )
+          : eq(contactIdentities.id, verifiedIdentityId),
+      )
+      .orderBy(asc(contactIdentities.createdAt), asc(contactIdentities.id))
+      .limit(1);
+    if (identity?.contactId === verifiedContactId && identity.id === verifiedIdentityId) {
+      return undefined;
+    }
+    return {
+      verifiedContactId: identity?.contactId ?? null,
+      verifiedIdentityId: identity?.id ?? null,
+    };
+  }
+
+  /** The contact that a signed `user_id` names now, without writing anything. */
+  async signedContact(tx: DbTransaction, userId: string): Promise<string | null> {
+    const [row] = await tx
+      .select({ contactId: contactIdentities.contactId })
+      .from(contactIdentities)
+      .where(
+        and(
+          eq(contactIdentities.kind, 'external'),
+          eq(contactIdentities.value, userId),
+          eq(contactIdentities.verified, true),
+        ),
+      )
+      .limit(1);
+    return row?.contactId ?? null;
+  }
+
+  /** Marks a chat once; false when it was marked already (M24-14). */
+  async markSigned(tx: DbTransaction, ticketId: string, identityId: string): Promise<boolean> {
+    const rows = await tx
+      .update(tickets)
+      .set({ signedIdentityId: identityId })
+      .where(and(eq(tickets.id, ticketId), isNull(tickets.signedIdentityId)))
+      .returning({ id: tickets.id });
+    return rows.length > 0;
   }
 
   /** The newest ticket continuing each of these (§2.3), if any. */

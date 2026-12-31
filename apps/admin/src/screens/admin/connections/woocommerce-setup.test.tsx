@@ -42,6 +42,8 @@ const startShop = async () => {
 const continueOnSite = () =>
   userEvent.click(screen.getByRole('button', { name: 'Continue on your site' }));
 
+const signedInSwitch = 'Recognise customers who are signed in to this shop';
+
 const listed = async (connectionsApi: MockConnectionsApi) =>
   (await connectionsApi.connections('brand')).connections;
 
@@ -72,15 +74,70 @@ describe('WooCommerceSetup', () => {
     expect(screen.getByLabelText('Name in Helpdock')).toHaveValue('Helpdock Shop');
     expect(screen.getByRole('switch', { name: 'Show orders to agents' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Let the assistant use orders' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: signedInSwitch })).not.toBeChecked();
 
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
 
     await waitFor(async () =>
       expect(await listed(connectionsApi)).toMatchObject([
-        { status: 'connected', name: 'Helpdock Shop', useInAutoReply: false },
+        {
+          status: 'connected',
+          name: 'Helpdock Shop',
+          useInAutoReply: false,
+          externalIdIsCustomerId: false,
+        },
       ]),
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('connects a shop that recognises its signed-in customers', async () => {
+    stubTab();
+    const connectionsApi = api('received');
+    await render(connectionsApi);
+    await startShop();
+    await continueOnSite();
+    await screen.findByText('Helpdock Shop');
+
+    await userEvent.click(screen.getByRole('switch', { name: signedInSwitch }));
+    await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+    await waitFor(async () =>
+      expect(await listed(connectionsApi)).toMatchObject([
+        { status: 'connected', externalIdIsCustomerId: true },
+      ]),
+    );
+  });
+
+  it('starts the switch from what the connection already says', async () => {
+    const connectionsApi = new MockConnectionsApi({
+      approval: 'received',
+      connections: [mockConnection({ ...pending, externalIdIsCustomerId: true })],
+    });
+    await render(connectionsApi);
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Actions for shop.example.com' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Set up' }));
+
+    expect(await screen.findByRole('switch', { name: signedInSwitch })).toBeChecked();
+  });
+
+  it('edits the switch under the name setup gives it', async () => {
+    const connected = mockConnection({
+      ...pending,
+      status: 'connected',
+      externalIdIsCustomerId: true,
+    });
+    await render(new MockConnectionsApi({ connections: [connected] }));
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Actions for shop.example.com' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+
+    expect(screen.getByRole('switch', { name: signedInSwitch })).toBeChecked();
   });
 
   it('waits for the approval, opens the page again, and keeps waiting when closed', async () => {

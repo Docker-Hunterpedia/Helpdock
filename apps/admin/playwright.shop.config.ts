@@ -3,8 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * The WordPress plugin and WooCommerce orders together. Run by
  * `scripts/woocommerce/e2e.sh` alone, which starts the shop and its Caddy
- * first; the spec starts Helpdock. English only: the screens have their own
- * suites in both languages, and this one adds the wiring between the two sites.
+ * first; the spec starts Helpdock. One project: the screens have their own
+ * suites in both languages, so the spec drives Helpdock in English and only
+ * the customer's walk in Arabic too.
  */
 export default defineConfig({
   testDir: './e2e/shop',

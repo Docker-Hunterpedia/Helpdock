@@ -106,6 +106,7 @@ const MIGRATION_TAGS = [
   '0085_widget_signing_site',
   '0086_widget_email_codes',
   '0087_connection_refresh_refused',
+  '0088_signed_chats',
 ];
 
 const hasDocker = await promisify(execFile)('docker', ['info', '--format', '{{.ServerVersion}}'], {
@@ -332,6 +333,60 @@ describe.skipIf(!hasDocker)('migrations', () => {
           payload: { attachmentId: emailed?.id, ticketId: ticket?.id, recovered: true },
           published_at: null,
         },
+      ]);
+    } finally {
+      await owner.end();
+    }
+  });
+
+  it('marks the chats of signed-in customers, and no others', async () => {
+    const url = await freshDatabase('signed_chats');
+    const owner = postgres(url, { max: 1, onnotice: () => {} });
+    try {
+      await migrateUpTo(url, 87);
+      const [brand] =
+        await owner`INSERT INTO brands(id,name,prefix) VALUES(gen_random_uuid(),'Existing install','OLD') RETURNING id`;
+      const [department] =
+        await owner`INSERT INTO departments(id,brand_id,name) VALUES(gen_random_uuid(),${brand?.id},'Support') RETURNING id`;
+      const [status] =
+        await owner`INSERT INTO ticket_statuses(id,brand_id,name,system_state,color) VALUES(gen_random_uuid(),${brand?.id},'Open','open','info') RETURNING id`;
+      const contact = async (kind: string, verified: boolean) => {
+        const [row] =
+          await owner`INSERT INTO contacts(id,brand_id,name) VALUES(gen_random_uuid(),${brand?.id},'Customer') RETURNING id`;
+        const [identity] =
+          await owner`INSERT INTO contact_identities(id,brand_id,contact_id,kind,value,verified,source)
+          VALUES(gen_random_uuid(),${brand?.id},${row?.id},${kind},gen_random_uuid()::text,${verified},'widget') RETURNING id`;
+        return { contactId: row?.id as string, identityId: identity?.id as string };
+      };
+      let number = 0;
+      const ticket = async (
+        subject: string,
+        contactId: string,
+        channel: string,
+        visitorId: string | null,
+      ) => {
+        number += 1;
+        if (visitorId !== null) {
+          await owner`INSERT INTO widget_visitors(id,brand_id,secret_hash)
+            VALUES(${visitorId},${brand?.id},${visitorId})`;
+        }
+        await owner`INSERT INTO tickets(id,brand_id,department_id,contact_id,number,prefix,subject,status_id,channel,visitor_id)
+          VALUES(gen_random_uuid(),${brand?.id},${department?.id},${contactId},${number},'OLD',${subject},${status?.id},${channel},${visitorId})`;
+      };
+      const signedIn = await contact('external', true);
+      const unverified = await contact('external', false);
+      const mailOnly = await contact('email', true);
+      await ticket('chat of a signed-in customer', signedIn.contactId, 'chat', uuidv7());
+      await ticket('their email', signedIn.contactId, 'email', null);
+      await ticket('chat on an unverified id', unverified.contactId, 'chat', uuidv7());
+      await ticket('chat on a proven address', mailOnly.contactId, 'chat', uuidv7());
+
+      await runMigrations({ migrationUrl: url, appRolePassword: APP_ROLE_PASSWORD, log: () => {} });
+
+      expect(
+        await owner`SELECT subject, signed_identity_id FROM tickets WHERE signed_identity_id IS NOT NULL`,
+      ).toEqual([
+        { subject: 'chat of a signed-in customer', signed_identity_id: signedIn.identityId },
       ]);
     } finally {
       await owner.end();

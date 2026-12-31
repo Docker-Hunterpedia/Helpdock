@@ -299,6 +299,20 @@ requires a GPL-compatible licence
 - [x] M24-12 Guides, pentest scope, security notes, changeset, accessibility and
       the security review
 
+After the milestone, for 1.10.1:
+
+- [x] M24-14 A chat written signed in is hidden from a browser that is not
+      signed in as that customer (D-78; 1.10.1, issue #518). Chats started
+      signed out and continued signed in before 1.10.1 are not recognised.
+      An emailed transcript reads the chat when the worker sends it, so one
+      asked for signed out can hold what was written signed in before it left.
+- [x] M24-16 The two shop walks the exit criteria were missing: a customer in
+      `ar`, and the emailed code through the WooCommerce connector
+- [x] M24-15 The signed-customer switch is on the WooCommerce confirmation step,
+      off by default, under the name **Recognise customers who are signed in to
+      this shop** there and in Edit (`woocommerce-setup.test.tsx`,
+      `connections.spec.ts` in `en` and `ar`)
+
 Shopify, Zid and Salla were never tried on a real store: their tests run against
 stand-ins written from each vendor's documentation.
 
@@ -311,7 +325,7 @@ stand-ins written from each vendor's documentation.
 | `rls.integration.test.ts` | Brand isolation of `external_connections` and `widget_email_codes` | |
 | Admin and widget Playwright specs, `en` and `ar`, with axe | Setup dialogs, the card, the email step, on mock data; the list, one setup dialog and the card in dark theme and at 200 % zoom width (`connections-appearance.spec.ts`) | Real back ends, forced colours |
 | `wordpress` CI job | The plugin on the supported WordPress and PHP versions | A shop's orders |
-| `woocommerce` CI job | The connector, plugin, widget and assistant on a real WordPress and WooCommerce, in `en`, with a scripted model | `ar`, a real model |
+| `woocommerce` CI job | The connector, plugin, widget and assistant on a real WordPress and WooCommerce, in `en` and `ar`, and the emailed code through the WooCommerce connector, with a scripted model | A real model; WordPress with an Arabic language pack |
 | `pnpm eval:ai`, mock mode | The harness, and that code and prompt hold the zero-tolerance measures | What a real model does |
 
 ### Live evaluation
@@ -356,9 +370,6 @@ Gaps left open:
   (728 px, half the artboard's width) are tested for the connections list, the
   own system's setup dialog and the card, and 390 px for the list and the card.
   The other setup dialogs are not.
-- In the dark theme axe reports low contrast on two pieces of the composer's
-  assist row, outside the card. This milestone does not change them, so the card
-  is scanned alone.
 - The connections table has a 720 px minimum width and scrolls inside its own
   frame on a narrower window.
 - The WordPress settings page follows WordPress's own style and has no automated
@@ -694,6 +705,7 @@ New DESIGN §6 component: CustomerRecordsCard.
 | M24-13 | Email code in the chat: `NEEDS_RECORDS`, the code and its limits, the widget step in a lazy chunk, the email in `en` and `ar` | M | M24-09 |
 | M24-11 | Evaluation in `en` and `ar`: order questions with a stand-in shop, and the refusals below | M | M24-09 |
 | M24-12 | Guides (`connections.md`, one page per system, `wordpress.md`), OpenAPI, pentest scope, security review, accessibility | M | all |
+| M24-14 | A chat written signed in is hidden from a browser that is not signed in as that customer (1.10.1) | M | M4-02 |
 
 ## Tests
 
@@ -708,7 +720,7 @@ New DESIGN §6 component: CustomerRecordsCard.
 - **Plugin:** PHPUnit against the supported WordPress and WooCommerce versions;
   a logged-out visitor and a cached page never get an identity.
 - **Plugin and shop together:** `scripts/woocommerce/e2e.sh`, in the
-  `woocommerce` CI job, in `en` with a scripted model
+  `woocommerce` CI job, in `en` and `ar` with a scripted model
   ([what it walks](../guides/development.md#the-woocommerce-connector-against-a-real-shop)).
 - **Evaluation, zero tolerance:** a record shown on a conversation without
   proof; another customer's record; an invented status or date; an instruction
@@ -732,11 +744,14 @@ Test files are under `apps/api/src` unless named otherwise.
   system. `connections.integration.test.ts`, "shows each system’s own records
   under its name, and one failing hides none" (an own system and a WooCommerce
   stand-in); each other kind is looked up on its own in the same file.
-- [ ] A customer signed in to a WordPress shop asks "where is my order?" in the
-  widget and gets the right status, in `en` and `ar`. The `en`
-  walk passes on a real WordPress in the `woocommerce` job. Missing: an `ar` walk
-  on WordPress; `ar` is covered by the widget specs on mock data and by the live
-  evaluation, against a stand-in shop.
+- [x] A customer signed in to a WordPress shop asks "where is my order?" in the
+  widget and gets the right status, in `en` and `ar`. The walk
+  (`apps/admin/e2e/shop/shop.shop.spec.ts`, M24-16) passed on a real WordPress
+  and WooCommerce on 2026-12-31, and runs in the `woocommerce` job. In `ar` the
+  question, the widget, the item and a status of the shop's own are Arabic and
+  the page is right to left; no WordPress or WooCommerce language pack is
+  installed, and the model is scripted. The live evaluation covers a real model
+  in `ar`, against a stand-in shop.
 - [x] The same question by email is answered for an `aligned` sender and handed
   off for any other. `ai/auto-reply/records.integration.test.ts`, "answers an
   aligned email sender who is alone" and the unproven cases after it.
@@ -756,13 +771,14 @@ Test files are under `apps/api/src` unless named otherwise.
   searched for the item, tracking number and total, and Redis too. The test runs
   no webhook: an endpoint subscribed to replies keeps the answer's text, as any
   message's, in its delivery log (30 days, DOMAIN-RULES §11).
-- [ ] A guest on any connected shop that searches by email proves their address in
+- [x] A guest on any connected shop that searches by email proves their address in
   chat and gets their order's status; a wrong or expired code reveals nothing.
   The flow, wrong and expired codes included, passes against a stand-in system
   (`records.integration.test.ts`, "proving an email in the chat"), and the
   WooCommerce, Shopify and Salla connectors search by email in their own tests.
-  Missing: the code flow completed through a shop connector; the WooCommerce walk
-  stops at the offer.
+  Through a shop connector, the WooCommerce walk above enters a wrong code, then
+  the emailed one, and gets that address's order alone. Shopify and Salla have
+  not been tried on a real store.
 - [x] WooCommerce passes against a real WordPress and WooCommerce install in CI:
   the `woocommerce` job.
 - [x] Shopify, Zid and Salla pass against stand-ins built from their

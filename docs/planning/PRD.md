@@ -115,7 +115,7 @@ Update this table in the same PR that changes a milestone's status.
 | 5 1.x | M20 Native clients and SDKs | M4, M15-01, M17 | 9–11 | planned | | |
 | 5 1.x | M21 Customer portal | M1, M2, M5, M18-10 | 8 | shipped (all ten deliverables, 1.6.0 to 1.8.0; tracking [#466](https://github.com/Docker-Hunterpedia/Helpdock/issues/466)); the manual screen-reader run is carried | 2026-11-24 | 2026-12-22 |
 | 5 1.x | M23 Contact fields | M1 | — | shipped ([#499](https://github.com/Docker-Hunterpedia/Helpdock/issues/499)) | 2026-12-24 | 2026-12-24 |
-| 5 1.x | M24 Connected systems | M1, M2, M4, M7, M8 | — | shipped for 1.10.0 (all thirteen deliverables, [#503](https://github.com/Docker-Hunterpedia/Helpdock/issues/503)–[#515](https://github.com/Docker-Hunterpedia/Helpdock/issues/515)); some exit criteria open, see below; Shopify, Zid and Salla not tried on a real store | 2026-12-29 | 2026-12-29 |
+| 5 1.x | M24 Connected systems | M1, M2, M4, M7, M8 | — | shipped for 1.10.0 (all thirteen deliverables, [#503](https://github.com/Docker-Hunterpedia/Helpdock/issues/503)–[#515](https://github.com/Docker-Hunterpedia/Helpdock/issues/515)); exit criteria met, the last two on 2026-12-31 (M24-16); Shopify, Zid and Salla not tried on a real store | 2026-12-29 | 2026-12-29 |
 | | **Total, phase 5 (M12–M19)** | | **102–110** (about 533 person-days; M20 adds 45–57) | | | |
 
 Effort assumes one full-time maintainer working with AI coding agents, including tests and docs per the Definition of done. Phase 5 figures are the plans' person-day estimates divided by five; milestones from M0 to M11 were built far faster than estimated, but review, the owner's verification and real-provider runs do not shrink the same way, so they stay the planning number. M2 and M3 can overlap, as can M4 and M5, so calendar time is shorter than the sum. Re-estimate at the start of each milestone and record the actual in the milestone doc.
@@ -520,6 +520,18 @@ Every milestone is useful on its own, so the phase can stop after any of them. E
 | Later 1.x | M20 Native clients and SDKs, once M17's installable admin has shown demand | 45–57 |
 | A minor of its own | M21 Customer portal, asked for by a team evaluating Helpdock (2026-11) | about 41 |
 
+**Order from 1.10.1 on** (owner decision [D-79](decisions-1-x.md#general), 2026-12-31). It replaces the 1.2 and 1.3 rows above, whose version numbers other work has used:
+
+| Release | Contents |
+|---|---|
+| 1.10.1 | M24 follow-ups (M24-14 to M24-16, [#518](https://github.com/Docker-Hunterpedia/Helpdock/issues/518)) |
+| 1.11 | Languages: M17-01 to M17-04 |
+| 1.12 | The installable app and its notifications: M17-06, M17-08 |
+| 1.13 | Phone layouts for agents: M17-07 |
+| 1.14 | Email design: M19-01, M19-10 |
+| 1.15 | The chat widget: M19-02 to M19-04, M19-07 |
+| Not scheduled | M12, M13, M15, M16, M20, and M17-05, M19-05, M19-06, M19-08 |
+
 #### M12 AI workspace
 
 Depends on: M7, M3 (rules), M4 (widget), M8 (reports, API keys). About 72 working days. Proposed for 1.1. Design: ADRs [0028](../decisions/0028-ai-workspace-runs-the-production-path-dry.md), [0029](../decisions/0029-staff-assistant-reads-through-validated-read-plans.md), [0030](../decisions/0030-ai-decisions-in-automation-are-confidence-gated.md), [0031](../decisions/0031-personas-change-the-voice-never-the-rules.md) (proposed). Plan: [M12-ai-workspace.md](../in-development/M12-ai-workspace.md). Decisions: D-04 to D-10.
@@ -899,13 +911,16 @@ Helpdock looks up a customer's orders in the brand's own shop or system, shows t
 | M24-11 | Evaluation of record answers in `en` and `ar` | D §9 |
 | M24-12 | Docs, security review and accessibility run | AGENTS.md DoD |
 | M24-13 | Proving an email in the chat with a one-time code | D §4.1, §4.4 |
+| M24-14 | A chat written signed in is hidden from a browser that is not signed in as that customer (1.10.1) | D §4.1, §4.2 |
+| M24-15 | For 1.10.1: the signed-customer switch on the WooCommerce confirmation step | R §4.10 |
+| M24-16 | For 1.10.1: the `ar` walk and the emailed-code walk on a real WordPress and WooCommerce | AGENTS.md DoD |
 
 Exit criteria:
 
 - [x] A WooCommerce shop is connected without a plugin, and an agent sees the customer's orders beside the ticket. (The `woocommerce` CI job.)
-- [ ] A customer signed in to a WordPress shop asks where their order is and gets the right status, in `en` and `ar`. (The `en` walk passes in the `woocommerce` CI job; `ar` has no WordPress walk, only the widget specs and the live evaluation.)
+- [x] A customer signed in to a WordPress shop asks where their order is and gets the right status, in `en` and `ar`. (The `woocommerce` job's walk, M24-16, passed on a real WordPress on 2026-12-31 with a scripted model; in `ar` no language pack is installed, so the shop's own words outside the widget, item and status stay English.)
 - [x] No conversation without proof of identity, and no other customer, ever gets a record: 0 in the live evaluation (run 52489761867).
-- [x] A guest proves their email in the chat with a code and gets their order's status (`records.integration.test.ts`, against a stand-in system).
+- [x] A guest proves their email in the chat with a code and gets their order's status (`records.integration.test.ts`, against a stand-in system; the `woocommerce` job's walk, through the WooCommerce connector.)
 - [x] A shop that is down leads to a handoff, and no order is stored in the database. (`records.integration.test.ts`: "says the order could not be checked when the system is down", and "keeps an order’s content in the messages and the AI log, and in no other column"; webhook delivery logs, not run by that test, keep a reply's text for 30 days.)
 
 ---

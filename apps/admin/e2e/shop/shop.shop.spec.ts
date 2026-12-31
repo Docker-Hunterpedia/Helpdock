@@ -1,15 +1,17 @@
 import { readFileSync } from 'node:fs';
+import type { Locale } from '@helpdock/i18n';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { openAdmin, signInAsAdmin } from '../api/admin-session.js';
 import { strings } from '../strings.js';
-import { HELPDOCK, type ShopHelpdock, startHelpdock } from './install.js';
-import { type FakeModelServer, startFakeModel } from './model.js';
+import { HELPDOCK, MAIL_API, type ShopHelpdock, startHelpdock } from './install.js';
+import { ARABIC_QUESTION, type FakeModelServer, startFakeModel } from './model.js';
 
 /**
  * A WooCommerce shop with the Helpdock plugin, connected to Helpdock as its
  * owner does it: the key approved on the shop, the plugin set up on the
  * WordPress settings page. Then its customers ask about their orders in the
- * widget, on one browser, and an agent opens the ticket.
+ * widget: two on one browser in English, one in Arabic, and a signed-out one
+ * who proves an address with the emailed code. Last, an agent opens a ticket.
  */
 
 const SHOP = 'https://127.0.0.1:8443';
@@ -21,7 +23,7 @@ interface Order {
   readonly number: string;
   readonly item: string;
 }
-const seed = (): Record<'sara' | 'omar', Order> =>
+const seed = (): Record<'sara' | 'omar' | 'layla', Order> =>
   JSON.parse(readFileSync(process.env.HELPDOCK_SHOP_SEED ?? '', 'utf8'));
 
 let helpdock: ShopHelpdock;
@@ -129,15 +131,11 @@ const connectShop = async (admin: Page): Promise<void> => {
   await approval.close();
 
   await dialog.getByRole('switch', { name: t('connections:settings.shop.useOrders') }).check();
-  await dialog.getByRole('button', { name: t('connections:settings.setup.connect') }).click();
-  await expect(admin.getByRole('dialog')).toHaveCount(0);
-
   // The plugin signs the WordPress user id, which is WooCommerce's customer id.
-  await admin.getByRole('table').getByRole('button').last().click();
-  await admin.getByRole('menuitem', { name: t('connections:settings.menu.edit') }).click();
-  const edit = admin.getByRole('dialog');
-  await edit.getByLabel(t('connections:settings.edit.externalId')).check();
-  await edit.getByRole('button', { name: t('connections:settings.edit.save') }).click();
+  await dialog
+    .getByRole('switch', { name: t('connections:settings.woocommerce.signedIn') })
+    .check();
+  await dialog.getByRole('button', { name: t('connections:settings.setup.connect') }).click();
   await expect(admin.getByRole('dialog')).toHaveCount(0);
 };
 
@@ -151,34 +149,58 @@ const setUpPlugin = async (owner: Page, secret: string): Promise<void> => {
 };
 
 /** Loads the shop and opens the chat; its thread is what the customer sees. */
-const openChat = async (page: Page) => {
+const openChat = async (page: Page, locale: Locale = 'en') => {
+  const words = strings(locale);
   await page.goto(`${SHOP}/`);
-  await page.getByRole('button', { name: t('widget:launcher.open') }).click();
-  const chat = page.getByRole('region', { name: t('widget:window.label') });
-  const log = chat.getByRole('log', { name: t('widget:thread.label') });
-  const message = chat.getByRole('textbox', { name: t('widget:composer.label') });
+  await page.getByRole('button', { name: words('widget:launcher.open') }).click();
+  const chat = page.getByRole('region', { name: words('widget:window.label') });
+  const log = chat.getByRole('log', { name: words('widget:thread.label') });
+  const message = chat.getByRole('textbox', { name: words('widget:composer.label') });
   await expect(message).toBeVisible();
   return { chat, log, message };
 };
 
 /** Asks, and answers the id of the conversation the question started. */
-const ask = async (page: Page): Promise<string> => {
-  const { chat, message } = await openChat(page);
-  await message.fill(QUESTION);
+const ask = async (page: Page, locale: Locale = 'en'): Promise<string> => {
+  const { chat, message } = await openChat(page, locale);
+  await message.fill(locale === 'ar' ? ARABIC_QUESTION : QUESTION);
   const started = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' && response.url().endsWith('/conversations'),
   );
-  await chat.getByRole('button', { name: t('widget:composer.send') }).click();
+  await chat.getByRole('button', { name: strings(locale)('widget:composer.send') }).click();
   return ((await (await started).json()) as { conversation: { id: string } }).conversation.id;
 };
 
-const threadOf = (page: Page) => page.getByRole('log', { name: t('widget:thread.label') });
+const threadOf = (page: Page, locale: Locale = 'en') =>
+  page.getByRole('log', { name: strings(locale)('widget:thread.label') });
+
+/** The one code the mail catcher holds for this address, once it has arrived. */
+const emailedCode = async (address: string): Promise<string> => {
+  const caught = async <T>(path: string): Promise<T> =>
+    (await fetch(`${MAIL_API}/api/v1/${path}`)).json() as Promise<T>;
+  let id: string | undefined;
+  await expect
+    .poll(async () => {
+      const { messages } = await caught<{
+        messages: { ID: string; To: { Address: string }[] }[];
+      }>('messages');
+      id = messages.find((message) => message.To.some((to) => to.Address === address))?.ID;
+      return id;
+    })
+    .toBeDefined();
+  const { Text } = await caught<{ Text: string }>(`message/${String(id)}`);
+  const code = /^\d{6}$/m.exec(Text)?.[0];
+  if (code === undefined) {
+    throw new Error('The email holds no code');
+  }
+  return code;
+};
 
 test('customers of a shop ask about their orders, and an agent sees the same', async ({
   browser,
 }) => {
-  const { sara, omar } = seed();
+  const { sara, omar, layla } = seed();
   const admin = await newPage(browser, HELPDOCK);
   const shopper = await newPage(browser, SHOP);
   await signInAsAdmin(admin);
@@ -224,7 +246,28 @@ test('customers of a shop ask about their orders, and an agent sees the same', a
     expect(model.prompts.slice(asked).join()).not.toContain(sara.item);
   });
 
-  await test.step('a signed-out visitor is offered the emailed code', async () => {
+  await test.step('a customer of the Arabic site is answered in Arabic', async () => {
+    const asked = model.prompts.length;
+    const arabic = await newPage(browser, SHOP);
+    await arabic.context().addCookies([{ name: 'helpdock_e2e_lang', value: 'ar', url: SHOP }]);
+    await signInToShop(arabic, 'layla');
+    await ask(arabic, 'ar');
+    await expect(arabic.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(arabic.locator('helpdock-widget')).toHaveAttribute('lang', 'ar');
+    await expect(arabic.locator('helpdock-widget')).toHaveAttribute('dir', 'rtl');
+    const thread = threadOf(arabic, 'ar');
+    // The status is the shop's own name for it.
+    await expect(thread).toContainText(`طلبك #${layla.number} حالته: جاهز للاستلام`);
+    await expect(thread).not.toContainText(`#${sara.number}`);
+    await expect(thread).not.toContainText(`#${omar.number}`);
+    const sent = model.prompts.slice(asked).join();
+    expect(sent).toContain(layla.item);
+    expect(sent).not.toContain(sara.item);
+    expect(sent).not.toContain(omar.item);
+    await arabic.context().close();
+  });
+
+  await test.step('a signed-out visitor proves an address with the emailed code', async () => {
     await signOutOfShop(shopper);
     const asked = model.prompts.length;
     await ask(shopper);
@@ -235,6 +278,32 @@ test('customers of a shop ask about their orders, and an agent sees the same', a
     const sent = model.prompts.slice(asked).join();
     expect(sent).not.toContain(sara.item);
     expect(sent).not.toContain(omar.item);
+
+    const thread = threadOf(shopper);
+    await thread
+      .getByRole('textbox', { name: t('widget:emailStep.emailLabel') })
+      .fill('sara@example.com');
+    await thread.getByRole('button', { name: t('widget:emailStep.send') }).click();
+    const code = await emailedCode('sara@example.com');
+    const codeField = thread.getByRole('textbox', { name: t('widget:emailStep.codeLabel') });
+    const confirm = thread.getByRole('button', { name: t('widget:emailStep.confirm') });
+
+    // A wrong code reveals nothing: no record is read into a prompt or shown.
+    await codeField.fill(String((Number(code) + 1) % 1_000_000).padStart(6, '0'));
+    await confirm.click();
+    await expect(thread).toContainText(t('widget:emailStep.wrong', { count: 4 }));
+    await expect(thread).not.toContainText(`#${sara.number}`);
+    expect(model.prompts.slice(asked).join()).not.toContain(sara.item);
+
+    await codeField.fill(code);
+    await confirm.click();
+    await expect(thread).toContainText(`Your order #${sara.number} is Processing`);
+    await expect(thread).not.toContainText(`#${omar.number}`);
+    await expect(thread).not.toContainText(`#${layla.number}`);
+    const proven = model.prompts.slice(asked).join();
+    expect(proven).toContain(sara.item);
+    expect(proven).not.toContain(omar.item);
+    expect(proven).not.toContain(layla.item);
   });
 
   await test.step('an agent sees the same order on the ticket', async () => {

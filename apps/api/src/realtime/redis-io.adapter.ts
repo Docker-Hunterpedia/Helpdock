@@ -80,7 +80,7 @@ export class RedisIoAdapter extends IoAdapter {
     const server = super.createIOServer(port, merged);
 
     if (this.#pub !== null && this.#sub !== null) {
-      server.adapter(createAdapter(this.#pub, unawaitedUnsubscribeIsSafe(this.#sub)));
+      server.adapter(createAdapter(safeUnawaited(this.#pub), safeUnawaited(this.#sub)));
     } else {
       // A single-replica deploy still works; a multi-replica one silently would
       // not, and "rooms only reach this process" is the kind of failure that is
@@ -121,17 +121,28 @@ export const isStaffOrigin = (origin: string | string[] | undefined, appUrl: str
   }
 };
 
+/** What `@socket.io/redis-adapter` sends without awaiting it. */
+const UNAWAITED_COMMANDS: ReadonlySet<PropertyKey> = new Set([
+  'publish',
+  'unsubscribe',
+  'punsubscribe',
+]);
+
 /**
- * `@socket.io/redis-adapter` unsubscribes fire-and-forget when a namespace
- * closes. If Redis has already gone — a crash, or a container stopped before
- * the process was — ioredis rejects those commands and there is nobody to catch
- * them, so shutting down ends in an unhandled rejection per namespace.
+ * `@socket.io/redis-adapter` unsubscribes when a namespace closes, and publishes
+ * every emit, without awaiting either. If Redis has already gone — a crash, a
+ * container stopped before the process was, or a socket that leaves while the
+ * process shuts down — ioredis rejects those commands and there is nobody to
+ * catch them, so the process ends in an unhandled rejection.
  *
- * This is the client with those two commands made safe to leave unawaited.
- * Every other method is handed through bound to the real client, so nothing
- * about the connection changes.
+ * This is the client with those commands made safe to leave unawaited. A lost
+ * publish is a lost notification, which clients recover by catching up (no
+ * revocation relies on one: see `WidgetHub.disconnectVisitor`); the
+ * connection's own `error` event is what logs the outage. Every other method is
+ * handed through bound to the real client, so nothing about the connection
+ * changes.
  */
-export const unawaitedUnsubscribeIsSafe = (client: Redis): Redis =>
+export const safeUnawaited = (client: Redis): Redis =>
   new Proxy(client, {
     get(target, property) {
       // No `receiver`: an accessor reached through the Proxy could not read the
@@ -142,7 +153,7 @@ export const unawaitedUnsubscribeIsSafe = (client: Redis): Redis =>
       }
 
       const method = value.bind(target) as (...args: unknown[]) => unknown;
-      if (property !== 'unsubscribe' && property !== 'punsubscribe') {
+      if (!UNAWAITED_COMMANDS.has(property)) {
         return method;
       }
 

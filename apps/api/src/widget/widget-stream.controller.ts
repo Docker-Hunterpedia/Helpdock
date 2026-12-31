@@ -119,11 +119,19 @@ export class WidgetStreamController {
         this.#hub.listen(brandVisitorsRoom(brandId), deliver),
         this.#hub.watchVisitor(scope.visitor.id, endWhenWithdrawn),
       ];
-      const page = await this.#conversations.page(scope, entry.ticket.id, {
-        after: query.after,
-        limit: 200,
-      });
-      return { unsubscribe, page };
+      try {
+        const page = await this.#conversations.page(scope, entry.ticket.id, {
+          after: query.after,
+          limit: 200,
+        });
+        return { unsubscribe, page };
+      } catch (error) {
+        // Refused on the second check (M24-14): nothing is left listening.
+        for (const stop of unsubscribe) {
+          stop();
+        }
+        throw error;
+      }
     });
 
     reply.hijack();

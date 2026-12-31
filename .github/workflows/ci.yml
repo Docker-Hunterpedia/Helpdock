@@ -925,6 +925,9 @@ jobs:
         run: pnpm build
       - name: Install the Playwright browser
         run: pnpm --filter @helpdock/admin exec playwright install --with-deps chromium
+      - name: Pull the mail catcher
+        if: env.DOCKERHUB_CONFIGURED != 'true'
+        run: ./scripts/ci-pull-images.sh axllent/mailpit:latest
       - name: The plugin and the shop's orders, end to end
         run: ./scripts/woocommerce/e2e.sh
 

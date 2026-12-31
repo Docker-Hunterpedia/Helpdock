@@ -1,5 +1,16 @@
 # @helpdock/api
 
+## 1.10.1
+
+### Patch Changes
+
+- A chat a customer wrote in while signed in on your site is no longer shown in that browser after they sign out, or to another customer who signs in on it (M24-14, [#518](https://github.com/Docker-Hunterpedia/Helpdock/issues/518)). It comes back when they sign in again, unless staff removed their signed-in identity from the contact. An expired identity that names the customer already signed in keeps their chat. A contact merge keeps a signed-in customer signed in, and removing their identity signs that browser out. With more than one api replica, stop the old ones before starting the new.
+- Connecting a WooCommerce shop asks, on the confirmation step, whether to recognise customers who are signed in to the shop (M24-15, [#518](https://github.com/Docker-Hunterpedia/Helpdock/issues/518)).
+- The "AI reply" label, the AI badge and the Assist button are easier to read in the dark theme.
+- The api no longer stops with an error when it cannot send a live update because its Redis connection has closed.
+- The chat widget reconnects by itself after the server closes its live connection.
+- Updated `ws` to 8.23.4 (two high-severity denial-of-service advisories, GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr), `minimatch` to 11.0.25 and `@grpc/grpc-js` to 1.14.6, which fix published security advisories.
+
 ## 1.10.0
 
 ### Minor Changes

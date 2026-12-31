@@ -251,11 +251,12 @@ export class WidgetModule {
         },
         {
           provide: WidgetConversationsService,
-          inject: [WidgetGate, PowCaptcha],
-          useFactory: (gate: WidgetGate, pow: PowCaptcha) =>
+          inject: [WidgetGate, PowCaptcha, WidgetHub],
+          useFactory: (gate: WidgetGate, pow: PowCaptcha, hub: WidgetHub) =>
             new WidgetConversationsService({
               keyring,
               gate,
+              hub,
               widget,
               agents,
               tickets,

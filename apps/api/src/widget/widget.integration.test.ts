@@ -74,6 +74,7 @@ import { registerTicketEventHandlers } from '../tickets/ticket-events.js';
 import { registerWebhookEventHandlers } from '../webhooks/webhook-events.js';
 import { WebhooksRepository } from '../webhooks/webhooks.repository.js';
 import { AgentCards } from './agent-cards.js';
+import { WidgetRepository } from './widget.repository.js';
 import { WidgetConversationsService } from './widget-conversations.service.js';
 import { registerWidgetEventHandlers } from './widget-events.js';
 import {
@@ -251,7 +252,7 @@ describe.skipIf(!hasDocker)('the chat widget', () => {
   };
 
   const staff = <T>(
-    method: 'GET' | 'POST' | 'PUT' | 'PATCH',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
     who: Person,
     payload?: unknown,
@@ -1167,6 +1168,389 @@ describe.skipIf(!hasDocker)('the chat widget', () => {
           'bad_signature',
           'expired',
         ]);
+      });
+
+      describe('a chat written signed in (M24-14)', () => {
+        let hosts = 0;
+        const ip = () => {
+          hosts += 1;
+          return `198.51.103.${String(hosts)}`;
+        };
+        const now = () => Math.floor(Date.now() / 1000);
+        const fresh = () => newVisitor({}, ip());
+        // These tests call from the suite's loopback address, whose throttle
+        // budget the rest of the suite shares: what they spend is given back.
+        afterAll(async () => {
+          const spent = await worker.keys('*widget-ip*');
+          if (spent.length > 0) {
+            await worker.del(...spent);
+          }
+        });
+        const signInAs = (visitor: Visitor, userId: string, ts = now()) =>
+          identify(visitor, { user_id: userId, ts });
+        const signOut = (visitor: Visitor) =>
+          widget<WidgetSession>('POST', '/session', { visitor, payload: {} });
+        const listed = async (visitor: Visitor) =>
+          (
+            await widget<WidgetConversationList>('GET', '/conversations', { visitor })
+          ).body.conversations.map((conversation) => conversation.id);
+        const read = (visitor: Visitor, id: string) =>
+          widget('GET', `/conversations/${id}`, { visitor });
+        const row = async (id: string) => {
+          const [ticket] = await withSystem(runtime.db, seeded.brandId, (tx) =>
+            tx.select().from(tickets).where(eq(tickets.id, id)),
+          );
+          return ticket;
+        };
+        const signedIdentity = async (userId: string) => {
+          const [identity] = await withSystem(runtime.db, seeded.brandId, (tx) =>
+            tx.select().from(contactIdentities).where(eq(contactIdentities.value, userId)),
+          );
+          return identity;
+        };
+
+        it('hides it from the browser after sign-out on every route, and brings it back', async () => {
+          const visitor = await fresh();
+          await signInAs(visitor, 'd78-owner');
+          const started = await start(visitor);
+          const id = started.body.conversation.id;
+          const messageId = started.body.message.id;
+          const clientId = uuidv7();
+          expect((await send(visitor, id, { clientId, text: 'Still waiting' })).status).toBe(201);
+          expect((await row(id))?.signedIdentityId).toBe((await signedIdentity('d78-owner'))?.id);
+
+          await signOut(visitor);
+
+          expect(await listed(visitor)).toEqual([]);
+          const path = `/conversations/${id}`;
+          const gets = ['', '/messages?after=0', '/queue', '/csat', `/attachments/${uuidv7()}`];
+          for (const suffix of gets) {
+            const response = await widget('GET', `${path}${suffix}`, { visitor });
+            expect([suffix, response.status]).toEqual([suffix, 404]);
+          }
+          const posts: readonly (readonly [string, unknown])[] = [
+            ['/messages', { clientId: uuidv7(), text: 'Anybody there?' }],
+            // A retry of a message that was stored answers no more than any other send.
+            ['/messages', { clientId, text: 'Still waiting' }],
+            ['/handoff', {}],
+            [`/messages/${messageId}/feedback`, { feedback: 'helpful' }],
+            ['/attachments', { kind: 'image', mime: 'image/png', size: 10, fileName: 'a.png' }],
+            [`/attachments/${uuidv7()}/confirm`, {}],
+            ['/transcript', { email: 'me@example.com' }],
+            ['/typing', { typing: true }],
+            ['/read', { seq: 1 }],
+            ['/email-code', { email: 'me@example.com', locale: 'en' }],
+            ['/email-code/confirm', { code: '123456' }],
+            ['/csat', { rating: 5 }],
+            ['/csat/skip', {}],
+          ];
+          for (const [suffix, payload] of posts) {
+            const response = await widget('POST', `${path}${suffix}`, { visitor, payload });
+            expect([suffix, response.status]).toEqual([suffix, 404]);
+          }
+          const socket = await connect(visitor);
+          expect(
+            await socket.emitWithAck(WIDGET_EVENTS.join, { conversationId: id }),
+          ).toMatchObject({ ok: false, error: { code: 'not_found' } });
+          expect(
+            await socket.emitWithAck(WIDGET_EVENTS.send, {
+              conversationId: id,
+              message: { clientId: uuidv7(), text: 'Over the socket' },
+            }),
+          ).toMatchObject({ ok: false, error: { code: 'not_found' } });
+          const stream = await fetch(
+            `${url}/api/widget/${seeded.brandId}/stream?conversationId=${id}&after=0`,
+            { headers: { origin: SHOP, authorization: `Visitor ${visitor.secret}` } },
+          );
+          expect(stream.status).toBe(404);
+
+          await signInAs(visitor, 'd78-owner');
+
+          expect(await listed(visitor)).toEqual([id]);
+          expect((await read(visitor, id)).status).toBe(200);
+          expect((await send(visitor, id, { clientId: uuidv7(), text: 'Back' })).status).toBe(201);
+        });
+
+        it('shows the first customer’s chat to nobody else who signs in on the same browser', async () => {
+          const visitor = await fresh();
+          await signInAs(visitor, 'd78-first');
+          const first = (await start(visitor)).body.conversation.id;
+
+          await signInAs(visitor, 'd78-second');
+
+          expect(await listed(visitor)).toEqual([]);
+          expect((await read(visitor, first)).status).toBe(404);
+          const second = (await start(visitor)).body.conversation.id;
+          expect(await listed(visitor)).toEqual([second]);
+          await signInAs(visitor, 'd78-first');
+          expect(await listed(visitor)).toEqual([first]);
+        });
+
+        it('takes a chat away from the signed-out browser once it is continued signed in, and leaves an anonymous one as it was', async () => {
+          const visitor = await fresh();
+          const continued = (await start(visitor)).body.conversation.id;
+          const anonymous = (await start(visitor)).body.conversation.id;
+          await signInAs(visitor, 'd78-late');
+          // Signing in alone marks nothing: no message was written signed in.
+          expect((await row(continued))?.signedIdentityId).toBeNull();
+          await send(visitor, continued, { clientId: uuidv7(), text: 'Now signed in' });
+          expect((await read(visitor, anonymous)).status).toBe(200);
+
+          await signOut(visitor);
+
+          expect(await listed(visitor)).toEqual([anonymous]);
+          expect((await read(visitor, continued)).status).toBe(404);
+          expect(
+            (await send(visitor, anonymous, { clientId: uuidv7(), text: 'Still me' })).status,
+          ).toBe(201);
+          expect((await row(anonymous))?.signedIdentityId).toBeNull();
+        });
+
+        it('keeps the continuation and a split of a signed chat restricted', async () => {
+          const visitor = await fresh();
+          await signInAs(visitor, 'd78-continued');
+          const opened = await start(visitor);
+          const id = opened.body.conversation.id;
+          const identityId = (await signedIdentity('d78-continued'))?.id;
+          const split = await staff<TicketDetail>(
+            'POST',
+            `/api/brands/${seeded.brandId}/tickets/${id}/split`,
+            ada,
+            {
+              messageIds: [opened.body.message.id],
+              subject: 'Split off',
+              departmentId: (await row(id))?.departmentId,
+            },
+          );
+          expect(split.status).toBe(201);
+          expect((await row(split.body.ticket.id))?.signedIdentityId).toBe(identityId);
+
+          const [closed] = await withSystem(runtime.db, seeded.brandId, (tx) =>
+            tx
+              .select({ id: ticketStatuses.id })
+              .from(ticketStatuses)
+              .where(
+                and(eq(ticketStatuses.systemState, 'closed'), eq(ticketStatuses.isSpam, false)),
+              ),
+          );
+          const behaviour = `/api/brands/${seeded.brandId}/ticketing/reply-behaviour`;
+          await staff('PATCH', `/api/brands/${seeded.brandId}/tickets/${id}`, ada, {
+            statusId: closed?.id,
+          });
+          await staff('PATCH', behaviour, ada, { reopenPolicy: { kind: 'never' } });
+          let continuedId: string;
+          try {
+            continuedId = (await send(visitor, id, { clientId: uuidv7(), text: 'Again' })).body
+              .conversation.id;
+          } finally {
+            await staff('PATCH', behaviour, ada, {
+              reopenPolicy: { kind: 'within_days', days: 7 },
+            });
+            await withSystem(runtime.db, seeded.brandId, (tx) =>
+              tx
+                .update(outbox)
+                .set({ publishedAt: new Date() })
+                .where(eq(outbox.event, 'csat.requested')),
+            );
+          }
+
+          expect(continuedId).not.toBe(id);
+          expect((await row(continuedId))?.signedIdentityId).toBe(identityId);
+          await signOut(visitor);
+          expect(await listed(visitor)).toEqual([]);
+          expect((await read(visitor, continuedId)).status).toBe(404);
+        });
+
+        it('follows the customer through a contact merge, and stays hidden once the identity is gone', async () => {
+          const visitor = await fresh();
+          await signInAs(visitor, 'd78-merged');
+          const id = (await start(visitor)).body.conversation.id;
+          const identity = await signedIdentity('d78-merged');
+          const survivor = await fresh();
+          await signInAs(survivor, 'd78-survivor');
+          const kept = await signedIdentity('d78-survivor');
+
+          const merged = await staff(
+            'POST',
+            `/api/brands/${seeded.brandId}/contacts/${kept?.contactId}/merge`,
+            ada,
+            { mergedContactId: identity?.contactId },
+          );
+          expect(merged.status).toBeLessThan(300);
+          await signInAs(visitor, 'd78-merged');
+          expect((await read(visitor, id)).status).toBe(200);
+
+          await withSystem(runtime.db, seeded.brandId, (tx) =>
+            tx.delete(contactIdentities).where(eq(contactIdentities.id, identity?.id ?? '')),
+          );
+          expect((await read(visitor, id)).status).toBe(404);
+          expect(await listed(visitor)).toEqual([]);
+          // Signing in again makes a new identity, which is not the one the chat is marked with.
+          await signInAs(visitor, 'd78-merged');
+          expect((await read(visitor, id)).status).toBe(404);
+        });
+
+        it('keeps a customer signed in, and their chats, after their contact is merged into another', async () => {
+          const visitor = await fresh();
+          await signInAs(visitor, 'd78-absorbed');
+          const absorbed = await signedIdentity('d78-absorbed');
+          const before = (await start(visitor)).body.conversation.id;
+          await signInAs(await fresh(), 'd78-absorbing');
+          const kept = await signedIdentity('d78-absorbing');
+          const merged = await staff(
+            'POST',
+            `/api/brands/${seeded.brandId}/contacts/${kept?.contactId}/merge`,
+            ada,
+            { mergedContactId: absorbed?.contactId },
+          );
+          expect(merged.status).toBeLessThan(300);
+
+          const started = await start(visitor);
+          const id = started.body.conversation.id;
+          expect(started.status).toBe(201);
+          expect((await send(visitor, id, { clientId: uuidv7(), text: 'Still me' })).status).toBe(
+            201,
+          );
+          expect((await read(visitor, id)).status).toBe(200);
+          expect((await read(visitor, before)).status).toBe(200);
+          expect(await listed(visitor)).toEqual(expect.arrayContaining([id, before]));
+          const socket = await connect(visitor);
+          expect(
+            await socket.emitWithAck(WIDGET_EVENTS.join, { conversationId: id }),
+          ).toMatchObject({ ok: true });
+          expect(await row(id)).toMatchObject({
+            signedIdentityId: absorbed?.id,
+            contactId: kept?.contactId,
+          });
+
+          await signOut(visitor);
+          expect(await listed(visitor)).toEqual([]);
+          expect((await read(visitor, id)).status).toBe(404);
+          expect((await read(visitor, before)).status).toBe(404);
+        });
+
+        it('treats a visitor whose signed identity staff removed as anonymous', async () => {
+          const visitor = await fresh();
+          await identify(visitor, {
+            user_id: 'd78-removed',
+            email: 'd78-removed@example.test',
+            ts: now(),
+          });
+          const identity = await signedIdentity('d78-removed');
+          const old = (await start(visitor)).body.conversation.id;
+          const removed = await staff(
+            'DELETE',
+            `/api/brands/${seeded.brandId}/contacts/${identity?.contactId}/identities/${identity?.id}`,
+            ada,
+          );
+          expect(removed.status).toBeLessThan(300);
+
+          const started = await start(visitor);
+          const id = started.body.conversation.id;
+
+          expect((await read(visitor, id)).status).toBe(200);
+          expect((await row(id))?.signedIdentityId).toBeNull();
+          expect((await row(id))?.contactId).not.toBe(identity?.contactId);
+          expect((await read(visitor, old)).status).toBe(404);
+          expect(await listed(visitor)).toEqual([id]);
+        });
+
+        it.each([
+          ['its messages', 'visibleMessagesAfter', '/messages?after=0'],
+          ['the stream’s opening messages', 'visibleMessagesAfter', 'stream'],
+          ['the conversation itself', 'lastSeqs', ''],
+        ] as const)(
+          'withholds %s when the chat is marked between the check and the read',
+          async (_, method, suffix) => {
+            const browser = await fresh();
+            const id = (await start(browser)).body.conversation.id;
+            await signInAs(await fresh(), `d78-race-${method}-${suffix.length}`);
+            const other = await signedIdentity(`d78-race-${method}-${suffix.length}`);
+            const real = WidgetRepository.prototype[method] as (...args: unknown[]) => unknown;
+            const spy = vi
+              .spyOn(WidgetRepository.prototype, method)
+              .mockImplementationOnce(async function (this: WidgetRepository, ...args: unknown[]) {
+                await withSystem(runtime.db, seeded.brandId, (tx) =>
+                  tx.update(tickets).set({ signedIdentityId: other?.id }).where(eq(tickets.id, id)),
+                );
+                return (await real.apply(this, args)) as never;
+              });
+
+            const status =
+              suffix === 'stream'
+                ? (
+                    await fetch(
+                      `${url}/api/widget/${seeded.brandId}/stream?conversationId=${id}&after=0`,
+                      {
+                        headers: { origin: SHOP, authorization: `Visitor ${browser.secret}` },
+                        signal: AbortSignal.timeout(5_000),
+                      },
+                    )
+                  ).status
+                : (await widget('GET', `/conversations/${id}${suffix}`, { visitor: browser }))
+                    .status;
+
+            expect(spy).toHaveBeenCalled();
+            expect(status).toBe(404);
+            spy.mockRestore();
+          },
+        );
+
+        it('neither answers nor repeats a retried start that would return a hidden chat', async () => {
+          const visitor = await fresh();
+          await signInAs(visitor, 'd78-retry');
+          const clientId = uuidv7();
+          expect((await start(visitor, { clientId })).status).toBe(201);
+          await signOut(visitor);
+
+          expect((await start(visitor, { clientId })).status).toBe(404);
+          const made = await withSystem(runtime.db, seeded.brandId, (tx) =>
+            tx.select().from(tickets).where(eq(tickets.visitorClientId, clientId)),
+          );
+          expect(made).toHaveLength(1);
+        });
+
+        it('cuts the browser that opened a chat when its customer first writes in it signed in elsewhere', async () => {
+          const browser = await fresh();
+          const id = (await start(browser)).body.conversation.id;
+          const phone = await fresh();
+          await signInAs(phone, 'd78-phone');
+          const customer = await signedIdentity('d78-phone');
+          // An agent recognises the anonymous chat as the customer's.
+          await staff(
+            'POST',
+            `/api/brands/${seeded.brandId}/contacts/${customer?.contactId}/merge`,
+            ada,
+            {
+              mergedContactId: (await row(id))?.contactId,
+            },
+          );
+          const socket = await connect(browser);
+          await socket.emitWithAck(WIDGET_EVENTS.join, { conversationId: id });
+          const disconnected = new Promise((resolve) => socket.once('disconnect', resolve));
+
+          expect((await send(phone, id, { clientId: uuidv7(), text: 'Me' })).status).toBe(201);
+
+          await disconnected;
+          expect((await read(browser, id)).status).toBe(404);
+        });
+
+        it('keeps the link when a long-open page sends its old identity again, and makes none from it', async () => {
+          const visitor = await fresh();
+          await signInAs(visitor, 'd78-stale');
+          const id = (await start(visitor)).body.conversation.id;
+
+          const resent = await signInAs(visitor, 'd78-stale', now() - 3_600);
+
+          expect(resent.body.verified).toBe(true);
+          expect((await read(visitor, id)).status).toBe(200);
+
+          // Another customer's old identity is no sign-in, and neither is one after sign-out.
+          expect((await signInAs(visitor, 'd78-owner', now() - 3_600)).body.verified).toBe(false);
+          expect((await read(visitor, id)).status).toBe(404);
+          expect((await signInAs(visitor, 'd78-stale', now() - 3_600)).body.verified).toBe(false);
+          expect((await read(visitor, id)).status).toBe(404);
+        });
       });
 
       describe('the signing site', () => {

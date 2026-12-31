@@ -2,7 +2,7 @@ import type { NotificationView, Session } from '@helpdock/schemas';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_BRANDS } from '../auth/mock-api.js';
 import { SessionProvider } from '../auth/session.tsx';
 import { MOCK_EMAIL_STATE_STORAGE, MockNotificationsApi } from '../notifications/mock-api.js';
@@ -61,6 +61,15 @@ afterEach(() => {
 });
 
 describe('NotificationBell', () => {
+  // The panel groups by day: minutes before a real midnight would be yesterday's.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-04T12:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('says how many are unread, in its name as well as on it', async () => {
     await renderBell();
 

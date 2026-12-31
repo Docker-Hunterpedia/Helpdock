@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { THEME_STORAGE_KEY } from '../src/app/preferences.js';
 import { expect, test } from './fixtures.js';
 import { clickSidebarPage, openTicket, signIn } from './flows.js';
 import { strings } from './strings.js';
@@ -29,6 +30,19 @@ async function violations(page: Page): Promise<string[]> {
 }
 
 test.describe('agent assist on a ticket', () => {
+  test('keeps the AI labels readable in the dark theme', async ({ page, appLocale: locale }) => {
+    const t = strings(locale);
+    await page.addInitScript((key) => window.localStorage.setItem(key, 'dark'), THEME_STORAGE_KEY);
+    await signIn(page, locale);
+    await openTicket(page, locale, 'HD-1042');
+
+    await expect(page.getByText(t('tickets:thread.ai'), { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: t('tickets:assist.button'), exact: true }),
+    ).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+  });
+
   test('suggests a reply, marks the internal source and leaves it out on Insert', async ({
     page,
     appLocale: locale,

@@ -897,7 +897,10 @@ describe('the help center over the remote transport (M5-10)', () => {
   });
 
   it('turns a refused article into not_found', async () => {
-    const { transport } = articleTransport();
+    const { api, transport } = articleTransport();
+    api.fetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { widget: { reason: 'not_found' } } }), { status: 404 }),
+    );
 
     await expect(
       transport.getArticle('0192c3f0-1a2b-7c3d-8e4f-0000000000ff', 'en'),
@@ -1077,4 +1080,133 @@ describe('a pushed record answer (M24-09)', () => {
       { timeout: 6_000 },
     );
   }, 10_000);
+});
+
+describe('a conversation this browser may no longer see (M24-14)', () => {
+  const identity = { user_id: 'u1', ts: 1, signature: 'f'.repeat(64) };
+
+  const setup = () => {
+    const live = fakeSocket();
+    const scheduled: (() => void)[] = [];
+    let visible = [conversation()];
+    const api = fakeApi({
+      'POST /session': () => ({ visitorId: BRAND, visitorSecret: null, verified: true }),
+      'GET /conversations': () => ({ conversations: visible }),
+      [`GET /conversations/${CONVERSATION}/queue`]: () => ({
+        conversationId: CONVERSATION,
+        position: null,
+      }),
+    });
+    const transport = createRemoteTransport({
+      apiOrigin: API,
+      brand: BRAND,
+      storage: memoryStore({ [secretKeyFor(BRAND)]: SECRET }),
+      fetch: api.fetch,
+      openSocket: () => live.socket as unknown as LiveSocket,
+      network: null,
+      setTimeout: (fn) => scheduled.push(fn),
+    });
+    const events: WidgetEvent[] = [];
+    const subscribe = () =>
+      transport.subscribe(CONVERSATION, {
+        onEvent: (event) => events.push(event),
+        onConnection: () => undefined,
+      });
+    return {
+      live,
+      api,
+      scheduled,
+      transport,
+      events,
+      subscribe,
+      hide: () => {
+        visible = [];
+      },
+    };
+  };
+
+  it('connects again after the server cuts the socket, and reports a refused join', async () => {
+    const { live, scheduled, transport, events, subscribe } = setup();
+    await transport.startSession(identity);
+    subscribe();
+
+    live.fire('disconnect', 'io server disconnect');
+    scheduled.at(-1)?.();
+    live.socket.emitWithAck.mockResolvedValueOnce({
+      ok: false,
+      error: { code: 'not_found', message: 'no' },
+    } as never);
+    live.fire('connect');
+
+    expect(live.socket.connect).toHaveBeenCalledOnce();
+    await vi.waitFor(() =>
+      expect(events).toContainEqual({ type: 'gone', conversationId: CONVERSATION }),
+    );
+  });
+
+  it('leaves reconnecting to Socket.IO when the network dropped', async () => {
+    const { live, scheduled, transport, subscribe } = setup();
+    await transport.startSession(identity);
+    subscribe();
+
+    live.fire('disconnect', 'transport close');
+
+    expect(scheduled).toEqual([]);
+  });
+
+  it('drops a file held for it when the next session no longer lists it', async () => {
+    const { transport, hide } = setup();
+    await transport.startSession(identity);
+    const held = await transport.uploadAttachment(new Blob(['x']), 'a.txt', 'file');
+    hide();
+
+    await transport.startSession(null);
+
+    // A held file is read from memory; a forgotten one would be asked of the server.
+    // The fake api has no such route: the call reached it, and not the memory.
+    await expect(transport.attachmentUrl(CONVERSATION, held.id)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('says the conversation is gone when the same customer’s next session no longer lists it', async () => {
+    const { transport, events, subscribe, hide } = setup();
+    await transport.startSession(identity);
+    subscribe();
+    hide();
+
+    await transport.startSession(identity);
+
+    expect(events).toContainEqual({ type: 'gone', conversationId: CONVERSATION });
+  });
+
+  it('drops what it holds when another customer is identified, listed or not', async () => {
+    const { transport } = setup();
+    await transport.startSession(identity);
+    const held = await transport.uploadAttachment(new Blob(['x']), 'a.txt', 'file');
+
+    await transport.startSession({ ...identity, user_id: 'u2' });
+
+    await expect(transport.attachmentUrl(CONVERSATION, held.id)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('does not take up a conversation whose start another customer’s sign-in overtook', async () => {
+    const { transport, api } = setup();
+    await transport.startSession(identity);
+    let answer: (response: Response) => void = () => undefined;
+    api.fetch.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const starting = transport.startConversation({});
+
+    await transport.startSession({ ...identity, user_id: 'u2' });
+    answer(new Response(JSON.stringify({ conversation: conversation() }), { status: 200 }));
+
+    await expect(starting).rejects.toMatchObject({ code: 'not_found' });
+  });
 });

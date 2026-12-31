@@ -27,7 +27,9 @@ const REASON_BY_STATUS: Readonly<Record<number, WidgetErrorCode>> = {
   400: 'invalid_payload',
   401: 'unauthenticated',
   403: 'origin_not_allowed',
-  404: 'not_found',
+  // Not the api's `not_found`, which names itself: a proxy's 404 during a
+  // redeploy must not make the widget drop a conversation (M24-14).
+  404: 'unavailable',
   409: 'read_only',
   413: 'content_policy',
   415: 'content_policy',

@@ -1,21 +1,23 @@
-import type {
-  AgentSummary,
-  AiFeedback,
-  Attachment,
-  AttachmentKind,
-  Availability,
-  ConnectionState,
-  ConversationSummary,
-  CsatCard,
-  EmailCodeOutcome,
-  EmailCodeResult,
-  SignedIdentity,
-  StartConversationInput,
-  WidgetConfig,
-  WidgetEvent,
-  WidgetLocale,
-  WidgetMessage,
-  WidgetTransport,
+import {
+  type AgentSummary,
+  type AiFeedback,
+  type Attachment,
+  type AttachmentKind,
+  type Availability,
+  type ConnectionState,
+  type ConversationSummary,
+  type CsatCard,
+  type EmailCodeOutcome,
+  type EmailCodeResult,
+  type SignedIdentity,
+  type StartConversationInput,
+  TransportError,
+  type VisitorSession,
+  type WidgetConfig,
+  type WidgetEvent,
+  type WidgetLocale,
+  type WidgetMessage,
+  type WidgetTransport,
 } from '../transport/types.js';
 import { checkFile, checkFiles, type FileLike, kindOf, type PolicyProblem } from './policy.js';
 import { uuidv7, withRetries } from './send.js';
@@ -57,6 +59,11 @@ export interface WidgetState {
   readonly attachmentProblem: PolicyProblem | null;
   /** M8-06: the ended conversation's satisfaction card, once the survey job offered one. */
   readonly csat: CsatCard | null;
+  /**
+   * M24-14: counts the conversations taken off this browser. The window's body
+   * is keyed by it, so no component keeps what was typed for one of them.
+   */
+  readonly generation: number;
 }
 
 type Listener = (state: WidgetState) => void;
@@ -84,6 +91,11 @@ export class WidgetController {
   #wasDisconnected = false;
   #typingTimer: ReturnType<typeof setTimeout> | null = null;
   #starting: Promise<ConversationSummary> | null = null;
+  /**
+   * M24-14: the session that tells the server the page's new customer. Nothing
+   * is started before it answers, or it would be filed under the last one.
+   */
+  #switching: Promise<VisitorSession> | null = null;
   #articleId: string | null = null;
 
   constructor(transport: WidgetTransport, locale: WidgetLocale) {
@@ -105,6 +117,7 @@ export class WidgetController {
       firstMessageNotice: null,
       attachmentProblem: null,
       csat: null,
+      generation: 0,
     };
   }
 
@@ -147,12 +160,75 @@ export class WidgetController {
 
   /** M4-02: the host page's signed identity. A later call restarts the session under it. */
   async identify(identity: SignedIdentity): Promise<void> {
+    const previous = this.#identity;
     this.#identity = identity;
     if (this.#state.status !== 'ready') {
       return;
     }
-    const session = await this.#transport.startSession(identity);
-    await this.#attach(session.conversation);
+    // M24-14: decided on who is signed in, so nothing typed, queued or in
+    // flight for the last customer waits for the server to answer for the next.
+    const changed = previous !== null && previous.user_id !== identity.user_id;
+    if (changed) {
+      this.#forget();
+      await this.#attach(null);
+    }
+    const session = await (changed || this.#switching
+      ? this.#switch(identity)
+      : this.#transport.startSession(identity));
+    if (this.#identity !== identity) {
+      return;
+    }
+    // An ended chat is not one a session offers to resume: the same customer
+    // keeps it on screen. A hidden one arrives as `gone`.
+    if (session.conversation !== null || this.#state.conversation === null) {
+      await this.#attach(session.conversation);
+    }
+  }
+
+  #switch(identity: SignedIdentity): Promise<VisitorSession> {
+    const switching = this.#transport.startSession(identity).then((session) => {
+      if (this.#switching === switching) {
+        this.#switching = null;
+      }
+      return session;
+    });
+    this.#switching = switching;
+    return switching;
+  }
+
+  /** Waits for a change of customer to reach the server, asking again if it failed. */
+  async #switched(): Promise<void> {
+    try {
+      await this.#switching;
+    } catch {
+      if (this.#identity) {
+        await this.#switch(this.#identity);
+      }
+    }
+  }
+
+  /** Back to the normal start, keeping nothing of the conversation that was here (M24-14). */
+  #forget(): void {
+    this.#drafts.clear();
+    this.#starting = null;
+    if (this.#typingTimer) {
+      clearTimeout(this.#typingTimer);
+      this.#typingTimer = null;
+    }
+    this.#set({
+      conversation: null,
+      thread: emptyThread,
+      visitorEmail: null,
+      firstMessageNotice: null,
+      attachmentProblem: null,
+      unread: 0,
+      csat: null,
+      generation: this.#state.generation + 1,
+    });
+  }
+
+  #shows(conversationId: string): boolean {
+    return this.#state.conversation?.id === conversationId;
   }
 
   async #attach(conversation: ConversationSummary | null): Promise<void> {
@@ -192,7 +268,9 @@ export class WidgetController {
     try {
       const csat = await this.#transport.getCsat(conversation.id);
       // A frame may have landed while this was in flight; it is as fresh.
-      this.#set({ csat: csat ?? this.#state.csat });
+      if (this.#shows(conversation.id)) {
+        this.#set({ csat: csat ?? this.#state.csat });
+      }
     } catch {
       // Without the card the conversation still ends; the next load asks again.
     }
@@ -250,29 +328,59 @@ export class WidgetController {
   }
 
   async startConversation(input: StartConversationInput): Promise<void> {
-    const conversation = await this.#transport.startConversation(this.#withArticle(input));
-    this.#articleId = null;
+    const conversation = await this.#start(input);
     this.#set({ visitorEmail: input.email ?? this.#state.visitorEmail });
     await this.#attach(conversation);
+  }
+
+  /** Throws when the customer changed meanwhile: what was to be sent is not the next one's. */
+  async #start(input: StartConversationInput): Promise<ConversationSummary> {
+    const { generation } = this.#state;
+    if (this.#switching) {
+      await this.#switched();
+    }
+    this.#assertSameCustomer(generation);
+    const conversation = await this.#transport.startConversation(this.#withArticle(input));
+    this.#assertSameCustomer(generation);
+    this.#articleId = null;
+    return conversation;
+  }
+
+  #assertSameCustomer(generation: number): void {
+    if (this.#state.generation !== generation) {
+      throw new TransportError('not_found', 'Another customer is signed in now');
+    }
   }
 
   /** One conversation however many messages are queued before it exists. */
   #ensureConversation(): Promise<ConversationSummary> {
     const { conversation } = this.#state;
-    if (conversation) {
+    if (conversation && !this.#switching) {
       return Promise.resolve(conversation);
     }
-    this.#starting ??= this.#transport
-      .startConversation(this.#withArticle({}))
-      .then(async (started) => {
-        this.#articleId = null;
-        await this.#attach(started);
-        return started;
-      })
-      .finally(() => {
+    if (this.#starting) {
+      return this.#starting;
+    }
+    const starting = this.#openConversation().finally(() => {
+      if (this.#starting === starting) {
         this.#starting = null;
-      });
-    return this.#starting;
+      }
+    });
+    this.#starting = starting;
+    return starting;
+  }
+
+  async #openConversation(): Promise<ConversationSummary> {
+    if (this.#switching) {
+      await this.#switched();
+    }
+    // The new session may have brought the customer's own conversation back.
+    if (this.#state.conversation) {
+      return this.#state.conversation;
+    }
+    const started = await this.#start({});
+    await this.#attach(started);
+    return started;
   }
 
   send(body: string): void {
@@ -365,24 +473,31 @@ export class WidgetController {
       return;
     }
     this.#inFlight.add(clientId);
+    // Checked before every step and every retry: a dropped draft goes nowhere.
+    const whileKept = <T>(step: () => Promise<T>): Promise<T> =>
+      withRetries(() =>
+        this.#drafts.has(clientId)
+          ? step()
+          : Promise.reject(new TransportError('not_found', 'The draft was dropped')),
+      );
     try {
-      const conversation = await withRetries(() => this.#ensureConversation());
+      const conversation = await whileKept(() => this.#ensureConversation());
       for (const file of draft.files.slice(draft.uploaded.length)) {
         draft.uploaded.push(
-          await withRetries(() =>
-            this.#transport.uploadAttachment(file.blob, file.name, file.kind),
-          ),
+          await whileKept(() => this.#transport.uploadAttachment(file.blob, file.name, file.kind)),
         );
       }
-      const message = await withRetries(() =>
+      const message = await whileKept(() =>
         this.#transport.sendMessage(conversation.id, {
           client_id: clientId,
           body: draft.body,
           attachment_ids: draft.uploaded.map((attachment) => attachment.id),
         }),
       );
-      this.#drafts.delete(clientId);
-      this.#applyLive(message);
+      // Gone meanwhile: its conversation was taken off this browser.
+      if (this.#drafts.delete(clientId)) {
+        this.#applyLive(message);
+      }
     } catch {
       this.#set({ thread: setPendingStatus(this.#state.thread, clientId, 'failed') });
     } finally {
@@ -414,6 +529,9 @@ export class WidgetController {
     }
     try {
       const messages = await this.#transport.listMessages(conversation.id, seq - 1);
+      if (!this.#shows(conversation.id)) {
+        return;
+      }
       this.#set({ thread: applyCatchUp(this.#state.thread, messages).state });
     } catch {
       // The bubble still offers to try again.
@@ -430,6 +548,9 @@ export class WidgetController {
         conversation.id,
         catchUpCursor(this.#state.thread),
       );
+      if (!this.#shows(conversation.id)) {
+        return;
+      }
       const result = applyCatchUp(this.#state.thread, messages);
       const fresh = result.added.filter((entry) => entry.author.kind !== 'visitor');
       this.#set({
@@ -442,8 +563,16 @@ export class WidgetController {
       if (this.#state.open) {
         this.#markRead();
       }
-    } catch {
-      // The next reconnect or gap tries again; REST stays the source of truth.
+    } catch (error) {
+      if (
+        error instanceof TransportError &&
+        error.code === 'not_found' &&
+        this.#shows(conversation.id)
+      ) {
+        this.#forget();
+        await this.#attach(null);
+      }
+      // Otherwise the next reconnect or gap tries again; REST stays the source of truth.
     }
   }
 
@@ -513,6 +642,12 @@ export class WidgetController {
       case 'csat':
         this.#set({ csat: event.csat });
         break;
+      case 'gone':
+        if (this.#shows(event.conversationId)) {
+          this.#forget();
+          void this.#attach(null);
+        }
+        break;
     }
   }
 
@@ -562,7 +697,9 @@ export class WidgetController {
         this.#set({ conversation: { ...this.#state.conversation, ...updated } });
       }
     } catch {
-      this.#set({ conversation: { ...conversation, ai_handed_off: false } });
+      if (this.#shows(conversation.id)) {
+        this.#set({ conversation: { ...conversation, ai_handed_off: false } });
+      }
     }
   }
 
@@ -591,7 +728,9 @@ export class WidgetController {
           conversation.id,
           hiddenCursor(this.#state.thread),
         );
-        this.#set({ thread: applyCatchUp(this.#state.thread, messages).state });
+        if (this.#shows(conversation.id)) {
+          this.#set({ thread: applyCatchUp(this.#state.thread, messages).state });
+        }
       } catch {
         // Confirmed all the same; the answer's push brings the rest.
       }

@@ -133,6 +133,14 @@ describe('refusalOf', () => {
     });
   });
 
+  it.each([
+    ['no body', undefined],
+    ['a proxy’s own error', { error: 'no healthy upstream' }],
+    ['a route the server does not have yet', { error: { message: 'Cannot GET /api' } }],
+  ])('does not take a 404 with %s for a conversation that is gone', (_, body) => {
+    expect(refusalOf(404, body)).toMatchObject({ code: 'unavailable' });
+  });
+
   it('words what a retry cannot fix as final, and an origin problem as unavailable', () => {
     const codeOf = (reason: string) => refusalOf(400, { error: { widget: { reason } } }).code;
 

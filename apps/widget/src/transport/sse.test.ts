@@ -41,6 +41,45 @@ describe('openSseStream', () => {
       { status, headers: { 'content-type': 'text/event-stream' } },
     );
 
+  const answering404 = (body: string) => {
+    const http = new HttpClient({
+      apiUrl: 'https://api.example.com',
+      brandId: BRAND,
+      secret: () => 's',
+      fetch: vi.fn(async () => new Response(body, { status: 404 })),
+    });
+    const onGone = vi.fn();
+    const schedule = vi.fn();
+    const close = openSseStream({
+      http,
+      conversationId: CONVERSATION,
+      after: () => 0,
+      onFrame: () => undefined,
+      onGone,
+      setTimeout: schedule,
+    });
+    return { onGone, schedule, close };
+  };
+
+  it('stops for good when the api says the conversation is not found (M24-14)', async () => {
+    const { onGone, schedule } = answering404(
+      JSON.stringify({ error: { widget: { reason: 'not_found' } } }),
+    );
+
+    await vi.waitFor(() => expect(onGone).toHaveBeenCalledOnce());
+
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
+  it('tries again after a 404 that is not the api’s own', async () => {
+    const { onGone, schedule, close } = answering404('<html>Not Found</html>');
+
+    await vi.waitFor(() => expect(schedule).toHaveBeenCalledOnce());
+    close();
+
+    expect(onGone).not.toHaveBeenCalled();
+  });
+
   it('hands every frame on, and reconnects from the cursor as it is then', async () => {
     const urls: string[] = [];
     const fetch = vi.fn(async (url: string) => {

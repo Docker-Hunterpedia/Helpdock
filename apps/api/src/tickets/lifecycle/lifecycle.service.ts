@@ -691,6 +691,8 @@ export class TicketLifecycleService {
       ...(closed.teamId === null ? {} : { teamId: closed.teamId }),
       // M4-02: a widget conversation's continuation is still the visitor's.
       ...(closed.visitorId === null ? {} : { visitorId: closed.visitorId }),
+      // M24-14: and still the signed customer's alone.
+      signedIdentityId: closed.signedIdentityId,
       // M14-26: where the customer's reply came in.
       ...arrivalColumnsOf(inbound),
     });

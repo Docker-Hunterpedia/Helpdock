@@ -1,5 +1,5 @@
 import type { WidgetEnvelope } from '@helpdock/schemas';
-import type { HttpClient } from './http.js';
+import { type HttpClient, refusalOf } from './http.js';
 
 /**
  * The SSE fallback of DOMAIN-RULES §7: `GET …/stream?conversationId=…&after=…`
@@ -56,6 +56,10 @@ export const parseSse = (
   return { frames, rest, retryMs };
 };
 
+/** The api's own `not_found`, not some proxy's 404. */
+const isNotFound = async (response: Response): Promise<boolean> =>
+  refusalOf(response.status, await response.json().catch(() => undefined)).reason === 'not_found';
+
 export interface SseStreamOptions {
   readonly http: HttpClient;
   readonly conversationId: string;
@@ -64,6 +68,8 @@ export interface SseStreamOptions {
   readonly onFrame: (frame: SseFrame) => void;
   readonly onOpen?: () => void;
   readonly onError?: (error: unknown) => void;
+  /** The conversation is not this visitor's to stream (M24-14); the stream stays closed. */
+  readonly onGone?: () => void;
   readonly setTimeout?: (fn: () => void, ms: number) => unknown;
 }
 
@@ -84,6 +90,11 @@ export const openSseStream = (options: SseStreamOptions): (() => void) => {
         `/stream?conversationId=${options.conversationId}&after=${String(options.after())}`,
         controller.signal,
       );
+      if (response.status === 404 && (await isNotFound(response))) {
+        closed = true;
+        options.onGone?.();
+        return;
+      }
       const reader = response.body?.getReader();
       if (!response.ok || reader === undefined) {
         throw new Error(`The stream answered ${String(response.status)}`);

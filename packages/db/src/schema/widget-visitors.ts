@@ -17,7 +17,9 @@ import { contacts } from './contacts.js';
  * not a contact. `verified_contact_id` is set only while the host site vouches
  * for the visitor with a valid signed identity (§4.2): every session call
  * rewrites it, so signing out on the site signs the widget out of the
- * verified contact's history on the next page load.
+ * verified contact's history on the next page load. `verified_identity_id` is
+ * the signed identity that link was made with, which a chat written signed in
+ * is marked with (M24-14); no foreign key, so a removed identity stays named.
  *
  * Brand-scoped: a visitor exists in one brand, and a department never owns one.
  */
@@ -35,6 +37,7 @@ export const widgetVisitors = pgTable(
     verifiedContactId: uuid('verified_contact_id').references(() => contacts.id, {
       onDelete: 'set null',
     }),
+    verifiedIdentityId: uuid('verified_identity_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
   },

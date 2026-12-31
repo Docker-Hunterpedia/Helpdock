@@ -117,7 +117,7 @@ export function MessageBubble({
             variant="caption"
             component="p"
             sx={{
-              color: teal.teal700,
+              color: tokens['action.primary.active'],
               display: 'flex',
               alignItems: 'center',
               gap: 1,

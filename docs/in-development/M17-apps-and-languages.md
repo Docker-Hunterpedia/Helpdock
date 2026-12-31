@@ -2,7 +2,7 @@
 
 Status: planned (not started, except the French catalogs of M17-03 contributed in [#492](https://github.com/Docker-Hunterpedia/Helpdock/pull/492); nothing loads them until M17-01)
 Owner: @Docker-Hunterpedia
-Phase: 5 — 1.x. Proposed release: 1.3 (owner decision D-01)
+Phase: 5 — 1.x. Releases: 1.11 to 1.13 (owner decision D-79)
 Depends on: M4 (widget protocol), M3-07 (web push), M5 (help center)
 Effort: about 59 working days for one person, about 12 weeks; 6 weeks of calendar time with parallel tracks (see Deliverables)
 PRD: [Phase 5 · M17](../planning/PRD.md#m17-apps-and-languages)

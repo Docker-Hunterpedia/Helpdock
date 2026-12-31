@@ -688,30 +688,21 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
     expect(await ticketOf(conversationId)).toMatchObject({ aiPauseReason: null });
   });
 
-  it('forgets the records for a visitor who signed out, earlier answers included', async () => {
+  it.each([
+    ['signed out', undefined],
+    ['signed in as another person', 'u_77'],
+  ])('asks nothing about the earlier customer once they have %s', async (_, userId) => {
     const { visitor, conversationId } = await answeredConversation();
-    await load(visitor);
-    await send(visitor, conversationId, 'And where is #2041?');
+    await load(visitor, userId);
+    // M24-14: the chat itself is gone, so the question is asked in a new one.
+    const next = await start(visitor, 'And where is #2041?');
     asked.splice(0);
+    answer = { status: 200, records: [] };
 
     const prompt = await answerWith('NEEDS_RECORDS');
 
-    expect(asked).toEqual([]);
-    expect(prompt.system).not.toContain('] Customer record');
-    expect(prompt.turns).not.toContain('was shipped');
-    expect((await lastShown(visitor, conversationId)).ai).toMatchObject({ kind: 'email_offer' });
-  });
-
-  it('proves nothing for another person signed in on the same browser', async () => {
-    const { visitor, conversationId } = await answeredConversation();
-    await load(visitor, 'u_77');
-    await send(visitor, conversationId, 'Where is my order?');
-    asked.splice(0);
-
-    const prompt = await answerWith('NEEDS_RECORDS');
-
-    expect(asked).toEqual([]);
-    expect(prompt.system).not.toContain('] Customer record');
+    expect(next).not.toBe(conversationId);
+    expect(asked.map((query) => query.customer.externalId?.value)).not.toContain('u_42');
     expect(prompt.turns).not.toContain('was shipped');
   });
 
@@ -993,15 +984,19 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
   it.each([
     ['signed out', undefined],
     ['signed in as somebody else', 'u_77'],
-  ])('keeps a record answer from a reader who has %s on the same browser', async (_, userId) => {
+  ])('keeps the whole chat from a reader who has %s on the same browser', async (_, userId) => {
     const { visitor, conversationId } = await answeredConversation();
+    const answer = await answerOf(visitor, conversationId);
     await load(visitor, userId);
 
-    const messages = await messagesOf(visitor, conversationId);
+    const read = await app.inject({
+      method: 'GET',
+      url: `/api/widget/${seeded.brandId}/conversations/${conversationId}/messages`,
+      headers: { origin: SHOP, authorization: `Visitor ${visitor.secret}` },
+    });
 
-    expect(await answerOf(visitor, conversationId)).toMatchObject(HIDDEN);
-    expect(withoutIds(messages)).not.toContain('2041');
-    expect((await rate(visitor, conversationId, messages.at(-1)?.id ?? '')).statusCode).toBe(404);
+    expect(read.statusCode).toBe(404);
+    expect((await rate(visitor, conversationId, answer.id)).statusCode).toBe(404);
   });
 
   it('shows the answer again once the customer it was written for signs back in', async () => {
@@ -1070,7 +1065,6 @@ describe.skipIf(!hasDocker)('answers from a proven customer’s records (M24-09)
       transcriptEnabled: true,
     });
     const { visitor, conversationId } = await answeredConversation();
-    await load(visitor);
     const asked = await app.inject({
       method: 'POST',
       url: `/api/widget/${seeded.brandId}/conversations/${conversationId}/transcript`,

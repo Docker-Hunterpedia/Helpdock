@@ -399,6 +399,16 @@ export class MockTransport implements WidgetTransport {
 
   // --- levers for tests -------------------------------------------------------
 
+  /** M24-14: the visitor is no longer the customer this conversation was written by. */
+  hideConversation(): void {
+    const conversation = this.#conversation;
+    this.#conversation = null;
+    this.#messages = [];
+    if (conversation !== null) {
+      this.#emit({ type: 'gone', conversationId: conversation.id });
+    }
+  }
+
   #store(fields: Omit<WidgetMessage, 'id' | 'seq' | 'conversation_id' | 'created_at'>) {
     const seq = (this.#messages.at(-1)?.seq ?? 0) + 1;
     const message: WidgetMessage = {

@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { assistantAnswering } from '../state/thread.js';
 import type { ArticleSummary } from '../transport/types.js';
@@ -118,7 +119,8 @@ export function App() {
         >
           <Header article={article} onBack={closeArticle} onMinimise={minimise} />
           <div class="hd-content" ref={body}>
-            {content}
+            {/* M24-14: a new key drops what a component held for a hidden conversation. */}
+            <Fragment key={state.generation}>{content}</Fragment>
           </div>
           {config.show_powered_by ? <div class="hd-powered">{t('window.poweredBy')}</div> : null}
         </section>

@@ -109,7 +109,7 @@ Update this table in the same PR that changes a milestone's status.
 | 5 1.x | M14 Inbox productivity | M1, M3, M4, M5, M7, M8, M11 | 20–21 | shipped for 1.1 (all 29 deliverables, [#288](https://github.com/Docker-Hunterpedia/Helpdock/issues/288)–[#316](https://github.com/Docker-Hunterpedia/Helpdock/issues/316)); the manual screen-reader run is carried | 2026-10-20 | 2026-11-01 |
 | 5 1.x | M15 Self-host operations | M9, M11 | 13–14 | in progress (#337: M15-08 and platform templates) | | |
 | 5 1.x | M16 More importers and undo | M11 | 15–16 | planned | | |
-| 5 1.x | M17 Apps and languages | M3, M4, M5 | 12 | planned | | |
+| 5 1.x | M17 Apps and languages | M3, M4, M5 | 12 | in progress | 2026-12-31 | |
 | 5 1.x | M18 Sign-in options | M0, M4, M9, M11 | 5–7 | in development ([#275](https://github.com/Docker-Hunterpedia/Helpdock/issues/275)–[#287](https://github.com/Docker-Hunterpedia/Helpdock/issues/287)) | 2026-10-20 | |
 | 5 1.x | M19 Customer surfaces polish | M2, M4, M5 (M19-08: M15-11) | 9–10 | planned | | |
 | 5 1.x | M20 Native clients and SDKs | M4, M15-01, M17 | 9–11 | planned | | |
@@ -525,7 +525,7 @@ Every milestone is useful on its own, so the phase can stop after any of them. E
 | Release | Contents |
 |---|---|
 | 1.10.1 | M24 follow-ups (M24-14 to M24-16, [#518](https://github.com/Docker-Hunterpedia/Helpdock/issues/518)) |
-| 1.11 | Languages: M17-01 to M17-04 |
+| 1.11 | Languages: M17-01 to M17-04, M17-10 |
 | 1.12 | The installable app and its notifications: M17-06, M17-08 |
 | 1.13 | Phone layouts for agents: M17-07 |
 | 1.14 | Email design: M19-01, M19-10 |
@@ -747,6 +747,7 @@ People read Helpdock in their own language, customer-facing surfaces first, then
 | M17-02 | Translation workflow on Hosted Weblate, with catalog checks in CI | ADR 0048 |
 | M17-03 | Wave 1 customer-facing locales: `fr`, `es`, `de`, `pt-BR`, `tr`, `id`, `fa` | R §4.13 |
 | M17-04 | Content locales for the help center and knowledge | D §5, §8, §9 |
+| M17-10 | Brand texts in every customer language (D-80) | ADR 0063 |
 | M17-05 | Admin app locales, once a language reaches 100 % | R §4.13 |
 | M17-06 | Admin as an installable app (PWA), with a badge and per-device push | R §4.9; ADR 0049 |
 | M17-07 | Mobile agent layouts below 600 px | DESIGN §6.5, §10 |

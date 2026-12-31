@@ -1,6 +1,6 @@
 # M17 Apps and languages
 
-Status: planned (not started, except the French catalogs of M17-03 contributed in [#492](https://github.com/Docker-Hunterpedia/Helpdock/pull/492); nothing loads them until M17-01)
+Status: in progress. Release 1.11 (M17-01 to M17-04, M17-10) started on 2026-12-31. The French catalogs of M17-03 were contributed in [#492](https://github.com/Docker-Hunterpedia/Helpdock/pull/492).
 Owner: @Docker-Hunterpedia
 Phase: 5 — 1.x. Releases: 1.11 to 1.13 (owner decision D-79)
 Depends on: M4 (widget protocol), M3-07 (web push), M5 (help center)
@@ -107,6 +107,8 @@ M17-06 to M17-08) and docs (M17-09).
 | M17-04 | **Content locales for the help center and knowledge.**<br>• Articles, sections and categories in any enabled content locale, with the fallback locale.<br>• Search with the registry's text-search config, and `simple` plus `pg_trgm` for CJK, with a documented limitation.<br>• Retrieval's locale boost generalised from `en`/`ar`.<br>• The M11 importers stop skipping articles in enabled locales (their "other languages skipped" gap closes for those).<br>• AI admin shows "not evaluated" for a brand language without an eval set. | D §5, §8, §9 | 6 | M17-01 |
 | M17-05 | **Admin app locales.** Infrastructure is ready from M17-01; this is the integration of the first one or two admin locales once Weblate reaches 100 % on all 29 namespaces (about 5,800 strings), the language picker in Me, and screenshot tests per new locale on the reference screens. Likely candidates are the first wave's most complete languages. | R §4.13 | 5 | M17-02, M17-03 |
 
+| M17-10 | **Brand texts in every customer language** (D-80).<br>• What a brand writes for customers is stored as an English and Arabic pair today. It gains the brand's other languages: chat greeting, auto-replies, web form labels, options and thank-you, category and section names and descriptions, header and footer links, department names, canned replies and macros, the assistant's handoff message, the Telegram welcome, email signatures and job titles.<br>• Texts only staff read (views, tags, statuses, priorities) stay in English and Arabic.<br>• One admin component, `TranslatedField`: two languages look as today, three or more use one box with a tab per language.<br>• The count of missing texts per language on Brand › Languages. | ADR 0063; `Admin/Translated-Texts` | — | M17-01 |
+
 **Track A — the installable desk**
 
 | Id | Deliverable | Spec | Effort (d) | Depends on |
@@ -124,6 +126,57 @@ M17-06 to M17-08) and docs (M17-09).
 **Totals:** track D 33 days, track A 21 days, docs 5 days: about **59 days**
 (about 12 weeks for one person; about 6 weeks of calendar time with the two
 tracks in parallel).
+
+## Release 1.11: how it is built
+
+Decided on 2026-12-31, when the screens were approved (D-80). Where this
+section and the older text below disagree, this section wins.
+
+**Two sets of languages**
+
+- `Locale` stays `en | ar`: the staff app, `users.locale` and staff email.
+- `CustomerLocale` is every code in the registry: `en`, `ar`, `fr`, `es`, `de`,
+  `pt-BR`, `tr`, `id`, `fa`. Brands, contacts, customer email, the widget, the
+  help center, the web form, the portal, CSAT and knowledge use it.
+- Where a customer language reaches a staff surface, `staffLocaleOf` maps `ar`
+  to `ar` and everything else to `en`.
+
+**One list per brand**
+
+- `brands.enabled_locales` decides every customer surface. There is no separate
+  list for content. Existing and new brands start with `en` and `ar`, so an
+  upgrade changes nothing a customer sees.
+- `default_locale` must be in the list, and cannot be removed from it.
+- A locale is **offered** to brands when its customer catalogs are at 90 % or
+  more, counted from the catalog files. Below 100 % it is marked beta. A locale
+  already on a brand stays on if its catalog later falls below 90 %.
+- Stopping a language hides its articles and texts and deletes nothing.
+
+**Choosing the language for a visitor**
+
+- Widget: `data-locale`, the page's `lang`, the browser's languages, then the
+  brand's default; the first one the brand has enabled wins.
+- Help center: the address (`/fr/…`) always wins. The plain address uses the
+  remembered choice, then the browser, then the default. A disabled language's
+  address redirects (302) to the same page in the default language.
+- A missing key falls back to English. A missing brand text falls back to the
+  brand's default language, then English, then any language that has it.
+
+**Persian** uses the Persian calendar with Latin digits (`fa-u-nu-latn`).
+IBM Plex Sans Arabic covers every Persian letter (D-49), so no font is added.
+
+**Migrations**
+
+- Drizzle runs every pending migration in one transaction, and Postgres refuses
+  to use an enum value in the transaction that adds it. No 1.11 migration may
+  use a new locale as an enum literal; `hd_regconfig` compares text.
+
+**Build order:** registry and database (M17-01) · brand languages screen ·
+widget, and help center with the other public pages · brand texts (M17-10) ·
+articles, search, retrieval and importers (M17-04) · catalog checks and
+translator docs (M17-02) · French end to end (M17-03). A language other than
+French ships in the release after its catalogs pass 90 % and a native speaker
+has reviewed them.
 
 ## Data model
 
@@ -186,6 +239,8 @@ built.
 | `Widget/Locale-FA` and `HC/Article-FA` | M17-03 | The Persian RTL rendering of chat and an article, digits and mixed text per DESIGN §7 |
 | `HC/LanguageSwitcher` | M17-01 | Switcher for 2 to 13 locales, current marked, native names, mobile variant |
 | `Admin/Brand-Languages` | M17-01, M17-04 | Enabled content locales, default, per-locale article counts, "AI not evaluated" note |
+| `Admin/Translated-Texts` | M17-10 | A text in two languages (as today), in three or more, an empty language, a form with two texts |
+| `Admin/HelpCenter-ArticleLanguages` | M17-04 | Language panel for four and nine languages, article list chips, an unwritten version |
 | `Admin/Me-Language` | M17-05 | Admin language picker with beta labels |
 | `Admin/Me-InstallApp` and `Admin/Me-Devices` | M17-06, M17-08 | Install instructions per platform; push device list with Remove |
 | `Admin/Mobile-TicketList`, `-Ticket`, `-Composer`, `-Details`, `-Notifications`, `-LargeScreenOnly`, each in **EN and AR** | M17-07 | The mobile agent flows; BottomNav and BottomSheet as new DESIGN §6 components |

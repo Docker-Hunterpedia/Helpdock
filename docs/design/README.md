@@ -11,7 +11,7 @@ A rendered snapshot of every artboard on the Helpdock design canvas, so contribu
 | Path | Contents |
 |---|---|
 | [`artboards/`](artboards/) | The source of each artboard (`*.dc.html`) and `canvas.json`, the canvas manifest with every board's title, size and position. Diff these in a PR to review a design change. |
-| [`screens/`](screens/) | One PNG per artboard at its canvas size, grouped by the canvas section it sits under: `foundations`, `applications`, then `m0` to `m11`, and the 1.1 sections `m14`, `m18`, `m21`, `m23` and `m24`, which are work in progress. |
+| [`screens/`](screens/) | One PNG per artboard at its canvas size, grouped by the canvas section it sits under: `foundations`, `applications`, then `m0` to `m11`, and the 1.1 sections `m14`, `m18`, `m17`, `m21`, `m23` and `m24`. |
 
 The artboards are static mockups. Names, numbers, domains and size caps on them are sample values; behaviour comes from [DOMAIN-RULES.md](../planning/DOMAIN-RULES.md).
 
@@ -900,6 +900,19 @@ Custom fields on contacts, the Country type, options with codes and a brand's ow
 |---|---|---|---|
 | `Admin/Contact-Form` | M23-01, M23-03, M23-05 | [Admin-Contact-Form.png](screens/m23/Admin-Contact-Form.png) | [AdminContactForm.dc.html](artboards/AdminContactForm.dc.html) |
 | `Admin/Ticketing-ContactFields` | M23-02, M23-03, M23-04 | [Admin-Ticketing-ContactFields.png](screens/m23/Admin-Ticketing-ContactFields.png) | [AdminTicketingContactFields.dc.html](artboards/AdminTicketingContactFields.dc.html) |
+
+### M17 Languages
+
+The customer languages of release 1.11 ([M17 plan](../in-development/M17-apps-and-languages.md)). French and Persian texts on the boards are samples, not reviewed translations.
+
+| Artboard | Deliverables | Screen | Source |
+|---|---|---|---|
+| `Admin/Brand-Languages` | M17-01 | [Admin-Brand-Languages.png](screens/m17/Admin-Brand-Languages.png) | [AdminBrandLanguages.dc.html](artboards/AdminBrandLanguages.dc.html) |
+| `Admin/Translated-Texts` | M17-10 | [Admin-Translated-Texts.png](screens/m17/Admin-Translated-Texts.png) | [AdminTranslatedTexts.dc.html](artboards/AdminTranslatedTexts.dc.html) |
+| `Admin/HelpCenter-ArticleLanguages` | M17-04 | [Admin-HelpCenter-ArticleLanguages.png](screens/m17/Admin-HelpCenter-ArticleLanguages.png) | [AdminHelpCenterArticleLanguages.dc.html](artboards/AdminHelpCenterArticleLanguages.dc.html) |
+| `HC/LanguageSwitcher` | M17-01 | [HC-LanguageSwitcher.png](screens/m17/HC-LanguageSwitcher.png) | [HelpCenterLanguageSwitcher.dc.html](artboards/HelpCenterLanguageSwitcher.dc.html) |
+| `HC/Article-FA` | M17-03 | [HC-Article-FA.png](screens/m17/HC-Article-FA.png) | [HelpCenterArticleFA.dc.html](artboards/HelpCenterArticleFA.dc.html) |
+| `Widget/Locale-FA` | M17-01, M17-03 | [Widget-Locale-FA.png](screens/m17/Widget-Locale-FA.png) | [WidgetLocaleFA.dc.html](artboards/WidgetLocaleFA.dc.html) |
 
 ### M24 Connected systems
 

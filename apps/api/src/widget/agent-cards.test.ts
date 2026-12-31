@@ -42,6 +42,24 @@ describe('AgentCards', () => {
     expect((await cards.of(rows, 'ar')).get(LINA)?.title).toBe('أخصائية الفوترة');
   });
 
+  it('uses the job title the person wrote in a further language of the brand (M17-10)', async () => {
+    const rows = new Map([
+      [
+        LINA,
+        row(LINA, {
+          jobTitleEn: 'Billing specialist',
+          jobTitleTranslations: { fr: 'Spécialiste de la facturation' },
+        }),
+      ],
+    ]);
+    const brand = { defaultLocale: 'en', enabledLocales: ['en', 'ar', 'fr'] } as const;
+
+    expect((await cards.of(rows, 'fr', brand)).get(LINA)?.title).toBe(
+      'Spécialiste de la facturation',
+    );
+    expect((await cards.of(rows, 'en', brand)).get(LINA)?.title).toBe('Billing specialist');
+  });
+
   it('shows the first name, never the surname, and no photo or title when there is none', async () => {
     const card = (
       await cards.of(new Map([[KARIM, row(KARIM, { fullName: 'Karim Nasser' })]]), 'en')

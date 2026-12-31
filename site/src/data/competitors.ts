@@ -17,12 +17,12 @@ const notFitSelfHosted = {
   ar: 'تريد خدمة يديرها غيرك. Helpdock يُستضاف ذاتيًا فقط، والنسخة المستضافة خارج أهداف إصدارات 1.x صراحةً.',
 };
 const notFitScope = {
-  en: 'You need phone or VoIP support, community forums or a customer login portal. All three are non-goals for 1.x.',
-  ar: 'تحتاج إلى دعم هاتفي أو اتصال صوتي عبر الإنترنت، أو منتديات مجتمع، أو بوابة يسجّل فيها العملاء دخولهم. الثلاثة خارج أهداف إصدارات 1.x.',
+  en: 'You need phone or VoIP support, or community forums. Both are non-goals for 1.x.',
+  ar: 'تحتاج إلى دعم هاتفي أو اتصال صوتي عبر الإنترنت، أو منتديات مجتمع. كلاهما خارج أهداف إصدارات 1.x.',
 };
 const notFitLanguages = {
-  en: 'Your team works in a language other than English or Arabic. Those are the two languages today; more are proposed for 1.3.',
-  ar: 'يعمل فريقك بلغة غير العربية والإنجليزية. هاتان هما اللغتان المتاحتان اليوم، والمزيد مقترح للإصدار 1.3.',
+  en: 'Your team works in a language other than English or Arabic. Those are the admin app’s two languages; French is offered to customers only, in beta.',
+  ar: 'يعمل فريقك بلغة غير العربية والإنجليزية. هاتان هما لغتا لوحة الإدارة، وتُقدَّم الفرنسية للعملاء فقط بنسخة تجريبية.',
 };
 const notFitApps = {
   en: 'Your agents need native iOS or Android apps. Those are a non-goal; an installable admin app is proposed for 1.3.',

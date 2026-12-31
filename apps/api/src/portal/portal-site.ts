@@ -19,7 +19,7 @@ import {
 } from '@helpdock/schemas';
 import type { RateLimiter, RateLimitRule } from '../auth/rate-limit.js';
 import type { SiteLinks } from '../help-center/site/paths.js';
-import { translator } from '../help-center/site/render/text.js';
+import { pageTranslator } from '../help-center/site/render/text.js';
 import type { SiteConfig } from '../help-center/site/site-config.js';
 import type { PageContext, Rendered } from '../help-center/site/views.js';
 import { renderPortalPage } from '../help-center/site/views.js';
@@ -568,7 +568,7 @@ export class PortalSite {
       status: number;
     },
   ): Promise<PortalResponse> {
-    const t = translator(locale);
+    const t = pageTranslator(locale);
     const nonce = this.#nonce(host);
     const csrf = csrfToken(this.#deps.csrfKey, nonce.value);
     const pow = await this.#powStrip(host, locale);
@@ -686,7 +686,7 @@ export class PortalSite {
     const response = this.#page(host, locale, {
       titleKey: 'portal.sent.title',
       main: sentMain({
-        t: translator(locale),
+        t: pageTranslator(locale),
         email,
         signInHref: host.links.portalSignIn(locale, next ?? undefined),
       }),
@@ -730,7 +730,7 @@ export class PortalSite {
       titleKey: `portal.${kind}.title`,
       status: 410,
       main: deadLinkMain({
-        t: translator(locale),
+        t: pageTranslator(locale),
         kind,
         signInHref: host.links.portalSignIn(locale),
         ticketsHref: host.links.portalTickets(locale),
@@ -746,7 +746,7 @@ export class PortalSite {
     return this.#page(host, locale, {
       titleKey: 'portal.stale.title',
       status: 403,
-      main: staleMain({ t: translator(locale), signInHref: host.links.portalSignIn(locale) }),
+      main: staleMain({ t: pageTranslator(locale), signInHref: host.links.portalSignIn(locale) }),
     });
   }
 
@@ -771,9 +771,9 @@ export class PortalSite {
       cookies: nonce.cookies,
       query: { token: query.token, ...(next === null ? {} : { next }) },
       main: confirmMain({
-        t: translator(locale),
+        t: pageTranslator(locale),
         locale,
-        siteName: translator(locale)('siteName.public', { brand: host.config.brandName }),
+        siteName: pageTranslator(locale)('siteName.public', { brand: host.config.brandName }),
         email: link.email,
         token: query.token,
         action: host.links.base === '' ? '/sign-in/confirm' : `${host.links.base}/sign-in/confirm`,
@@ -898,7 +898,7 @@ export class PortalSite {
         css: PORTAL_CSS + TICKET_CSS,
         live,
         main: ticketListMain({
-          t: translator(locale),
+          t: pageTranslator(locale),
           locale,
           timeZone: host.config.timezone,
           now: this.#now(),
@@ -980,7 +980,7 @@ export class PortalSite {
       live,
       ...(status === undefined ? {} : { status }),
       main: ticketMain({
-        t: translator(locale),
+        t: pageTranslator(locale),
         locale,
         timeZone: host.config.timezone,
         brandName: host.config.brandName,
@@ -1139,7 +1139,7 @@ export class PortalSite {
     state: NewTicketState,
     status?: number,
   ): PortalResponse {
-    const t = translator(locale);
+    const t = pageTranslator(locale);
     const listHref = host.links.portalTickets(locale);
     return this.#page(host, locale, {
       titleKey: 'portal.newTicket.title',

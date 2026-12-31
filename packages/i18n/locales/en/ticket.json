@@ -18,6 +18,7 @@
       "needs_records": "Handed off to a person · the question needs the customer’s records",
       "records_unavailable": "Handed off to a person · a connected system could not be checked"
     },
+    "aiHandoff": "I'm not sure about this one, so I'm passing you to the team rather than guess. Someone will reply here shortly.",
     "aiResumed": "Returned the conversation to the assistant",
     "aiSources": "Sources",
     "aiEmailOffer": "To look up your order, confirm your email. We will send you a code.",

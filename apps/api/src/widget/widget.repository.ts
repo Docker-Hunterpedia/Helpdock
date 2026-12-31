@@ -16,7 +16,7 @@ import {
   type WidgetVisitor,
   widgetVisitors,
 } from '@helpdock/db';
-import { customerLocaleFor, storedTextLocale } from '@helpdock/i18n';
+import { type BrandLocales, type CustomerLocale, customerLocaleFor } from '@helpdock/i18n';
 import {
   and,
   asc,
@@ -80,6 +80,7 @@ export interface StaffIdentityRow {
   readonly publicName: string | null;
   readonly jobTitleEn: string | null;
   readonly jobTitleAr: string | null;
+  readonly jobTitleTranslations?: Readonly<Partial<Record<string, string>>> | null;
   readonly photoKey: string | null;
 }
 
@@ -405,6 +406,7 @@ export class WidgetRepository {
         publicName: users.publicName,
         jobTitleEn: users.jobTitleEn,
         jobTitleAr: users.jobTitleAr,
+        jobTitleTranslations: users.jobTitleTranslations,
         photoKey: users.photoKey,
       })
       .from(users)
@@ -413,10 +415,13 @@ export class WidgetRepository {
   }
 
   /**
-   * Which of an agent's two job titles goes under their name on a ticket: the
-   * one for the contact's language, else the brand's default.
+   * Which of an agent's job titles goes under their name on a ticket: the
+   * contact's language, as the ticket's brand offers it.
    */
-  async ticketLanguage(tx: DbTransaction, ticketId: string): Promise<'en' | 'ar'> {
+  async ticketReader(
+    tx: DbTransaction,
+    ticketId: string,
+  ): Promise<BrandLocales & { readonly locale: CustomerLocale }> {
     const [row] = await tx
       .select({
         contact: contacts.locale,
@@ -430,8 +435,8 @@ export class WidgetRepository {
       .limit(1);
 
     return row === undefined
-      ? 'en'
-      : storedTextLocale(customerLocaleFor(row.contact, row), row.defaultLocale);
+      ? { locale: 'en', defaultLocale: 'en', enabledLocales: ['en'] }
+      : { ...row, locale: customerLocaleFor(row.contact, row) };
   }
 
   /** The department a new widget conversation is filed in: the brand's first. */

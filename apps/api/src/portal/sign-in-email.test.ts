@@ -51,6 +51,20 @@ describe('renderSignInEmail', () => {
     expect(message.text).toContain('خلال 15 دقيقة');
   });
 
+  it('writes the French message, the site named in French too (M17-03)', () => {
+    const message = renderSignInEmail({
+      locale: 'fr',
+      brandName: 'Helpdock',
+      address: 'mona@acme.example',
+      url: URL_TO_OPEN,
+    });
+
+    expect(message.subject).toBe('Votre lien de connexion à Aide Helpdock');
+    expect(message.text).toContain('Quelqu’un a demandé à se connecter');
+    expect(message.html).toContain('<html lang="fr" dir="ltr">');
+    expect(message.html).toContain('Se connecter pour voir vos tickets');
+  });
+
   it('escapes a brand name and carries nothing about any ticket', () => {
     const message = renderSignInEmail({
       locale: 'en',

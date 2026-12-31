@@ -1,4 +1,6 @@
-import { jobTitleFor, publicNameOf, type ReplyLanguage } from '@helpdock/schemas';
+import type { BrandLocales, CustomerLocale } from '@helpdock/i18n';
+import { publicNameOf } from '@helpdock/schemas';
+import { jobTitleIn } from '../brands/brand-locales.js';
 import type { ProfilePhotoStore } from '../staff/profile-photo.store.js';
 import type { StaffIdentityRow } from './widget.repository.js';
 
@@ -13,6 +15,9 @@ export interface AgentCard {
   readonly title: string | null;
   readonly avatarUrl: string | null;
 }
+
+/** A brand that offers no further language: what a caller with no brand to hand means. */
+const ENGLISH_AND_ARABIC: BrandLocales = { defaultLocale: 'en', enabledLocales: ['en', 'ar'] };
 
 /**
  * Builds cards from the rows the widget repository read. A photo is presigned
@@ -30,13 +35,14 @@ export class AgentCards {
 
   async of(
     rows: ReadonlyMap<string, StaffIdentityRow>,
-    language: ReplyLanguage,
+    language: CustomerLocale,
+    brand: BrandLocales = ENGLISH_AND_ARABIC,
   ): Promise<ReadonlyMap<string, AgentCard>> {
     const cards = new Map<string, AgentCard>();
     for (const [id, row] of rows) {
       cards.set(id, {
         name: publicNameOf(row),
-        title: jobTitleFor(row, language),
+        title: jobTitleIn(row, language, brand),
         avatarUrl: await this.#photos.smallUrl(row.photoKey),
       });
     }

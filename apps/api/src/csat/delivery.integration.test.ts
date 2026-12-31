@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createKeyring, type Env } from '@helpdock/config';
 import {
+  brands,
   contactIdentities,
   contacts,
   createDb,
@@ -25,10 +26,12 @@ import {
 } from '@helpdock/jobs';
 import {
   type CsatSurveyView,
+  type EmailOutgoingSettings,
   SOCKET_IO_PATH,
   type TelegramBot,
   type TicketDetail,
   type TicketStatusList,
+  type WebFormSettings,
   WIDGET_EVENTS,
   WIDGET_NAMESPACE,
   type WidgetCsat,
@@ -442,6 +445,155 @@ describe.skipIf(!hasDocker)('CSAT delivery on close (M8-06)', () => {
     await owner?.close();
     await telegram.stop();
     await Promise.all([postgres?.stop(), redisContainer?.stop(), mailpit?.stop()]);
+  });
+
+  // -------------------------------------------------------- a French customer
+
+  describe('a French customer, end to end (M17-03)', () => {
+    const ADDRESS = 'camille@example.com';
+
+    const offer = (enabledLocales: ('en' | 'ar' | 'fr')[]) =>
+      owner.db.update(brands).set({ enabledLocales }).where(eq(brands.id, seeded.brandId));
+
+    /** A browser that asks for French fills in the hosted form and sends it. */
+    const sendWebForm = async (email: string): Promise<{ page: string; ticketId: string }> => {
+      const path = `/contact/${seeded.brandId}`;
+      const headers = { 'accept-language': 'fr-FR' };
+      const opened = await app.inject({ method: 'GET', url: path, headers });
+      const form = new FormData();
+      form.append('lang', /<html lang="([a-z-]+)"/i.exec(opened.body)?.[1] ?? '');
+      form.append(
+        'hd_submission',
+        /name="hd_submission" value="([^"]+)"/.exec(opened.body)?.[1] ?? '',
+      );
+      form.append('name', 'Camille Durand');
+      form.append('email', email);
+      form.append('subject', 'Commande 8841');
+      form.append('message', 'Mon remboursement n’est pas arrivé.');
+      const request = new Request('http://form.test', { method: 'POST', body: form });
+      const sent = await app.inject({
+        method: 'POST',
+        url: path,
+        headers: { ...headers, 'content-type': request.headers.get('content-type') ?? '' },
+        payload: Buffer.from(await request.arrayBuffer()),
+      });
+      expect(sent.statusCode).toBe(200);
+      const number = Number(/<bdi class="mono">[A-Z]+-(\d+)<\/bdi>/.exec(sent.body)?.[1]);
+      const [ticket] = await owner.db
+        .select({ id: tickets.id })
+        .from(tickets)
+        .where(and(eq(tickets.brandId, seeded.brandId), eq(tickets.number, number)));
+      await settle();
+      return { page: sent.body, ticketId: ticket?.id ?? '' };
+    };
+
+    /** The one email of a kind a ticket was sent, as it arrived. */
+    const received = async (
+      ticketId: string,
+      kind: 'acknowledgment' | 'reply' | 'csat',
+    ): Promise<{ locale: string; subject: string; text: string }> => {
+      const sent = await owner.db
+        .select()
+        .from(emailDeliveries)
+        .where(and(eq(emailDeliveries.ticketId, ticketId), eq(emailDeliveries.kind, kind)));
+      expect(sent).toMatchObject([{ status: 'sent' }]);
+      const list = (await (await fetch(`${mailpitApi}/api/v1/messages`)).json()) as {
+        messages: (MailpitSummary & { MessageID: string })[];
+      };
+      const found = list.messages.find((message) =>
+        sent[0]?.messageId?.includes(message.MessageID),
+      );
+      const detail = (await (
+        await fetch(`${mailpitApi}/api/v1/message/${found?.ID ?? ''}`)
+      ).json()) as { Subject: string; Text: string };
+      return { locale: sent[0]?.locale ?? '', subject: detail.Subject, text: detail.Text };
+    };
+
+    beforeAll(async () => {
+      const form = await call<WebFormSettings>('GET', `${brandPath()}/web-form`);
+      const enabled = await call('PUT', `${brandPath()}/web-form`, {
+        payload: {
+          enabled: true,
+          departmentId: department,
+          captchaEnabled: false,
+          thankYou: form.body.thankYou,
+          fields: form.body.fields.map(({ field, shown, required }) => ({
+            field,
+            shown,
+            required,
+          })),
+        },
+      });
+      expect(enabled.status).toBe(200);
+    });
+
+    const acknowledge = async (translations?: {
+      fr: { subject: string; body: string };
+    }): Promise<void> => {
+      const outgoing = await call<EmailOutgoingSettings>('GET', `${brandPath()}/email/outgoing`);
+      const { acknowledgment } = outgoing.body.autoReplies;
+      const saved = await call('PUT', `${brandPath()}/email/outgoing/auto-replies`, {
+        payload: {
+          ...outgoing.body.autoReplies,
+          acknowledgment: {
+            ...acknowledgment,
+            enabled: true,
+            templates: {
+              ...acknowledgment.templates,
+              ...(translations === undefined ? {} : { translations }),
+            },
+          },
+        },
+      });
+      expect(saved.status).toBe(200);
+    };
+
+    it('writes to them in French from the form to the survey, with nothing written by the brand', async () => {
+      await offer(['en', 'ar', 'fr']);
+      await acknowledge();
+
+      const first = await sendWebForm(ADDRESS);
+      expect(first.page).toContain('<html lang="fr" dir="ltr">');
+      const ack = await received(first.ticketId, 'acknowledgment');
+      expect(ack.locale).toBe('fr');
+      expect(ack.subject).toContain('Nous avons bien reçu votre message');
+      expect(ack.text).toContain('Bonjour Camille,');
+
+      const replied = await call('POST', `${brandPath()}/tickets/${first.ticketId}/messages`, {
+        payload: { kind: 'public', bodyHtml: '<p>Votre remboursement est parti.</p>' },
+      });
+      expect(replied.status).toBe(201);
+      await settle();
+      const reply = await received(first.ticketId, 'reply');
+      expect(reply.locale).toBe('fr');
+      expect(reply.text).toContain('Veuillez écrire votre réponse au-dessus de cette ligne');
+      expect(reply.text).toContain('Répondez à cet e-mail pour compléter votre demande.');
+      expect(reply.text).toMatch(/Demande \[[A-Z]+-\d+\]/);
+
+      await setStatus(first.ticketId, closedStatus);
+      await settle();
+      const survey = await received(first.ticketId, 'csat');
+      expect(survey.locale).toBe('fr');
+      expect(survey.subject).toContain('Comment nous sommes-nous débrouillés');
+      expect(survey.text).toContain('Comment évalueriez-vous l’aide reçue');
+
+      // The brand's own French replaces the shipped wording.
+      await acknowledge({ fr: { subject: 'Bien reçu chez Acme', body: 'Merci, à bientôt.' } });
+      const second = await sendWebForm(ADDRESS);
+      const own = await received(second.ticketId, 'acknowledgment');
+      expect(own.subject).toContain('Bien reçu chez Acme');
+      expect(own.text).toContain('Merci, à bientôt.');
+
+      // Stopped: the same browser is served and written to in the brand's default.
+      // Another address: the first one has had its hour's worth of auto-replies.
+      await offer(['en', 'ar']);
+      const third = await sendWebForm('camille.pro@example.com');
+      expect(third.page).toContain('<html lang="en" dir="ltr">');
+      const english = await received(third.ticketId, 'acknowledgment');
+      expect(english.locale).toBe('en');
+      expect(english.text).not.toContain('Merci, à bientôt.');
+      expect(english.subject).toContain('We received your message');
+    });
   });
 
   // ------------------------------------------------------------------ email

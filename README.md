@@ -39,7 +39,7 @@
 - **One deploy, many brands.** Each brand has its own inboxes, channels, help center on its own domain, widget theme and AI knowledge. Isolation between brands is enforced by Postgres row-level security.
 - **Every channel lands in one desk.** Email, Telegram, WhatsApp, Messenger, Instagram, the chat widget, a web form and the REST API all file into the same tickets, with the same statuses, SLAs, rules and assignment.
 - **AI that stays inside your knowledge.** The assistant answers only from the brand's knowledge base, cites its sources, and hands the conversation to a person when the knowledge base does not answer.
-- **Bilingual from the first screen.** The admin app, help center, widget and emails ship in English and Arabic, with right-to-left layouts.
+- **Bilingual from the first screen.** The admin app, help center, widget and emails ship in English and Arabic, with right-to-left layouts. A brand can also offer its customers French, in beta.
 
 ## Features
 
@@ -70,7 +70,7 @@ The widget's first script is held to a 40 KB gzipped budget. An overview of ever
 ### Help center
 
 - A knowledge base per brand, public or internal-only, served on the brand's own domain with a certificate Caddy issues on demand.
-- Articles in English and Arabic, with right-to-left pages, search in each language, and "was this helpful?" feedback.
+- Articles in English, Arabic and the other languages a brand offers, with right-to-left pages, search in each language, and "was this helpful?" feedback.
 - Public and internal articles, so the same knowledge serves customers and staff; staff see internal ones with an Internal badge.
 - Article proposals: the assistant drafts an article from a closed ticket, and an Admin or Team Leader reviews it before it becomes a draft to edit and publish.
 
@@ -134,10 +134,10 @@ Guides: [security](docs/guides/security.md), [security scanning](docs/guides/sec
 configuration step. DigitalOcean opens the manual import guide because its
 one-click button does not support the required worker and managed Valkey.
 
-You need a Linux server with Docker Engine and the Compose v2 plugin, 2 vCPU and 4 GB of memory, two DNS names pointing at it (one for the admin app, one for the API and widget), ports 80 and 443 open, and an S3-compatible bucket. The commands below install 1.10.1.
+You need a Linux server with Docker Engine and the Compose v2 plugin, 2 vCPU and 4 GB of memory, two DNS names pointing at it (one for the admin app, one for the API and widget), ports 80 and 443 open, and an S3-compatible bucket. The commands below install 1.11.0.
 
 ```bash
-git clone --depth 1 --branch v1.10.1 https://github.com/Docker-Hunterpedia/Helpdock.git
+git clone --depth 1 --branch v1.11.0 https://github.com/Docker-Hunterpedia/Helpdock.git
 cd Helpdock/docker
 cp ../.env.example .env
 openssl rand -base64 32   # the master key, for APP_MASTER_KEY
@@ -147,7 +147,7 @@ Edit `.env` and set at least:
 
 | Key | Value |
 |---|---|
-| `HELPDOCK_VERSION` | `1.10.1` |
+| `HELPDOCK_VERSION` | `1.11.0` |
 | `APP_URL` | `https://` plus the admin host |
 | `APP_MASTER_KEY` | The key you just generated |
 | `HELPDOCK_APP_PASSWORD`, `DATABASE_URL` | The runtime database role's password, and the same password inside the URL |
@@ -188,7 +188,7 @@ How the documents are organised is in [docs/README.md](docs/README.md).
 
 ## Project status
 
-**1.10.1** is the current release. 1.0.0, the first stable release, shipped every milestone of the 1.0 plan, 1.1 and 1.2 added a keyboard-first inbox, bulk edit, snooze, passkeys and more sign-in options, 1.3 a compact composer, saved-reply shortcuts and mailbox-aware rules, 1.4 self-hosted Noto Sans and Vazirmatn for brand themes, 1.5 editable priority names, 1.6 a reply to one email of a ticket, 1.7 a customer portal where customers sign in to read, answer and open tickets, 1.8 ticket links in customer emails and a security fix for that portal, 1.9 a brand's own fields on contacts, country fields and lists with codes, and 1.10 a customer's shop orders for agents and the assistant, with a WordPress plugin. What each milestone built, and the gaps it left open, is in [docs/completed/](docs/completed/README.md). Read the [changelog](CHANGELOG.md) for what changed and the known limits, and the [PRD status board](docs/planning/PRD.md#status-board) for milestone status.
+**1.11.0** is the current release. 1.0.0, the first stable release, shipped every milestone of the 1.0 plan, 1.1 and 1.2 added a keyboard-first inbox, bulk edit, snooze, passkeys and more sign-in options, 1.3 a compact composer, saved-reply shortcuts and mailbox-aware rules, 1.4 self-hosted Noto Sans and Vazirmatn for brand themes, 1.5 editable priority names, 1.6 a reply to one email of a ticket, 1.7 a customer portal where customers sign in to read, answer and open tickets, 1.8 ticket links in customer emails and a security fix for that portal, 1.9 a brand's own fields on contacts, country fields and lists with codes, 1.10 a customer's shop orders for agents and the assistant, with a WordPress plugin, and 1.11 more languages for customers, French first. What each milestone built, and the gaps it left open, is in [docs/completed/](docs/completed/README.md). Read the [changelog](CHANGELOG.md) for what changed and the known limits, and the [PRD status board](docs/planning/PRD.md#status-board) for milestone status.
 
 Versions follow [semantic versioning](https://semver.org). Each release is published as `ghcr.io/docker-hunterpedia/helpdock:<version>` with notes on the [releases page](https://github.com/Docker-Hunterpedia/Helpdock/releases).
 

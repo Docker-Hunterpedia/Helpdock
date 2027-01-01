@@ -42,6 +42,8 @@ export interface PaletteOption {
   /** Reads left to right whatever the page direction: a reference or an address. */
   readonly primary: string;
   readonly secondary?: string;
+  /** A ticket's reference, which `primary` may wrap in "Open …". */
+  readonly reference?: string;
   readonly keys?: readonly KeyStroke[];
   /** Draws the Enter cap: the row Enter opens, when it is an exact ticket. */
   readonly enter?: boolean;
@@ -144,6 +146,7 @@ export function usePaletteOptions(
                 icon: ICON.ticket,
                 primary: ticketReference(ticket),
                 secondary: ticket.subject,
+                reference: ticketReference(ticket),
                 effect: { kind: 'go', to: ticketRoute(recent.id), remember: recent },
               };
             }
@@ -225,6 +228,7 @@ export function usePaletteOptions(
                 ? t('admin:palette.openTicket', { reference: isolate(reference) })
                 : reference,
               secondary: ticket.subject,
+              reference,
               ...(exact ? { enter: true } : {}),
               effect: {
                 kind: 'go',

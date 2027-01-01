@@ -2,6 +2,7 @@ import type { TicketViewBuiltIn } from '@helpdock/schemas';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router';
 import { ROUTES } from '../app/route-paths.js';
+import { usePhone } from '../app/use-phone.js';
 import { currentBrand, useSession, useTicketsApi } from '../auth/session.tsx';
 import { usePalette } from '../palette/palette-provider.tsx';
 import { ADMIN_NAV, navFor } from '../shell/nav-items.js';
@@ -47,6 +48,7 @@ export function useGlobalShortcuts(): void {
   const queryClient = useQueryClient();
   const { openSheet } = useKeyboard();
   const palette = usePalette();
+  const phone = usePhone();
   const brandId = currentBrand(session).id;
 
   const toWorkspace = (intent: WorkspaceIntent): void => {
@@ -74,7 +76,12 @@ export function useGlobalShortcuts(): void {
 
   useShortcutHandlers<(typeof GLOBAL_SHORTCUTS)[number]>({
     'general.search': () => {
-      toWorkspace('search');
+      // The phone layout has its search on a page of its own (M17-07).
+      if (phone) {
+        void navigate(ROUTES.search, { state: { focus: Date.now() } });
+      } else {
+        toWorkspace('search');
+      }
     },
     'general.newTicket': () => {
       toWorkspace('new');

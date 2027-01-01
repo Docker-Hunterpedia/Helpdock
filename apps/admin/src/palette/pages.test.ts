@@ -57,6 +57,9 @@ const NOT_A_DESTINATION: Readonly<Record<keyof typeof ROUTES, string>> = {
   systemQueues: 'in the registry',
   myAccount: 'redirects to Profile',
   myAccountTab: 'the family of the account pages, each in the registry',
+  search: 'the phone layout’s own search page; the palette is the search elsewhere',
+  notifications: 'the bell’s list as a page, for the phone layout',
+  you: 'the phone layout’s menu of what the sidebar holds',
   csat: 'the public rating page, not a staff screen',
   unsubscribe: 'the public unsubscribe page, not a staff screen',
   // Destinations that ARE in the registry are listed as such below.

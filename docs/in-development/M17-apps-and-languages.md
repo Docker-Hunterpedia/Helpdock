@@ -197,9 +197,9 @@ Chromium) in `en` and `ar`. Real devices stay a manual check.
 
 ### Progress (1.13)
 
-- [ ] Frame: bottom bar, Search, Notifications, You, larger-screen page
+- [x] Frame: bottom bar, Search, Notifications, You, larger-screen page
 - [ ] Tickets: list, ticket, writing, details
-- [ ] Guide: `using-helpdock-on-a-phone.md`
+- [x] Guide: `using-helpdock-on-a-phone.md`
 - [ ] App name (M17-11), and what to do after a domain change in `install-the-app.md`
 
 ## Release 1.12: how it is built

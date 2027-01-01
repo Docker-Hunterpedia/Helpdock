@@ -51,9 +51,9 @@
 - Workflow rules and time-based rules with a test run and an execution log, macros and canned responses with placeholders.
 - A CSAT survey when a ticket is closed.
 - Notifications in the app, by email and on your devices (web push), and an install-wide audit log.
-- An installable staff app for computers and phones, with an unread number on its icon. Phone-sized layouts are not built yet.
+- An installable staff app for computers and phones, with an unread number on its icon, and a layout of its own below 600 px.
 
-Guides: [tickets](docs/guides/tickets.md), [ticketing settings](docs/guides/ticketing-settings.md), [business hours and SLAs](docs/guides/slas.md), [automation](docs/guides/automation.md), [macros](docs/guides/macros.md), [notifications](docs/guides/notifications.md), [install the app](docs/guides/install-the-app.md).
+Guides: [tickets](docs/guides/tickets.md), [ticketing settings](docs/guides/ticketing-settings.md), [business hours and SLAs](docs/guides/slas.md), [automation](docs/guides/automation.md), [macros](docs/guides/macros.md), [notifications](docs/guides/notifications.md), [install the app](docs/guides/install-the-app.md), [using Helpdock on a phone](docs/guides/using-helpdock-on-a-phone.md).
 
 ### Channels
 
@@ -175,7 +175,7 @@ Next steps: the [install guide](docs/guides/install.md) explains every step, cus
 |---|---|
 | Install, configure and run it | [Install](docs/guides/install.md), [configuration](docs/guides/configuration.md), [operations](docs/guides/operations.md), [restore drill](docs/guides/restore-drill.md), [performance](docs/guides/performance.md) |
 | Set up staff and sign-in | [Authentication](docs/guides/authentication.md), [SSO](docs/guides/sso.md), [staff and roles](docs/guides/staff-and-roles.md), [audit log](docs/guides/audit-log.md) |
-| Shape the desk | [Ticketing settings](docs/guides/ticketing-settings.md), [tickets](docs/guides/tickets.md), [SLAs](docs/guides/slas.md), [automation](docs/guides/automation.md), [macros](docs/guides/macros.md), [notifications](docs/guides/notifications.md), [install the app](docs/guides/install-the-app.md) |
+| Shape the desk | [Ticketing settings](docs/guides/ticketing-settings.md), [tickets](docs/guides/tickets.md), [SLAs](docs/guides/slas.md), [automation](docs/guides/automation.md), [macros](docs/guides/macros.md), [notifications](docs/guides/notifications.md), [install the app](docs/guides/install-the-app.md), [using Helpdock on a phone](docs/guides/using-helpdock-on-a-phone.md) |
 | Connect channels | [Channels](docs/guides/channels.md), [email](docs/guides/email.md), [outbound email](docs/guides/outbound-email.md), [Telegram](docs/guides/telegram.md), [Meta channels](docs/guides/meta-channels.md), [web form](docs/guides/web-form.md), [widget protocol](docs/guides/widget-protocol.md) |
 | Publish knowledge and turn on AI | [Help center](docs/guides/help-center.md), [AI](docs/guides/ai.md) |
 | Handle customer data | [Contacts](docs/guides/contacts.md), [attachments](docs/guides/attachments.md), [data retention](docs/guides/data-retention.md) |

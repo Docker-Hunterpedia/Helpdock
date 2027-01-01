@@ -170,6 +170,13 @@ function PresenceRow(): ReactNode {
             justifyContent: online ? 'flex-end' : 'flex-start',
             borderRadius: '999px',
             backgroundColor: online ? tokens['action.primary'] : tokens['border.strong'],
+            // Forced colours drop both fills; system colours keep the switch.
+            '@media (forced-colors: active)': {
+              forcedColorAdjust: 'none',
+              backgroundColor: online ? 'Highlight' : 'Canvas',
+              border: '1px solid CanvasText',
+              padding: '1px',
+            },
           }}
         >
           <Box
@@ -179,6 +186,9 @@ function PresenceRow(): ReactNode {
               height: 16,
               borderRadius: '999px',
               backgroundColor: tokens['bg.surface'],
+              '@media (forced-colors: active)': {
+                backgroundColor: online ? 'HighlightText' : 'CanvasText',
+              },
             }}
           />
         </Box>

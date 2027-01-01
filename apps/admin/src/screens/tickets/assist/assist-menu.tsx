@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   Divider,
+  IconButton,
   ListItemIcon,
   ListItemText,
   Menu,
@@ -60,7 +61,10 @@ export function AssistMenu({
   busy,
   onSelect,
   onViewProposal,
+  compact = false,
 }: {
+  /** M17-07: an icon button, for the toolbar of the writing screen. */
+  readonly compact?: boolean | undefined;
   readonly state: AssistState;
   /** The composer's text: rewriting and translating work on it. */
   readonly draft: string;
@@ -104,30 +108,47 @@ export function AssistMenu({
 
   return (
     <>
-      <Button
-        ref={buttonRef}
-        size="small"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        disabled={busy}
-        startIcon={<Sparkles size={14} aria-hidden="true" />}
-        endIcon={<ChevronDown size={14} aria-hidden="true" />}
-        onClick={() => {
-          setOpen(true);
-        }}
-        sx={{
-          height: 32,
-          paddingInline: 3,
-          borderRadius: '6px',
-          backgroundColor: tokens['action.primary.tint'],
-          border: `1px solid ${teal.teal200}`,
-          color: tokens['action.primary.active'],
-          '&:hover': { backgroundColor: tokens['action.primary.tint'] },
-        }}
-      >
-        {t('tickets:assist.button')}
-      </Button>
+      {compact ? (
+        <IconButton
+          ref={buttonRef}
+          color="primary"
+          aria-label={t('tickets:assist.button')}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
+          disabled={busy}
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          <Sparkles size={18} aria-hidden="true" />
+        </IconButton>
+      ) : (
+        <Button
+          ref={buttonRef}
+          size="small"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
+          disabled={busy}
+          startIcon={<Sparkles size={14} aria-hidden="true" />}
+          endIcon={<ChevronDown size={14} aria-hidden="true" />}
+          onClick={() => {
+            setOpen(true);
+          }}
+          sx={{
+            height: 32,
+            paddingInline: 3,
+            borderRadius: '6px',
+            backgroundColor: tokens['action.primary.tint'],
+            border: `1px solid ${teal.teal200}`,
+            color: tokens['action.primary.active'],
+            '&:hover': { backgroundColor: tokens['action.primary.tint'] },
+          }}
+        >
+          {t('tickets:assist.button')}
+        </Button>
+      )}
       <Menu
         id={menuId}
         anchorEl={buttonRef.current}

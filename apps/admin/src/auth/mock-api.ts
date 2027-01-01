@@ -104,6 +104,21 @@ const seededSingleKeyShortcuts = (): false | undefined => {
 };
 
 /**
+ * Set to `signed-in` before the app loads, the fixture starts with a session, as
+ * a cookie would give one, so a page can be reloaded without signing out
+ * (M17-07: what a reload does to a phone's history).
+ */
+export const MOCK_SESSION_STORAGE = 'helpdock.mock.session';
+
+const seededSignedIn = (): boolean => {
+  try {
+    return globalThis.localStorage?.getItem(MOCK_SESSION_STORAGE) === 'signed-in';
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Set to a role (`viewer`, `agent`, `teamLeader`) before the app loads, it
  * signs the fixture's account in as that role, and not as an install admin
  * (M14-05: the palette offers a Viewer navigation only).
@@ -228,6 +243,9 @@ export class MockAuthApi implements AuthApi {
   constructor(staff?: MockStaffApi) {
     this.#staff = staff;
     this.seedPasskeys(seededPasskeys());
+    if (seededSignedIn()) {
+      this.#signIn();
+    }
   }
 
   /** Sets the account's passkeys up as a test or a stored seed asks (see {@link MOCK_PASSKEYS_STORAGE}). */

@@ -1431,7 +1431,10 @@ sent. A viewer has neither.
 attachments, **Assist**, macros, mentions in a note, the status to set on
 sending, Cc and the reply target. Closing it (**Close and keep the draft**,
 `Esc` or the browser's back) keeps what you wrote. Sending closes it and shows
-the message in the conversation, with **Retry** if it did not go.
+the message in the conversation, with **Retry** if it did not go. Two refusals
+have nothing to retry: the reply window of the channel closed, or the email you
+were answering is gone. The text goes back into the draft, and a notice says it
+was not sent.
 
 **Details.** A sheet from the bottom. Status, priority, assignee, department and
 tags each open a choice that saves at once. A closed status says which required
@@ -1440,7 +1443,10 @@ screen. The rest of the panel is listed below as rows that open one part at a
 time. The records of a connected system show in the sheet itself.
 
 The browser's back closes whatever is on top, one step at a time: a choice, then
-its sheet, then the writing screen, then the ticket.
+its sheet, then the writing screen, then the ticket. Sheets and the writing
+screen are not restored when the page is reloaded, or when the phone discards the
+tab and loads it again: you are on the list or the ticket under them. If the
+window grows to 600 px or wider, they close.
 
 ### The compact composer and the 1280 px layout (M14-19)
 

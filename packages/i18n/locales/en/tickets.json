@@ -1425,6 +1425,10 @@
     "requiredCount_other": "{{count}} required to close",
     "fillFirst": "Fill in “{{fields}}” first",
     "linkedCount_one": "{{count}} ticket",
-    "linkedCount_other": "{{count}} tickets"
+    "linkedCount_other": "{{count}} tickets",
+    "thenKeep": "Then: leave the status",
+    "then": "Then: {{status}}",
+    "tools": "Writing tools",
+    "keptInDraft": "Not sent. Your text is kept in the draft."
   }
 }

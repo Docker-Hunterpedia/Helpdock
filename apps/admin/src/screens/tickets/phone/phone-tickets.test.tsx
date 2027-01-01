@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../../app/routes.tsx';
 import { renderApp } from '../../../test/render.tsx';
 import { signedInMockApis } from '../../../test/signed-in.js';
-import { MOCK_TICKET_REFUND } from '../../../tickets/mock-api.js';
+import { ReplyTargetError } from '../../../tickets/api.js';
+import { MOCK_TICKET_REFUND, MOCK_TICKET_THREE_EMAILS } from '../../../tickets/mock-api.js';
 
 /** M17-07: the ticket list, a ticket, its details and writing, below 600 px. */
 
@@ -23,11 +24,15 @@ const phoneViewport = (): void => {
 const renderPhone = async ({
   entry = '/tickets?view=all',
   role,
+  arrange,
 }: {
   readonly entry?: string | { pathname: string; state: unknown };
   readonly role?: 'viewer';
+  /** Changes the fixtures before the app reads them. */
+  readonly arrange?: (apis: Awaited<ReturnType<typeof signedInMockApis>>) => Promise<void>;
 } = {}) => {
   const apis = await signedInMockApis();
+  await arrange?.(apis);
   if (role !== undefined) {
     const session = await apis.auth.me();
     vi.spyOn(apis.auth, 'me').mockResolvedValue(
@@ -152,7 +157,9 @@ describe('a ticket below 600 px', () => {
     const { user } = await renderPhone({
       entry: { pathname: `/tickets/${MOCK_TICKET_REFUND}`, state: { returnTo: '/notifications' } },
     });
-    await user.click(await screen.findByRole('button', { name: 'Back' }));
+    // The loading screen has a Back of its own, which the ticket's replaces.
+    await screen.findByRole('region', { name: 'Ticket header' });
+    await user.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeVisible();
   });
@@ -233,5 +240,152 @@ describe('a ticket below 600 px', () => {
 
     expect(await dialog(/Merge/)).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'More actions' })).not.toBeInTheDocument();
+  });
+});
+
+describe('a ticket’s other states below 600 px', () => {
+  it('opens the close gate from the details sheet, which stays usable after it', async () => {
+    const { user } = await openTicket({
+      arrange: async ({ ticketing }) => {
+        const { fields } = await ticketing.customFields('brand', 'ticket');
+        const renewsOn = fields.find((field) => field.label === 'Renews on');
+        await ticketing.updateCustomField('brand', renewsOn?.id ?? '', {
+          requiredToClose: true,
+          force: false,
+        });
+      },
+    });
+    await user.click(screen.getByRole('button', { name: /Details/ }));
+    await user.click(within(await dialog('Details')).getByRole('button', { name: /^Status/ }));
+    await user.click(await screen.findByRole('button', { name: /^Closed.*Renews on/ }));
+
+    const gate = await dialog('Fill in before closing');
+    await user.click(within(gate).getByRole('button', { name: 'Cancel' }));
+    const sheet = await dialog('Details');
+    await user.click(within(sheet).getByRole('button', { name: /^Priority/ }));
+
+    expect(await dialog('Priority')).toBeVisible();
+  });
+
+  it('offers nothing to write with on a merged ticket', async () => {
+    await renderPhone({
+      entry: `/tickets/${MOCK_TICKET_REFUND}?view=all`,
+      arrange: async ({ tickets }) => {
+        const { tickets: rows } = await tickets.list('brand', {
+          sort: 'updatedAt',
+          direction: 'desc',
+          limit: 50,
+        });
+        const primary = rows.find((row) => row.id !== MOCK_TICKET_REFUND);
+        await tickets.merge('brand', MOCK_TICKET_REFUND, { primaryTicketId: primary?.id ?? '' });
+      },
+    });
+    await screen.findByRole('button', { name: /Unmerge/ });
+
+    expect(screen.queryByRole('button', { name: /^Reply/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Note' })).not.toBeInTheDocument();
+  });
+
+  it('wakes or re-snoozes a snoozed ticket', async () => {
+    const until = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const { user } = await renderPhone({
+      entry: `/tickets/${MOCK_TICKET_REFUND}?view=all`,
+      arrange: async ({ tickets }) => {
+        await tickets.update('brand', MOCK_TICKET_REFUND, { snoozedUntil: until });
+      },
+    });
+    const wake = await screen.findByRole('button', { name: /Wake/ });
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(within(await dialog('More actions')).getByRole('button', { name: 'Snooze' }));
+
+    expect(await screen.findByRole('menuitem', { name: /In 1 hour/ })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    await user.click(wake);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Wake/ })).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe('a reply that does not go, below 600 px', () => {
+  it('says a refused reply was not sent and is kept, with the writing screen closed', async () => {
+    const { user } = await renderPhone({
+      entry: `/tickets/${MOCK_TICKET_THREE_EMAILS}?view=all`,
+      arrange: async ({ tickets }) => {
+        vi.spyOn(tickets, 'reply').mockRejectedValue(new ReplyTargetError('gone'));
+      },
+    });
+    const replies = await screen.findAllByRole('button', {
+      name: 'Reply to Mona Khalil’s message',
+    });
+    await user.click(replies[0] as HTMLElement);
+    await user.type(await screen.findByRole('textbox', { name: 'Message' }), 'On its way.');
+    await user.click(screen.getByRole('button', { name: /^Send/ }));
+
+    expect(
+      await screen.findByText('Not sent. Your text is kept in the draft.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Draft: On its way.' })).toBeVisible();
+  });
+
+  it('leaves a failed send in the thread with Retry', async () => {
+    const { user } = await openTicket({
+      arrange: async ({ tickets }) => {
+        vi.spyOn(tickets, 'reply').mockRejectedValue(new Error('offline'));
+      },
+    });
+    await user.click(screen.getByRole('button', { name: /^Reply to/ }));
+    await user.type(await screen.findByRole('textbox', { name: 'Message' }), 'Try this.');
+    await user.click(screen.getByRole('button', { name: /^Send/ }));
+
+    expect((await screen.findAllByRole('button', { name: /Retry/ }))[0]).toBeVisible();
+  });
+});
+
+describe('opening a ticket below 600 px', () => {
+  it('draws Back with the focus on it while the ticket loads', async () => {
+    await renderPhone({
+      entry: `/tickets/${MOCK_TICKET_REFUND}`,
+      arrange: async ({ tickets }) => {
+        vi.spyOn(tickets, 'ticket').mockReturnValue(new Promise(() => {}));
+      },
+    });
+
+    const back = await screen.findByRole('button', { name: 'Back to All tickets' });
+    await waitFor(() => {
+      expect(back).toHaveFocus();
+    });
+  });
+
+  it('keeps the focus on Back once the ticket is drawn', async () => {
+    await openTicket();
+
+    expect(screen.getByRole('button', { name: 'Back to All tickets' })).toHaveFocus();
+  });
+
+  it('draws Back on a ticket that cannot be loaded', async () => {
+    await renderPhone({
+      entry: `/tickets/${MOCK_TICKET_REFUND}`,
+      arrange: async ({ tickets }) => {
+        vi.spyOn(tickets, 'ticket').mockRejectedValue(new Error('gone'));
+      },
+    });
+
+    expect(await screen.findByRole('button', { name: 'Back to All tickets' })).toBeVisible();
+  });
+
+  it('opens no filter sheet before the view it filters is loaded', async () => {
+    const { user } = await renderPhone({
+      entry: '/tickets?view=0192c3f0-0000-7000-8000-000000000000',
+      arrange: async ({ tickets }) => {
+        vi.spyOn(tickets, 'views').mockReturnValue(new Promise(() => {}));
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: /^Filter/ }));
+
+    expect(screen.queryByRole('button', { name: 'Show tickets' })).toBeNull();
   });
 });

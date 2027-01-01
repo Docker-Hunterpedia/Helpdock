@@ -82,7 +82,7 @@ import { MergeDialog } from './merge-dialog.tsx';
 import { MergedIntoBanner } from './merged-block.tsx';
 import { MESSAGE_MAX_WIDTH } from './message-bubble.tsx';
 import { useTicketMeta } from './meta/use-ticket-meta.tsx';
-import { PhoneTicket, type PhoneTicketNav } from './phone/phone-ticket.tsx';
+import { PhonePlaceholder, PhoneTicket, type PhoneTicketNav } from './phone/phone-ticket.tsx';
 import { PortalCard } from './portal-card.tsx';
 import type { ComposerReplyTo } from './reply-to-strip.tsx';
 import { RoutingTrail } from './routing-trail.tsx';
@@ -490,12 +490,20 @@ export function TicketView({
         }));
         return true;
       };
+      // M17-07: below 600 px the strip that explains a refusal is on the writing
+      // screen. With that closed, the text going back into the draft is said here.
+      const unseen = phone !== undefined && !writing.open;
+      const sayKept = (): void => {
+        toast({ tone: 'danger', message: t('tickets:phone.keptInDraft') });
+      };
       // M10-06: the reply window closed while the agent was writing. The api
       // wrote nothing, and the strip now says so, so there is nothing to retry.
       if (ticketMeta.refused(error)) {
-        restore();
+        const restored = restore();
         if (elsewhere) {
           sayElsewhere();
+        } else if (restored && unseen) {
+          sayKept();
         }
         return;
       }
@@ -507,6 +515,8 @@ export function TicketView({
           sayElsewhere();
         } else if (!restored) {
           toast({ tone: 'danger', message: t('tickets:replyTo.unavailable') });
+        } else if (unseen) {
+          sayKept();
         }
         return;
       }
@@ -794,6 +804,7 @@ export function TicketView({
 
   // M7-05, M7-08, M7-09: agent assist, "Show redacted" and voice transcripts.
   const assist = useTicketAssist({
+    compact: phone !== undefined,
     brandId,
     ticketId,
     ticket: detail.data?.ticket,
@@ -825,7 +836,8 @@ export function TicketView({
       }
     },
     onDetails: (control) => {
-      if (detailsInDrawer) {
+      // A phone has its own sheet; the drawer must not be left open for later.
+      if (detailsInDrawer && phone === undefined) {
         onDetailsOpenChange(true);
       }
       setDetailsRequest({ control, at: Date.now() });
@@ -848,7 +860,7 @@ export function TicketView({
   });
 
   if (detail.isError) {
-    return (
+    const failure = (
       <Box sx={{ padding: 8 }}>
         <EmptyState
           icon={TicketIcon}
@@ -862,14 +874,26 @@ export function TicketView({
         />
       </Box>
     );
+
+    return phone === undefined ? (
+      failure
+    ) : (
+      <PhonePlaceholder {...phone}>{failure}</PhonePlaceholder>
+    );
   }
 
   const ticket = detail.data?.ticket;
   if (ticket === undefined) {
-    return (
+    const loading = (
       <Box aria-busy="true">
         <TicketViewSkeleton />
       </Box>
+    );
+
+    return phone === undefined ? (
+      loading
+    ) : (
+      <PhonePlaceholder {...phone}>{loading}</PhonePlaceholder>
     );
   }
 

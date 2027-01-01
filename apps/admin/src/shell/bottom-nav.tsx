@@ -76,8 +76,12 @@ export function BottomNav(): ReactNode {
               color: active ? tokens['action.primary'] : tokens['text.secondary'],
               fontSize: 12,
               lineHeight: '16px',
-              fontWeight: active ? 600 : 500,
+              fontWeight: 500,
               textDecoration: 'none',
+              // Forced colours paint a transparent border, which would mark every tab.
+              '@media (forced-colors: active)': {
+                borderBlockStartColor: active ? 'Highlight' : 'Canvas',
+              },
               '&:focus-visible': {
                 outline: `2px solid ${tokens['border.focus']}`,
                 outlineOffset: -2,

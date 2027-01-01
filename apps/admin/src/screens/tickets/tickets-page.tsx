@@ -743,6 +743,8 @@ export function TicketsPage(): ReactNode {
   const listColumn = phone ? (
     <PhoneTicketList
       {...listProps}
+      // A sheet opened before the view is known would copy the wrong filters.
+      viewReady={viewsSettled}
       count={
         viewCount === undefined
           ? undefined
@@ -830,10 +832,16 @@ export function TicketsPage(): ReactNode {
                       backRef: backButton,
                       returning: returnTo !== null,
                       onBack: () => {
-                        void navigate(
-                          returnTo ?? { pathname: ROUTES.tickets, search: linkSearch },
-                          returnTo === null ? undefined : { replace: true },
-                        );
+                        // The router counts the entries behind, and a reload keeps the count.
+                        const behind = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+                        if (returnTo === null) {
+                          void navigate({ pathname: ROUTES.tickets, search: linkSearch });
+                        } else if (behind > 0) {
+                          // That page is the entry behind: a replace would leave it twice.
+                          void navigate(-1);
+                        } else {
+                          void navigate(returnTo, { replace: true });
+                        }
                       },
                     }
                   : undefined

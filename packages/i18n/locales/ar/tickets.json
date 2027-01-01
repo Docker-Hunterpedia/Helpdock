@@ -1581,6 +1581,10 @@
     "linkedCount_two": "تذكرتان",
     "linkedCount_few": "{{count}} تذاكر",
     "linkedCount_many": "{{count}} تذكرة",
-    "linkedCount_other": "{{count}} تذكرة"
+    "linkedCount_other": "{{count}} تذكرة",
+    "thenKeep": "ثم: اترك الحالة",
+    "then": "ثم: {{status}}",
+    "tools": "أدوات الكتابة",
+    "keptInDraft": "لم تُرسَل. نصك محفوظ في المسودة."
   }
 }

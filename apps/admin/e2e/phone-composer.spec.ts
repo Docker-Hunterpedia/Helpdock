@@ -63,3 +63,63 @@ test('cannot send nothing, and the browser’s back leaves the writing screen', 
   await expect(screen).toBeHidden();
   await expect(page).toHaveURL(/\/tickets\/[^/?]+/);
 });
+
+test('draws reply mode and the macro sheet without axe findings, recipients behind their line', async ({
+  page,
+  appLocale: locale,
+}) => {
+  const t = strings(locale);
+  await openPhoneTickets(page, locale);
+  await page.getByRole('link', { name: /HD-1042/ }).click();
+  await page.getByRole('button', { name: /Mona Khalil…/ }).click();
+
+  const screen = page.getByRole('dialog', { name: t('tickets:composer.reply') });
+  await expect(
+    screen.getByRole('textbox', { name: t('tickets:composer.bodyLabel') }),
+  ).toBeFocused();
+  expect(await violations(page)).toEqual([]);
+
+  const line = screen.locator('button[aria-controls]').first();
+  await expectTouchTargets(line);
+  // The whole line, not only its words, opens the addresses.
+  const size = page.viewportSize() ?? { width: 390, height: 844 };
+  await expect.poll(async () => (await line.boundingBox())?.width).toBe(size.width);
+  await line.click();
+  await expect(line).toHaveAttribute('aria-expanded', 'true');
+  expect(await violations(page)).toEqual([]);
+
+  await screen.getByRole('button', { name: t('tickets:composer.canned') }).click();
+  const macros = page.getByRole('dialog', { name: t('tickets:phone.macros') });
+  await expect(macros.getByRole('option').first()).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
+test('keeps the toolbar on one line at 360 px, in both modes', async ({
+  page,
+  appLocale: locale,
+}) => {
+  const t = strings(locale);
+  await openPhoneTickets(page, locale);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.getByRole('link', { name: /HD-1042/ }).click();
+  await page.getByRole('button', { name: t('tickets:phone.note'), exact: true }).click();
+  const tools = page.getByRole('group', { name: t('tickets:phone.tools') });
+
+  const expectOneLine = async (): Promise<void> => {
+    await expectTouchTargets(
+      tools.getByRole('button', { name: t('tickets:composer.attach') }),
+      tools.getByRole('button', { name: t('tickets:assist.button') }),
+      tools.getByRole('button', { name: t('tickets:composer.canned') }),
+    );
+    // One 44 px control high, with its hairline.
+    await expect.poll(async () => (await tools.boundingBox())?.height).toBeLessThanOrEqual(49);
+    await expectNoSidewaysScroll(page);
+  };
+
+  await expectOneLine();
+  await page
+    .getByRole('dialog', { name: t('tickets:composer.note') })
+    .getByRole('button', { name: t('tickets:composer.reply'), exact: true })
+    .click();
+  await expectOneLine();
+});

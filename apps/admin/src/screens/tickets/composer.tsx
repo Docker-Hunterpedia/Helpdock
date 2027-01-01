@@ -212,6 +212,10 @@ export interface ComposerProps {
     | undefined;
 }
 
+const ThenChevron = ({ className }: { readonly className?: string }): ReactNode => (
+  <ChevronDown size={14} aria-hidden="true" className={className ?? ''} />
+);
+
 export function Composer({
   mode,
   body,
@@ -376,7 +380,18 @@ export function Composer({
       <ToggleButton
         value="note"
         aria-keyshortcuts={noteKeys}
-        {...(screen === undefined ? {} : { 'aria-label': t('tickets:composer.note') })}
+        {...(screen === undefined
+          ? {}
+          : {
+              'aria-label': t('tickets:composer.note'),
+              // A note is orange there, so it is not mistaken for a reply.
+              sx: {
+                '&.Mui-selected, &.Mui-selected:hover': {
+                  backgroundColor: tokens['status.warning.tint'],
+                  color: tokens['status.warning.text'],
+                },
+              },
+            })}
       >
         {t(screen === undefined ? 'tickets:composer.note' : 'tickets:phone.note')}
       </ToggleButton>
@@ -431,11 +446,19 @@ export function Composer({
             setDetailsOpen((open) => !open);
           }}
           sx={{
-            alignSelf: 'flex-start',
-            maxWidth: '100%',
-            justifyContent: 'flex-start',
             color: 'text.secondary',
             textAlign: 'start',
+            ...(screen === undefined
+              ? { alignSelf: 'flex-start', maxWidth: '100%', justifyContent: 'flex-start' }
+              : {
+                  // The whole line opens the addresses.
+                  justifyContent: 'space-between',
+                  width: '100%',
+                  flexShrink: 0,
+                  paddingInline: 4,
+                  borderRadius: 0,
+                  borderBlockEnd: `1px solid ${tokens['border.default']}`,
+                }),
           }}
         >
           <bdi>{summaryOf(t, email)}</bdi>
@@ -446,7 +469,18 @@ export function Composer({
         <Box
           id={detailsId}
           hidden={!showDetails}
-          sx={{ display: showDetails ? 'flex' : 'none', flexDirection: 'column', gap: 2 }}
+          sx={{
+            display: showDetails ? 'flex' : 'none',
+            flexDirection: 'column',
+            gap: 2,
+            ...(screen === undefined
+              ? {}
+              : {
+                  paddingBlock: 2,
+                  paddingInline: 4,
+                  borderBlockEnd: `1px solid ${tokens['border.default']}`,
+                }),
+          }}
         >
           <FromSelect email={email} />
           <RecipientLines email={email} />
@@ -622,26 +656,45 @@ export function Composer({
           fileRef.current?.click();
         }}
       >
-        <Paperclip size={16} aria-hidden="true" />
+        <Paperclip size={screen === undefined ? 16 : 18} aria-hidden="true" />
       </IconButton>
 
       {assist}
 
-      <Button
-        variant="text"
-        size="small"
-        disabled={onOpenMacros === undefined}
-        aria-haspopup="dialog"
-        aria-expanded={macrosOpen}
-        aria-keyshortcuts={macrosKeys}
-        aria-label={t('tickets:composer.canned')}
-        startIcon={<Zap size={14} aria-hidden="true" />}
-        onClick={onOpenMacros}
-      >
-        {t('tickets:composer.macros')}
-      </Button>
+      {screen === undefined ? (
+        <Button
+          variant="text"
+          size="small"
+          disabled={onOpenMacros === undefined}
+          aria-haspopup="dialog"
+          aria-expanded={macrosOpen}
+          aria-keyshortcuts={macrosKeys}
+          aria-label={t('tickets:composer.canned')}
+          startIcon={<Zap size={14} aria-hidden="true" />}
+          onClick={onOpenMacros}
+        >
+          {t('tickets:composer.macros')}
+        </Button>
+      ) : (
+        <IconButton
+          color="primary"
+          disabled={onOpenMacros === undefined}
+          aria-haspopup="dialog"
+          aria-expanded={macrosOpen}
+          aria-keyshortcuts={macrosKeys}
+          aria-label={t('tickets:composer.canned')}
+          onClick={onOpenMacros}
+        >
+          <Zap size={18} aria-hidden="true" />
+        </IconButton>
+      )}
     </>
   );
+  const thenTo = statuses.find((status) => status.id === thenStatusId);
+  const thenLabel =
+    thenTo === undefined
+      ? t('tickets:phone.thenKeep')
+      : t('tickets:phone.then', { status: statusName(thenTo, locale) });
   const thenStatus = (
     <TextField
       id={statusId}
@@ -650,11 +703,46 @@ export function Composer({
       value={thenStatusId}
       label={t('tickets:composer.thenSetStatus')}
       // One toolbar row (`Admin/Ticket-CompactComposer`): the name is for the screen reader, the box says what it does.
-      slotProps={{ inputLabel: { sx: visuallyHidden }, select: { displayEmpty: true } }}
+      slotProps={{
+        inputLabel: { sx: visuallyHidden },
+        select: {
+          displayEmpty: true,
+          ...(screen === undefined
+            ? {}
+            : {
+                disableUnderline: true,
+                renderValue: () => thenLabel,
+                // The small chevron of the board, which leaves the words more room.
+                IconComponent: ThenChevron,
+              }),
+        },
+      }}
+      {...(screen === undefined ? {} : { variant: 'standard' as const })}
       onChange={(event) => {
         onThenStatusChange(event.target.value);
       }}
-      sx={{ minWidth: 180, marginInlineStart: 'auto' }}
+      sx={
+        screen === undefined
+          ? { minWidth: 180, marginInlineStart: 'auto' }
+          : {
+              flex: 1,
+              minWidth: 0,
+              // The hidden label still asks for the room a shown one takes.
+              '& .MuiInputLabel-root + .MuiInput-root': { marginTop: 0 },
+              '& .MuiSelect-select': {
+                display: 'block',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                textAlign: 'end',
+                fontSize: 14,
+                lineHeight: '44px',
+                paddingBlock: 0,
+                '&.MuiSelect-select': { paddingInlineEnd: 5 },
+              },
+              '& .MuiSelect-icon': { top: 'calc(50% - 7px)', right: 'auto', insetInlineEnd: 0 },
+            }
+      }
     >
       <MenuItem value="">{t('tickets:composer.keepStatus')}</MenuItem>
       {statuses.map((status) => (
@@ -752,9 +840,22 @@ export function Composer({
               {t('tickets:composer.noteRecipient')}
             </Typography>
           ) : null}
+          {note || emailReply ? null : (
+            <Box
+              sx={{
+                minHeight: 44,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                paddingInline: 4,
+                borderBlockEnd: `1px solid ${tokens['border.default']}`,
+              }}
+            >
+              <div>{recipientLine}</div>
+            </Box>
+          )}
+          {emailLines}
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, padding: 4 }}>
-            {note ? null : recipientLine}
-            {emailLines}
             {screen.above}
             {replyStrip}
             {suggestion}
@@ -764,11 +865,11 @@ export function Composer({
           </Box>
         </Box>
         <Box
+          role="group"
+          aria-label={t('tickets:phone.tools')}
           sx={{
             display: 'flex',
-            flexWrap: 'wrap',
             alignItems: 'center',
-            gap: 1,
             flexShrink: 0,
             minHeight: 48,
             paddingInline: 2,

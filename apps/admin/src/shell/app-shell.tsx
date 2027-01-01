@@ -14,6 +14,7 @@ import { useNotificationSounds } from '../notifications/sounds/use-notification-
 import { PaletteProvider } from '../palette/palette-provider.tsx';
 import { BulkUndoProvider } from '../tickets/bulk-undo.tsx';
 import { BrandMark } from '../ui/brand-mark.tsx';
+import { useLeaveLayers } from '../ui/use-history-layer.js';
 import { BOTTOM_NAV_HEIGHT, BottomNav } from './bottom-nav.tsx';
 import { IdleReturnNotice } from './idle-return-notice.tsx';
 import { readOpenAnyway, storeOpenAnyway } from './large-screen-choice.js';
@@ -84,6 +85,7 @@ function ShellLayout({ flush }: { readonly flush: boolean }): ReactNode {
   // M17-07: the phone layout. It shares the narrow tree below, position for
   // position, so crossing 600 px does not remount the page and lose its state.
   const phone = usePhone();
+  useLeaveLayers(!phone);
   const { pathname } = useLocation();
   const [openAnyway, setOpenAnyway] = useState(readOpenAnyway);
   const mainRef = useRef<HTMLElement>(null);

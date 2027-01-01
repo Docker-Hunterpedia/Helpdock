@@ -52,6 +52,8 @@ export function SheetRow({
         paddingBlock: 2,
         paddingInline: 4,
         textAlign: 'start',
+        // A button does not take the page's font by itself.
+        fontFamily: 'inherit',
         borderBlockEnd: `1px solid ${tokens['border.default']}`,
         backgroundColor: checked ? tokens['action.primary.tint'] : 'transparent',
         color: danger ? tokens['status.danger.text'] : 'text.primary',

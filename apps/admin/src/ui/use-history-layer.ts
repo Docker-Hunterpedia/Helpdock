@@ -5,7 +5,8 @@ import { useLocation, useNavigate } from 'react-router';
  * A sheet, a choice inside it or the writing screen as one entry of the
  * browser's history (M17-07), so the phone's Back closes the topmost one and
  * ✕ is the same move. The entry keeps the URL and names its layers in
- * `location.state.layers`, which the browser keeps across a reload.
+ * `location.state.layers`, with the page load that made them: what a layer
+ * showed is held in memory, so after a reload it is not drawn again.
  */
 export interface HistoryLayer {
   readonly open: boolean;
@@ -19,10 +20,40 @@ export interface HistoryLayer {
  */
 let movedFrom: string | null = null;
 
-export function layersOf(state: unknown): readonly string[] {
-  const layers = (state as { layers?: unknown } | null)?.layers;
+interface LayerState {
+  readonly layers?: unknown;
+  readonly load?: unknown;
+}
 
-  return Array.isArray(layers) ? layers.filter((layer) => typeof layer === 'string') : [];
+/** Tells this page load from the one before a reload or a restored tab. */
+const pageLoad = (): number => performance.timeOrigin;
+
+const namedIn = (state: LayerState | null): readonly string[] =>
+  Array.isArray(state?.layers) ? state.layers.filter((layer) => typeof layer === 'string') : [];
+
+export function layersOf(state: unknown): readonly string[] {
+  const held = state as LayerState | null;
+
+  return held?.load === pageLoad() ? namedIn(held) : [];
+}
+
+/**
+ * Called once as the app starts. An entry left on a layer by an earlier page
+ * load is made the plain screen, then the entries its layers added are stepped
+ * back over, as far as this app's own history goes (`idx` is the router's).
+ */
+export function leaveLoadedLayers(history: Pick<History, 'state' | 'replaceState' | 'go'>): void {
+  const state = history.state as { idx?: number; usr?: LayerState | null } | null;
+  const held = state?.usr;
+  const count = namedIn(held ?? null).length;
+  if (!held || count === 0) {
+    return;
+  }
+  const { layers: _layers, load: _load, ...rest } = held;
+  history.replaceState({ ...state, usr: rest }, '');
+  if ((state?.idx ?? 0) >= count) {
+    history.go(-count);
+  }
 }
 
 export function useHistoryLayer(key: string): HistoryLayer {
@@ -46,7 +77,13 @@ export function useHistoryLayer(key: string): HistoryLayer {
       movedFrom = location.key;
       void navigate(
         { pathname: location.pathname, search: location.search, hash: location.hash },
-        { state: { ...(location.state as object | null), layers: [...layers, key] } },
+        {
+          state: {
+            ...(location.state as object | null),
+            layers: [...layers, key],
+            load: pageLoad(),
+          },
+        },
       );
     },
     hide() {
@@ -93,6 +130,7 @@ export function useChoiceLayer(sheet: string): {
           state: {
             ...(location.state as object | null),
             layers: [...layers, `${sheet}/${choice}`],
+            load: pageLoad(),
           },
         },
       );
@@ -105,4 +143,24 @@ export function useChoiceLayer(sheet: string): {
       void navigate(at - layers.length);
     },
   };
+}
+
+/**
+ * Leaves every layer once the window is wide enough for the wider layout, which
+ * draws no sheet and would otherwise answer Back with presses nothing shows.
+ */
+export function useLeaveLayers(wide: boolean): void {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const count = layersOf(location.state).length;
+
+  useEffect(() => {
+    if (movedFrom !== location.key) {
+      movedFrom = null;
+    }
+    if (wide && count > 0 && movedFrom !== location.key) {
+      movedFrom = location.key;
+      void navigate(-count);
+    }
+  }, [wide, count, location.key, navigate]);
 }

@@ -23,7 +23,7 @@ import { LIST_SKELETON_ROWS } from './ticket-skeletons.tsx';
  */
 const wideViewport = (): void => {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: true,
+    matches: !query.includes('max-width'),
     media: query,
     onchange: null,
     addListener: () => {},
@@ -553,15 +553,18 @@ describe('the new-ticket dialog', () => {
   });
 
   // The slowest test here: a dialog, a create, an invalidation of every list
-  // and count, and a navigation. Five seconds is not enough on a loaded runner.
-  it('creates a ticket and opens it', { timeout: 20_000 }, async () => {
+  // and count, and a navigation.
+  it('creates a ticket and opens it', async () => {
     const tickets = new MockTicketsApi();
     const { user } = await renderTickets('/tickets?view=all', tickets);
 
     await user.click(screen.getByRole('button', { name: 'New ticket' }));
     await user.click(await screen.findByRole('button', { name: 'No contact' }));
-    await user.type(screen.getByRole('textbox', { name: 'Subject' }), 'Typed in by hand');
-    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'The first reply.');
+    // Pasted, because every key pressed draws the whole page again.
+    await user.click(screen.getByRole('textbox', { name: 'Subject' }));
+    await user.paste('Written in one go');
+    await user.click(screen.getByRole('textbox', { name: 'Message' }));
+    await user.paste('The first reply.');
     await user.click(screen.getByRole('button', { name: 'Create ticket' }));
 
     expect(await screen.findByText('HD-1043 created')).toBeVisible();

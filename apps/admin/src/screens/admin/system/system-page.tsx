@@ -9,6 +9,7 @@ import { AlertBanner } from '../../../ui/alert-banner.tsx';
 import { secondsSince } from './format.js';
 import { HealthCards } from './health-cards.js';
 import { ImportsCard } from './imports-card.js';
+import { InstalledAppCard } from './installed-app-card.tsx';
 import { LlmSpendCard } from './llm-spend-card.js';
 import { OutgoingEmailCard } from './outgoing-email-card.js';
 import { PasskeysDrift } from './passkeys-drift.tsx';
@@ -176,6 +177,7 @@ export function SystemPage({ api }: { readonly api?: SystemApi } = {}): ReactNod
 
           <Box sx={{ display: 'grid', gap: 4 }}>
             <VersionCard status={data} />
+            <InstalledAppCard api={client} />
             <StorageCard
               storage={data.storage}
               databaseBytes={data.database.sizeBytes}

@@ -75,8 +75,14 @@ const viewIcon = (view: TicketView): LucideIcon => {
 
 export function TicketViewsNav({
   onNavigate,
+  touch = false,
 }: {
   readonly onNavigate?: (() => void) | undefined;
+  /**
+   * M17-07: the views sheet. Rows are 44 px, the ⋯ is always shown, and
+   * choosing replaces the sheet's history entry.
+   */
+  readonly touch?: boolean | undefined;
 }): ReactNode {
   const t = useT();
   const { locale } = usePreferences();
@@ -139,6 +145,7 @@ export function TicketViewsNav({
       to={`${ROUTES.tickets}${viewSearch(view.id)}`}
       active={selected === view.id}
       count={countOf(view)}
+      touch={touch}
       // DESIGN §2.3: Overdue is the one view whose number is a warning, and it
       // is a number in the danger hue only while there is one.
       danger={view.builtIn === 'overdue' && (countOf(view) ?? '0') !== '0'}
@@ -171,6 +178,7 @@ export function TicketViewsNav({
           to={`${ROUTES.tickets}${viewSearch(ALL_VIEW)}`}
           active={selected === ALL_VIEW}
           onNavigate={onNavigate}
+          touch={touch}
         />
         {shared.map(row)}
       </Box>
@@ -201,11 +209,18 @@ export function TicketViewsNav({
 
       <Link
         to={saveLink}
+        replace={touch}
         onClick={onNavigate}
         style={{ textDecoration: 'none', color: palette['action.primary'], display: 'block' }}
       >
         <Box
-          sx={{ display: 'flex', alignItems: 'center', gap: 2, minHeight: 32, paddingInline: 3 }}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2,
+            minHeight: touch ? 44 : 32,
+            paddingInline: 3,
+          }}
         >
           <Plus size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
           <Typography component="span" variant="body2" sx={{ color: 'inherit' }}>
@@ -233,7 +248,9 @@ export function TicketViewsNav({
             onClick={() => {
               if (menuView !== null) {
                 onNavigate?.();
-                void navigate(`${ROUTES.tickets}${viewSearch(menuView.id, 'filters')}`);
+                void navigate(`${ROUTES.tickets}${viewSearch(menuView.id, 'filters')}`, {
+                  replace: touch,
+                });
               }
               setMenuFor(null);
             }}
@@ -346,7 +363,7 @@ export function TicketViewsNav({
               onSuccess: () => {
                 // The sidebar should not stay on a view that no longer exists.
                 if (selected === gone.id) {
-                  void navigate(ROUTES.tickets);
+                  void navigate(ROUTES.tickets, { replace: touch });
                 }
               },
             });
@@ -368,6 +385,7 @@ function ViewLink({
   onNavigate,
   onMenu,
   menuLabel,
+  touch,
 }: {
   readonly label: string;
   readonly icon: LucideIcon;
@@ -379,6 +397,7 @@ function ViewLink({
   /** Present when the reader may change the view: draws the ⋯ button. */
   readonly onMenu?: (anchor: HTMLElement) => void;
   readonly menuLabel?: string;
+  readonly touch: boolean;
 }): ReactNode {
   const palette = useSemanticTokens();
 
@@ -393,7 +412,7 @@ function ViewLink({
         // Panel 1: the ⋯ appears on hover and on focus, and stands in for the
         // count while it does.
         '&:hover .view-menu, &:focus-within .view-menu': { opacity: 1 },
-        '&:hover .view-count, &:focus-within .view-count': onMenu ? { opacity: 0 } : {},
+        '&:hover .view-count, &:focus-within .view-count': onMenu && !touch ? { opacity: 0 } : {},
       }}
     >
       {/* A plain `Link`, not a `NavLink`: every view is the same *path* and
@@ -401,6 +420,7 @@ function ViewLink({
           The selected one is decided here, from the parameter. */}
       <Link
         to={to}
+        replace={touch}
         onClick={onNavigate}
         aria-current={active ? 'true' : undefined}
         style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
@@ -410,8 +430,9 @@ function ViewLink({
             display: 'flex',
             alignItems: 'center',
             gap: 3,
-            height: 32,
+            height: touch ? 44 : 32,
             paddingInline: 3,
+            paddingInlineEnd: touch && onMenu ? '52px' : undefined,
             fontWeight: active ? 500 : 400,
           }}
         >
@@ -447,11 +468,11 @@ function ViewLink({
           }}
           sx={{
             position: 'absolute',
-            insetInlineEnd: 4,
-            insetBlockStart: 4,
-            width: 24,
-            height: 24,
-            opacity: 0,
+            insetInlineEnd: touch ? 0 : 4,
+            insetBlockStart: touch ? 0 : 4,
+            width: touch ? 44 : 24,
+            height: touch ? 44 : 24,
+            opacity: touch ? 1 : 0,
             '&:focus-visible': { opacity: 1 },
           }}
         >

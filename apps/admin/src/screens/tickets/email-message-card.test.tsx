@@ -13,7 +13,7 @@ import { MOCK_TICKET_VAT, MockTicketsApi } from '../../tickets/mock-api.js';
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: true,
+    matches: !query.includes('max-width'),
     media: query,
     onchange: null,
     addListener: () => {},

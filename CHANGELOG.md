@@ -14,6 +14,32 @@ is the procedure.
 Versions follow [semantic versioning](https://semver.org). Before 1.0 a minor
 bump may change behaviour; upgrade notes call it out when it does.
 
+## 1.13.0 — 2027-01-02
+
+Helpdock for staff now fits a phone: reading, answering and sorting tickets, search
+and notifications have screens made for it. Nothing changes on a screen 600 pixels
+wide or more.
+
+- **Upgrade note.** No migration and nothing you have to set. Take a database dump
+  first, as always.
+- **Tickets on a phone.** The list, the ticket, its details and writing are screens
+  of their own, and the phone's Back button closes what is open. A bar at the
+  bottom holds Tickets, Search, Notifications and You. A computer window zoomed in
+  far enough gets the same layout, with every action still there. See
+  [the guide](docs/guides/using-helpdock-on-a-phone.md).
+- **Larger screens only.** On a phone, Settings, Reports and Help center say **Open this
+  on a larger screen**, with a link to copy and **Open it here anyway**. Your own
+  account settings and Contacts open as usual.
+- **Your own name on the installed app.** An install admin sets it under
+  **Settings › System**, or with the optional `HD_APP_NAME`. It shows under the
+  icon, on the window and in the staff's tab titles. Customers don't see it, but
+  anyone who can open the sign-in page can. An app that is already installed may
+  need to be installed again to show a new name.
+- **Moving to another domain.** The install guide now says what each person does on
+  each device: [after you change the domain](docs/guides/install-the-app.md#after-you-change-the-domain).
+- **Notification clicks** wait up to five seconds for a sleeping window, so an unsent
+  reply on a slow phone is not lost.
+
 ## 1.12.0 — 2027-01-01
 
 Staff can install Helpdock as an app on a computer or phone, and see which of

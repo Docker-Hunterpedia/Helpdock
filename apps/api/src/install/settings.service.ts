@@ -2,6 +2,8 @@ import type { Env, Settings } from '@helpdock/config';
 import { SettingLockedError, settingDefinitions } from '@helpdock/config';
 import { auditLog, INSTALL_SCOPE_BRAND_ID } from '@helpdock/db';
 import type {
+  AppSettings,
+  AppSettingsUpdate,
   InstallAuthenticationSettings,
   InstallAuthenticationSettingsUpdate,
   OauthProvider,
@@ -10,6 +12,8 @@ import { ConflictException } from '@nestjs/common';
 import { oauthRedirectUri } from '../auth/oauth/providers.js';
 import { auditActorTypeOf, principalIdOf } from '../auth/principal.js';
 import { getTx, requireRequestContext } from '../context/request-context.js';
+
+type EditableKey = EditableAuthenticationKey | 'app.name';
 
 type EditableAuthenticationKey =
   | 'auth.require2fa'
@@ -32,7 +36,7 @@ const sameValue = (a: SettingValue | undefined, b: SettingValue): boolean =>
     ? a.length === b.length && a.every((item, index) => item === b[index])
     : a === b;
 
-/** The M0-02 Authentication view of the install-wide Settings screen. */
+/** The install-wide settings the admin edits: authentication (M0-02) and the app's name (M17-11). */
 export class InstallSettingsService {
   readonly #settings: Settings;
   readonly #appUrl: string;
@@ -94,12 +98,6 @@ export class InstallSettingsService {
   async saveAuthentication(
     body: InstallAuthenticationSettingsUpdate,
   ): Promise<InstallAuthenticationSettings> {
-    const context = requireRequestContext();
-    const principal = context.principal;
-    if (principal === null) {
-      throw new Error('An install settings route ran without a principal');
-    }
-    const actorId = principalIdOf(principal);
     const before = await this.authentication();
     const changes: Array<readonly [EditableAuthenticationKey, SettingValue]> = [
       ['auth.require2fa', body.requireTwoFactor],
@@ -134,7 +132,38 @@ export class InstallSettingsService {
       ['oauth.github.clientId', before.github.clientId],
       ['oauth.google.allowedDomains', before.google.allowedDomains],
     ]);
-    const changed = changes.filter(([key, value]) => !sameValue(current.get(key), value));
+    await this.#apply(
+      'authentication',
+      changes.filter(([key, value]) => !sameValue(current.get(key), value)),
+    );
+
+    return this.authentication();
+  }
+
+  async app(): Promise<AppSettings> {
+    return {
+      name: await this.#settings.get('app.name'),
+      locked: this.#settings.isLockedByEnv('app.name'),
+    };
+  }
+
+  async saveApp({ name }: AppSettingsUpdate): Promise<AppSettings> {
+    const before = await this.app();
+    await this.#apply('app', before.name === name ? [] : [['app.name', name]]);
+
+    return this.app();
+  }
+
+  /** Writes what changed and records which keys, refusing a pinned one before writing any. */
+  async #apply(
+    targetId: 'authentication' | 'app',
+    changed: ReadonlyArray<readonly [EditableKey, SettingValue]>,
+  ): Promise<void> {
+    const principal = requireRequestContext().principal;
+    if (principal === null) {
+      throw new Error('An install settings route ran without a principal');
+    }
+    const actorId = principalIdOf(principal);
 
     for (const [key] of changed) {
       if (this.#settings.isLockedByEnv(key)) {
@@ -162,13 +191,11 @@ export class InstallSettingsService {
           actorId,
           action: 'settings.updated',
           targetType: 'settings',
-          targetId: 'authentication',
+          targetId,
           // Names only. A replacement is useful evidence; its value never is.
           meta: { keys: changed.map(([key]) => key) },
         });
     }
-
-    return this.authentication();
   }
 
   async #oauth(provider: OauthProvider) {
@@ -188,7 +215,7 @@ export class InstallSettingsService {
     };
   }
 
-  #set(key: EditableAuthenticationKey, value: SettingValue, actorId: string) {
+  #set(key: EditableKey, value: SettingValue, actorId: string) {
     // The pair is narrowed by the private caller from this closed key set. Each
     // value has already crossed the request schema and is checked again by the
     // setting registry before it is stored.

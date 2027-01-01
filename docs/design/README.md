@@ -903,7 +903,7 @@ Custom fields on contacts, the Country type, options with codes and a brand's ow
 
 ### M17 Languages and the installable app
 
-The customer languages of release 1.11 and the installable app of 1.12 ([M17 plan](../in-development/M17-apps-and-languages.md)). French and Persian texts on the boards are samples, not reviewed translations.
+The customer languages of release 1.11, the installable app of 1.12 and the phone layouts of 1.13 ([M17 plan](../in-development/M17-apps-and-languages.md)). French and Persian texts on the boards are samples, not reviewed translations.
 
 | Artboard | Deliverables | Screen | Source |
 |---|---|---|---|
@@ -916,6 +916,13 @@ The customer languages of release 1.11 and the installable app of 1.12 ([M17 pla
 | `Admin/Me-InstallApp` | M17-06 | [Admin-Me-InstallApp.png](screens/m17/Admin-Me-InstallApp.png) | [AdminMeInstallApp.dc.html](artboards/AdminMeInstallApp.dc.html) |
 | `Admin/Me-Devices` | M17-06, M17-08 | [Admin-Me-Devices.png](screens/m17/Admin-Me-Devices.png) | [AdminMeDevices.dc.html](artboards/AdminMeDevices.dc.html) |
 | `Admin/InstalledApp` | M17-06, M17-08 | [Admin-InstalledApp.png](screens/m17/Admin-InstalledApp.png) | [AdminInstalledApp.dc.html](artboards/AdminInstalledApp.dc.html) |
+| `Admin/Mobile-TicketList` | M17-07 | [Admin-Mobile-TicketList.png](screens/m17/Admin-Mobile-TicketList.png) | [AdminMobileTicketList.dc.html](artboards/AdminMobileTicketList.dc.html) |
+| `Admin/Mobile-Ticket` | M17-07 | [Admin-Mobile-Ticket.png](screens/m17/Admin-Mobile-Ticket.png) | [AdminMobileTicket.dc.html](artboards/AdminMobileTicket.dc.html) |
+| `Admin/Mobile-Composer` | M17-07 | [Admin-Mobile-Composer.png](screens/m17/Admin-Mobile-Composer.png) | [AdminMobileComposer.dc.html](artboards/AdminMobileComposer.dc.html) |
+| `Admin/Mobile-Details` | M17-07 | [Admin-Mobile-Details.png](screens/m17/Admin-Mobile-Details.png) | [AdminMobileDetails.dc.html](artboards/AdminMobileDetails.dc.html) |
+| `Admin/Mobile-Tabs` | M17-07 | [Admin-Mobile-Tabs.png](screens/m17/Admin-Mobile-Tabs.png) | [AdminMobileTabs.dc.html](artboards/AdminMobileTabs.dc.html) |
+| `Admin/Mobile-LargeScreenOnly` | M17-07 | [Admin-Mobile-LargeScreenOnly.png](screens/m17/Admin-Mobile-LargeScreenOnly.png) | [AdminMobileLargeScreenOnly.dc.html](artboards/AdminMobileLargeScreenOnly.dc.html) |
+| `Admin/System-AppName` | M17-11 | [Admin-System-AppName.png](screens/m17/Admin-System-AppName.png) | [AdminSystemAppName.dc.html](artboards/AdminSystemAppName.dc.html) |
 
 ### M24 Connected systems
 

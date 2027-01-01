@@ -10,7 +10,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { ChevronDown, Paperclip, Send, Zap } from 'lucide-react';
+import { AtSign, ChevronDown, Paperclip, Send, Zap } from 'lucide-react';
 import {
   type ReactNode,
   type SyntheticEvent,
@@ -52,6 +52,7 @@ import { statusName } from './format.js';
 import { MESSAGE_MAX_WIDTH } from './message-bubble.tsx';
 import { MetaCount, MetaRecipient } from './meta/composer-meta.tsx';
 import type { ComposerMeta } from './meta/use-ticket-meta.tsx';
+import { TOUCH_TARGETS } from './phone/touch.js';
 import { type ComposerReplyTo, ReplyToStrip } from './reply-to-strip.tsx';
 
 /**
@@ -197,7 +198,23 @@ export interface ComposerProps {
   readonly assist?: ReactNode;
   /** M7-05: a suggested reply, a rewrite or a translation waiting above the text. */
   readonly suggestion?: ReactNode;
+  /**
+   * M17-07: the writing screen below 600 px. Close, the mode and Send on top,
+   * the text filling what is left, and the tools at the bottom.
+   */
+  readonly screen?:
+    | {
+        /** The close button, which keeps the draft. */
+        readonly close: ReactNode;
+        /** What the ticket view draws above the text: strips, staged actions, a summary. */
+        readonly above?: ReactNode;
+      }
+    | undefined;
 }
+
+const ThenChevron = ({ className }: { readonly className?: string }): ReactNode => (
+  <ChevronDown size={14} aria-hidden="true" className={className ?? ''} />
+);
 
 export function Composer({
   mode,
@@ -229,6 +246,7 @@ export function Composer({
   macrosOpen = false,
   assist,
   suggestion,
+  screen,
 }: ComposerProps): ReactNode {
   const t = useT();
   const tokens = useSemanticTokens();
@@ -320,6 +338,22 @@ export function Composer({
     });
   };
 
+  /** The mention button of the writing screen: an `@` at the caret, and its list. */
+  const mention = (): void => {
+    const area = bodyRef.current;
+    const at = area?.selectionStart ?? body.length;
+    const before = body.slice(0, at);
+    const inserted = before === '' || /\s$/.test(before) ? '@' : ' @';
+    onBodyChange(`${before}${inserted}${body.slice(at)}`);
+    requestAnimationFrame(() => {
+      if (bodyRef.current !== null) {
+        bodyRef.current.focus();
+        bodyRef.current.setSelectionRange(at + inserted.length, at + inserted.length);
+        syncTrigger(bodyRef.current);
+      }
+    });
+  };
+
   // A layout effect: refs are attached and the caret moves before the browser
   // paints, so `r` never shows a frame of the composer without a caret in it.
   useLayoutEffect(() => {
@@ -328,78 +362,73 @@ export function Composer({
     }
   }, [focusSignal]);
 
-  return (
-    <Paper
-      component="form"
-      elevation={1}
+  const modeToggle = (
+    <ToggleButtonGroup
+      exclusive
+      size="small"
+      value={mode}
       aria-label={t('tickets:composer.label')}
-      data-shortcut-scope="composer"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!sendHeld && !targetGone) {
-          onSend();
+      onChange={(_event, next: ComposerMode | null) => {
+        if (next !== null) {
+          onModeChange(next);
         }
       }}
-      sx={{
-        width: '100%',
-        maxWidth: MESSAGE_MAX_WIDTH,
-        marginInline: 'auto',
-        padding: 4,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 3,
-        backgroundColor: surface,
-        border: `1px solid ${note ? tokens['status.warning'] : tokens['border.default']}`,
-      }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
-        <ToggleButtonGroup
-          exclusive
-          size="small"
-          value={mode}
-          aria-label={t('tickets:composer.label')}
-          onChange={(_event, next: ComposerMode | null) => {
-            if (next !== null) {
-              onModeChange(next);
-            }
+      <ToggleButton value="reply" aria-keyshortcuts={replyKeys}>
+        {t('tickets:composer.reply')}
+      </ToggleButton>
+      <ToggleButton
+        value="note"
+        aria-keyshortcuts={noteKeys}
+        {...(screen === undefined
+          ? {}
+          : {
+              'aria-label': t('tickets:composer.note'),
+              // A note is orange there, so it is not mistaken for a reply.
+              sx: {
+                '&.Mui-selected, &.Mui-selected:hover': {
+                  backgroundColor: tokens['status.warning.tint'],
+                  color: tokens['status.warning.text'],
+                },
+              },
+            })}
+      >
+        {t(screen === undefined ? 'tickets:composer.note' : 'tickets:phone.note')}
+      </ToggleButton>
+    </ToggleButtonGroup>
+  );
+  const recipientLine = (
+    <>
+      {emailReply ? null : metaReply ? (
+        <MetaRecipient meta={meta} />
+      ) : telegramReply ? (
+        <Typography
+          variant="caption"
+          sx={{
+            color: 'text.secondary',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 1,
+            marginInlineStart: 'auto',
           }}
         >
-          <ToggleButton value="reply" aria-keyshortcuts={replyKeys}>
-            {t('tickets:composer.reply')}
-          </ToggleButton>
-          <ToggleButton value="note" aria-keyshortcuts={noteKeys}>
-            {t('tickets:composer.note')}
-          </ToggleButton>
-        </ToggleButtonGroup>
-
-        {emailReply ? null : metaReply ? (
-          <MetaRecipient meta={meta} />
-        ) : telegramReply ? (
-          <Typography
-            variant="caption"
-            sx={{
-              color: 'text.secondary',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 1,
-              marginInlineStart: 'auto',
-            }}
-          >
-            <Send size={14} aria-hidden="true" />
-            {t('tickets:telegram.composerTo')}
-            {telegram.username === null ? null : <bdi>@{telegram.username}</bdi>}
-          </Typography>
-        ) : (
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            {note
-              ? t('tickets:composer.noteRecipient')
-              : recipient === null
-                ? t('tickets:composer.recipientUnknown')
-                : t('tickets:composer.recipient', { name: recipient })}
-          </Typography>
-        )}
-      </Box>
-
+          <Send size={14} aria-hidden="true" />
+          {t('tickets:telegram.composerTo')}
+          {telegram.username === null ? null : <bdi>@{telegram.username}</bdi>}
+        </Typography>
+      ) : (
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          {note
+            ? t('tickets:composer.noteRecipient')
+            : recipient === null
+              ? t('tickets:composer.recipientUnknown')
+              : t('tickets:composer.recipient', { name: recipient })}
+        </Typography>
+      )}
+    </>
+  );
+  const emailLines = (
+    <>
       {emailReply && !forcedOpen ? (
         <Button
           variant="text"
@@ -417,11 +446,19 @@ export function Composer({
             setDetailsOpen((open) => !open);
           }}
           sx={{
-            alignSelf: 'flex-start',
-            maxWidth: '100%',
-            justifyContent: 'flex-start',
             color: 'text.secondary',
             textAlign: 'start',
+            ...(screen === undefined
+              ? { alignSelf: 'flex-start', maxWidth: '100%', justifyContent: 'flex-start' }
+              : {
+                  // The whole line opens the addresses.
+                  justifyContent: 'space-between',
+                  width: '100%',
+                  flexShrink: 0,
+                  paddingInline: 4,
+                  borderRadius: 0,
+                  borderBlockEnd: `1px solid ${tokens['border.default']}`,
+                }),
           }}
         >
           <bdi>{summaryOf(t, email)}</bdi>
@@ -432,13 +469,27 @@ export function Composer({
         <Box
           id={detailsId}
           hidden={!showDetails}
-          sx={{ display: showDetails ? 'flex' : 'none', flexDirection: 'column', gap: 2 }}
+          sx={{
+            display: showDetails ? 'flex' : 'none',
+            flexDirection: 'column',
+            gap: 2,
+            ...(screen === undefined
+              ? {}
+              : {
+                  paddingBlock: 2,
+                  paddingInline: 4,
+                  borderBlockEnd: `1px solid ${tokens['border.default']}`,
+                }),
+          }}
         >
           <FromSelect email={email} />
           <RecipientLines email={email} />
         </Box>
       ) : null}
-
+    </>
+  );
+  const replyStrip = (
+    <>
       {emailReply ? (
         // Always present, so the strip appearing or moving is announced once.
         <Box role="status" sx={visuallyHidden}>
@@ -448,46 +499,53 @@ export function Composer({
         </Box>
       ) : null}
       {emailReply && replyTo !== undefined ? <ReplyToStrip replyTo={replyTo} /> : null}
-
-      {suggestion}
-
-      <TextField
-        id={bodyId}
-        inputRef={bodyRef}
-        multiline
-        minRows={2}
-        value={body}
-        onChange={(event) => {
-          onBodyChange(event.target.value);
-          syncTrigger(event.target);
-        }}
-        onKeyDown={(event) => {
-          // The open list gets the key first; it says whether it used it.
-          if (open && suggestionKeys.current?.(event) === true) {
-            event.stopPropagation();
-          }
-        }}
-        onFocus={onBodyFocus}
-        placeholder={t(
-          note ? 'tickets:composer.notePlaceholder' : 'tickets:composer.replyPlaceholder',
-        )}
-        slotProps={{
-          htmlInput: {
-            'aria-label': t('tickets:composer.bodyLabel'),
-            ...(open && trigger.kind !== 'placeholder'
-              ? {
-                  'aria-controls': listId,
-                  ...(activeOption === null ? {} : { 'aria-activedescendant': activeOption }),
-                }
-              : {}),
-            // A click or an arrow key moves the caret without changing the text.
-            onSelect: (event: SyntheticEvent<HTMLTextAreaElement>) => {
-              syncTrigger(event.currentTarget);
-            },
+    </>
+  );
+  const textArea = (
+    <TextField
+      id={bodyId}
+      inputRef={bodyRef}
+      multiline
+      minRows={screen === undefined ? 2 : 8}
+      {...(screen === undefined ? {} : { variant: 'standard' as const })}
+      value={body}
+      onChange={(event) => {
+        onBodyChange(event.target.value);
+        syncTrigger(event.target);
+      }}
+      onKeyDown={(event) => {
+        // The open list gets the key first; it says whether it used it.
+        if (open && suggestionKeys.current?.(event) === true) {
+          event.stopPropagation();
+        }
+      }}
+      onFocus={onBodyFocus}
+      placeholder={t(
+        note ? 'tickets:composer.notePlaceholder' : 'tickets:composer.replyPlaceholder',
+      )}
+      slotProps={{
+        ...(screen === undefined
+          ? {}
+          : // 16 px, because iPhone zooms the page into a smaller field.
+            { input: { disableUnderline: true, sx: { fontSize: 16, lineHeight: '24px' } } }),
+        htmlInput: {
+          'aria-label': t('tickets:composer.bodyLabel'),
+          ...(open && trigger.kind !== 'placeholder'
+            ? {
+                'aria-controls': listId,
+                ...(activeOption === null ? {} : { 'aria-activedescendant': activeOption }),
+              }
+            : {}),
+          // A click or an arrow key moves the caret without changing the text.
+          onSelect: (event: SyntheticEvent<HTMLTextAreaElement>) => {
+            syncTrigger(event.currentTarget);
           },
-        }}
-      />
-
+        },
+      }}
+    />
+  );
+  const suggestionLists = (
+    <>
       {floated(
         <>
           {open && trigger.kind === 'slash' ? (
@@ -539,7 +597,10 @@ export function Composer({
           ) : null}
         </>,
       )}
-
+    </>
+  );
+  const belowText = (
+    <>
       {emailReply && showDetails ? <SignaturePreview signature={email.signature} /> : null}
       {telegramReply ? (
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
@@ -564,51 +625,43 @@ export function Composer({
       )}
 
       {metaReply ? <MetaCount meta={meta} body={body} attachments={attachments} /> : null}
-
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 2,
-          flexWrap: 'wrap',
-          // Kept in reach when the card scrolls inside its cap.
-          position: 'sticky',
-          insetBlockEnd: 0,
-          backgroundColor: surface,
+    </>
+  );
+  const tools = (
+    <>
+      <input
+        ref={fileRef}
+        type="file"
+        multiple
+        hidden
+        // Named, not hidden from assistive technology: `hidden` already
+        // keeps it off the screen, and the button above is what opens it.
+        aria-label={t('tickets:composer.attachFiles')}
+        tabIndex={-1}
+        onChange={(event) => {
+          const chosen = [...(event.target.files ?? [])];
+          // Cleared so that choosing the same file twice in a row is two
+          // events rather than one; a browser fires nothing for a repeat.
+          event.target.value = '';
+          if (chosen.length > 0) {
+            onAttach(chosen);
+          }
+        }}
+      />
+      <IconButton
+        size="small"
+        aria-label={t('tickets:composer.attach')}
+        disabled={!attachmentsEnabled || uploading}
+        onClick={() => {
+          fileRef.current?.click();
         }}
       >
-        <input
-          ref={fileRef}
-          type="file"
-          multiple
-          hidden
-          // Named, not hidden from assistive technology: `hidden` already
-          // keeps it off the screen, and the button above is what opens it.
-          aria-label={t('tickets:composer.attachFiles')}
-          tabIndex={-1}
-          onChange={(event) => {
-            const chosen = [...(event.target.files ?? [])];
-            // Cleared so that choosing the same file twice in a row is two
-            // events rather than one; a browser fires nothing for a repeat.
-            event.target.value = '';
-            if (chosen.length > 0) {
-              onAttach(chosen);
-            }
-          }}
-        />
-        <IconButton
-          size="small"
-          aria-label={t('tickets:composer.attach')}
-          disabled={!attachmentsEnabled || uploading}
-          onClick={() => {
-            fileRef.current?.click();
-          }}
-        >
-          <Paperclip size={16} aria-hidden="true" />
-        </IconButton>
+        <Paperclip size={screen === undefined ? 16 : 18} aria-hidden="true" />
+      </IconButton>
 
-        {assist}
+      {assist}
 
+      {screen === undefined ? (
         <Button
           variant="text"
           size="small"
@@ -622,59 +675,264 @@ export function Composer({
         >
           {t('tickets:composer.macros')}
         </Button>
-
-        <TextField
-          id={statusId}
-          select
-          size="small"
-          value={thenStatusId}
-          label={t('tickets:composer.thenSetStatus')}
-          // One toolbar row (`Admin/Ticket-CompactComposer`): the name is for the screen reader, the box says what it does.
-          slotProps={{ inputLabel: { sx: visuallyHidden }, select: { displayEmpty: true } }}
-          onChange={(event) => {
-            onThenStatusChange(event.target.value);
-          }}
-          sx={{ minWidth: 180, marginInlineStart: 'auto' }}
+      ) : (
+        <IconButton
+          color="primary"
+          disabled={onOpenMacros === undefined}
+          aria-haspopup="dialog"
+          aria-expanded={macrosOpen}
+          aria-keyshortcuts={macrosKeys}
+          aria-label={t('tickets:composer.canned')}
+          onClick={onOpenMacros}
         >
-          <MenuItem value="">{t('tickets:composer.keepStatus')}</MenuItem>
-          {statuses.map((status) => (
-            <MenuItem key={status.id} value={status.id}>
-              {statusName(status, locale)}
-            </MenuItem>
-          ))}
-        </TextField>
-
-        <Button
-          type="submit"
-          variant="contained"
-          disabled={!sendHeld && (busy || uploading || targetGone || body.trim() === '')}
-          aria-disabled={sendHeld ? true : undefined}
-          aria-keyshortcuts={sendKeys}
-          aria-describedby={sendHeld ? meta.stripId : undefined}
-          onClick={(event) => {
-            if (sendHeld) {
-              event.preventDefault();
+          <Zap size={18} aria-hidden="true" />
+        </IconButton>
+      )}
+    </>
+  );
+  const thenTo = statuses.find((status) => status.id === thenStatusId);
+  const thenLabel =
+    thenTo === undefined
+      ? t('tickets:phone.thenKeep')
+      : t('tickets:phone.then', { status: statusName(thenTo, locale) });
+  const thenStatus = (
+    <TextField
+      id={statusId}
+      select
+      size="small"
+      value={thenStatusId}
+      label={t('tickets:composer.thenSetStatus')}
+      // One toolbar row (`Admin/Ticket-CompactComposer`): the name is for the screen reader, the box says what it does.
+      slotProps={{
+        inputLabel: { sx: visuallyHidden },
+        select: {
+          displayEmpty: true,
+          ...(screen === undefined
+            ? {}
+            : {
+                disableUnderline: true,
+                renderValue: () => thenLabel,
+                // The small chevron of the board, which leaves the words more room.
+                IconComponent: ThenChevron,
+              }),
+        },
+      }}
+      {...(screen === undefined ? {} : { variant: 'standard' as const })}
+      onChange={(event) => {
+        onThenStatusChange(event.target.value);
+      }}
+      sx={
+        screen === undefined
+          ? { minWidth: 180, marginInlineStart: 'auto' }
+          : {
+              flex: 1,
+              minWidth: 0,
+              // The hidden label still asks for the room a shown one takes.
+              '& .MuiInputLabel-root + .MuiInput-root': { marginTop: 0 },
+              '& .MuiSelect-select': {
+                display: 'block',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                textAlign: 'end',
+                fontSize: 14,
+                lineHeight: '44px',
+                paddingBlock: 0,
+                '&.MuiSelect-select': { paddingInlineEnd: 5 },
+              },
+              '& .MuiSelect-icon': { top: 'calc(50% - 7px)', right: 'auto', insetInlineEnd: 0 },
             }
+      }
+    >
+      <MenuItem value="">{t('tickets:composer.keepStatus')}</MenuItem>
+      {statuses.map((status) => (
+        <MenuItem key={status.id} value={status.id}>
+          {statusName(status, locale)}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+  const sendButton = (
+    <Button
+      type="submit"
+      variant="contained"
+      disabled={!sendHeld && (busy || uploading || targetGone || body.trim() === '')}
+      aria-disabled={sendHeld ? true : undefined}
+      aria-keyshortcuts={sendKeys}
+      aria-describedby={sendHeld ? meta.stripId : undefined}
+      onClick={(event) => {
+        if (sendHeld) {
+          event.preventDefault();
+        }
+      }}
+      sx={
+        sendHeld
+          ? {
+              backgroundColor: tokens['bg.muted'],
+              color: tokens['text.disabled'],
+              cursor: 'not-allowed',
+              '&:hover, &:active': { backgroundColor: tokens['bg.muted'] },
+            }
+          : undefined
+      }
+    >
+      {t(
+        note
+          ? 'tickets:composer.sendNote'
+          : emailReply
+            ? 'tickets:email.send'
+            : 'tickets:composer.send',
+      )}
+    </Button>
+  );
+  const form = {
+    'aria-label': t('tickets:composer.label'),
+    'data-shortcut-scope': 'composer',
+    onSubmit: (event: { preventDefault(): void }) => {
+      event.preventDefault();
+      if (!sendHeld && !targetGone) {
+        onSend();
+      }
+    },
+  };
+
+  if (screen !== undefined) {
+    return (
+      <Box
+        component="form"
+        {...form}
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+          minHeight: 0,
+          backgroundColor: tokens['bg.surface'],
+          ...TOUCH_TARGETS,
+        }}
+      >
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2,
+            flexShrink: 0,
+            minHeight: 52,
+            paddingBlockStart: 'env(safe-area-inset-top)',
+            paddingInline: 2,
+            borderBlockEnd: `1px solid ${tokens['border.default']}`,
           }}
-          sx={
-            sendHeld
-              ? {
-                  backgroundColor: tokens['bg.muted'],
-                  color: tokens['text.disabled'],
-                  cursor: 'not-allowed',
-                  '&:hover, &:active': { backgroundColor: tokens['bg.muted'] },
-                }
-              : undefined
-          }
         >
-          {t(
-            note
-              ? 'tickets:composer.sendNote'
-              : emailReply
-                ? 'tickets:email.send'
-                : 'tickets:composer.send',
+          {screen.close}
+          {modeToggle}
+          <Box sx={{ marginInlineStart: 'auto' }}>{sendButton}</Box>
+        </Box>
+        <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+          {note ? (
+            <Typography
+              variant="body2"
+              sx={{
+                paddingBlock: 2,
+                paddingInline: 4,
+                backgroundColor: tokens['status.warning.tint'],
+                color: tokens['status.warning.text'],
+              }}
+            >
+              {t('tickets:composer.noteRecipient')}
+            </Typography>
+          ) : null}
+          {note || emailReply ? null : (
+            <Box
+              sx={{
+                minHeight: 44,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                paddingInline: 4,
+                borderBlockEnd: `1px solid ${tokens['border.default']}`,
+              }}
+            >
+              <div>{recipientLine}</div>
+            </Box>
           )}
-        </Button>
+          {emailLines}
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, padding: 4 }}>
+            {screen.above}
+            {replyStrip}
+            {suggestion}
+            {textArea}
+            {suggestionLists}
+            {belowText}
+          </Box>
+        </Box>
+        <Box
+          role="group"
+          aria-label={t('tickets:phone.tools')}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            flexShrink: 0,
+            minHeight: 48,
+            paddingInline: 2,
+            paddingBlockEnd: 'env(safe-area-inset-bottom)',
+            borderBlockStart: `1px solid ${tokens['border.default']}`,
+          }}
+        >
+          {tools}
+          {note && inline !== undefined ? (
+            <IconButton aria-label={t('tickets:phone.mention')} onClick={mention}>
+              <AtSign size={18} aria-hidden="true" />
+            </IconButton>
+          ) : null}
+          {thenStatus}
+        </Box>
+      </Box>
+    );
+  }
+
+  return (
+    <Paper
+      component="form"
+      {...form}
+      elevation={1}
+      sx={{
+        width: '100%',
+        maxWidth: MESSAGE_MAX_WIDTH,
+        marginInline: 'auto',
+        padding: 4,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 3,
+        backgroundColor: surface,
+        border: `1px solid ${note ? tokens['status.warning'] : tokens['border.default']}`,
+      }}
+    >
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
+        {modeToggle}
+        {recipientLine}
+      </Box>
+
+      {emailLines}
+      {replyStrip}
+      {suggestion}
+      {textArea}
+      {suggestionLists}
+      {belowText}
+
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 2,
+          flexWrap: 'wrap',
+          // Kept in reach when the card scrolls inside its cap.
+          position: 'sticky',
+          insetBlockEnd: 0,
+          backgroundColor: surface,
+        }}
+      >
+        {tools}
+        {thenStatus}
+        {sendButton}
       </Box>
     </Paper>
   );

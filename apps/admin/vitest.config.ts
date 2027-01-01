@@ -45,8 +45,9 @@ export default defineConfig({
     // under v8 instrumentation and slower again when every worker is busy:
     // `test:coverage` failed several of these at the 5 s default while the same
     // tests passed on their own. Still a firm ceiling — a hung test fails, it
-    // does not hang the run.
-    testTimeout: 20_000,
+    // does not hang the run. The slowest take 15 s on a usual hosted runner and
+    // passed 20 s on a slow one.
+    testTimeout: 40_000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],

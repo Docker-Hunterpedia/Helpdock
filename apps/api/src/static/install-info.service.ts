@@ -1,18 +1,19 @@
-import type { Env } from '@helpdock/config';
+import type { Env, Settings } from '@helpdock/config';
 import { brandDomains, brands, type Db, withTenant } from '@helpdock/db';
+import { DEFAULT_APP_NAME } from '@helpdock/schemas';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
 import { INSTALL_STATE_WHEN_UNKNOWN, readInstallState } from '../install/install-state.js';
 import type { Logger } from '../logging/logger.js';
 import { buildInfo } from '../observability/build-info.js';
-import { DB, ENV, LOGGER } from '../runtime/tokens.js';
+import { DB, ENV, LOGGER, SETTINGS } from '../runtime/tokens.js';
 import type { InstallMeta } from './install-meta.js';
 
 /**
  * What the admin may know before anyone has signed in: the install's first
  * help-center host, how many brands it serves, whether it has been set up at
  * all, which version is serving it, and whether step 1 of the wizard asks for
- * a setup key. Nothing else — an anonymous caller may
+ * a setup key, and what the installed app is called (M17-11). Nothing else — an anonymous caller may
  * not enumerate brands (DOMAIN-RULES §1.1) — and all of it is rendered into
  * `index.html` rather than exposed as an endpoint.
  *
@@ -26,8 +27,18 @@ export class InstallInfoService {
   readonly #db: Db;
   readonly #env: Env;
   readonly #logger: Logger;
+  readonly #settings: Pick<Settings, 'get'>;
 
-  constructor(@Inject(DB) db: Db, @Inject(ENV) env: Env, @Inject(LOGGER) logger: Logger) {
+  /** The name last read, for the moments the setting cannot be. */
+  #lastAppName = DEFAULT_APP_NAME;
+
+  constructor(
+    @Inject(DB) db: Db,
+    @Inject(ENV) env: Env,
+    @Inject(LOGGER) logger: Logger,
+    @Inject(SETTINGS) settings: Pick<Settings, 'get'>,
+  ) {
+    this.#settings = settings;
     this.#db = db;
     this.#env = env;
     this.#logger = logger;
@@ -38,7 +49,23 @@ export class InstallInfoService {
     return new URL(this.#env.APP_URL).hostname;
   }
 
+  /**
+   * `app.name`, or "Helpdock" when none is set. While the setting cannot be
+   * read, the last name this process read: a short outage must not rename
+   * installed apps.
+   */
+  async appName(): Promise<string> {
+    try {
+      this.#lastAppName = (await this.#settings.get('app.name')) || DEFAULT_APP_NAME;
+    } catch (error) {
+      this.#logger.warn({ err: error }, 'Could not read app.name; serving the last name read');
+    }
+
+    return this.#lastAppName;
+  }
+
   async read(): Promise<InstallMeta> {
+    const appName = await this.appName();
     const version = buildInfo().version;
     const setupKeyRequired = this.#env.HD_SETUP_TOKEN !== undefined;
 
@@ -63,6 +90,7 @@ export class InstallInfoService {
           installState,
           version,
           setupKeyRequired,
+          appName,
         };
       }
 
@@ -72,6 +100,7 @@ export class InstallInfoService {
         installState,
         version,
         setupKeyRequired,
+        appName,
       };
     } catch (error) {
       // The page must still render when the database is unreachable: an
@@ -89,6 +118,7 @@ export class InstallInfoService {
         installState: INSTALL_STATE_WHEN_UNKNOWN,
         version,
         setupKeyRequired,
+        appName,
       };
     }
   }

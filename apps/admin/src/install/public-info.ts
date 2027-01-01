@@ -1,5 +1,6 @@
 import type { InstallState } from '@helpdock/schemas';
-import { installStateSchema } from '@helpdock/schemas';
+import { DEFAULT_APP_NAME, installStateSchema } from '@helpdock/schemas';
+import { useSyncExternalStore } from 'react';
 
 export interface PublicInstallInfo {
   /** Help center host of the install's first brand, shown on the sign-in card. */
@@ -18,6 +19,8 @@ export interface PublicInstallInfo {
    * itself never reaches a browser.
    */
   readonly setupKeyRequired: boolean;
+  /** What the installed app is called (M17-11), for the steps that show it. */
+  readonly appName: string;
 }
 
 const DOMAIN_META = 'helpdock:primary-domain';
@@ -25,6 +28,8 @@ const BRAND_COUNT_META = 'helpdock:brand-count';
 const INSTALL_STATE_META = 'helpdock:install-state';
 const VERSION_META = 'helpdock:version';
 const SETUP_KEY_META = 'helpdock:setup-key-required';
+
+const APP_NAME_META = 'helpdock:app-name';
 
 const metaContent = (doc: Document, name: string): string | undefined =>
   doc.querySelector(`meta[name="${name}"]`)?.getAttribute('content')?.trim() || undefined;
@@ -51,5 +56,32 @@ export function readPublicInstallInfo(doc: Document = document): PublicInstallIn
     installState: state.success ? state.data : 'configured',
     version: metaContent(doc, VERSION_META) ?? '',
     setupKeyRequired: metaContent(doc, SETUP_KEY_META) === 'true',
+    appName: metaContent(doc, APP_NAME_META) ?? DEFAULT_APP_NAME,
   };
+}
+
+const appNameListeners = new Set<() => void>();
+
+/**
+ * Keeps this page's own tags in step with a name saved in it, without a reload.
+ * Apple's tag too: iOS reads it when the page is added to the Home Screen.
+ */
+export function writeAppName(name: string, doc: Document = document): void {
+  for (const tag of [APP_NAME_META, 'apple-mobile-web-app-title']) {
+    doc.querySelector(`meta[name="${tag}"]`)?.setAttribute('content', name || DEFAULT_APP_NAME);
+  }
+  for (const listener of appNameListeners) {
+    listener();
+  }
+}
+
+const subscribeAppName = (listener: () => void): (() => void) => {
+  appNameListeners.add(listener);
+
+  return () => appNameListeners.delete(listener);
+};
+
+/** The app's name, current after a save on this page. */
+export function useAppName(): string {
+  return useSyncExternalStore(subscribeAppName, () => readPublicInstallInfo().appName);
 }

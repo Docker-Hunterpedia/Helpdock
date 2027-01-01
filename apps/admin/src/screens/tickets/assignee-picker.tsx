@@ -165,36 +165,6 @@ export function AssigneePopover({
     onChoose(next);
   };
 
-  const load = (agent: AssignableAgent): ReactNode => {
-    if (agent.presence === 'offline') {
-      return (
-        <Typography variant="caption" component="span" sx={{ color: 'text.secondary' }}>
-          {t('tickets:details.picker.offline')}
-        </Typography>
-      );
-    }
-
-    const full = loadCap !== null && agent.openCount >= loadCap;
-
-    return (
-      <Typography
-        variant="mono"
-        component="span"
-        sx={{
-          fontSize: 12,
-          color: full ? tokens['status.danger.text'] : tokens['text.secondary'],
-        }}
-      >
-        {loadCap === null
-          ? agent.openCount
-          : t(full ? 'tickets:details.picker.atCap' : 'tickets:details.picker.load', {
-              open: agent.openCount,
-              cap: loadCap,
-            })}
-      </Typography>
-    );
-  };
-
   return (
     <Popover
       open={anchor !== null}
@@ -273,7 +243,7 @@ export function AssigneePopover({
             >
               {agent.name}
             </Box>
-            {load(agent)}
+            <AgentLoad agent={agent} loadCap={loadCap} />
           </MenuItem>
         ))}
         {shown.length === 0 ? (
@@ -299,5 +269,45 @@ export function AssigneePopover({
         {footer}
       </Typography>
     </Popover>
+  );
+}
+
+/** How loaded an agent is against the department's cap, or that they are offline. */
+export function AgentLoad({
+  agent,
+  loadCap,
+}: {
+  readonly agent: AssignableAgent;
+  readonly loadCap: number | null;
+}): ReactNode {
+  const t = useT();
+  const tokens = useSemanticTokens();
+
+  if (agent.presence === 'offline') {
+    return (
+      <Typography variant="caption" component="span" sx={{ color: 'text.secondary' }}>
+        {t('tickets:details.picker.offline')}
+      </Typography>
+    );
+  }
+
+  const full = loadCap !== null && agent.openCount >= loadCap;
+
+  return (
+    <Typography
+      variant="mono"
+      component="span"
+      sx={{
+        fontSize: 12,
+        color: full ? tokens['status.danger.text'] : tokens['text.secondary'],
+      }}
+    >
+      {loadCap === null
+        ? agent.openCount
+        : t(full ? 'tickets:details.picker.atCap' : 'tickets:details.picker.load', {
+            open: agent.openCount,
+            cap: loadCap,
+          })}
+    </Typography>
   );
 }

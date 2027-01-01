@@ -72,6 +72,8 @@ interface MessageView {
 const TRANSCRIPT_POLL_MS = 5_000;
 
 export interface TicketAssistInput {
+  /** M17-07: the menu's button as an icon, for the writing screen below 600 px. */
+  readonly compact?: boolean | undefined;
   readonly brandId: string;
   readonly ticketId: string;
   /** Undefined while the ticket is being read; nothing is drawn until it is. */
@@ -418,6 +420,7 @@ export function useTicketAssist(input: TicketAssistInput): TicketAssist {
     menu:
       enabled && state.data !== undefined ? (
         <AssistMenu
+          compact={input.compact}
           state={state.data}
           draft={input.body}
           translateTarget={input.contactLocale}

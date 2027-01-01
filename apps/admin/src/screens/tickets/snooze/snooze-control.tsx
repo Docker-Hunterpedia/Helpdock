@@ -6,6 +6,7 @@ import { Clock } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
 import { usePreferences } from '../../../app/providers.tsx';
+import { usePhone } from '../../../app/use-phone.js';
 import { useStaffApi, useTicketsApi } from '../../../auth/session.tsx';
 import { useAriaKeyShortcuts } from '../../../keyboard/keyboard-provider.tsx';
 import { ticketKeys } from '../../../tickets/keys.js';
@@ -121,6 +122,8 @@ export function SnoozeMenu({
   const t = useT();
   const api = useTicketsApi();
   const { locale } = usePreferences();
+  // M17-07: 44 px items below 600 px.
+  const itemHeight = usePhone() ? 44 : 36;
   const [picking, setPicking] = useState(false);
   const staffApi = useStaffApi();
   // The picker reads what is typed in the browser's zone, so it says that one;
@@ -169,12 +172,12 @@ export function SnoozeMenu({
           {t('tickets:snooze.menuLabel')}
         </ListSubheader>
         {presets.isPending ? (
-          <MenuItem disabled sx={{ minHeight: 36, fontSize: 14 }}>
+          <MenuItem disabled sx={{ minHeight: itemHeight, fontSize: 14 }}>
             {t('tickets:snooze.loading')}
           </MenuItem>
         ) : null}
         {presets.isError ? (
-          <MenuItem disabled sx={{ minHeight: 36, fontSize: 13, whiteSpace: 'normal' }}>
+          <MenuItem disabled sx={{ minHeight: itemHeight, fontSize: 13, whiteSpace: 'normal' }}>
             {t('tickets:snooze.presetsFailed')}
           </MenuItem>
         ) : null}
@@ -191,7 +194,13 @@ export function SnoozeMenu({
                 close();
                 onSnooze(preset.at);
               }}
-              sx={{ minHeight: 36, gap: 3, borderRadius: '6px', marginInline: 1, fontSize: 14 }}
+              sx={{
+                minHeight: itemHeight,
+                gap: 3,
+                borderRadius: '6px',
+                marginInline: 1,
+                fontSize: 14,
+              }}
             >
               <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                 <span>{t(`tickets:snooze.preset.${key}`)}</span>
@@ -225,7 +234,7 @@ export function SnoozeMenu({
             close();
             setPicking(true);
           }}
-          sx={{ minHeight: 36, borderRadius: '6px', marginInline: 1, fontSize: 14 }}
+          sx={{ minHeight: itemHeight, borderRadius: '6px', marginInline: 1, fontSize: 14 }}
         >
           {t('tickets:snooze.pick')}
         </MenuItem>

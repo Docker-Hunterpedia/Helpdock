@@ -23,6 +23,7 @@ const meta = (overrides: Partial<InstallMeta> = {}): InstallMeta => ({
   installState: 'configured',
   version: '1.2.3',
   setupKeyRequired: false,
+  appName: 'Acme Support',
   ...overrides,
 });
 
@@ -37,6 +38,24 @@ describe('rewriteInstallMeta', () => {
     expect(html).not.toContain('support.helpdock.com');
   });
 
+  it('writes the app name for the admin and for iOS (M17-11)', () => {
+    const html = rewriteInstallMeta(
+      page(
+        '<meta name="helpdock:app-name" content="Helpdock" />' +
+          '<meta name="apple-mobile-web-app-title" content="Helpdock" />',
+      ),
+      meta({ appName: `"$&' </script>` }),
+    );
+
+    const escaped = 'content="&quot;$&amp;\' &lt;/script&gt;" />';
+    expect(html).toBe(
+      page(
+        `<meta name="helpdock:app-name" ${escaped}` +
+          `<meta name="apple-mobile-web-app-title" ${escaped}`,
+      ),
+    );
+  });
+
   it('says whether step 1 asks for a setup key, as a boolean and nothing more', () => {
     const html = rewriteInstallMeta(fixture, meta({ setupKeyRequired: true }));
 
@@ -45,11 +64,11 @@ describe('rewriteInstallMeta', () => {
 
   it('leaves the rest of the document alone', () => {
     const html = rewriteInstallMeta(
-      page('<title>Helpdock</title><meta name="helpdock:brand-count" content="3" />'),
+      page('<script>a()</script><meta name="helpdock:brand-count" content="3" />'),
       meta(),
     );
 
-    expect(html).toContain('<title>Helpdock</title>');
+    expect(html).toContain('<script>a()</script>');
   });
 
   it('escapes a domain that carries markup, so a row cannot become an element', () => {
@@ -63,7 +82,7 @@ describe('rewriteInstallMeta', () => {
   });
 
   it('returns a document with none of the tags unchanged', () => {
-    const plain = page('<title>Helpdock</title>');
+    const plain = page('<link rel="icon" href="/favicon.svg" />');
 
     // The admin falls back to the host it was served from, to one brand and to
     // a configured install, which is the right answer for a build served from
@@ -99,5 +118,16 @@ describe('rewriteCspNonce', () => {
     expect(rewriteCspNonce(html, 'response-nonce')).toContain(
       '<meta name="helpdock:brand-count" content="3" />',
     );
+  });
+});
+
+describe('the window title (M17-11)', () => {
+  it('is the app’s name, escaped as text', () => {
+    const html = rewriteInstallMeta(
+      page('<title>Helpdock</title>'),
+      meta({ appName: "A&B </title><script> $'" }),
+    );
+
+    expect(html).toBe(page("<title>A&amp;B &lt;/title&gt;&lt;script&gt; $'</title>"));
   });
 });

@@ -25,10 +25,21 @@ const FONT_FILES = [
 ];
 
 /** The admin's own screens. A window anywhere else may be a customer's page. */
-const STAFF_AREAS = ['/tickets', '/contacts', '/help-center', '/reports', '/settings'];
+const STAFF_AREAS = [
+  '/tickets',
+  '/contacts',
+  '/help-center',
+  '/reports',
+  '/settings',
+  '/search',
+  '/notifications',
+  '/you',
+];
 const OPEN_MESSAGE = 'helpdock:open';
 const OPENED_MESSAGE = 'helpdock:opened';
-const OPEN_TIMEOUT_MS = 1000;
+// A phone wakes a sleeping window slowly, and a window that answers late would
+// be reloaded, which loses an unsent reply (M17-07).
+const OPEN_TIMEOUT_MS = 5000;
 
 const precache = async () => {
   const cache = await caches.open(CACHE);

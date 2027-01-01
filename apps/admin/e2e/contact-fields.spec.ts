@@ -118,10 +118,10 @@ test.describe('the contact form with the brand’s fields', () => {
     await signInWithFields(page, locale);
     const dialog = await openNewContact(page, locale);
     await page.setViewportSize({ width: 390, height: 800 });
-    // Crossing the breakpoint redraws the page under the dialog: wait for the narrow shell first.
-    // It sits behind the open dialog, hence `includeHidden`.
+    // Crossing the breakpoint redraws the page under the dialog: wait for the phone's header
+    // first. It sits behind the open dialog, hence `includeHidden`.
     await page
-      .getByRole('button', { name: t('admin:nav.open'), includeHidden: true })
+      .getByRole('button', { name: t('admin:phone.header.back'), includeHidden: true })
       .waitFor({ state: 'attached' });
     // Polled: the new dialog is still opening.
     await expect

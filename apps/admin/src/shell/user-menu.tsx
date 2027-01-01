@@ -1,5 +1,4 @@
 import { Avatar, Box, Divider, ListItemIcon, Menu, MenuItem, Typography } from '@mui/material';
-import { useMutation } from '@tanstack/react-query';
 import {
   Bell,
   Check,
@@ -19,8 +18,7 @@ import { otherLocale, useT } from '../app/i18n.js';
 import { usePreferences } from '../app/providers.tsx';
 import { ROUTES } from '../app/route-paths.js';
 import { useSemanticTokens } from '../app/tokens.js';
-import { useAuthApi, useSession, useSetSession } from '../auth/session.tsx';
-import { useForgetDevice } from '../install/forget-device.js';
+import { useSession } from '../auth/session.tsx';
 import { KeyCombo } from '../keyboard/key-combo.tsx';
 import { useAriaKeyShortcuts, useKeyboard } from '../keyboard/keyboard-provider.tsx';
 import { shortcutById } from '../keyboard/registry.js';
@@ -28,6 +26,7 @@ import { useRealtime } from '../realtime/realtime-provider.tsx';
 import { PresenceDot } from '../ui/presence-dot.tsx';
 import { RailTooltip } from './rail-tooltip.tsx';
 import { SidebarMenuTrigger } from './sidebar-menu-trigger.tsx';
+import { useSignOut } from './use-sign-out.js';
 
 const THEME_OPTIONS = [
   { preference: 'light', labelKey: 'admin:theme.light', icon: Sun },
@@ -35,7 +34,7 @@ const THEME_OPTIONS = [
   { preference: 'auto', labelKey: 'admin:theme.auto', icon: Monitor },
 ] as const;
 
-const initials = (name: string): string =>
+export const initials = (name: string): string =>
   name
     .split(/\s+/)
     .slice(0, 2)
@@ -59,8 +58,6 @@ export function UserMenu({
 } = {}): ReactNode {
   const t = useT();
   const session = useSession();
-  const api = useAuthApi();
-  const setSession = useSetSession();
   const navigate = useNavigate();
   const tokens = useSemanticTokens();
   const { locale, setLocale, themePreference, setThemePreference } = usePreferences();
@@ -73,18 +70,7 @@ export function UserMenu({
   const { openSheet } = useKeyboard();
   const sheetKeys = useAriaKeyShortcuts('general.shortcuts');
 
-  const forgetDevice = useForgetDevice();
-
-  const signOut = useMutation({
-    mutationFn: () => api.signOut(),
-    // Settled, not success: a sign-out the server did not hear about still has
-    // to clear this browser, or a failed request leaves the session on screen.
-    onSettled: () => {
-      forgetDevice();
-      setSession(null);
-      void navigate(ROUTES.signIn, { replace: true });
-    },
-  });
+  const signOut = useSignOut();
 
   const close = (): void => {
     setAnchor(null);
@@ -276,7 +262,7 @@ export function UserMenu({
         <MenuItem
           onClick={() => {
             close();
-            signOut.mutate();
+            signOut();
           }}
         >
           <ListItemIcon>

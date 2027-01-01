@@ -1401,8 +1401,52 @@ screen while the list shows (`/` and a filter chosen from the sidebar bring the
 list back first). With a ticket open, `x`, `Shift`+`x` and `Esc` do nothing, so
 a selection you cannot see is never changed; `[` does nothing either, since
 there is no second column to put away. **Back** adds a history entry (it is a
-step to the list, not an undo), so the browser's back then returns to the ticket. Phone layouts
-under 600 px are a later milestone (M17-07).
+step to the list, not an undo), so the browser's back then returns to the ticket. Below
+600 px the screens are arranged again, as the next part describes.
+
+#### Below 600 px (M17-07)
+
+A phone, or a computer window zoomed until it is that narrow, gets the same
+tickets and the same permissions in a different arrangement. The keyboard
+shortcuts keep working.
+
+**The list.** The header names the view. Pressing it opens the views, with their
+counts, **New view** and each view's own menu. Beside it are **Filter**, **New
+ticket** and **List options** (**⋯**), which holds **Select tickets**. In the
+filter sheet you pick first and apply with **Show tickets**; **Clear** removes
+every filter. Each filter in force stays above the list as a chip you can
+remove, and so does a search you arrived with. While you are selecting, the
+header counts the selected tickets and the bulk actions (**Assign**, **Status**,
+**Tags**, **Snooze**, **More**) sit at the bottom. **Close** and the other bulk
+actions are in **More**.
+
+**A ticket.** The header has **Back**, the subject, the reference with the
+customer's name, and a **⋯** menu with snooze, merge, split, time logging and
+spam, as far as your role allows. The line under it shows the status, priority
+and SLA timer, and opens **Details**. At the bottom, **Reply** and **Note** open
+the writing screen; the Reply button shows the start of a draft you have not
+sent. A viewer has neither.
+
+**Writing.** The writing screen holds what the reply box holds on a wide screen:
+attachments, **Assist**, macros, mentions in a note, the status to set on
+sending, Cc and the reply target. Closing it (**Close and keep the draft**,
+`Esc` or the browser's back) keeps what you wrote. Sending closes it and shows
+the message in the conversation, with **Retry** if it did not go. Two refusals
+have nothing to retry: the reply window of the channel closed, or the email you
+were answering is gone. The text goes back into the draft, and a notice says it
+was not sent.
+
+**Details.** A sheet from the bottom. Status, priority, assignee, department and
+tags each open a choice that saves at once. A closed status says which required
+fields are still empty, and choosing it opens the same dialog as on a wide
+screen. The rest of the panel is listed below as rows that open one part at a
+time. The records of a connected system show in the sheet itself.
+
+The browser's back closes whatever is on top, one step at a time: a choice, then
+its sheet, then the writing screen, then the ticket. Sheets and the writing
+screen are not restored when the page is reloaded, or when the phone discards the
+tab and loads it again: you are on the list or the ticket under them. If the
+window grows to 600 px or wider, they close.
 
 ### The compact composer and the 1280 px layout (M14-19)
 

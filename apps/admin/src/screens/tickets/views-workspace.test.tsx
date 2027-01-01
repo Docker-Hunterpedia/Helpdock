@@ -16,7 +16,7 @@ import { MOCK_VIEW_MINE, MOCK_VIEW_MY_OPEN } from '../../tickets/mock-views.js';
 
 const wideViewport = (): void => {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: true,
+    matches: !query.includes('max-width'),
     media: query,
     onchange: null,
     addListener: () => {},

@@ -381,7 +381,8 @@ The admin serves its service worker at `/sw.js`. It does three things:
 - **Opens the ticket on a click.** It asks a Helpdock window that is already
   open to go there without a reload, so an unsent reply is
   [still there](tickets.md#replying) when you go back, and
-  navigates it if it does not answer within a second. With no such window it
+  navigates it if it does not answer within five seconds (a phone wakes a
+  sleeping window slowly). With no such window it
   opens one. It never takes over a customer page: the rating, unsubscribe,
   web form, help center or a sign-in page.
 - **Keeps one small offline page**, shown when a page load does not reach

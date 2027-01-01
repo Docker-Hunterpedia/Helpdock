@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readPublicInstallInfo } from './public-info.js';
+import { readPublicInstallInfo, writeAppName } from './public-info.js';
 
 const documentWith = (head: string): Document =>
   new DOMParser().parseFromString(`<html><head>${head}</head><body></body></html>`, 'text/html');
@@ -11,7 +11,8 @@ describe('readPublicInstallInfo', () => {
         '<meta name="helpdock:brand-count" content="3" />' +
         '<meta name="helpdock:install-state" content="fresh" />' +
         '<meta name="helpdock:version" content="1.2.3" />' +
-        '<meta name="helpdock:setup-key-required" content="true" />',
+        '<meta name="helpdock:setup-key-required" content="true" />' +
+        '<meta name="helpdock:app-name" content="Acme Support" />',
     );
 
     expect(readPublicInstallInfo(doc)).toEqual({
@@ -20,6 +21,7 @@ describe('readPublicInstallInfo', () => {
       installState: 'fresh',
       version: '1.2.3',
       setupKeyRequired: true,
+      appName: 'Acme Support',
     });
   });
 
@@ -58,5 +60,23 @@ describe('readPublicInstallInfo', () => {
 
   it('reports no version rather than a wrong one when the tag is missing', () => {
     expect(readPublicInstallInfo(documentWith('')).version).toBe('');
+  });
+
+  it('calls the app Helpdock when the tag is missing (M17-11)', () => {
+    expect(readPublicInstallInfo(documentWith('')).appName).toBe('Helpdock');
+  });
+
+  it('writes a saved name where the admin and iOS read it (M17-11)', () => {
+    const doc = documentWith(
+      '<meta name="helpdock:app-name" content="Helpdock" />' +
+        '<meta name="apple-mobile-web-app-title" content="Helpdock" />',
+    );
+    const content = () => [...doc.querySelectorAll('meta')].map((meta) => meta.content);
+
+    writeAppName('Acme Support', doc);
+    expect(content()).toEqual(['Acme Support', 'Acme Support']);
+
+    writeAppName('', doc);
+    expect(content()).toEqual(['Helpdock', 'Helpdock']);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appNameSchema,
   installAuthenticationSettingsSchema,
   installAuthenticationSettingsUpdateSchema,
   smtpSettingsSchema,
@@ -252,5 +253,38 @@ describe('the outgoing email settings (#369)', () => {
         key,
       ).toBe(false);
     }
+  });
+});
+
+describe('appNameSchema (M17-11)', () => {
+  it.each([
+    ['a trimmed name', '  Acme Support  ', 'Acme Support'],
+    ['nothing, which means the default', '   ', ''],
+    ['Arabic', 'دعم أكمي', 'دعم أكمي'],
+    ['quotes and markup, which are escaped where written', '"A" </script>', '"A" </script>'],
+    ['an emoji built with a joiner', 'Help 👩‍💻', 'Help 👩‍💻'],
+    ['a non-joiner inside visible letters', 'می\u200Cشود', 'می\u200Cشود'],
+    ['30 characters', 'a'.repeat(30), 'a'.repeat(30)],
+    ['30 emoji, counted as characters and not code units', '🙂'.repeat(30), '🙂'.repeat(30)],
+  ])('accepts %s', (_case, input, stored) => {
+    expect(appNameSchema.parse(input)).toBe(stored);
+  });
+
+  it.each([
+    ['31 characters', 'a'.repeat(31)],
+    ['two lines', 'Acme\nSupport'],
+    ['a line separator', 'Acme\u2028Support'],
+    ['a control character', 'Acme\u0007'],
+    ['a right-to-left override', 'Acme \u202Etroppus'],
+    ['a direction isolate', '\u2067Acme'],
+    ['half a surrogate pair', 'Acme \ud83d'],
+    ['a zero-width space alone', '\u200B'],
+    ['a word joiner alone', '\u2060'],
+    ['a soft hyphen alone', '\u00AD'],
+    ['a left-to-right mark alone', '\u200E'],
+    ['a Hangul filler alone', '\u3164'],
+    ['a blank Braille pattern alone', '\u2800 \u2800'],
+  ])('refuses %s', (_case, input) => {
+    expect(appNameSchema.safeParse(input).success).toBe(false);
   });
 });

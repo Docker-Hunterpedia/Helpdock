@@ -357,3 +357,19 @@ describe('a stored row that no longer fits its key', () => {
     await expect(settings.get('smtp.port')).rejects.toThrow(/no longer satisfies/);
   });
 });
+
+describe('HD_APP_NAME (M17-11)', () => {
+  it.each([
+    ['31 characters', 'a'.repeat(31)],
+    ['a name nobody could see', '\u200B'],
+  ])('stops the start for %s', (_case, value) => {
+    expect(() =>
+      createSettings({
+        env: { HD_APP_NAME: value },
+        store: new InMemorySettingsStore(),
+        keyring: createKeyring({ APP_MASTER_KEY: Buffer.alloc(32, 7).toString('base64') }),
+        invalidation: new LocalInvalidation(),
+      }),
+    ).toThrow('HD_APP_NAME');
+  });
+});

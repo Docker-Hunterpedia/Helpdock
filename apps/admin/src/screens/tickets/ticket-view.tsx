@@ -57,15 +57,16 @@ import {
 import { applyCatchUp, buildThread } from '../../tickets/thread.js';
 import { AlertBanner } from '../../ui/alert-banner.tsx';
 import { useToast } from '../../ui/toasts.tsx';
+import { useHistoryLayer } from '../../ui/use-history-layer.js';
 import { CustomerRecordsCard } from '../connections/customer-records-card.tsx';
 import { useTicketAi } from './ai/use-ticket-ai.tsx';
 import { useTicketAssist } from './assist/use-ticket-assist.tsx';
 import { TranscriptsProvider } from './assist/voice-transcript.tsx';
 import { CloseGateDialog } from './close-gate-dialog.tsx';
-import { Composer, type ComposerMode } from './composer.tsx';
+import { Composer, type ComposerMode, type ComposerProps } from './composer.tsx';
 import { previousTickets } from './contact-history.js';
 import { CsatCard } from './csat-card.tsx';
-import { DETAILS_WIDTH, DetailsPanel } from './details-panel.tsx';
+import { DETAILS_WIDTH, DetailsPanel, type DetailsPanelProps } from './details-panel.tsx';
 import { assigneeName, staffName } from './directory.js';
 import {
   isolate,
@@ -81,6 +82,7 @@ import { MergeDialog } from './merge-dialog.tsx';
 import { MergedIntoBanner } from './merged-block.tsx';
 import { MESSAGE_MAX_WIDTH } from './message-bubble.tsx';
 import { useTicketMeta } from './meta/use-ticket-meta.tsx';
+import { PhonePlaceholder, PhoneTicket, type PhoneTicketNav } from './phone/phone-ticket.tsx';
 import { PortalCard } from './portal-card.tsx';
 import type { ComposerReplyTo } from './reply-to-strip.tsx';
 import { RoutingTrail } from './routing-trail.tsx';
@@ -142,6 +144,7 @@ export function TicketView({
   onDetailsOpenChange,
   onGoToList,
   onOpenTicket,
+  phone,
 }: {
   readonly brandId: string;
   readonly ticketId: string;
@@ -158,6 +161,8 @@ export function TicketView({
   onGoToList(): void;
   /** M1-09: where a merge or a split sends the reader afterwards. */
   onOpenTicket(ticketId: string): void;
+  /** M17-07: set below 600 px, where the ticket is a screen of its own. */
+  readonly phone?: PhoneTicketNav | undefined;
 }): ReactNode {
   const t = useT();
   const priorityLabel = usePriorityLabel();
@@ -240,12 +245,15 @@ export function TicketView({
       previousQuery?.queryKey[3] === ticketId ? previous : undefined,
   });
 
-  // "Is replying" while the composer holds something unsent (M1-09).
+  // M17-07: the writing screen, which is only ever shown below 600 px.
+  const writing = useHistoryLayer('write');
+  // "Is replying" while the composer holds something unsent (M1-09), which
+  // below 600 px means on the writing screen.
   const { viewers } = useTicketRoom(
     brandId,
     ticketId,
     viewer.id,
-    body.trim() === '' ? 'viewing' : 'replying',
+    body.trim() === '' || (phone !== undefined && !writing.open) ? 'viewing' : 'replying',
   );
 
   // M2-05: the composer's email mode and the thread's delivery marks.
@@ -482,12 +490,20 @@ export function TicketView({
         }));
         return true;
       };
+      // M17-07: below 600 px the strip that explains a refusal is on the writing
+      // screen. With that closed, the text going back into the draft is said here.
+      const unseen = phone !== undefined && !writing.open;
+      const sayKept = (): void => {
+        toast({ tone: 'danger', message: t('tickets:phone.keptInDraft') });
+      };
       // M10-06: the reply window closed while the agent was writing. The api
       // wrote nothing, and the strip now says so, so there is nothing to retry.
       if (ticketMeta.refused(error)) {
-        restore();
+        const restored = restore();
         if (elsewhere) {
           sayElsewhere();
+        } else if (restored && unseen) {
+          sayKept();
         }
         return;
       }
@@ -499,6 +515,8 @@ export function TicketView({
           sayElsewhere();
         } else if (!restored) {
           toast({ tone: 'danger', message: t('tickets:replyTo.unavailable') });
+        } else if (unseen) {
+          sayKept();
         }
         return;
       }
@@ -786,6 +804,7 @@ export function TicketView({
 
   // M7-05, M7-08, M7-09: agent assist, "Show redacted" and voice transcripts.
   const assist = useTicketAssist({
+    compact: phone !== undefined,
     brandId,
     ticketId,
     ticket: detail.data?.ticket,
@@ -812,9 +831,13 @@ export function TicketView({
     onCompose: (next) => {
       changeMode(next);
       setFocusSignal(Date.now());
+      if (phone !== undefined) {
+        writing.show();
+      }
     },
     onDetails: (control) => {
-      if (detailsInDrawer) {
+      // A phone has its own sheet; the drawer must not be left open for later.
+      if (detailsInDrawer && phone === undefined) {
         onDetailsOpenChange(true);
       }
       setDetailsRequest({ control, at: Date.now() });
@@ -837,7 +860,7 @@ export function TicketView({
   });
 
   if (detail.isError) {
-    return (
+    const failure = (
       <Box sx={{ padding: 8 }}>
         <EmptyState
           icon={TicketIcon}
@@ -851,14 +874,26 @@ export function TicketView({
         />
       </Box>
     );
+
+    return phone === undefined ? (
+      failure
+    ) : (
+      <PhonePlaceholder {...phone}>{failure}</PhonePlaceholder>
+    );
   }
 
   const ticket = detail.data?.ticket;
   if (ticket === undefined) {
-    return (
+    const loading = (
       <Box aria-busy="true">
         <TicketViewSkeleton />
       </Box>
+    );
+
+    return phone === undefined ? (
+      loading
+    ) : (
+      <PhonePlaceholder {...phone}>{loading}</PhonePlaceholder>
     );
   }
 
@@ -959,48 +994,56 @@ export function TicketView({
   };
 
   const csat = detail.data?.csat ?? null;
-  const cards = (
-    <>
-      <RoutingTrail
-        routing={routing.data}
-        failed={routing.isError}
-        now={now}
-        onRetry={() => {
-          void routing.refetch();
+  const routingCard = (
+    <RoutingTrail
+      routing={routing.data}
+      failed={routing.isError}
+      now={now}
+      onRetry={() => {
+        void routing.refetch();
+      }}
+    />
+  );
+  const timeCard = tracking ? (
+    <TimeCard
+      entries={time.entries.data}
+      failed={time.entries.isError}
+      timer={timer}
+      viewerId={viewer.id}
+      canWrite={canWrite}
+      canDeleteAny={role === 'admin' || role === 'teamLeader'}
+      busy={time.log.isPending || time.remove.isPending}
+      now={now}
+      onLogTimer={logTimer}
+      onAddManually={() => {
+        setLogOpen(true);
+      }}
+      onDelete={(entry) => {
+        time.remove.mutate(entry.id);
+      }}
+    />
+  ) : null;
+  const csatCard =
+    csat === null ? null : (
+      <CsatCard
+        csat={csat}
+        onCopy={(link) => {
+          void copyLink(link);
         }}
       />
-      {tracking ? (
-        <TimeCard
-          entries={time.entries.data}
-          failed={time.entries.isError}
-          timer={timer}
-          viewerId={viewer.id}
-          canWrite={canWrite}
-          canDeleteAny={role === 'admin' || role === 'teamLeader'}
-          busy={time.log.isPending || time.remove.isPending}
-          now={now}
-          onLogTimer={logTimer}
-          onAddManually={() => {
-            setLogOpen(true);
-          }}
-          onDelete={(entry) => {
-            time.remove.mutate(entry.id);
-          }}
-        />
-      ) : null}
+    );
+  const portalCard =
+    brand.data?.settings.portal.enabled === true && detail.data?.portal !== undefined ? (
+      <PortalCard ticketId={ticketId} portal={detail.data.portal} canWrite={canWrite} />
+    ) : null;
+  const cards = (
+    <>
+      {routingCard}
+      {timeCard}
       {assist.fieldsCard}
-      {csat === null ? null : (
-        <CsatCard
-          csat={csat}
-          onCopy={(link) => {
-            void copyLink(link);
-          }}
-        />
-      )}
+      {csatCard}
       {ticketAi.card}
-      {brand.data?.settings.portal.enabled === true && detail.data?.portal !== undefined ? (
-        <PortalCard ticketId={ticketId} portal={detail.data.portal} canWrite={canWrite} />
-      ) : null}
+      {portalCard}
     </>
   );
 
@@ -1018,79 +1061,79 @@ export function TicketView({
         ]
       : [];
 
-  const details = (
-    <DetailsPanel
-      ticket={ticket}
-      contact={contact.data ?? null}
-      contactHistory={
-        timeline.isError
-          ? 'failed'
-          : timeline.data === undefined
-            ? 'loading'
-            : previousTickets(timeline.data, ticket.id)
-      }
-      statuses={directory.statuses}
-      departments={directory.departments}
-      related={detail.data?.related ?? []}
-      assignee={{
-        name: assigneeName(ticket.assigneeId, { agents, staff: directory.staff, viewer }),
-        agents,
-        loadCap: assignable.data?.loadCap ?? null,
-        unavailable: assignable.isError,
-      }}
-      now={now}
-      busy={update.isPending}
-      sla={detail.data?.sla}
-      canConfigure={role === 'admin' || role === 'teamLeader'}
-      cards={cards}
-      channelIdentity={
-        telegramChat === undefined ? (
-          ticketMeta.identity
-        ) : (
-          <ChannelIdentityCard context={telegramChat} />
-        )
-      }
-      records={
-        // Keyed, so a number looked up on one ticket is not shown on the next.
-        <CustomerRecordsCard
-          key={`${ticketId}:${ticket.departmentId}:${ticket.contactId}`}
-          brandId={brandId}
-          subject={{
-            kind: 'ticket',
-            id: ticketId,
-            departmentId: ticket.departmentId,
-            contactId: ticket.contactId,
-          }}
-          canFindByNumber={canWrite}
-        />
-      }
-      brandTags={directory.tags}
-      customFields={ticketFieldsFor(
-        fieldDefs.data?.fields ?? [],
-        role === 'admin' || role === 'teamLeader',
-      )}
-      canWrite={canWrite}
-      request={detailsRequest}
-      onRequestHandled={() => {
-        setDetailsRequest(null);
-      }}
-      onTagsChange={(tagIds) => {
-        tags.mutate(tagIds);
-      }}
-      onCustomSave={async (key, value) => {
-        await saveCustom.mutateAsync({ [key]: value });
-      }}
-      onChange={(patch) => {
-        update.mutate(patchOf(patch));
-      }}
-    />
-  );
+  const detailsProps: DetailsPanelProps = {
+    ticket,
+    contact: contact.data ?? null,
+    contactHistory: timeline.isError
+      ? 'failed'
+      : timeline.data === undefined
+        ? 'loading'
+        : previousTickets(timeline.data, ticket.id),
+    statuses: directory.statuses,
+    departments: directory.departments,
+    related: detail.data?.related ?? [],
+    assignee: {
+      name: assigneeName(ticket.assigneeId, { agents, staff: directory.staff, viewer }),
+      agents,
+      loadCap: assignable.data?.loadCap ?? null,
+      unavailable: assignable.isError,
+    },
+    now,
+    busy: update.isPending,
+    sla: detail.data?.sla,
+    canConfigure: role === 'admin' || role === 'teamLeader',
+    cards,
+    channelIdentity:
+      telegramChat === undefined ? (
+        ticketMeta.identity
+      ) : (
+        <ChannelIdentityCard context={telegramChat} />
+      ),
+    records: (
+      // Keyed, so a number looked up on one ticket is not shown on the next.
+      <CustomerRecordsCard
+        key={`${ticketId}:${ticket.departmentId}:${ticket.contactId}`}
+        brandId={brandId}
+        subject={{
+          kind: 'ticket',
+          id: ticketId,
+          departmentId: ticket.departmentId,
+          contactId: ticket.contactId,
+        }}
+        canFindByNumber={canWrite}
+      />
+    ),
+    brandTags: directory.tags,
+    customFields: ticketFieldsFor(
+      fieldDefs.data?.fields ?? [],
+      role === 'admin' || role === 'teamLeader',
+    ),
+    canWrite,
+    request: detailsRequest,
+    onRequestHandled: () => {
+      setDetailsRequest(null);
+    },
+    onTagsChange: (tagIds) => {
+      tags.mutate(tagIds);
+    },
+    onCustomSave: async (key, value) => {
+      await saveCustom.mutateAsync({ [key]: value });
+    },
+    onChange: (patch) => {
+      update.mutate(patchOf(patch));
+    },
+  };
+
+  const details = <DetailsPanel {...detailsProps} />;
 
   // M14-31: the Reply button on a customer's email points the composer at it.
   const replyToEmail = (message: TicketMessage): void => {
     setMode('reply');
     dispatchTarget({ type: 'point', messageId: message.id });
     setFocusSignal(Date.now());
+    if (phone !== undefined) {
+      writing.show();
+    }
   };
   const targetMessage =
     replyTarget.messageId === null
@@ -1190,314 +1233,238 @@ export function TicketView({
     }
   };
 
-  return (
-    <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
-      <Box
-        sx={{
-          flex: 1,
-          minWidth: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: 0,
-          // M14-19: the composer's cap is a share of this column, whatever the
-          // screen's height (`COMPOSER_CAP`).
-          containerType: 'size',
-        }}
-      >
-        <TicketHeader
-          ticket={ticket}
-          departmentName={departmentName}
-          channelHandle={telegramChat?.username ?? undefined}
-          channelAccount={ticketMeta.account}
-          pinnedField={fieldDefs.data?.fields.find((def) => def.pinned && def.target === 'ticket')}
-          viewers={headerViewers}
-          now={now}
-          showDetailsButton={detailsInDrawer && detailsButtonInHeader}
-          listToggle={listToggle}
-          // One menu (the artboard's panel 2): Merge, Split, Log time, then
-          // Mark as spam behind its divider.
-          actions={[...mergeActions, ...logTimeActions, ...spam.items]}
-          onShowDetails={() => {
-            onDetailsOpenChange(true);
-          }}
-          snooze={
-            canWrite && mergedInto === null && ticket.status.systemState !== 'closed' ? (
-              <SnoozeControl
-                brandId={brandId}
-                ticketId={ticketId}
-                busy={snooze.isPending}
-                openSignal={snoozeSignal}
-                onSnooze={(until) => {
-                  snooze.mutate(until);
-                }}
-              />
-            ) : undefined
-          }
-        />
-
-        {/* M1-09: above the thread rather than in it, so "this ticket was
+  const banners = (
+    <>
+      {/* M1-09: above the thread rather than in it, so "this ticket was
             merged" stays in view however far the thread is scrolled. */}
-        {mergedInto === null ? null : (
-          <Box sx={{ paddingInline: 5, paddingBlockStart: 4 }}>
-            <MergedIntoBanner
-              mergedInto={mergedInto}
-              names={names}
-              now={now}
-              busy={unmerge.isPending}
-              onUnmerge={() => {
-                unmerge.mutate(ticketId);
-              }}
-            />
-          </Box>
-        )}
-
-        {/* M14-02: above the thread too, so what wakes this ticket stays in view. */}
-        {ticket.snoozedUntil == null ? null : (
-          <Box sx={{ paddingInline: 5, paddingBlockStart: 4 }}>
-            <SnoozedStrip
-              by={names.nameFor('staff', ticket.snoozedBy ?? null)}
-              until={isolate(wakeTime(ticket.snoozedUntil, locale, now))}
-              canWake={canWrite && mergedInto === null}
-              busy={snooze.isPending}
-              onWake={() => {
-                snooze.mutate(null);
-              }}
-            />
-          </Box>
-        )}
-
-        {/* Focusable because it scrolls: a region a mouse can scroll and a
-            keyboard cannot is WCAG 2.1.1 (DESIGN §10). */}
-        <Box
-          tabIndex={0}
-          aria-label={t('tickets:thread.label')}
-          sx={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 5 }}
-        >
-          {assist.summary === null ? null : (
-            <Box sx={{ maxWidth: MESSAGE_MAX_WIDTH, marginInline: 'auto', marginBlockEnd: 4 }}>
-              {assist.summary}
-            </Box>
-          )}
-          <TranscriptsProvider value={assist.transcripts}>
-            {activityHistory.older || activityHistory.hasOlder ? (
-              <Box sx={{ display: 'grid', gap: 2, marginBlockEnd: 4 }}>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  role={activityHistory.loading ? 'status' : undefined}
-                >
-                  {t(
-                    activityHistory.loading
-                      ? 'tickets:thread.activityLoading'
-                      : activityHistory.older
-                        ? 'tickets:thread.olderActivityCaption'
-                        : 'tickets:thread.latestActivityCaption',
-                  )}
-                </Typography>
-                {activityHistory.failed ? (
-                  <AlertBanner tone="danger">{t('tickets:thread.activityFailed')}</AlertBanner>
-                ) : null}
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-                  <Button
-                    disabled={!activityHistory.older || activityHistory.loading}
-                    onClick={activityHistory.loadNewer}
-                  >
-                    {t('tickets:thread.newerActivity')}
-                  </Button>
-                  <Button
-                    disabled={!activityHistory.hasOlder || activityHistory.loading}
-                    onClick={activityHistory.loadOlder}
-                  >
-                    {t('tickets:thread.olderActivity')}
-                  </Button>
-                  {activityHistory.older ? (
-                    <Button onClick={activityHistory.latest}>
-                      {t('tickets:thread.latestActivity')}
-                    </Button>
-                  ) : null}
-                </Box>
-              </Box>
-            ) : null}
-            <Thread
-              items={items}
-              names={names}
-              now={now}
-              merges={{
-                ticketId,
-                merged,
-                links: visibleLinks(detail.data?.related ?? []),
-                busy: unmerge.isPending,
-                onUnmerge: (secondaryId) => {
-                  unmerge.mutate(secondaryId);
-                },
-                // M2-04: "Merge into HD-1042…" on the threading-mismatch line.
-                onMergeInto: (reference) => {
-                  setMergeTerm(reference);
-                  setDialog('merge');
-                },
-              }}
-              deliveryFooter={(message) =>
-                ticketEmail.deliveryFooter(message) ??
-                ticketTelegram.deliveryFooter(message) ??
-                ticketMeta.deliveryFooter(message)
-              }
-              telegram={ticketTelegram.thread}
-              meta={ticketMeta.thread}
-              assist={assist.thread}
-              ai={ticketAi.thread}
-              replyTo={
-                canWrite && ticketEmail.composer !== undefined && mergedInto === null
-                  ? {
-                      activeId: mode === 'reply' ? replyTarget.messageId : null,
-                      onReply: replyToEmail,
-                    }
-                  : undefined
-              }
-              onRetry={(message) => {
-                dispatch({ type: 'retried', clientId: message.clientId, now: Date.now() });
-                send.mutate({ ...message, state: 'sending', sentAt: Date.now() });
-              }}
-              onDiscard={(message) => {
-                dispatch({ type: 'discarded', clientId: message.clientId });
-              }}
-            />
-          </TranscriptsProvider>
-        </Box>
-
-        {ticketAi.strip === null || mergedInto !== null ? null : (
-          <Box sx={{ paddingInline: 5, paddingBlockEnd: 3 }}>{ticketAi.strip}</Box>
-        )}
-        {mergedInto === null ? ticketMeta.strip : null}
-        {mergedInto === null ? (
-          <Box
-            sx={{
-              position: 'relative',
-              flexShrink: 0,
-              borderBlockStart: `1px solid ${tokens['border.default']}`,
-              backgroundColor: tokens['bg.canvas'],
+      {mergedInto === null ? null : (
+        <Box sx={{ paddingInline: 5, paddingBlockStart: 4 }}>
+          <MergedIntoBanner
+            mergedInto={mergedInto}
+            names={names}
+            now={now}
+            busy={unmerge.isPending}
+            onUnmerge={() => {
+              unmerge.mutate(ticketId);
             }}
-          >
-            {picking ? (
-              // Over the thread rather than in the column, so opening it moves
-              // neither the thread nor the composer (artboard `AdminComposerMacros`).
-              <Box
-                sx={{
-                  position: 'absolute',
-                  insetInline: 20,
-                  insetBlockEnd: '100%',
-                  // What is left of the viewport above the composer, never less than a few rows.
-                  maxHeight: 'max(240px, calc(100vh - 460px))',
-                  overflowY: 'auto',
-                  zIndex: 2,
-                }}
-              >
-                <MacroPicker
-                  brandId={brandId}
-                  ticket={ticket}
-                  departmentName={departmentName ?? ''}
-                  contactLocale={contact.data?.locale ?? brand.data?.defaultLocale ?? 'en'}
-                  contactName={contact.data?.name ?? null}
-                  lookups={lookups}
-                  onApply={applyMacro}
-                  onClose={() => {
-                    setPicking(false);
-                  }}
-                />
-              </Box>
-            ) : null}
-            <Box
-              ref={setListHost}
-              sx={{
-                position: 'absolute',
-                insetInline: 20,
-                insetBlockEnd: '100%',
-                // The lists cap and scroll themselves (SuggestionList), so this
-                // box does not: a scroller nobody can focus fails axe.
-                zIndex: 2,
-              }}
-            />
-            <Box sx={{ padding: 5, maxHeight: COMPOSER_CAP, overflowY: 'auto' }}>
-              {staged === null ? null : (
-                <StagedMacroChips
-                  staged={staged}
-                  ticket={ticket}
-                  lookups={lookups}
-                  onRemove={(index) => {
-                    setStaged((held) =>
-                      held === null
-                        ? held
-                        : { ...held, actions: held.actions.filter((_action, at) => at !== index) },
-                    );
-                  }}
-                  onClear={() => {
-                    setStaged(null);
-                  }}
-                />
-              )}
-              <Composer
-                mode={mode}
-                body={body}
-                recipient={contact.data?.name ?? null}
-                statuses={directory.statuses}
-                thenStatusId={thenStatusId}
-                busy={send.isPending}
-                attachments={attachments}
-                uploading={uploading}
-                // Until the brand read answers, the defaults are what the picker
-                // measures against; the api is the one that decides either way.
-                attachmentsEnabled={!brand.isPending || brand.isError}
-                focusSignal={focusSignal}
-                collapseSignal={collapseSignal}
-                suggestionHost={listHost}
-                onModeChange={changeMode}
-                onBodyChange={setBody}
-                onThenStatusChange={setThenStatusId}
-                onAttach={(files) => {
-                  void attach(files);
-                }}
-                onRemoveAttachment={(attachmentId) => {
-                  setAttachments((held) => held.filter((row) => row.id !== attachmentId));
-                }}
-                onSend={() => {
-                  queueSend();
-                }}
-                onSendAndClose={
-                  closeStatus === null
-                    ? undefined
-                    : () => {
-                        queueSend({ close: true });
-                      }
-                }
-                email={ticketEmail.composer}
-                replyTo={composerReplyTo}
-                meta={ticketMeta.composer}
-                telegram={
-                  telegramChat === undefined
-                    ? undefined
-                    : { bot: telegramChat.bot.username, username: telegramChat.username }
-                }
-                macrosOpen={picking}
-                inline={canWrite ? composerInline : undefined}
-                assist={assist.menu}
-                suggestion={assist.composerCard}
-                {...(canWrite
-                  ? {
-                      onOpenMacros: () => {
-                        setPicking((open) => !open);
-                      },
-                    }
-                  : {})}
-                onBodyFocus={() => {
-                  if (tracking && timerWithComposer && canWrite && !timer.running) {
-                    timer.start();
-                  }
-                }}
-              />
-            </Box>
-          </Box>
-        ) : null}
-      </Box>
+          />
+        </Box>
+      )}
 
+      {/* M14-02: above the thread too, so what wakes this ticket stays in view. */}
+      {ticket.snoozedUntil == null ? null : (
+        <Box sx={{ paddingInline: 5, paddingBlockStart: 4 }}>
+          <SnoozedStrip
+            by={names.nameFor('staff', ticket.snoozedBy ?? null)}
+            until={isolate(wakeTime(ticket.snoozedUntil, locale, now))}
+            canWake={canWrite && mergedInto === null}
+            busy={snooze.isPending}
+            onWake={() => {
+              snooze.mutate(null);
+            }}
+          />
+        </Box>
+      )}
+    </>
+  );
+
+  const stagedChips =
+    staged === null ? null : (
+      <StagedMacroChips
+        staged={staged}
+        ticket={ticket}
+        lookups={lookups}
+        onRemove={(index) => {
+          setStaged((held) =>
+            held === null
+              ? held
+              : { ...held, actions: held.actions.filter((_action, at) => at !== index) },
+          );
+        }}
+        onClear={() => {
+          setStaged(null);
+        }}
+      />
+    );
+  const macroPicker = (done?: () => void): ReactNode => (
+    <MacroPicker
+      brandId={brandId}
+      ticket={ticket}
+      departmentName={departmentName ?? ''}
+      contactLocale={contact.data?.locale ?? brand.data?.defaultLocale ?? 'en'}
+      contactName={contact.data?.name ?? null}
+      lookups={lookups}
+      onApply={(macro, rendered) => {
+        applyMacro(macro, rendered);
+        done?.();
+      }}
+      onClose={() => {
+        setPicking(false);
+        done?.();
+      }}
+    />
+  );
+  const composerProps: ComposerProps = {
+    mode,
+    body,
+    recipient: contact.data?.name ?? null,
+    statuses: directory.statuses,
+    thenStatusId,
+    busy: send.isPending,
+    attachments,
+    uploading,
+    // Until the brand read answers, the defaults are what the picker
+    // measures against; the api is the one that decides either way.
+    attachmentsEnabled: !brand.isPending || brand.isError,
+    focusSignal,
+    collapseSignal,
+    suggestionHost: listHost,
+    onModeChange: changeMode,
+    onBodyChange: setBody,
+    onThenStatusChange: setThenStatusId,
+    onAttach: (files) => {
+      void attach(files);
+    },
+    onRemoveAttachment: (attachmentId) => {
+      setAttachments((held) => held.filter((row) => row.id !== attachmentId));
+    },
+    onSend: () => {
+      queueSend();
+    },
+    onSendAndClose:
+      closeStatus === null
+        ? undefined
+        : () => {
+            queueSend({ close: true });
+          },
+    email: ticketEmail.composer,
+    replyTo: composerReplyTo,
+    meta: ticketMeta.composer,
+    telegram:
+      telegramChat === undefined
+        ? undefined
+        : { bot: telegramChat.bot.username, username: telegramChat.username },
+    macrosOpen: picking,
+    inline: canWrite ? composerInline : undefined,
+    assist: assist.menu,
+    suggestion: assist.composerCard,
+    ...(canWrite
+      ? {
+          onOpenMacros: () => {
+            setPicking((open) => !open);
+          },
+        }
+      : {}),
+    onBodyFocus: () => {
+      if (tracking && timerWithComposer && canWrite && !timer.running) {
+        timer.start();
+      }
+    },
+  };
+  const thread = (
+    <>
+      {/* Focusable because it scrolls: a region a mouse can scroll and a
+            keyboard cannot is WCAG 2.1.1 (DESIGN §10). */}
+      <Box
+        tabIndex={0}
+        aria-label={t('tickets:thread.label')}
+        sx={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 5 }}
+      >
+        {assist.summary === null || (phone !== undefined && writing.open) ? null : (
+          <Box sx={{ maxWidth: MESSAGE_MAX_WIDTH, marginInline: 'auto', marginBlockEnd: 4 }}>
+            {assist.summary}
+          </Box>
+        )}
+        <TranscriptsProvider value={assist.transcripts}>
+          {activityHistory.older || activityHistory.hasOlder ? (
+            <Box sx={{ display: 'grid', gap: 2, marginBlockEnd: 4 }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                role={activityHistory.loading ? 'status' : undefined}
+              >
+                {t(
+                  activityHistory.loading
+                    ? 'tickets:thread.activityLoading'
+                    : activityHistory.older
+                      ? 'tickets:thread.olderActivityCaption'
+                      : 'tickets:thread.latestActivityCaption',
+                )}
+              </Typography>
+              {activityHistory.failed ? (
+                <AlertBanner tone="danger">{t('tickets:thread.activityFailed')}</AlertBanner>
+              ) : null}
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+                <Button
+                  disabled={!activityHistory.older || activityHistory.loading}
+                  onClick={activityHistory.loadNewer}
+                >
+                  {t('tickets:thread.newerActivity')}
+                </Button>
+                <Button
+                  disabled={!activityHistory.hasOlder || activityHistory.loading}
+                  onClick={activityHistory.loadOlder}
+                >
+                  {t('tickets:thread.olderActivity')}
+                </Button>
+                {activityHistory.older ? (
+                  <Button onClick={activityHistory.latest}>
+                    {t('tickets:thread.latestActivity')}
+                  </Button>
+                ) : null}
+              </Box>
+            </Box>
+          ) : null}
+          <Thread
+            items={items}
+            names={names}
+            now={now}
+            merges={{
+              ticketId,
+              merged,
+              links: visibleLinks(detail.data?.related ?? []),
+              busy: unmerge.isPending,
+              onUnmerge: (secondaryId) => {
+                unmerge.mutate(secondaryId);
+              },
+              // M2-04: "Merge into HD-1042…" on the threading-mismatch line.
+              onMergeInto: (reference) => {
+                setMergeTerm(reference);
+                setDialog('merge');
+              },
+            }}
+            deliveryFooter={(message) =>
+              ticketEmail.deliveryFooter(message) ??
+              ticketTelegram.deliveryFooter(message) ??
+              ticketMeta.deliveryFooter(message)
+            }
+            telegram={ticketTelegram.thread}
+            meta={ticketMeta.thread}
+            assist={assist.thread}
+            ai={ticketAi.thread}
+            replyTo={
+              canWrite && ticketEmail.composer !== undefined && mergedInto === null
+                ? {
+                    activeId: mode === 'reply' ? replyTarget.messageId : null,
+                    onReply: replyToEmail,
+                  }
+                : undefined
+            }
+            onRetry={(message) => {
+              dispatch({ type: 'retried', clientId: message.clientId, now: Date.now() });
+              send.mutate({ ...message, state: 'sending', sentAt: Date.now() });
+            }}
+            onDiscard={(message) => {
+              dispatch({ type: 'discarded', clientId: message.clientId });
+            }}
+          />
+        </TranscriptsProvider>
+      </Box>
+    </>
+  );
+
+  const dialogs = (
+    <>
       {spam.dialog}
       {assist.dialog}
 
@@ -1587,6 +1554,169 @@ export function TicketView({
           });
         }}
       />
+    </>
+  );
+
+  if (phone !== undefined) {
+    return (
+      <PhoneTicket
+        {...phone}
+        ticket={ticket}
+        departmentName={departmentName}
+        channelHandle={telegramChat?.username ?? undefined}
+        channelAccount={ticketMeta.account}
+        pinnedField={fieldDefs.data?.fields.find((def) => def.pinned && def.target === 'ticket')}
+        viewers={headerViewers}
+        now={now}
+        draft={composer.draft}
+        writing={writing}
+        // The api refuses a viewer's reply, so nothing to write with is offered.
+        composer={mergedInto === null && canWrite ? composerProps : null}
+        onMode={changeMode}
+        picking={picking}
+        onPickingChange={setPicking}
+        actions={[...mergeActions, ...logTimeActions, ...spam.items]}
+        snooze={
+          canWrite && mergedInto === null && ticket.status.systemState !== 'closed'
+            ? {
+                brandId,
+                busy: snooze.isPending,
+                signal: snoozeSignal,
+                onSnooze: (until) => {
+                  snooze.mutate(until);
+                },
+              }
+            : undefined
+        }
+        banners={banners}
+        thread={thread}
+        summary={assist.summary}
+        strips={
+          mergedInto === null ? (
+            <>
+              {ticketAi.strip === null ? null : (
+                <Box sx={{ paddingInline: 4, paddingBlockEnd: 3 }}>{ticketAi.strip}</Box>
+              )}
+              {ticketMeta.strip}
+            </>
+          ) : null
+        }
+        stagedChips={stagedChips}
+        macroPicker={macroPicker}
+        details={detailsProps}
+        cards={{
+          routing: routingCard,
+          time: timeCard,
+          fields: assist.fieldsCard,
+          csat: csatCard,
+          ai: ticketAi.card,
+          portal: portalCard,
+        }}
+        closeFields={ticketFieldsFor(fieldDefs.data?.fields ?? [], true)}
+        dialogs={dialogs}
+      />
+    );
+  }
+
+  return (
+    <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
+      <Box
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+          // M14-19: the composer's cap is a share of this column, whatever the
+          // screen's height (`COMPOSER_CAP`).
+          containerType: 'size',
+        }}
+      >
+        <TicketHeader
+          ticket={ticket}
+          departmentName={departmentName}
+          channelHandle={telegramChat?.username ?? undefined}
+          channelAccount={ticketMeta.account}
+          pinnedField={fieldDefs.data?.fields.find((def) => def.pinned && def.target === 'ticket')}
+          viewers={headerViewers}
+          now={now}
+          showDetailsButton={detailsInDrawer && detailsButtonInHeader}
+          listToggle={listToggle}
+          // One menu (the artboard's panel 2): Merge, Split, Log time, then
+          // Mark as spam behind its divider.
+          actions={[...mergeActions, ...logTimeActions, ...spam.items]}
+          onShowDetails={() => {
+            onDetailsOpenChange(true);
+          }}
+          snooze={
+            canWrite && mergedInto === null && ticket.status.systemState !== 'closed' ? (
+              <SnoozeControl
+                brandId={brandId}
+                ticketId={ticketId}
+                busy={snooze.isPending}
+                openSignal={snoozeSignal}
+                onSnooze={(until) => {
+                  snooze.mutate(until);
+                }}
+              />
+            ) : undefined
+          }
+        />
+
+        {banners}
+
+        {thread}
+
+        {ticketAi.strip === null || mergedInto !== null ? null : (
+          <Box sx={{ paddingInline: 5, paddingBlockEnd: 3 }}>{ticketAi.strip}</Box>
+        )}
+        {mergedInto === null ? ticketMeta.strip : null}
+        {mergedInto === null ? (
+          <Box
+            sx={{
+              position: 'relative',
+              flexShrink: 0,
+              borderBlockStart: `1px solid ${tokens['border.default']}`,
+              backgroundColor: tokens['bg.canvas'],
+            }}
+          >
+            {picking ? (
+              // Over the thread rather than in the column, so opening it moves
+              // neither the thread nor the composer (artboard `AdminComposerMacros`).
+              <Box
+                sx={{
+                  position: 'absolute',
+                  insetInline: 20,
+                  insetBlockEnd: '100%',
+                  // What is left of the viewport above the composer, never less than a few rows.
+                  maxHeight: 'max(240px, calc(100vh - 460px))',
+                  overflowY: 'auto',
+                  zIndex: 2,
+                }}
+              >
+                {macroPicker()}
+              </Box>
+            ) : null}
+            <Box
+              ref={setListHost}
+              sx={{
+                position: 'absolute',
+                insetInline: 20,
+                insetBlockEnd: '100%',
+                // The lists cap and scroll themselves (SuggestionList), so this
+                // box does not: a scroller nobody can focus fails axe.
+                zIndex: 2,
+              }}
+            />
+            <Box sx={{ padding: 5, maxHeight: COMPOSER_CAP, overflowY: 'auto' }}>
+              {stagedChips}
+              <Composer {...composerProps} />
+            </Box>
+          </Box>
+        ) : null}
+      </Box>
+
+      {dialogs}
 
       {detailsInDrawer ? (
         <Drawer

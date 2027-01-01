@@ -1,11 +1,13 @@
 import { Box, Typography } from '@mui/material';
 import { ChevronRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
 import { Link } from 'react-router';
 import { useT } from '../app/i18n.js';
 import { usePreferences } from '../app/providers.tsx';
 import { ROUTES } from '../app/route-paths.js';
+import { visuallyHidden } from '../ui/visually-hidden.js';
 import { usePageTitle } from './page-title.js';
+import { ShellTitleContext } from './phone-header.tsx';
 import { useSettingsHeader } from './settings-header.js';
 
 /**
@@ -24,7 +26,9 @@ export function PageHeader({
   readonly action?: ReactNode | undefined;
 }): ReactNode {
   const settings = useSettingsHeader();
-  usePageTitle(settings?.title ?? title);
+  const shown = settings?.title ?? title;
+  usePageTitle(shown);
+  const printedAbove = useContext(ShellTitleContext) === shown;
 
   return (
     <Box
@@ -40,8 +44,8 @@ export function PageHeader({
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
         <SettingsBreadcrumb />
-        <Typography variant="h1" component="h1">
-          {settings?.title ?? title}
+        <Typography variant="h1" component="h1" sx={printedAbove ? visuallyHidden : undefined}>
+          {shown}
         </Typography>
         {caption ? (
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>

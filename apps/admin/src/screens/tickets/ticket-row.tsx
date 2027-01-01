@@ -66,6 +66,7 @@ export function TicketRow({
   pinnedField,
   assigneeName = null,
   hideStatus = false,
+  phone = false,
 }: {
   readonly ticket: Ticket;
   readonly selected: boolean;
@@ -80,6 +81,8 @@ export function TicketRow({
   readonly assigneeName?: string | null | undefined;
   /** M14-20: the view is filtered to one status, so the row does not repeat it. */
   readonly hideStatus?: boolean | undefined;
+  /** M17-07: the clock on a line of its own, and a row as tall as that needs. */
+  readonly phone?: boolean | undefined;
 }): ReactNode {
   const tokens = useSemanticTokens();
   const t = useT();
@@ -100,7 +103,7 @@ export function TicketRow({
         listStyle: 'none',
         display: 'flex',
         alignItems: 'center',
-        height: 64,
+        ...(phone ? { minHeight: 64 } : { height: 64 }),
         borderBlockEnd: `1px solid ${tokens['border.default']}`,
         // DESIGN §6.3: the selected row is tinted and carries a 3 px edge at
         // the inline start, which is the right edge in Arabic.
@@ -125,7 +128,11 @@ export function TicketRow({
               'aria-label': t('tickets:bulk.selectRow', { reference }),
             },
           }}
-          sx={{ padding: 1, marginInlineStart: 2, flexShrink: 0 }}
+          sx={{
+            padding: phone ? 3 : 1,
+            marginInlineStart: phone ? 0 : 2,
+            flexShrink: 0,
+          }}
         />
       )}
       <Box
@@ -135,7 +142,7 @@ export function TicketRow({
         sx={{
           flex: 1,
           minWidth: 0,
-          height: '100%',
+          ...(phone ? { paddingBlock: 2 } : { height: '100%' }),
           display: 'flex',
           alignItems: 'center',
           gap: 3,
@@ -178,9 +185,11 @@ export function TicketRow({
               </>
             )}
             {ticket.snoozedUntil == null ? (
-              <Box component="span" sx={{ display: 'inline-flex', flexShrink: 0 }}>
-                <SlaTimer ticket={ticket} now={now} compact />
-              </Box>
+              phone ? null : (
+                <Box component="span" sx={{ display: 'inline-flex', flexShrink: 0 }}>
+                  <SlaTimer ticket={ticket} now={now} compact />
+                </Box>
+              )
             ) : (
               <Box
                 component="span"
@@ -205,6 +214,11 @@ export function TicketRow({
               <PinnedFieldChip def={pinnedField} value={pinnedValue} size="row" />
             )}
           </Typography>
+          {phone && ticket.snoozedUntil == null ? (
+            <Box sx={{ display: 'flex', '&:not(:empty)': { marginBlockStart: 1 } }}>
+              <SlaTimer ticket={ticket} now={now} />
+            </Box>
+          ) : null}
         </Box>
 
         <Box

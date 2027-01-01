@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Env } from '@helpdock/config';
+import { DEFAULT_APP_NAME } from '@helpdock/schemas';
 import { Controller, Get, Inject, NotFoundException, Optional, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from '../auth/route-declaration.js';
@@ -20,6 +21,10 @@ import {
 } from './content-security-policy.js';
 import { InstallInfoService } from './install-info.service.js';
 import { hasCspNonceMeta, rewriteCspNonce, rewriteInstallMeta } from './install-meta.js';
+import { isManifest, renameManifest } from './web-manifest.js';
+
+/** The rating page (M1-12), the one page of this build a customer opens. */
+const CUSTOMER_PAGE = '/csat/';
 
 /** Pages a host other than the install's is answered with (the help center, M5-03). */
 export interface HostPages {
@@ -46,8 +51,9 @@ export class AdminSpaController {
   readonly #installInfo: InstallInfoService;
   readonly #hostPages: HostPages | undefined;
   readonly #mediaOrigin: string;
-  /** The build never changes while the process runs, so the file is read once. */
+  /** The build never changes while the process runs, so each file is read once. */
   #index: string | undefined;
+  readonly #manifests = new Map<string, string>();
 
   constructor(
     @Inject(ADMIN_DIST) root: string | undefined,
@@ -83,7 +89,13 @@ export class AdminSpaController {
 
     const asset = resolveAssetPath(root, pathname);
     if (asset === undefined || asset === INDEX_FILE) {
-      await this.#sendIndex(root, reply);
+      await this.#sendIndex(root, reply, pathname.startsWith(CUSTOMER_PAGE));
+      return;
+    }
+
+    // After the host check above, so a manifest answers only where it did before.
+    if (isManifest(asset)) {
+      await this.#sendManifest(root, asset, reply);
       return;
     }
 
@@ -100,14 +112,31 @@ export class AdminSpaController {
       .sendFile(asset, root, { cacheControl: false });
   }
 
-  async #sendIndex(root: string, reply: FastifyReply): Promise<void> {
+  async #sendManifest(root: string, asset: string, reply: FastifyReply): Promise<void> {
+    let built = this.#manifests.get(asset);
+    if (built === undefined) {
+      built = await readFile(path.join(root, asset), 'utf8');
+      this.#manifests.set(asset, built);
+    }
+    await reply
+      .header('cache-control', cacheControlFor(asset))
+      .type(contentTypeFor(asset) as string)
+      .send(renameManifest(built, await this.#installInfo.appName()));
+  }
+
+  async #sendIndex(root: string, reply: FastifyReply, forCustomer: boolean): Promise<void> {
     // Two requests racing here both read the file, which costs one extra read
     // and never a wrong answer. Caching the promise instead would cache a
     // rejection for the life of the process.
     this.#index ??= await readFile(path.join(root, INDEX_FILE), 'utf8');
     const nonce = hasCspNonceMeta(this.#index) ? randomBytes(16).toString('base64url') : undefined;
 
-    const installHtml = rewriteInstallMeta(this.#index, await this.#installInfo.read());
+    const info = await this.#installInfo.read();
+    // The app's name is the staff's own: a customer's tab or link preview never shows it.
+    const installHtml = rewriteInstallMeta(
+      this.#index,
+      forCustomer ? { ...info, appName: DEFAULT_APP_NAME } : info,
+    );
     const html = nonce === undefined ? installHtml : rewriteCspNonce(installHtml, nonce);
     await reply
       .header('cache-control', cacheControlFor(INDEX_FILE))

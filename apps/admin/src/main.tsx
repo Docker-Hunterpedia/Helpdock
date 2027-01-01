@@ -7,6 +7,7 @@ import { listenForInstallPrompt } from './install/installable.js';
 import { registerServiceWorker } from './install/service-worker.js';
 import { CsatApp } from './screens/csat/csat-app.tsx';
 import { UnsubscribeApp } from './screens/unsubscribe/unsubscribe-app.tsx';
+import { leaveLoadedLayers } from './ui/use-history-layer.js';
 
 const container = document.getElementById('root');
 if (!container) {
@@ -24,6 +25,8 @@ const unsubscribeToken = unsubscribeTokenFromPath(window.location.pathname);
 if (csatToken === null && unsubscribeToken === null) {
   listenForInstallPrompt();
   registerServiceWorker();
+  // M17-07: a reload keeps the history but not what a phone's sheet held.
+  leaveLoadedLayers(window.history);
 }
 
 createRoot(container).render(

@@ -116,6 +116,7 @@ M17-06 to M17-08) and docs (M17-09).
 | M17-06 | **Admin PWA.**<br>• `manifest.webmanifest` served by the api per install (name, colours from DESIGN tokens, maskable icons, `display: standalone`, `shortcuts`: My open, Unassigned, New ticket).<br>• Service worker extended to cache the **app shell only** (hashed assets); API responses never cached; caches cleared on sign-out.<br>• **Badging API** (`navigator.setAppBadge(unread)`) driven by the notification bell's count.<br>• Notification click focuses or opens the ticket.<br>• "Install Helpdock" entry in Me › Notifications with the iOS home-screen instructions.<br>• Per-device push list with Remove in Me › Notifications (push subscriptions get a device label and last-used date). | R §4.9, ADR 0002, ADR 0049 | 5 | — |
 | M17-07 | **Mobile agent layouts** (below 600 px, and DESIGN §6.5's breakpoints extended), built on M14-22's list-first narrow layout:<br>• ticket list with views switcher;<br>• ticket thread;<br>• composer (reply, note, macro, attachment);<br>• details as a bottom sheet (status, priority, assignee, department, tags);<br>• notifications;<br>• a bottom navigation (Tickets, Notifications, Search, Me).<br>Settings and admin pages show an "Open on a larger screen" state rather than a squeezed layout. New components (BottomNav, BottomSheet) are added to DESIGN.md §6 in the same PR. | DESIGN §6.5, §10 | 13 | M17-06, M14-22 |
 | M17-08 | **Push on installed apps**: a test matrix (Chrome and Edge desktop, Android Chrome, macOS Safari Add-to-Dock, iOS 16.4+ home screen), payload deep links, and documenting the iOS and EU limitations already noted in ADR 0002. A Playwright check on the subscription and click routing (push delivery itself stays a manual matrix). | ADR 0002 | 3 | M17-06 |
+| M17-11 | **The installed app's own name** (D-83): one name per server, set on System, used by the manifests and the install steps. | `Admin/System-AppName` | 1 | M17-06 |
 
 **Cross-track**
 
@@ -126,6 +127,80 @@ M17-06 to M17-08) and docs (M17-09).
 **Totals:** track D 33 days, track A 21 days, docs 5 days: about **59 days**
 (about 12 weeks for one person; about 6 weeks of calendar time with the two
 tracks in parallel).
+
+## Release 1.13: how it is built
+
+Decided on 2027-01-01, when the screens were approved (D-82). Where this
+section and the older text below disagree, this section wins. Boards:
+`Admin/Mobile-TicketList`, `-Ticket`, `-Composer`, `-Details`, `-Tabs`,
+`-LargeScreenOnly`.
+
+**When it applies**
+
+- Below 600 px (`usePhone`). From 600 px nothing changes. A computer zoomed to
+  250 % or more reports a phone's width, so every action of the wider layout
+  must still be reachable, by keyboard too.
+- Targets are at least 44 px. No action needs a swipe or a long press.
+
+**The frame**
+
+- A bottom bar with Tickets, Search, Notifications and You replaces the top bar
+  and the sidebar drawer. It is hidden while a ticket is open.
+- `/search`, `/notifications` and `/you` are ordinary routes that also draw at
+  wider widths, so turning the phone loses nothing. They are staff areas for
+  the service worker.
+- You holds what the sidebar and the account menu hold.
+
+**Tickets**
+
+- The view's name opens the views; filter and sort share one sheet; the search
+  box moves to the Search tab. "Select tickets" in the list's menu shows the
+  checkboxes, with the bulk actions at the bottom.
+- A ticket shows a two-line header, one line of state that opens the details,
+  the conversation, and a bar with Reply and Note.
+- Writing is a screen of its own. Closing it keeps the draft with its ticket in
+  memory (D-81); the bar then starts with "Draft:".
+- Details is a bottom sheet. A choice opens in the same sheet and saves at once.
+
+**Sheets and the phone's Back**
+
+- A sheet, a choice inside it and the writing screen each add one history entry,
+  so Back closes the topmost one first. An action that goes to another page
+  from a sheet replaces the sheet's entry.
+
+**Larger screen only**
+
+- Settings except your own account, Help center and Reports show "Open this on
+  a larger screen", with the page's link to copy and "Open it here anyway",
+  remembered until the app closes (session storage). Contacts stays open.
+
+**Notifications**
+
+- A phone wakes a sleeping window slowly, and a window that answers a click
+  late is reloaded today, which loses an unsent reply. The worker waits 5
+  seconds instead of 1.
+
+**Tests:** Playwright projects for a phone (Pixel 8 and iPhone 15 sizes, in
+Chromium) in `en` and `ar`. Real devices stay a manual check.
+
+**The app's own name (M17-11, D-83)** · board `Admin/System-AppName`
+
+- Setting `app.name` (`HD_APP_NAME`), install scope, at most 30 characters on
+  one line, trimmed. Empty means "Helpdock".
+- The api writes it into `name` and `short_name` of both manifests and into the
+  page's `apple-mobile-web-app-title`. Everything else in the manifests stays
+  static, above all `id`, or an installed app would become a second one.
+- Both files are public, because a browser reads them before sign-in.
+- The install card and its steps use the name where a browser's menu shows it.
+  Emails, customer pages and the product's own name do not change.
+- It replaces the 1.12 rule that the manifests hold nothing about the install.
+
+### Progress (1.13)
+
+- [x] Frame: bottom bar, Search, Notifications, You, larger-screen page
+- [x] Tickets: list, ticket, writing, details
+- [x] Guide: `using-helpdock-on-a-phone.md`
+- [x] App name (M17-11), and what to do after a domain change in `install-the-app.md`
 
 ## Release 1.12: how it is built
 
@@ -406,7 +481,7 @@ built.
 | `Admin/HelpCenter-ArticleLanguages` | M17-04 | Language panel for four and nine languages, article list chips, an unwritten version |
 | `Admin/Me-Language` | M17-05 | Admin language picker with beta labels |
 | `Admin/Me-InstallApp` and `Admin/Me-Devices` | M17-06, M17-08 | Install instructions per platform; push device list with Remove |
-| `Admin/Mobile-TicketList`, `-Ticket`, `-Composer`, `-Details`, `-Notifications`, `-LargeScreenOnly`, each in **EN and AR** | M17-07 | The mobile agent flows; BottomNav and BottomSheet as new DESIGN §6 components |
+| `Admin/Mobile-TicketList`, `-Ticket`, `-Composer`, `-Details`, `-Tabs` (Notifications, Search, You), `-LargeScreenOnly`, each in **EN and AR** | M17-07 | The mobile agent flows; BottomNav and BottomSheet as new DESIGN §6 components |
 
 ## Tests
 

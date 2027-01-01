@@ -50,6 +50,7 @@ export const DOC_GROUPS: { title: string; guides: string[] }[] = [
       'staff-and-roles',
       'notifications',
       'install-the-app',
+      'using-helpdock-on-a-phone',
       'keyboard-shortcuts',
       'reports',
       'attachments',

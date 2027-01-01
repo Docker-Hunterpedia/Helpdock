@@ -31,7 +31,7 @@ const NOW = new Date(2026, 9, 11, 10, 31, 0);
 
 const wideViewport = (): void => {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: true,
+    matches: !query.includes('max-width'),
     media: query,
     onchange: null,
     addListener: () => {},

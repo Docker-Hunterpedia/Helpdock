@@ -326,5 +326,21 @@
     "pinnedSaveFailed": "{{envKey}} sets this in the environment, so it can't be changed here. Remove it from .env to edit it here.",
     "save": "Save",
     "regionName": "System email settings"
+  },
+  "installedApp": {
+    "title": "Installed app",
+    "body": "The name agents see when they install Helpdock on a phone or computer. One name for every brand on this server.",
+    "label": "App name",
+    "hint": "Up to 30 characters. Phones show about 12 under the icon.",
+    "preview": "Preview",
+    "save": "Save",
+    "saved": "Saved. People who already installed the app may have to install it again to see the new name.",
+    "lockHint": "Locked by {{envKey}}. Remove it from .env to edit here.",
+    "loadFailed": "The app name could not be read.",
+    "saveFailed": "The name could not be saved. Try again.",
+    "errors": {
+      "tooLong": "Use at most 30 characters.",
+      "characters": "Remove the line breaks or hidden characters."
+    }
   }
 }

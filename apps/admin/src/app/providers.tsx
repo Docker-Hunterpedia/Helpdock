@@ -36,6 +36,8 @@ import { DomainsApiProvider } from '../domains/context.tsx';
 import type { EmailApi } from '../email/api.js';
 import type { HelpCenterApi } from '../help-center/api.js';
 import { HelpCenterApiProvider } from '../help-center/context.tsx';
+import { InstallProvider } from '../install/context.tsx';
+import type { Installable } from '../install/installable.js';
 import type { KnowledgeApi } from '../knowledge/api.js';
 import { KnowledgeApiProvider } from '../knowledge/context.tsx';
 import type { AttachmentUploader } from '../media/upload.js';
@@ -145,6 +147,8 @@ export interface AppProvidersProps {
   readonly notificationsApi?: NotificationsApi;
   /** Defaults to the matching adapter: this browser's push half. */
   readonly browserPush?: BrowserPush;
+  /** Defaults to the matching adapter: how this browser installs the app. */
+  readonly installable?: Installable;
   /** Defaults to the matching adapter. Only Brand › Domains reads it (M5-07). */
   readonly domainsApi?: DomainsApi;
   /** Defaults to the matching adapter. Only `Admin/AI` reads it (M7-10). */
@@ -205,6 +209,7 @@ export function AppProviders({
   helpCenterApi,
   notificationsApi,
   browserPush,
+  installable,
   domainsApi,
   aiApi,
   knowledgeApi,
@@ -250,6 +255,7 @@ export function AppProviders({
   const helpCenter = helpCenterApi ?? fallback.helpCenter;
   const notifications = notificationsApi ?? fallback.notifications;
   const push = browserPush ?? fallback.browserPush;
+  const install = installable ?? fallback.installable;
   const domains = domainsApi ?? fallback.domains;
   const ai = aiApi ?? fallback.ai;
   const knowledge = knowledgeApi ?? fallback.knowledge;
@@ -295,6 +301,17 @@ export function AppProviders({
     root.dir = direction;
     root.style.colorScheme = mode;
   }, [locale, direction, mode]);
+
+  // The installed app takes its name and shortcuts from the manifest of the
+  // language on screen; `index.html` picks the first one before React starts.
+  useEffect(() => {
+    document
+      .querySelector('link[rel="manifest"]')
+      ?.setAttribute(
+        'href',
+        locale === 'ar' ? '/manifest.ar.webmanifest' : '/manifest.webmanifest',
+      );
+  }, [locale]);
 
   const preferences = useMemo<Preferences>(
     () => ({
@@ -352,7 +369,9 @@ export function AppProviders({
                                                 <KeyboardApiProvider api={keyboard}>
                                                   <QuickSearchApiProvider api={quickSearch}>
                                                     <ToastProvider>
-                                                      <Router>{children}</Router>
+                                                      <InstallProvider installable={install}>
+                                                        <Router>{children}</Router>
+                                                      </InstallProvider>
                                                     </ToastProvider>
                                                   </QuickSearchApiProvider>
                                                 </KeyboardApiProvider>

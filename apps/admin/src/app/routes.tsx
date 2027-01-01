@@ -2,6 +2,8 @@ import { type ReactNode, useMemo } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { RequireSession } from '../auth/require-session.tsx';
 import { readPublicInstallInfo } from '../install/public-info.js';
+import { useServiceWorkerNavigation } from '../install/service-worker.js';
+import { UpdateProvider } from '../install/update-strip.tsx';
 import { AcceptInvite } from '../screens/accept-invite.tsx';
 import { YourAccountPage } from '../screens/account/account-page.tsx';
 import { AiPage } from '../screens/admin/ai/ai-page.tsx';
@@ -58,6 +60,17 @@ import { ROUTES } from './route-paths.js';
  * catch-all below sends it where every other unknown path goes.
  */
 export function AppRoutes(): ReactNode {
+  // M17-06: a notification clicked while this window is open arrives here.
+  useServiceWorkerNavigation();
+
+  return (
+    <UpdateProvider>
+      <Screens />
+    </UpdateProvider>
+  );
+}
+
+function Screens(): ReactNode {
   const install = useMemo(() => readPublicInstallInfo(), []);
 
   if (install.installState === 'fresh') {

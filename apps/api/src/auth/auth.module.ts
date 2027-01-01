@@ -22,6 +22,7 @@ import { InstallPasskeysController, PasskeysController } from './passkeys/passke
 import { PasswordHasher } from './password.js';
 import { RateLimiter } from './rate-limit.js';
 import { sessionLifetime } from './session/lifetime.js';
+import { DbSessionPushDevices } from './session/push-revocation.js';
 import { RefreshStore } from './session/refresh-store.js';
 import { SessionService } from './session/session.service.js';
 import type { SigningKeys } from './session/signing-keys.js';
@@ -116,6 +117,7 @@ export const createAuthRuntime = ({
     appUrl: env.APP_URL,
     settings,
     audit,
+    pushDevices: new DbSessionPushDevices(db),
   });
 
   const sso = new SsoIdentityService({ db, sessions, redis, settings });

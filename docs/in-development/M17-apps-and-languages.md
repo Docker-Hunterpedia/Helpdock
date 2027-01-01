@@ -127,6 +127,70 @@ M17-06 to M17-08) and docs (M17-09).
 (about 12 weeks for one person; about 6 weeks of calendar time with the two
 tracks in parallel).
 
+## Release 1.12: how it is built
+
+Decided on 2027-01-01, when the screens were approved (D-81). Where this
+section and the older text below disagree, this section wins. Boards:
+`Admin/Me-InstallApp`, `Admin/Me-Devices`, `Admin/InstalledApp`.
+
+**The app**
+
+- Two static manifests, `manifest.webmanifest` (en) and `manifest.ar.webmanifest`,
+  with the same `id`, `display: standalone`, PNG icons (maskable too) and three
+  shortcuts: My open, Unassigned, New ticket. The document links the one of its
+  language. They hold nothing about the install, so the api does not build them.
+- The service worker is registered when the staff app starts in a production
+  build, not only when push is turned on.
+- **It caches one thing: a small offline page** with its own style, script and
+  font. Hashed assets are already kept by the browser's HTTP cache for a year,
+  and a worker that served bundles could serve stale ones. It answers only page
+  loads that fail on the network or that a proxy answers with 502 to 504 or 520
+  to 526; `/api` is never touched.
+- The offline page has two messages: no internet, and the server not answering.
+
+**Notifications**
+
+- A click hands the ticket's address to an open staff window, which goes there
+  without a reload, because a reload loses a half-written reply. A window that
+  does not answer within a second is navigated, as before; with no window one
+  is opened.
+- An unsent reply stays with its ticket while the agent is on another one: kept
+  in memory only, per person, brand and ticket, at most 50, and gone on reload
+  or sign-out.
+- The icon number is the bell's unread count of the brand on screen. A push that
+  arrives while Helpdock is closed carries the unread count of its own brand.
+  Signing out clears the number.
+
+**Devices**
+
+- `push_subscriptions` gains `installed`, `last_used_at` and `session_family_id`.
+  When the staff app starts with push on, it reports the device once, which
+  refreshes the last two.
+- A subscription ends with its session when somebody ended that session: sign
+  out, sign out everywhere, a browser signed out from Security, a password
+  change or reset, a second-factor reset, a deactivated or deleted account, a reused refresh
+  token. A session that ran out, or that a role change or SSO sync ended, keeps
+  it: the person did not ask for silence, and delivery already checks who may be
+  told.
+- A browser whose subscription belongs to somebody else drops it on the next
+  sign-in, so the previous person's notifications stop on a shared computer.
+
+**Updates**
+
+- The app compares its version with the server's when its window becomes
+  visible, when realtime reconnects, and every 30 minutes. A newer server shows
+  one strip with Reload. Nothing reloads by itself.
+
+**Not in 1.12:** phone layouts (M17-07), tickets offline, a desktop shell (M20).
+
+### Progress (1.12)
+
+- [x] Api, database and delivery
+- [x] Manifest, icons, service worker, offline page
+- [x] Install card, devices card, icon number, update strip
+- [x] Guides: `install-the-app.md` (iPhone steps and Arabic menu names not yet checked on a device), `notifications.md` screen parts
+- [ ] Push matrix on real devices (M17-08)
+
 ## Release 1.11: how it is built
 
 Decided on 2026-12-31, when the screens were approved (D-80). Where this

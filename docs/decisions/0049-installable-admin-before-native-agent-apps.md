@@ -1,6 +1,6 @@
 # 0049 An installable admin (PWA) before native agent apps, and no push relay
 
-Status: proposed
+Status: accepted (D-81, 2027-01-01)
 Date: 2026-10-20
 
 ## Context
@@ -19,8 +19,8 @@ Planned in [M17 Apps and languages](../in-development/M17-apps-and-languages.md)
 
 ## Decision
 
-1. Helpdock becomes an **installable web app**: a manifest served per install, a
-   service worker that caches the app shell only, the Badging API driven by the
+1. Helpdock becomes an **installable web app**: a manifest, a service worker
+   that caches one offline page and nothing else, the Badging API driven by the
    bell's unread count, notification clicks that open the ticket, a per-device
    push list, and install instructions per platform. It installs on Chrome and
    Edge (desktop and Android) and on Safari (macOS "Add to Dock", iOS home
@@ -37,9 +37,9 @@ Planned in [M17 Apps and languages](../in-development/M17-apps-and-languages.md)
 
 - Most of what a native app would give an agent arrives for a fraction of the
   work, with no service for the project to host.
-- API responses and attachments are never cached, so nothing is left on shared
-  devices; caches and the push subscription are dropped on sign-out and on "log
-  out everywhere".
+- API responses, attachments and the app's bundles are never put in the
+  worker's cache, so nothing is left on shared devices and no stale bundle can
+  be served. A push subscription ends when somebody ends its session.
 - iOS web push depends on the home-screen install and has regional limits
   (noted in ADR 0002); email and in-app notifications remain the fallback.
 

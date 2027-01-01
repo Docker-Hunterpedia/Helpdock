@@ -1153,6 +1153,12 @@ itself is handed to the rotation through the outbox — see
 
 ### Replying
 
+A reply or note you have not sent stays with its ticket while you work on
+another one: the text, Reply or Internal note, attached files, the email being
+answered, a macro's waiting actions, the next status and the sender. It is held
+in the open page only, never saved on the device, so reloading, closing the
+window or signing out discards it.
+
 ```http
 POST /api/brands/:brandId/tickets/:ticketId/messages
 

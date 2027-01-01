@@ -92,12 +92,17 @@ export const useComposerInline = (args: UseComposerInlineArgs): ComposerInline =
 
       try {
         const rendered = await api.renderMacro(brandId, ticketId, macro.id, locale);
+        // Deleted while it was being filled in: its actions are not wanted either.
+        let replaced = false;
         setBody((held) => {
+          replaced = held.includes(word);
           const next = replaceTrigger(held, range, word, rendered.text);
           caret = next.caret;
           return next.text;
         });
-        setStaged({ macro: { id: macro.id, name: macro.name }, actions: macro.actions });
+        if (replaced) {
+          setStaged({ macro: { id: macro.id, name: macro.name }, actions: macro.actions });
+        }
       } catch (error) {
         onError(error);
       }

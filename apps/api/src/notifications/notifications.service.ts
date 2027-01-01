@@ -4,7 +4,6 @@ import {
   excerptOf,
   NOTIFICATION_PAGE_SIZE,
   NOTIFICATION_PAUSE_MAX_DAYS,
-  NOTIFICATION_WINDOW_DAYS,
   type NotificationList,
   type NotificationListQuery,
   type NotificationPreferencesUpdate,
@@ -25,10 +24,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { NOTIFICATION_EVENTS } from './notification-events.js';
-import type {
-  NotificationsRepository,
-  PanelRow,
-  SubscriptionRow,
+import {
+  type NotificationsRepository,
+  type PanelRow,
+  panelSince,
+  type SubscriptionRow,
 } from './notifications.repository.js';
 
 /**
@@ -88,7 +88,7 @@ export class NotificationsService {
   // ------------------------------------------------------------------ panel
 
   async list(context: PanelContext, query: NotificationListQuery): Promise<NotificationList> {
-    const since = new Date(this.#now().getTime() - NOTIFICATION_WINDOW_DAYS * DAY_MS);
+    const since = panelSince(this.#now());
     const [rows, unreadCount] = await Promise.all([
       this.#repository.panel(context.tx, {
         brandId: context.brandId,
@@ -254,6 +254,7 @@ export class NotificationsService {
     tx: DbTransaction,
     userId: string,
     request: PushSubscriptionCreate,
+    sessionFamilyId: string | null,
   ): Promise<PushSubscriptionView> {
     const parsed = pushSubscriptionCreateSchema.parse(request);
     const row = await this.#repository.upsertSubscription(tx, {
@@ -262,7 +263,28 @@ export class NotificationsService {
       p256dh: parsed.keys.p256dh,
       auth: parsed.keys.auth,
       label: parsed.label,
+      installed: parsed.installed,
+      sessionFamilyId,
     });
+
+    return toSubscriptionView(row);
+  }
+
+  /** The app was opened on this device: "last used" and its session are this one's. */
+  async markSubscriptionSeen(
+    tx: DbTransaction,
+    userId: string,
+    subscriptionId: string,
+    sessionFamilyId: string | null,
+  ): Promise<PushSubscriptionView> {
+    const row = await this.#repository.touchSubscription(tx, {
+      subscriptionId,
+      userId,
+      sessionFamilyId,
+    });
+    if (row === undefined) {
+      throw new NotFoundException('No such browser');
+    }
 
     return toSubscriptionView(row);
   }
@@ -303,5 +325,7 @@ const toView = (row: PanelRow): NotificationView => {
 const toSubscriptionView = (row: SubscriptionRow): PushSubscriptionView => ({
   id: row.id,
   label: row.label,
+  installed: row.installed,
   createdAt: row.createdAt.toISOString(),
+  lastUsedAt: row.lastUsedAt.toISOString(),
 });

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { HeldTimer } from '../../tickets/composer-drafts.js';
 
 /**
  * The per-reply timer of the Time card (M1-12), kept in the browser.
@@ -9,7 +10,9 @@ import { useCallback, useEffect, useState } from 'react';
  * between start and pause, so a tab that was throttled in the background still
  * counts the minutes it was open for.
  *
- * It belongs to one ticket: opening another starts from zero.
+ * It belongs to one ticket: opening another starts from zero. With `held`, its
+ * count is kept with that ticket's draft while the agent is elsewhere, and the
+ * time away is not counted.
  */
 
 export interface TicketTimer {
@@ -35,8 +38,29 @@ const TICK_MS = 1000;
 const elapsedMs = (state: TimerState, now: number): number =>
   state.bankedMs + (state.startedAt === null ? 0 : now - state.startedAt);
 
-export function useTicketTimer(ticketId: string, clock: () => number = Date.now): TicketTimer {
-  const [state, setState] = useState<TimerState>(IDLE);
+export function useTicketTimer(
+  ticketId: string,
+  clock: () => number = Date.now,
+  held?: { read(): HeldTimer | null; save(timer: HeldTimer | null): void },
+): TicketTimer {
+  const [state, setState] = useState<TimerState>(() => {
+    const kept = held?.read() ?? null;
+
+    return kept === null
+      ? IDLE
+      : { bankedMs: kept.bankedMs, startedAt: kept.running ? clock() : null };
+  });
+  const latest = useRef({ state, held, clock });
+  latest.current = { state, held, clock };
+  useEffect(
+    () => () => {
+      const { state: last, held: keep, clock: at } = latest.current;
+      const bankedMs = elapsedMs(last, at());
+      const running = last.startedAt !== null;
+      keep?.save(bankedMs === 0 && !running ? null : { bankedMs, running });
+    },
+    [],
+  );
   const [now, setNow] = useState(clock);
   const [owner, setOwner] = useState(ticketId);
 

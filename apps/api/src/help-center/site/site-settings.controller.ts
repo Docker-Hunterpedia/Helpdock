@@ -31,7 +31,7 @@ import {
 import type { FastifyRequest } from 'fastify';
 import { createZodDto, ZodSerializerDto, ZodValidationPipe } from 'nestjs-zod';
 import { Requires } from '../../auth/route-declaration.js';
-import { bearerTokenOf, verifyAccessToken } from '../../auth/session/access-token.js';
+import { callerFamilyOf } from '../../auth/session/caller-family.js';
 import type { SigningKeys } from '../../auth/session/signing-keys.js';
 import { HcBrandParamDto } from '../dto.js';
 import { context } from '../help-center.controller.js';
@@ -129,22 +129,11 @@ export class HelpCenterSiteSettingsController {
     @Body(new ZodValidationPipe(HcStaffPassRequestDto)) body: HcStaffPassRequestDto,
     @Req() request: FastifyRequest,
   ): Promise<HcStaffPassResponse> {
-    const familyId = await refreshFamilyOf(request, this.#keys);
+    // The help center's cookie follows the admin session, so there has to be one.
+    const familyId = await callerFamilyOf(request, this.#keys);
+    if (familyId === null) {
+      throw new ForbiddenException('The help center is opened from a signed-in admin session');
+    }
     return this.#passes.issue(context(), familyId, body);
   }
 }
-
-/**
- * The refresh family of the admin session behind this request. The route is
- * already authorised by `@Requires`; this only reads which browser it came
- * from. A principal that is not a browser session (the dev header, an api
- * key) has no refresh family for the help center's cookie to follow.
- */
-const refreshFamilyOf = async (request: FastifyRequest, keys: SigningKeys): Promise<string> => {
-  // No bearer token verifies as nothing, like a bad one.
-  const claims = await verifyAccessToken(bearerTokenOf(request.headers.authorization) ?? '', keys);
-  if (claims === null) {
-    throw new ForbiddenException('The help center is opened from a signed-in admin session');
-  }
-  return claims.fam;
-};

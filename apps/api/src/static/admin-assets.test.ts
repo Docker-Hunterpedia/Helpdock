@@ -132,6 +132,17 @@ describe('cacheControlFor', () => {
     );
   });
 
+  it.each([
+    'sw.js',
+    'manifest.webmanifest',
+    'manifest.ar.webmanifest',
+    'offline.html',
+    'offline.css',
+    'offline.js',
+  ])('asks about %s every time, so an upgrade reaches people at once', (file) => {
+    expect(cacheControlFor(file)).toBe('no-cache');
+  });
+
   it('gives everything else an hour', () => {
     expect(cacheControlFor('favicon.svg')).toBe('public, max-age=3600');
     expect(cacheControlFor(path.join('images', 'logo.png'))).toBe('public, max-age=3600');

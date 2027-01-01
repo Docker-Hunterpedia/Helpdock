@@ -15,7 +15,7 @@ import { DEFAULT_CONTENT_POLICY } from '@helpdock/schemas';
 import { Box, Button, Drawer, Typography } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, GitMerge, Split, TicketIcon } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../app/i18n.js';
 import { usePreferences } from '../../app/providers.tsx';
 import { useSemanticTokens } from '../../app/tokens.js';
@@ -32,6 +32,7 @@ import { isTicketingError } from '../../ticketing/api.js';
 import { usePriorityLabel } from '../../ticketing/priority-labels.tsx';
 import { refusalCopy } from '../../ticketing/refusal-copy.js';
 import { isReplyTargetError, isTicketLifecycleError } from '../../tickets/api.js';
+import type { FromChoice } from '../../tickets/composer-drafts.js';
 import { fieldLabelOf, ticketFieldsFor } from '../../tickets/custom-values.js';
 import { ticketKeys } from '../../tickets/keys.js';
 import {
@@ -41,10 +42,15 @@ import {
   withInserted,
 } from '../../tickets/macro-staging.js';
 import { mergeCandidates, visibleLinks } from '../../tickets/merge.js';
-import { acknowledgedBy, type PendingMessage, pendingReducer } from '../../tickets/pending.js';
 import {
-  NO_REPLY_TARGET,
+  acknowledgedBy,
+  type PendingAction,
+  type PendingMessage,
+  pendingReducer,
+} from '../../tickets/pending.js';
+import {
   quotePreview,
+  type ReplyTargetAction,
   recipientsNote,
   replyTargetReducer,
 } from '../../tickets/reply-target.js';
@@ -91,6 +97,7 @@ import { closeStatusOf, type DetailsRequest, useTicketShortcuts } from './ticket
 import { TicketViewSkeleton } from './ticket-skeletons.tsx';
 import { TimeCard } from './time-card.tsx';
 import { loggableSeconds } from './time-format.js';
+import { useComposerDraft } from './use-composer-draft.tsx';
 import { useComposerInline } from './use-composer-inline.js';
 import { useSpamActions } from './use-spam-actions.tsx';
 import { useTicketActivity } from './use-ticket-activity.js';
@@ -163,14 +170,35 @@ export function TicketView({
   const queryClient = useQueryClient();
   const toast = useToast();
 
-  const [mode, setMode] = useState<ComposerMode>('reply');
-  const [body, setBody] = useState('');
-  const [thenStatusId, setThenStatusId] = useState('');
+  // Held above this keyed view, so leaving the ticket keeps what was being written.
+  const composer = useComposerDraft(brandId, ticketId);
+  const { mode, body, thenStatusId, replyTarget, attachments, staged, pending } = composer.draft;
+  const uploading = composer.draft.uploads > 0;
+  const { set } = composer;
+  const setMode = (next: ComposerMode): void => {
+    set('mode', next);
+  };
+  const setBody = (next: string | ((held: string) => string)): void => {
+    set('body', next);
+  };
+  const setThenStatusId = (next: string): void => {
+    set('thenStatusId', next);
+  };
+  const setAttachments = (next: (held: readonly Attachment[]) => readonly Attachment[]): void => {
+    set('attachments', next);
+  };
+  const setStaged = (
+    next: StagedMacro | null | ((held: StagedMacro | null) => StagedMacro | null),
+  ): void => {
+    set('staged', next);
+  };
   // M14-31: the customer email the reply answers; the draft above is never touched by it.
-  const [replyTarget, dispatchTarget] = useReducer(replyTargetReducer, NO_REPLY_TARGET);
-  const [attachments, setAttachments] = useState<readonly Attachment[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const [pending, dispatch] = useReducer(pendingReducer, [] as readonly PendingMessage[]);
+  const dispatchTarget = (action: ReplyTargetAction): void => {
+    set('replyTarget', (held) => replyTargetReducer(held, action));
+  };
+  const dispatch = (action: PendingAction): void => {
+    set('pending', (held) => pendingReducer(held, action));
+  };
   // M1-09: the ⋯ menu's two dialogs, and what the merge search last asked for.
   const [dialog, setDialog] = useState<'merge' | 'split' | null>(null);
   /** M14-17. The close a required field stopped: the status asked for, and the keys still empty. */
@@ -184,18 +212,8 @@ export function TicketView({
   // M14-19: where the composer's lists float, outside its scrolling box.
   const [listHost, setListHost] = useState<HTMLElement | null>(null);
   const [collapseSignal, setCollapseSignal] = useState(0);
-  const [staged, setStaged] = useState<StagedMacro | null>(null);
-  const macroBySend = useRef(new Map<string, StagedMacro>());
-  // M10-08: the files of each send, so a reply the platform's window refuses
-  // goes back into the composer with its text instead of being lost.
-  const filesBySend = useRef(new Map<string, readonly Attachment[]>());
-  // M14-01: the sends made with "Send and close" (`⌘⇧Enter`), by `clientId`.
-  const closeBySend = useRef(new Set<string>());
   // Changes when `r` or `n` was pressed, which is what moves the caret.
   const [focusSignal, setFocusSignal] = useState<number | undefined>(undefined);
-  // What the composer holds now, for a send that is refused after the agent has moved on.
-  const composerNow = useRef({ body, mode });
-  composerNow.current = { body, mode };
   // The Internal note tab leaves the email being answered behind: a note answers no one.
   const changeMode = (next: ComposerMode): void => {
     setMode(next);
@@ -231,7 +249,16 @@ export function TicketView({
   );
 
   // M2-05: the composer's email mode and the thread's delivery marks.
-  const ticketEmail = useTicketEmail(brandId, ticketId, detail.data?.ticket.channel ?? '');
+  const chooseFrom = useCallback(
+    (choice: FromChoice | null) => {
+      set('from', choice);
+    },
+    [set],
+  );
+  const ticketEmail = useTicketEmail(brandId, ticketId, detail.data?.ticket.channel ?? '', {
+    choice: composer.draft.from,
+    choose: chooseFrom,
+  });
   const ticketTelegram = useTicketTelegram(brandId, ticketId, detail.data?.ticket.channel ?? '');
   const telegramChat = ticketTelegram.context;
 
@@ -274,7 +301,12 @@ export function TicketView({
     canWrite,
     now,
   });
-  const timer = useTicketTimer(ticketId);
+  const timer = useTicketTimer(ticketId, Date.now, {
+    read: () => composer.read().timer,
+    save: (held) => {
+      set('timer', held);
+    },
+  });
 
   // M1-15: the tags row and the editable custom fields. The definitions share
   // the Custom fields tab's key, so an edit there is what the panel draws next.
@@ -320,22 +352,22 @@ export function TicketView({
     }
 
     const timer = setInterval(() => {
-      dispatch({ type: 'expired', now: Date.now() });
+      set('pending', (held) => pendingReducer(held, { type: 'expired', now: Date.now() }));
     }, EXPIRY_TICK_MS);
 
     return () => {
       clearInterval(timer);
     };
-  }, [pending]);
+  }, [pending, set]);
 
   const messages = detail.data?.messages.messages ?? [];
 
   // Whatever the server's own copy has arrived for, this screen stops drawing.
   useEffect(() => {
     for (const clientId of acknowledgedBy(pending, messages)) {
-      dispatch({ type: 'acknowledged', clientId });
+      set('pending', (held) => pendingReducer(held, { type: 'acknowledged', clientId }));
     }
-  }, [pending, messages]);
+  }, [pending, messages, set]);
 
   const send = useMutation({
     mutationFn: async (message: PendingMessage) => {
@@ -349,14 +381,12 @@ export function TicketView({
         ...(message.timeSpentSeconds === undefined
           ? {}
           : { timeSpentSeconds: message.timeSpentSeconds }),
-        ...(message.kind === 'public' && ticketEmail.emailFrom !== undefined
-          ? { emailFrom: ticketEmail.emailFrom }
-          : {}),
+        ...(message.emailFrom === undefined ? {} : { emailFrom: message.emailFrom }),
         ...(message.kind === 'public' && message.replyToMessageId !== undefined
           ? { replyToMessageId: message.replyToMessageId }
           : {}),
       };
-      const macro = macroBySend.current.get(message.clientId);
+      const { macro } = message;
       if (macro === undefined) {
         return api.reply(brandId, ticketId, request);
       }
@@ -375,9 +405,7 @@ export function TicketView({
       return result.message;
     },
     onSuccess: async (saved, message) => {
-      const macro = macroBySend.current.get(message.clientId);
-      macroBySend.current.delete(message.clientId);
-      filesBySend.current.delete(message.clientId);
+      const { macro } = message;
       dispatch({ type: 'acknowledged', clientId: message.clientId });
       queryClient.setQueryData<TicketDetail>(ticketKeys.detail(brandId, ticketId), (held) =>
         held === undefined
@@ -402,13 +430,12 @@ export function TicketView({
       // A macro's own status wins over "Then set status" (artboard
       // `AdminComposerMacros`), so the second is not sent at all. "Send and
       // close" is "Then set status" with the close status (M14-01).
-      const after = closeBySend.current.delete(message.clientId)
-        ? (closeStatusOf(directory.statuses)?.id ?? '')
-        : thenStatusId;
+      const after = message.close ? (closeStatusOf(directory.statuses)?.id ?? '') : thenStatusId;
       if (after !== '' && !setsStatus(macro ?? null)) {
         await update.mutateAsync({ statusId: after });
       }
-      setThenStatusId('');
+      // A status picked since for the next reply stays.
+      set('thenStatusId', (held) => (held === thenStatusId ? '' : held));
 
       if (macro !== undefined) {
         // Using one moves it up the picker's order (M14-14).
@@ -424,46 +451,62 @@ export function TicketView({
       }
     },
     onError: (error, message) => {
-      // M10-06: the reply window closed while the agent was writing. The api
-      // wrote nothing, and the strip now says so; the text, the files and the
-      // macro go back where they were, so there is nothing to retry.
-      if (ticketMeta.refused(error)) {
-        dispatch({ type: 'discarded', clientId: message.clientId });
-        const files = filesBySend.current.get(message.clientId);
-        filesBySend.current.delete(message.clientId);
-        const macro = macroBySend.current.get(message.clientId);
-        macroBySend.current.delete(message.clientId);
-        setMode('reply');
-        setBody((held) => (held === '' ? message.bodyText : held));
-        if (files !== undefined) {
-          setAttachments((held) => (held.length === 0 ? files : held));
+      // Nothing on screen shows a send that failed for a ticket the agent has left.
+      const elsewhere = !composer.onScreen();
+      const sayElsewhere = (): void => {
+        const reference = detail.data === undefined ? '' : ticketReference(detail.data.ticket);
+        toast({
+          tone: 'danger',
+          message: t('tickets:toast.sendFailedElsewhere', { reference: isolate(reference) }),
+        });
+      };
+      // A refused reply goes back into the composer only while the composer is free: nothing
+      // typed or attached since, and no note begun (a note must never turn into a reply).
+      // One write: a draft blank for a moment would be dropped with its sender and status.
+      const restore = (goneMessageId?: string): boolean => {
+        const now = composer.read();
+        if (now.body.trim() !== '' || now.attachments.length > 0 || now.mode !== 'reply') {
+          dispatch({ type: 'failed', clientId: message.clientId });
+          return false;
         }
-        if (macro !== undefined) {
-          setStaged(macro);
+        composer.update((held) => ({
+          ...held,
+          pending: pendingReducer(held.pending, { type: 'discarded', clientId: message.clientId }),
+          body: message.bodyText,
+          attachments: message.files ?? [],
+          staged: message.macro ?? held.staged,
+          replyTarget:
+            goneMessageId === undefined
+              ? held.replyTarget
+              : replyTargetReducer(held.replyTarget, { type: 'gone', messageId: goneMessageId }),
+        }));
+        return true;
+      };
+      // M10-06: the reply window closed while the agent was writing. The api
+      // wrote nothing, and the strip now says so, so there is nothing to retry.
+      if (ticketMeta.refused(error)) {
+        restore();
+        if (elsewhere) {
+          sayElsewhere();
         }
         return;
       }
       // M14-31: the email it answered is gone; nothing was sent. The text goes back
       // into the composer under a strip that says so, to be cleared or moved.
       if (isReplyTargetError(error) && message.replyToMessageId !== undefined) {
-        closeBySend.current.delete(message.clientId);
-        const now = composerNow.current;
-        // The agent has moved on: something is typed, or the Internal note tab is open. The
-        // composer stays exactly as it is and the reply waits as "not sent" in the thread.
-        if (now.body.trim() !== '' || now.mode !== 'reply') {
-          dispatch({ type: 'failed', clientId: message.clientId });
+        const restored = restore(message.replyToMessageId);
+        if (elsewhere) {
+          sayElsewhere();
+        } else if (!restored) {
           toast({ tone: 'danger', message: t('tickets:replyTo.unavailable') });
-          return;
         }
-        dispatch({ type: 'discarded', clientId: message.clientId });
-        macroBySend.current.delete(message.clientId);
-        filesBySend.current.delete(message.clientId);
-        setBody(message.bodyText);
-        dispatchTarget({ type: 'gone', messageId: message.replyToMessageId });
         return;
       }
-      closeBySend.current.delete(message.clientId);
       dispatch({ type: 'failed', clientId: message.clientId });
+      if (elsewhere) {
+        sayElsewhere();
+        return;
+      }
       toast({
         tone: 'danger',
         message:
@@ -1092,24 +1135,23 @@ export function TicketView({
       ...(mode === 'reply' && replyTarget.messageId !== null
         ? { replyToMessageId: replyTarget.messageId }
         : {}),
+      ...(mode === 'reply' && ticketEmail.emailFrom !== undefined
+        ? { emailFrom: ticketEmail.emailFrom }
+        : {}),
+      ...(mode === 'reply' && staged !== null ? { macro: staged } : {}),
+      ...(attachments.length > 0 ? { files: attachments } : {}),
+      ...(close ? { close } : {}),
       createdAt: new Date().toISOString(),
       sentAt: Date.now(),
       state: 'sending',
     };
 
-    if (staged !== null && message.kind === 'public') {
-      macroBySend.current.set(message.clientId, staged);
+    if (message.macro !== undefined) {
       setStaged(null);
-    }
-    if (attachments.length > 0) {
-      filesBySend.current.set(message.clientId, attachments);
-    }
-    if (close) {
-      closeBySend.current.add(message.clientId);
     }
     dispatch({ type: 'queued', message });
     setBody('');
-    setAttachments([]);
+    setAttachments(() => []);
     dispatchTarget({ type: 'clear' });
     send.mutate(message);
   };
@@ -1120,7 +1162,7 @@ export function TicketView({
    * presign request and again to the stored object.
    */
   const attach = async (files: readonly File[]): Promise<void> => {
-    setUploading(true);
+    set('uploads', (held) => held + 1);
     try {
       for (const file of files) {
         const verdict = wouldAccept(policy, file);
@@ -1144,7 +1186,7 @@ export function TicketView({
         }
       }
     } finally {
-      setUploading(false);
+      set('uploads', (held) => Math.max(0, held - 1));
     }
   };
 

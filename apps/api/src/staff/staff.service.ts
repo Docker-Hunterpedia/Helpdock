@@ -20,6 +20,7 @@ import type { AuthService } from '../auth/auth.service.js';
 import type { EmailTokenStore } from '../auth/email-token.store.js';
 import { EMAIL_DISPATCH_RULE, type RateLimiter } from '../auth/rate-limit.js';
 import { lockSessionWriteAuthority } from '../auth/session/authority-lock.js';
+import type { RevocationReason } from '../auth/session/push-revocation.js';
 import type { SessionService } from '../auth/session/session.service.js';
 import type { Logger } from '../logging/logger.js';
 import { writeStaffAudit } from './audit.js';
@@ -559,7 +560,11 @@ export class StaffService {
    * (≤ 10 min lag); sockets disconnected" (DOMAIN-RULES §12). The broadcast the
    * revocation publishes is what M0-13 listens to.
    */
-  async #revokeAndNotify(context: StaffContext, userId: string, reason: string): Promise<void> {
+  async #revokeAndNotify(
+    context: StaffContext,
+    userId: string,
+    reason: RevocationReason,
+  ): Promise<void> {
     const revoked = await this.#parts.sessions.revokeEverything(userId, reason);
 
     this.#parts.logger.info(

@@ -166,8 +166,13 @@ export type EmailDelivery = z.infer<typeof emailDeliverySchema>;
 
 export const pushSubscriptionSchema = z.object({
   id: z.uuid(),
+  /** "Chrome · Windows" for a browser; only the system, "Windows", for the installed app. */
   label: z.string(),
+  /** Turned on from the installed app rather than a browser tab (M17-06). */
+  installed: z.boolean(),
   createdAt: z.iso.datetime(),
+  /** When Helpdock was last opened there, not when it was last notified. */
+  lastUsedAt: z.iso.datetime(),
 });
 export type PushSubscriptionView = z.infer<typeof pushSubscriptionSchema>;
 
@@ -270,6 +275,7 @@ export const pushSubscriptionCreateSchema = z.strictObject({
     auth: z.string().min(1).max(64).regex(BASE64URL),
   }),
   label: z.string().trim().max(80).default(''),
+  installed: z.boolean().default(false),
 });
 export type PushSubscriptionCreate = z.input<typeof pushSubscriptionCreateSchema>;
 

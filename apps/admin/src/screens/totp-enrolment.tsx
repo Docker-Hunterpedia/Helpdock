@@ -25,6 +25,7 @@ import { useSemanticTokens } from '../app/tokens.js';
 import { isAuthError } from '../auth/api.js';
 import { retryAfterMinutes } from '../auth/auth-error.js';
 import { useAuthApi, useSetSession } from '../auth/session.tsx';
+import { useForgetDevice } from '../install/forget-device.js';
 import { AlertBanner } from '../ui/alert-banner.tsx';
 import { Field, fieldDescribedBy } from '../ui/field.tsx';
 import { QrCode } from '../ui/qr-code.tsx';
@@ -196,9 +197,12 @@ export function TotpEnrolment(): ReactNode {
     },
   });
 
+  const forgetDevice = useForgetDevice();
+
   const signOut = useMutation({
     mutationFn: () => api.signOut(),
     onSettled: () => {
+      forgetDevice();
       void navigate(ROUTES.signIn, { replace: true });
     },
   });

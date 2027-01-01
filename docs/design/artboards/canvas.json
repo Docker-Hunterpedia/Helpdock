@@ -1149,6 +1149,27 @@
    "w": 1700,
    "x": 4640,
    "y": 121020
+  },
+  "AdminMeInstallApp.dc.html": {
+   "h": 2580,
+   "title": "Admin/Me-InstallApp",
+   "w": 1800,
+   "x": 0,
+   "y": 122940
+  },
+  "AdminMeDevices.dc.html": {
+   "h": 1300,
+   "title": "Admin/Me-Devices",
+   "w": 1740,
+   "x": 1880,
+   "y": 122940
+  },
+  "AdminInstalledApp.dc.html": {
+   "h": 1720,
+   "title": "Admin/InstalledApp",
+   "w": 1800,
+   "x": 3700,
+   "y": 122940
   }
  },
  "createdOnFiles": {
@@ -1389,7 +1410,7 @@
   "m17": {
    "kind": "title1",
    "maxW": 6400,
-   "text": "M17 Languages — brand languages, texts and articles in more languages, help center switcher, chat in French and Persian (1.11)",
+   "text": "M17 Languages and the installable app — languages (1.11); install card, devices, the installed app (1.12)",
    "w": 240,
    "x": 0,
    "y": 117580
@@ -1559,7 +1580,10 @@
   "AdminHelpCenterArticleLanguages.dc.html",
   "HelpCenterLanguageSwitcher.dc.html",
   "HelpCenterArticleFA.dc.html",
-  "WidgetLocaleFA.dc.html"
+  "WidgetLocaleFA.dc.html",
+  "AdminMeInstallApp.dc.html",
+  "AdminMeDevices.dc.html",
+  "AdminInstalledApp.dc.html"
  ],
  "pages": [],
  "title": "Helpdock Design System"

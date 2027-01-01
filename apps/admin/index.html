@@ -19,6 +19,15 @@
     <!-- Empty under Vite; the api fills it with the nonce in the production CSP. -->
     <meta name="helpdock:csp-nonce" content="" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!--
+      The installed app (M17-06). The manifest's address is set by the script
+      below, by language: a link with no `href` is not fetched until then.
+    -->
+    <link rel="manifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Helpdock" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F7F5F0" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15171B" />
     <title>Helpdock</title>
     <!--
       Runs before the bundle so `dir` is already right when the first frame
@@ -58,6 +67,8 @@
         root.lang = locale;
         root.dir = locale === 'ar' ? 'rtl' : 'ltr';
         root.style.colorScheme = mode;
+        document.querySelector('link[rel="manifest"]').href =
+          locale === 'ar' ? '/manifest.ar.webmanifest' : '/manifest.webmanifest';
       })();
     </script>
   </head>

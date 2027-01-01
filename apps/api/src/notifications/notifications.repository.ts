@@ -16,6 +16,7 @@ import {
 import {
   type EmailDelivery,
   type EmailSchedule,
+  NOTIFICATION_WINDOW_DAYS,
   type NotificationKind,
   type NotificationPreferences,
   type NotificationSounds,
@@ -122,8 +123,18 @@ export interface SubscriptionRow {
   readonly p256dh: string;
   readonly auth: string;
   readonly label: string;
+  readonly installed: boolean;
   readonly createdAt: Date;
+  readonly lastUsedAt: Date;
+  /** The session that subscribed or last opened the app there; null from before 1.12. */
+  readonly sessionFamilyId: string | null;
 }
+
+const DAY_MS = 86_400_000;
+
+/** The oldest notification the bell shows and counts. */
+export const panelSince = (now: Date): Date =>
+  new Date(now.getTime() - NOTIFICATION_WINDOW_DAYS * DAY_MS);
 
 const reference = sql<string>`${tickets.prefix} || '-' || ${tickets.number}::text`;
 
@@ -431,7 +442,7 @@ export class NotificationsRepository {
    */
   async upsertSubscription(
     tx: DbTransaction,
-    values: Omit<SubscriptionRow, 'id' | 'createdAt'>,
+    values: Omit<SubscriptionRow, 'id' | 'createdAt' | 'lastUsedAt'>,
   ): Promise<SubscriptionRow> {
     const [row] = await tx
       .insert(pushSubscriptions)
@@ -443,7 +454,10 @@ export class NotificationsRepository {
           p256dh: values.p256dh,
           auth: values.auth,
           label: values.label,
+          installed: values.installed,
+          sessionFamilyId: values.sessionFamilyId,
           createdAt: sql`now()`,
+          lastUsedAt: sql`now()`,
         },
       })
       .returning();
@@ -452,6 +466,28 @@ export class NotificationsRepository {
     if (row === undefined) {
       throw new Error('The push subscription upsert returned no row.');
     }
+
+    return row;
+  }
+
+  /** Marks one of `userId`'s browsers as used now, by this session. Undefined when not theirs. */
+  async touchSubscription(
+    tx: DbTransaction,
+    {
+      subscriptionId,
+      userId,
+      sessionFamilyId,
+    }: {
+      readonly subscriptionId: string;
+      readonly userId: string;
+      readonly sessionFamilyId: string | null;
+    },
+  ): Promise<SubscriptionRow | undefined> {
+    const [row] = await tx
+      .update(pushSubscriptions)
+      .set({ lastUsedAt: sql`now()`, sessionFamilyId })
+      .where(and(eq(pushSubscriptions.id, subscriptionId), eq(pushSubscriptions.userId, userId)))
+      .returning();
 
     return row;
   }
@@ -519,17 +555,51 @@ export class NotificationsRepository {
     return rows;
   }
 
+  /**
+   * The bell's number. A request's transaction is already narrowed to the
+   * reader's departments; the worker's sees them all, so it names them.
+   */
   async unreadCount(
     tx: DbTransaction,
-    { brandId, userId, since }: { brandId: string; userId: string; since: Date },
+    {
+      brandId,
+      userId,
+      since,
+      departmentIds = 'all',
+    }: {
+      readonly brandId: string;
+      readonly userId: string;
+      readonly since: Date;
+      readonly departmentIds?: readonly string[] | 'all';
+    },
   ): Promise<number> {
     const [row] = await tx
       .select({ unread: count() })
       .from(notifications)
       .innerJoin(tickets, eq(tickets.id, notifications.ticketId))
-      .where(this.#mine({ brandId, userId, since, unreadOnly: true }));
+      .where(
+        and(
+          this.#mine({ brandId, userId, since, unreadOnly: true }),
+          departmentIds === 'all' ? undefined : inArray(tickets.departmentId, [...departmentIds]),
+        ),
+      );
 
     return row?.unread ?? 0;
+  }
+
+  /** The departments one person works in, in one brand; undefined without a role there. */
+  async departmentsOf(
+    tx: DbTransaction,
+    brandId: string,
+    userId: string,
+  ): Promise<string[] | 'all' | undefined> {
+    const [row] = await tx
+      .select({ departmentIds: userBrandRoles.departmentIds })
+      .from(userBrandRoles)
+      .where(and(eq(userBrandRoles.brandId, brandId), eq(userBrandRoles.userId, userId)))
+      .limit(1);
+
+    return row === undefined ? undefined : departmentScopeOf(row.departmentIds);
   }
 
   async markRead(

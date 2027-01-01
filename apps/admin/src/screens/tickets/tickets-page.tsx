@@ -46,6 +46,8 @@ import {
   intentOf,
   queryOf,
   resolveWorkspace,
+  SHORTCUT,
+  shortcutView,
   viewFiltersOf,
   viewLabel,
   type WorkspaceFilters,
@@ -247,6 +249,37 @@ export function TicketsPage(): ReactNode {
       { replace: true },
     );
   }, [intent, layout, params, navigate, setParams]);
+
+  // A shortcut of the installed app (M17-06), `/tickets?shortcut=…`, is used once.
+  const shortcut = params.get(SHORTCUT);
+  useEffect(() => {
+    if (shortcut === null) {
+      return;
+    }
+    const builtIn = shortcutView(shortcut);
+    // The views carry the brand's own ids, so a view shortcut waits for them.
+    if (builtIn !== null && views.isPending) {
+      return;
+    }
+    if (shortcut === 'new' && session.user.role !== 'viewer') {
+      setDialogOpen(true);
+    }
+    const viewId =
+      builtIn === null
+        ? null
+        : (views.data?.views.find((candidate) => candidate.builtIn === builtIn)?.id ?? ALL_VIEW);
+    setParams(
+      (previous) => {
+        if (viewId !== null) {
+          return new URLSearchParams({ view: viewId });
+        }
+        const next = new URLSearchParams(previous);
+        next.delete(SHORTCUT);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [shortcut, views.isPending, views.data, session.user.role, setParams]);
 
   // The list was asked for from a ticket and has now come back; later returns
   // to it, by the back button, should not repeat the request.

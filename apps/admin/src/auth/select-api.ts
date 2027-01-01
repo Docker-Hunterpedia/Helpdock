@@ -31,6 +31,8 @@ import { MockHelpCenterApi } from '../help-center/mock-api.js';
 import type { ImportsApi } from '../imports/api.js';
 import { HttpImportsApi } from '../imports/http-api.js';
 import { MockImportsApi } from '../imports/mock-api.js';
+import type { Installable } from '../install/installable.js';
+import { MockInstallable, NavigatorInstallable } from '../install/installable.js';
 import { HttpKeyboardApi, type KeyboardApi, MockKeyboardApi } from '../keyboard/api.js';
 import type { KnowledgeApi } from '../knowledge/api.js';
 import { HttpKnowledgeApi } from '../knowledge/http-api.js';
@@ -102,6 +104,8 @@ export interface AdminApis {
   readonly notifications: NotificationsApi;
   /** M3-07: this browser's push half, which the mock replaces with a fixture too. */
   readonly browserPush: BrowserPush;
+  /** M17-06: whether and how this browser installs the app. */
+  readonly installable: Installable;
   /** M5-07: Brand › Domains. */
   readonly domains: DomainsApi;
   /** M7-10: `Admin/AI`. */
@@ -175,6 +179,7 @@ export function createApis(
       helpCenter: new HttpHelpCenterApi(transport),
       notifications: new HttpNotificationsApi(transport),
       browserPush: new NavigatorBrowserPush(),
+      installable: new NavigatorInstallable(),
       domains: new HttpDomainsApi(transport),
       ai: new HttpAiApi(transport),
       knowledge: new HttpKnowledgeApi(transport),
@@ -229,6 +234,7 @@ export function createApis(
     helpCenter,
     notifications: new MockNotificationsApi(),
     browserPush: new MockBrowserPush(),
+    installable: new MockInstallable(),
     domains: new MockDomainsApi(),
     ai: new MockAiApi(),
     knowledge: new MockKnowledgeApi(),

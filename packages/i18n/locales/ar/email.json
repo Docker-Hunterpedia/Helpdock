@@ -253,7 +253,7 @@
     "sentTo": "Helpdock · أُرسلت إلى {{email}}",
     "push": {
       "testTitle": "إشعار تجريبي من Helpdock",
-      "testBody": "الإشعارات الفورية تعمل على هذا المتصفح."
+      "testBody": "الإشعارات تعمل على هذا الجهاز."
     }
   },
   "notificationBatch": {

@@ -26,4 +26,9 @@ export interface NotificationsApi {
   updateSettings(update: NotificationPreferencesUpdate): Promise<NotificationPreferencesView>;
   subscribe(subscription: PushSubscriptionCreate): Promise<PushSubscriptionView>;
   unsubscribe(subscriptionId: string): Promise<void>;
+  /**
+   * M17-06. "Helpdock is open on this device": refreshes its last-used date and
+   * ties it to this session. A 404 means the subscription is not the caller's.
+   */
+  seen(subscriptionId: string): Promise<PushSubscriptionView>;
 }

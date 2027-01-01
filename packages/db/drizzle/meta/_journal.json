@@ -624,6 +624,13 @@
       "when": 1798686169633,
       "tag": "0090_brand_text_translations",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798817614553,
+      "tag": "0091_installed_app_devices",
+      "breakpoints": true
     }
   ]
 }

@@ -35,7 +35,13 @@ export function SettingsShell(): ReactNode {
   );
 
   return (
-    <Box sx={{ minHeight: '100dvh', paddingBlock: 5, paddingInline: { xs: 4, md: 6 } }}>
+    <Box
+      sx={{
+        minHeight: 'calc(100dvh - var(--hd-strip, 0px))',
+        paddingBlock: 5,
+        paddingInline: { xs: 4, md: 6 },
+      }}
+    >
       <Box sx={{ maxInlineSize: SETTINGS_CONTENT_MAX }}>
         <SettingsHeaderContext.Provider value={header}>
           <Outlet />

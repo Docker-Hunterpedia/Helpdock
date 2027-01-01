@@ -3,12 +3,14 @@ import type { Db } from '@helpdock/db';
 import { type DynamicModule, Module } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { RateLimiter } from '../auth/rate-limit.js';
+import type { SigningKeys } from '../auth/session/signing-keys.js';
 import { PresenceStore } from '../realtime/presence.store.js';
 import { DB, ENV, REDIS, SETTINGS } from '../runtime/tokens.js';
 import { InstallChannels } from './install-channels.js';
 import { MentionCandidatesController } from './mention-candidates.controller.js';
 import { MentionCandidatesService } from './mention-candidates.service.js';
 import {
+  NOTIFICATION_SIGNING_KEYS,
   NotificationPreferencesController,
   NotificationsController,
 } from './notifications.controller.js';
@@ -27,7 +29,7 @@ import { UnsubscribeTokens } from './unsubscribe-tokens.js';
 @Module({})
 // biome-ignore lint/complexity/noStaticOnlyClass: a Nest module is a decorated class; `forRoot` is the framework's own shape for a dynamic one.
 export class NotificationsModule {
-  static forRoot(): DynamicModule {
+  static forRoot({ signingKeys }: { readonly signingKeys: SigningKeys }): DynamicModule {
     return {
       module: NotificationsModule,
       controllers: [
@@ -37,6 +39,8 @@ export class NotificationsModule {
         MentionCandidatesController,
       ],
       providers: [
+        // Reads which session a subscription was made from.
+        { provide: NOTIFICATION_SIGNING_KEYS, useValue: signingKeys },
         {
           provide: NotificationsService,
           inject: [SETTINGS, REDIS],

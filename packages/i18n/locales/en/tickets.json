@@ -421,6 +421,7 @@
     "updated": "Ticket updated",
     "failed": "That did not work. Try again.",
     "sendFailed": "Not sent. Try again.",
+    "sendFailedElsewhere": "Your reply on {{reference}} was not sent. It is waiting in that ticket.",
     "markedSpam": "Marked as spam",
     "markedSpamBlocked": "Marked as spam and blocked {{sender}}",
     "notSpam": "Moved back to open",

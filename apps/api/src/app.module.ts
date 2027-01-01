@@ -315,7 +315,7 @@ export class AppModule implements NestModule {
         macros,
         AuditLogModule.forRoot(),
         // M3-07: the bell's panel and the Notifications tab. Delivery runs in the worker.
-        NotificationsModule.forRoot(),
+        NotificationsModule.forRoot({ signingKeys: options.auth.signingKeys }),
         // M14-01: the single-key shortcuts switch.
         KeyboardModule.forRoot(),
         // M14-05: the command palette's quick search.

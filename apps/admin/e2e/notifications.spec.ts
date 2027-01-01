@@ -9,7 +9,7 @@ import { strings } from './strings.js';
 
 /**
  * M3-07 in the browser (artboard `AdminNotifications`): the bell in the brand
- * row, its panel, and the Notifications tab of Your account with its push card.
+ * row, its panel, and the Notifications tab of Your account with its devices card.
  *
  * The api and this browser's push half are the mock adapters, chosen by the same
  * `VITE_AUTH_API=mock` switch as the rest (`auth/select-api.ts`); two storage
@@ -103,7 +103,7 @@ test.describe('notifications', () => {
     await expect(bell(page, locale, 0)).toBeVisible();
   });
 
-  test('saves what you are told about, and turns push on, tests it and off', async ({
+  test('saves what you are told about, and turns this device on, tests it and off', async ({
     page,
     appLocale: locale,
   }) => {
@@ -123,18 +123,16 @@ test.describe('notifications', () => {
     await page.getByRole('button', { name: t('me:notifications.save') }).click();
     await expect(page.getByText(t('me:notifications.saved'))).toBeVisible();
 
-    await page.getByRole('button', { name: t('me:notifications.push.turnOn') }).click();
-    await expect(page.getByText(t('me:notifications.push.enabled'), { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: t('me:notifications.push.test') }).click();
-    await expect(page.getByText(t('me:notifications.push.testSent'))).toBeVisible();
+    await page.getByRole('button', { name: t('me:notifications.devices.turnOn') }).click();
+    await expect(page.getByText(t('me:notifications.devices.on'), { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: t('me:notifications.devices.test') }).click();
+    await expect(page.getByText(t('me:notifications.devices.testSent'))).toBeVisible();
 
     // Exact: Arabic "Pause notifications" contains the word for "Turn off".
     await page
-      .getByRole('button', { name: t('me:notifications.push.turnOff'), exact: true })
+      .getByRole('button', { name: t('me:notifications.devices.turnOff'), exact: true })
       .click();
-    await expect(
-      page.getByText(t('me:notifications.push.notEnabled'), { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText(t('me:notifications.devices.off'), { exact: true })).toBeVisible();
   });
 
   test('says the browser blocked push when the prompt is refused', async ({
@@ -146,9 +144,9 @@ test.describe('notifications', () => {
     await signIn(page, locale);
     await openNotificationsTab(page, locale);
 
-    await page.getByRole('button', { name: t('me:notifications.push.turnOn') }).click();
+    await page.getByRole('button', { name: t('me:notifications.devices.turnOn') }).click();
 
-    await expect(page.getByText(t('me:notifications.push.blockedHeading'))).toBeVisible();
+    await expect(page.getByText(t('me:notifications.devices.blockedHeading'))).toBeVisible();
     expect(await violations(page)).toEqual([]);
   });
 
@@ -161,7 +159,7 @@ test.describe('notifications', () => {
     await signIn(page, locale);
     await openNotificationsTab(page, locale);
 
-    await expect(page.getByText(t('me:notifications.push.notSetUpHeading'))).toBeVisible();
+    await expect(page.getByText(t('me:notifications.devices.notSetUpHeading'))).toBeVisible();
     await expect(
       page.getByRole('checkbox', {
         name: t('me:notifications.cell', {

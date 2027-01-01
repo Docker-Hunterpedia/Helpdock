@@ -1,5 +1,18 @@
 # @helpdock/api
 
+## 1.12.0
+
+### Minor Changes
+
+- Staff can install Helpdock as an app (M17-06, [#526](https://github.com/Docker-Hunterpedia/Helpdock/issues/526)): a manifest per admin language, icons, three shortcuts, and a service worker that stores one offline page and nothing else. The page also shows when a proxy answers 502 to 504 or 520 to 526 because the server is down. An open app says when the server was updated and never reloads by itself.
+- Push notifications end with the session of their device (M17-08, [#526](https://github.com/Docker-Hunterpedia/Helpdock/issues/526)): signing out, signing out everywhere, signing a browser out from Security, a password change or reset, a second-factor reset, a reused refresh token, and a deactivated or deleted account. A session that ran out, or that a role change ended, keeps them. Your account › Notifications lists every device with its last use. `POST /api/me/push-subscriptions/:id/seen` is new, and a push subscription has `installed` and `lastUsedAt`. Migration `0091_installed_app_devices`.
+- Each push carries the unread count of its brand, which the app's icon shows.
+
+### Patch Changes
+
+- Clicking a notification opens the ticket in the window you already have, without reloading it.
+- An unsent reply stays with its ticket while you open another one. It is kept in the page's memory only.
+
 ## 1.11.0
 
 ### Minor Changes

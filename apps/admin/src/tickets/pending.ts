@@ -1,4 +1,5 @@
-import type { TicketMessage, TicketMessageKind } from '@helpdock/schemas';
+import type { Attachment, TicketMessage, TicketMessageKind } from '@helpdock/schemas';
+import type { StagedMacro } from './macro-staging.js';
 
 /**
  * The composer's half of the delivery contract (DOMAIN-RULES §7).
@@ -43,6 +44,14 @@ export interface PendingMessage {
   readonly timeSpentSeconds?: number;
   /** M14-31. The customer email it answers; a retry answers the same one. */
   readonly replyToMessageId?: string;
+  /** The sender picked for it; a retry goes out as the same one. */
+  readonly emailFrom?: string;
+  /** M3-06: the macro whose kept actions go with it, on a retry too. */
+  readonly macro?: StagedMacro;
+  /** The files as the composer held them, to put back if the send is refused. */
+  readonly files?: readonly Attachment[];
+  /** M14-01: "Send and close". A failed request drops it. */
+  readonly close?: boolean;
   /** When the composer sent it, which is where it sits in the thread. */
   readonly createdAt: string;
   /** Epoch milliseconds of the attempt, for the ten-second rule. */
@@ -81,9 +90,14 @@ export const pendingReducer = (
       return pending.filter((message) => message.clientId !== action.clientId);
 
     case 'failed':
-      return pending.map((message) =>
-        message.clientId === action.clientId ? { ...message, state: 'failed' as const } : message,
-      );
+      return pending.map((message) => {
+        if (message.clientId !== action.clientId) {
+          return message;
+        }
+        const { close: _close, ...rest } = message;
+
+        return { ...rest, state: 'failed' as const };
+      });
 
     case 'expired':
       return pending.map((message) =>

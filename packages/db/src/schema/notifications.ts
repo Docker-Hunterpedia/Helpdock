@@ -170,13 +170,24 @@ export const pushSubscriptions = pgTable(
     endpoint: text('endpoint').notNull(),
     p256dh: text('p256dh').notNull(),
     auth: text('auth').notNull(),
-    /** "Chrome on macOS", as the browser described itself. Display only. */
+    /** "Chrome · Windows" for a browser, the system alone for the installed app. Display only. */
     label: text('label').notNull().default(''),
+    /** Turned on from the installed app rather than a browser tab (M17-06). */
+    installed: boolean('installed').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** When Helpdock was last opened there, not when it was last notified. */
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * The refresh family of the session that turned push on or last opened the
+     * app there, so ending that session ends the subscription (DOMAIN-RULES §20).
+     * Null for a subscription made before 1.12.
+     */
+    sessionFamilyId: uuid('session_family_id'),
   },
   (table) => [
     unique('push_subscriptions_endpoint_key').on(table.endpoint),
     index('push_subscriptions_user_idx').on(table.userId),
+    index('push_subscriptions_session_family_idx').on(table.sessionFamilyId),
   ],
 );
 

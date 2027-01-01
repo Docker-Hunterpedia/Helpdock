@@ -1882,7 +1882,7 @@ describe('me and signing out', () => {
     const user = staff.add(await newUser());
     const [firefox, safari] = await twoBrowsers();
 
-    await sessions.revokeEverythingExcept(user.id, safari, 'password-changed');
+    await sessions.revokeEverythingExcept(user.id, safari, 'password-change');
 
     expect(revocations()).toEqual([
       expect.objectContaining({ principalId: user.id, familyIds: [firefox] }),

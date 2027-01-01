@@ -16,10 +16,14 @@ import {
   Post,
   Put,
   Query,
+  Req,
 } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
 import { ZodSerializerDto, ZodValidationPipe } from 'nestjs-zod';
 import { requireStaffPrincipalId } from '../auth/principal.js';
 import { Authenticated, Requires } from '../auth/route-declaration.js';
+import { callerFamilyOf } from '../auth/session/caller-family.js';
+import type { SigningKeys } from '../auth/session/signing-keys.js';
 import { getTx, requireRequestContext } from '../context/request-context.js';
 import {
   NotificationBrandParamDto,
@@ -34,6 +38,8 @@ import {
   PushTestRequestDto,
 } from './dto.js';
 import { NotificationsService, type PanelContext } from './notifications.service.js';
+
+export const NOTIFICATION_SIGNING_KEYS = Symbol('helpdock.notification-signing-keys');
 
 /**
  * The bell and its panel (M3-07, artboard `AdminNotifications`). Brand-scoped:
@@ -110,9 +116,14 @@ export class NotificationsController {
 @Controller('api/me')
 export class NotificationPreferencesController {
   readonly #notifications: NotificationsService;
+  readonly #keys: SigningKeys;
 
-  constructor(@Inject(NotificationsService) notifications: NotificationsService) {
+  constructor(
+    @Inject(NotificationsService) notifications: NotificationsService,
+    @Inject(NOTIFICATION_SIGNING_KEYS) keys: SigningKeys,
+  ) {
     this.#notifications = notifications;
+    this.#keys = keys;
   }
 
   @Get('notification-preferences')
@@ -135,10 +146,26 @@ export class NotificationPreferencesController {
   @Post('push-subscriptions')
   @Authenticated()
   @ZodSerializerDto(PushSubscriptionDto)
-  subscribe(
+  async subscribe(
     @Body(new ZodValidationPipe(PushSubscriptionCreateDto)) body: PushSubscriptionCreateDto,
+    @Req() request: FastifyRequest,
   ): Promise<PushSubscriptionView> {
-    return this.#notifications.addSubscription(getTx(), userId(), body);
+    const familyId = await callerFamilyOf(request, this.#keys);
+    return this.#notifications.addSubscription(getTx(), userId(), body, familyId);
+  }
+
+  /** Reported by the admin when it starts with push on (M17-08). */
+  @Post('push-subscriptions/:subscriptionId/seen')
+  @Authenticated()
+  @HttpCode(HttpStatus.OK)
+  @ZodSerializerDto(PushSubscriptionDto)
+  async seen(
+    @Param(new ZodValidationPipe(PushSubscriptionParamDto))
+    { subscriptionId }: PushSubscriptionParamDto,
+    @Req() request: FastifyRequest,
+  ): Promise<PushSubscriptionView> {
+    const familyId = await callerFamilyOf(request, this.#keys);
+    return this.#notifications.markSubscriptionSeen(getTx(), userId(), subscriptionId, familyId);
   }
 
   @Delete('push-subscriptions/:subscriptionId')

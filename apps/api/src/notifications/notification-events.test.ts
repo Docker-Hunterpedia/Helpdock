@@ -608,6 +608,9 @@ const subscription: SubscriptionRow = {
   auth: 'auth',
   label: 'Chrome on macOS',
   createdAt: new Date(),
+  installed: false,
+  lastUsedAt: new Date(),
+  sessionFamilyId: null,
 };
 
 const NOW = new Date('2026-09-27T10:00:05Z');

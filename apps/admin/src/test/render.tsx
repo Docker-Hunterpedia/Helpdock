@@ -27,6 +27,7 @@ import type { HelpCenterApi } from '../help-center/api.js';
 import { MockHelpCenterApi } from '../help-center/mock-api.js';
 import type { ImportsApi } from '../imports/api.js';
 import { MockImportsApi } from '../imports/mock-api.js';
+import { type Installable, MockInstallable } from '../install/installable.js';
 import { type KeyboardApi, MockKeyboardApi } from '../keyboard/api.js';
 import type { KnowledgeApi } from '../knowledge/api.js';
 import { MockKnowledgeApi } from '../knowledge/mock-api.js';
@@ -74,6 +75,7 @@ export interface RenderAppOptions {
   readonly notificationsApi?: NotificationsApi;
   readonly helpCenterApi?: HelpCenterApi;
   readonly browserPush?: BrowserPush;
+  readonly installable?: Installable;
   readonly domainsApi?: DomainsApi;
   readonly aiApi?: AiApi;
   readonly knowledgeApi?: KnowledgeApi;
@@ -185,6 +187,7 @@ export function renderApp(ui: ReactNode, options: RenderAppOptions = {}): Render
       notificationsApi={notificationsApi}
       helpCenterApi={helpCenterApi}
       browserPush={browserPush}
+      installable={options.installable ?? new MockInstallable()}
       domainsApi={domainsApi}
       aiApi={aiApi}
       knowledgeApi={knowledgeApi}

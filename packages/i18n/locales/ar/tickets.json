@@ -441,6 +441,7 @@
     "updated": "حُدّثت التذكرة",
     "failed": "لم ينجح ذلك. أعد المحاولة.",
     "sendFailed": "لم يُرسل. أعد المحاولة.",
+    "sendFailedElsewhere": "لم يُرسل ردّك على {{reference}}. ستجده في تلك التذكرة.",
     "markedSpam": "وُسمت كبريد مزعج",
     "markedSpamBlocked": "وُسمت كبريد مزعج وحُظر {{sender}}",
     "notSpam": "أُعيدت إلى مفتوحة",

@@ -43,7 +43,10 @@ const subscription: SubscriptionRow = {
   p256dh: 'k',
   auth: 'a',
   label: 'Chrome on macOS',
+  installed: false,
   createdAt: new Date('2026-09-20T09:00:00.000Z'),
+  lastUsedAt: new Date('2026-09-26T08:00:00.000Z'),
+  sessionFamilyId: null,
 };
 
 interface Calls {
@@ -53,6 +56,8 @@ interface Calls {
   saved?: NotificationPreferences | undefined;
   sounds?: unknown;
   email: Record<string, unknown>;
+  upserted?: Omit<SubscriptionRow, 'id' | 'createdAt' | 'lastUsedAt'>;
+  touched?: string | null;
 }
 
 const service = ({
@@ -112,11 +117,18 @@ const service = ({
     subscriptionsOf: async () => [subscription],
     upsertSubscription: async (
       _tx: DbTransaction,
-      values: Omit<SubscriptionRow, 'id' | 'createdAt'>,
-    ) => ({
-      ...subscription,
-      ...values,
-    }),
+      values: Omit<SubscriptionRow, 'id' | 'createdAt' | 'lastUsedAt'>,
+    ) => {
+      calls.upserted = values;
+      return { ...subscription, ...values };
+    },
+    touchSubscription: async (
+      _tx: DbTransaction,
+      { userId, sessionFamilyId }: { userId: string; sessionFamilyId: string | null },
+    ) => {
+      calls.touched = sessionFamilyId;
+      return userId === subscriptionOwner ? { ...subscription, lastUsedAt: NOW } : undefined;
+    },
     deleteSubscription: async () => deleted,
   } as unknown as NotificationsRepository;
   const tx = {
@@ -248,7 +260,13 @@ describe('NotificationsService — preferences', () => {
         configured: true,
         publicKey: 'public-key',
         subscriptions: [
-          { id: SUBSCRIPTION, label: 'Chrome on macOS', createdAt: '2026-09-20T09:00:00.000Z' },
+          {
+            id: SUBSCRIPTION,
+            label: 'Chrome on macOS',
+            installed: false,
+            createdAt: '2026-09-20T09:00:00.000Z',
+            lastUsedAt: '2026-09-26T08:00:00.000Z',
+          },
         ],
       },
       emailDelivery: {
@@ -372,23 +390,49 @@ describe('NotificationsService — preferences', () => {
   });
 
   it('adds a browser and removes it, and a browser that is not the reader’s is a 404', async () => {
-    const { notifications, tx } = service();
+    const { notifications, tx, calls } = service();
 
     expect(
-      await notifications.addSubscription(tx, ME, {
-        endpoint: 'https://push.example.com/b',
-        keys: { p256dh: 'abc', auth: 'def' },
-        label: ' Firefox on Linux ',
-      }),
+      await notifications.addSubscription(
+        tx,
+        ME,
+        {
+          endpoint: 'https://push.example.com/b',
+          keys: { p256dh: 'abc', auth: 'def' },
+          label: ' Windows ',
+          installed: true,
+        },
+        'family-1',
+      ),
     ).toEqual({
       id: SUBSCRIPTION,
-      label: 'Firefox on Linux',
+      label: 'Windows',
+      installed: true,
       createdAt: '2026-09-20T09:00:00.000Z',
+      lastUsedAt: '2026-09-26T08:00:00.000Z',
     });
+    expect(calls.upserted?.sessionFamilyId).toBe('family-1');
 
     await expect(notifications.removeSubscription(tx, ME, SUBSCRIPTION)).resolves.toBeUndefined();
     await expect(
       service({ deleted: false }).notifications.removeSubscription(tx, ME, SUBSCRIPTION),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('marks a browser as used now, by the caller’s session', async () => {
+    const { notifications, tx, calls } = service();
+
+    const seen = await notifications.markSubscriptionSeen(tx, ME, SUBSCRIPTION, 'family-2');
+
+    expect(seen.lastUsedAt).toBe(NOW.toISOString());
+    expect(calls.touched).toBe('family-2');
+  });
+
+  it('answers 404 when the browser to mark is not the reader’s', async () => {
+    const { notifications, tx } = service({ subscriptionOwner: 'somebody-else' });
+
+    await expect(
+      notifications.markSubscriptionSeen(tx, ME, SUBSCRIPTION, null),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

@@ -10,6 +10,19 @@ import path from 'node:path';
 /** The file Vite emits, and the one every unknown path falls back to. */
 export const INDEX_FILE = 'index.html';
 
+/**
+ * The installed app's files (M17-06). Their names never change, so a browser
+ * has to ask each time, or an upgrade reaches people an hour late.
+ */
+const REVALIDATED_FILES: ReadonlySet<string> = new Set([
+  'sw.js',
+  'manifest.webmanifest',
+  'manifest.ar.webmanifest',
+  'offline.html',
+  'offline.css',
+  'offline.js',
+]);
+
 /** Directory Vite hashes its output into. Everything in it is content-addressed. */
 const HASHED_DIRECTORY = 'assets';
 
@@ -110,12 +123,16 @@ export const resolveAssetPath = (root: string, pathname: string): string | undef
  * `index.html` names the hashed bundles and carries the rewritten install meta
  * tags, so it must never be reused: a stale copy points at bundles a deploy has
  * already removed. Everything under `assets/` has its content hash in its name,
- * so it can be kept for a year and never revalidated. The rest — the favicon,
- * anything copied from `public/` — is neither, so it gets an hour.
+ * so it can be kept for a year and never revalidated. The service worker, the
+ * manifests and the offline page are revalidated on every use. The rest — the
+ * favicon, the icons — gets an hour.
  */
 export const cacheControlFor = (relativePath: string): string => {
   if (relativePath === INDEX_FILE) {
     return 'no-store';
+  }
+  if (REVALIDATED_FILES.has(relativePath)) {
+    return 'no-cache';
   }
 
   const [first] = relativePath.split(path.sep);
@@ -123,3 +140,7 @@ export const cacheControlFor = (relativePath: string): string => {
     ? `public, max-age=${ONE_YEAR_SECONDS}, immutable`
     : `public, max-age=${ONE_HOUR_SECONDS}`;
 };
+
+/** The content type of a file the static server would not know, else undefined. */
+export const contentTypeFor = (relativePath: string): string | undefined =>
+  relativePath.endsWith('.webmanifest') ? 'application/manifest+json; charset=utf-8' : undefined;

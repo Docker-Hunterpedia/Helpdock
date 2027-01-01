@@ -154,6 +154,9 @@ section and the older text below disagree, this section wins. Boards:
   without a reload, because a reload loses a half-written reply. A window that
   does not answer within a second is navigated, as before; with no window one
   is opened.
+- An unsent reply stays with its ticket while the agent is on another one: kept
+  in memory only, per person, brand and ticket, at most 50, and gone on reload
+  or sign-out.
 - The icon number is the bell's unread count of the brand on screen. A push that
   arrives while Helpdock is closed carries the unread count of its own brand.
   Signing out clears the number.

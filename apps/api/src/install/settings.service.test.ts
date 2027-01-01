@@ -245,4 +245,32 @@ describe('InstallSettingsService', () => {
       ),
     ).rejects.toBeInstanceOf(ConflictException);
   });
+
+  it('saves the app name, audits its key once and leaves an equal name alone (M17-11)', async () => {
+    const service = new InstallSettingsService(settingsWith(), { APP_URL });
+    const save = () => inInstallRequest(() => service.saveApp({ name: 'Acme Support' }));
+
+    const first = await save();
+
+    expect(first.result).toEqual({ name: 'Acme Support', locked: false });
+    expect(first.audits).toEqual([
+      expect.objectContaining({
+        action: 'settings.updated',
+        targetId: 'app',
+        meta: { keys: ['app.name'] },
+      }),
+    ]);
+    expect((await save()).audits).toEqual([]);
+  });
+
+  it('refuses to change a name the environment pins (M17-11)', async () => {
+    const service = new InstallSettingsService(settingsWith({ HD_APP_NAME: 'Pinned' }), {
+      APP_URL,
+    });
+
+    await expect(inInstallRequest(() => service.saveApp({ name: 'Other' }))).rejects.toEqual(
+      new ConflictException('HD_APP_NAME locks this setting'),
+    );
+    await expect(service.app()).resolves.toEqual({ name: 'Pinned', locked: true });
+  });
 });

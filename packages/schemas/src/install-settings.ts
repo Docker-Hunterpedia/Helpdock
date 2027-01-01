@@ -182,3 +182,45 @@ export type SmtpSettingsUpdate = z.infer<typeof smtpSettingsUpdateSchema>;
  */
 export const smtpSettingsTestRequestSchema = smtpSettingsUpdateSchema;
 export type SmtpSettingsTestRequest = z.infer<typeof smtpSettingsTestRequestSchema>;
+
+// ---------------------------------------------------------------------------
+// The installed app's name (M17-11, D-83)
+// ---------------------------------------------------------------------------
+
+export const MAX_APP_NAME_LENGTH = 30;
+
+/** What an install that names nothing is called. */
+export const DEFAULT_APP_NAME = 'Helpdock';
+
+/**
+ * Control characters (line breaks among them), the Unicode line and paragraph
+ * separators, lone surrogates, and the embedding, override and isolate controls
+ * that can make a name read as something else. The zero-width joiner stays:
+ * emoji are built with it.
+ */
+const FORBIDDEN_IN_APP_NAME = /[\p{Cc}\p{Cs}\u2028\u2029\u202A-\u202E\u2066-\u2069]/u;
+
+/** Characters as a person counts them, so an emoji is one and not two. */
+export const appNameLength = (name: string): number => [...name].length;
+
+/** `app.name`: empty means {@link DEFAULT_APP_NAME}. */
+export const appNameSchema = z
+  .string()
+  .trim()
+  .refine((name) => appNameLength(name) <= MAX_APP_NAME_LENGTH, {
+    message: `At most ${MAX_APP_NAME_LENGTH} characters`,
+  })
+  .refine((name) => !FORBIDDEN_IN_APP_NAME.test(name), {
+    message: 'One line, without control or text-direction override characters',
+  });
+
+export const appSettingsSchema = z.strictObject({
+  /** As stored; empty means the default. */
+  name: z.string(),
+  /** `HD_APP_NAME` pins it. */
+  locked: z.boolean(),
+});
+export type AppSettings = z.infer<typeof appSettingsSchema>;
+
+export const appSettingsUpdateSchema = z.strictObject({ name: appNameSchema });
+export type AppSettingsUpdate = z.infer<typeof appSettingsUpdateSchema>;

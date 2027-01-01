@@ -23,6 +23,7 @@ const meta = (overrides: Partial<InstallMeta> = {}): InstallMeta => ({
   installState: 'configured',
   version: '1.2.3',
   setupKeyRequired: false,
+  appName: 'Acme Support',
   ...overrides,
 });
 
@@ -35,6 +36,24 @@ describe('rewriteInstallMeta', () => {
     expect(html).toContain('<meta name="helpdock:install-state" content="fresh" />');
     expect(html).toContain('<meta name="helpdock:version" content="1.2.3" />');
     expect(html).not.toContain('support.helpdock.com');
+  });
+
+  it('writes the app name for the admin and for iOS (M17-11)', () => {
+    const html = rewriteInstallMeta(
+      page(
+        '<meta name="helpdock:app-name" content="Helpdock" />' +
+          '<meta name="apple-mobile-web-app-title" content="Helpdock" />',
+      ),
+      meta({ appName: `"$&' </script>` }),
+    );
+
+    const escaped = 'content="&quot;$&amp;\' &lt;/script&gt;" />';
+    expect(html).toBe(
+      page(
+        `<meta name="helpdock:app-name" ${escaped}` +
+          `<meta name="apple-mobile-web-app-title" ${escaped}`,
+      ),
+    );
   });
 
   it('says whether step 1 asks for a setup key, as a boolean and nothing more', () => {

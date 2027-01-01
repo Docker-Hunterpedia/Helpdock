@@ -1,4 +1,6 @@
 import type {
+  AppSettings,
+  AppSettingsUpdate,
   InstallAuthenticationSettings,
   InstallAuthenticationSettingsUpdate,
   SmtpSettings,
@@ -12,6 +14,8 @@ import { ZodSerializerDto, ZodValidationPipe } from 'nestjs-zod';
 import { Requires } from '../auth/route-declaration.js';
 import { SmtpTestResultDto } from './dto.js';
 import {
+  AppSettingsDto,
+  AppSettingsUpdateDto,
   InstallAuthenticationSettingsDto,
   InstallAuthenticationSettingsUpdateDto,
   SmtpSettingsDto,
@@ -49,6 +53,23 @@ export class InstallSettingsController {
     body: InstallAuthenticationSettingsUpdate,
   ): Promise<InstallAuthenticationSettings> {
     return this.#settings.saveAuthentication(body);
+  }
+
+  /** The installed app's name (M17-11). */
+  @Get('app')
+  @Requires('install:admin')
+  @ZodSerializerDto(AppSettingsDto)
+  app(): Promise<AppSettings> {
+    return this.#settings.app();
+  }
+
+  @Put('app')
+  @Requires('install:admin')
+  @ZodSerializerDto(AppSettingsDto)
+  saveApp(
+    @Body(new ZodValidationPipe(AppSettingsUpdateDto)) body: AppSettingsUpdate,
+  ): Promise<AppSettings> {
+    return this.#settings.saveApp(body);
   }
 
   /** The install's system sender: what the Outgoing email card draws (#369). */

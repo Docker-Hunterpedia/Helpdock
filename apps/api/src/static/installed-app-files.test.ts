@@ -177,7 +177,7 @@ describe('how the api serves them', () => {
     await app.register(fastifyStatic, { root: PUBLIC, serve: false });
     const controller = new AdminSpaController(
       PUBLIC,
-      {} as InstallInfoService,
+      { appName: async () => 'Helpdock' } as InstallInfoService,
       {
         S3_ENDPOINT: 'https://s3.example.com',
         S3_BUCKET: 'helpdock',

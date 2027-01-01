@@ -1,4 +1,6 @@
 import {
+  appSettingsSchema,
+  appSettingsUpdateSchema,
   installAuthenticationSettingsSchema,
   installAuthenticationSettingsUpdateSchema,
   smtpSettingsSchema,
@@ -18,3 +20,7 @@ export class InstallAuthenticationSettingsUpdateDto extends createZodDto(
 export class SmtpSettingsDto extends createZodDto(smtpSettingsSchema) {}
 export class SmtpSettingsUpdateDto extends createZodDto(smtpSettingsUpdateSchema) {}
 export class SmtpSettingsTestRequestDto extends createZodDto(smtpSettingsTestRequestSchema) {}
+
+/** The System page's Installed app card (M17-11). */
+export class AppSettingsDto extends createZodDto(appSettingsSchema) {}
+export class AppSettingsUpdateDto extends createZodDto(appSettingsUpdateSchema) {}

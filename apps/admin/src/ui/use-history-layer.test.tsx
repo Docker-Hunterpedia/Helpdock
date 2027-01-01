@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { useChoiceLayer, useHistoryLayer } from './use-history-layer.js';
+import { useChoiceLayer, useHistoryLayer, useLeaveLayers } from './use-history-layer.js';
 
 const setup = () =>
   renderHook(
@@ -138,5 +138,36 @@ describe('useChoiceLayer', () => {
 
     expect(result.current.choices.choice).toBeNull();
     expect(result.current.sheet.open).toBe(true);
+  });
+});
+
+describe('useLeaveLayers', () => {
+  it('goes back past every layer when the window grows wide, and no further', () => {
+    const { result, rerender } = renderHook(
+      ({ wide }: { readonly wide: boolean }) => {
+        useLeaveLayers(wide);
+        return {
+          sheet: useHistoryLayer('details'),
+          choices: useChoiceLayer('details'),
+          location: useLocation(),
+        };
+      },
+      {
+        initialProps: { wide: false },
+        wrapper: ({ children }: { readonly children: ReactNode }) => (
+          <MemoryRouter initialEntries={['/tickets', '/tickets/7']} initialIndex={1}>
+            {children}
+          </MemoryRouter>
+        ),
+      },
+    );
+    act(() => result.current.sheet.show());
+    act(() => result.current.choices.show('status'));
+
+    rerender({ wide: true });
+
+    expect(result.current.sheet.open).toBe(false);
+    expect(result.current.choices.choice).toBeNull();
+    expect(result.current.location.pathname).toBe('/tickets/7');
   });
 });

@@ -794,6 +794,7 @@ export function TicketView({
 
   // M7-05, M7-08, M7-09: agent assist, "Show redacted" and voice transcripts.
   const assist = useTicketAssist({
+    compact: phone !== undefined,
     brandId,
     ticketId,
     ticket: detail.data?.ticket,

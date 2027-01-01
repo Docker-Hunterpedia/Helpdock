@@ -106,3 +106,23 @@ export function useChoiceLayer(sheet: string): {
     },
   };
 }
+
+/**
+ * Leaves every layer once the window is wide enough for the wider layout, which
+ * draws no sheet and would otherwise answer Back with presses nothing shows.
+ */
+export function useLeaveLayers(wide: boolean): void {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const count = layersOf(location.state).length;
+
+  useEffect(() => {
+    if (movedFrom !== location.key) {
+      movedFrom = null;
+    }
+    if (wide && count > 0 && movedFrom !== location.key) {
+      movedFrom = location.key;
+      void navigate(-count);
+    }
+  }, [wide, count, location.key, navigate]);
+}

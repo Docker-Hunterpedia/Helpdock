@@ -239,6 +239,7 @@ export function PhoneTicket({
           onClick={sheet.show}
           sx={{
             width: '100%',
+            fontFamily: 'inherit',
             minHeight: 44,
             display: 'flex',
             flexWrap: 'wrap',
@@ -333,6 +334,7 @@ export function PhoneTicket({
               paddingInline: 3,
               border: `1px solid ${tokens['border.strong']}`,
               borderRadius: '6px',
+              fontFamily: 'inherit',
               fontSize: 14,
               color: text === '' ? 'text.secondary' : 'text.primary',
               '&.Mui-focusVisible': { outline: `2px solid ${tokens['border.focus']}` },

@@ -76,7 +76,7 @@ export function BottomNav(): ReactNode {
               color: active ? tokens['action.primary'] : tokens['text.secondary'],
               fontSize: 12,
               lineHeight: '16px',
-              fontWeight: active ? 600 : 500,
+              fontWeight: 500,
               textDecoration: 'none',
               '&:focus-visible': {
                 outline: `2px solid ${tokens['border.focus']}`,

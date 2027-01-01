@@ -82,7 +82,7 @@ import { MergeDialog } from './merge-dialog.tsx';
 import { MergedIntoBanner } from './merged-block.tsx';
 import { MESSAGE_MAX_WIDTH } from './message-bubble.tsx';
 import { useTicketMeta } from './meta/use-ticket-meta.tsx';
-import { PhoneTicket, type PhoneTicketNav } from './phone/phone-ticket.tsx';
+import { PhonePlaceholder, PhoneTicket, type PhoneTicketNav } from './phone/phone-ticket.tsx';
 import { PortalCard } from './portal-card.tsx';
 import type { ComposerReplyTo } from './reply-to-strip.tsx';
 import { RoutingTrail } from './routing-trail.tsx';
@@ -836,7 +836,8 @@ export function TicketView({
       }
     },
     onDetails: (control) => {
-      if (detailsInDrawer) {
+      // A phone has its own sheet; the drawer must not be left open for later.
+      if (detailsInDrawer && phone === undefined) {
         onDetailsOpenChange(true);
       }
       setDetailsRequest({ control, at: Date.now() });
@@ -859,7 +860,7 @@ export function TicketView({
   });
 
   if (detail.isError) {
-    return (
+    const failure = (
       <Box sx={{ padding: 8 }}>
         <EmptyState
           icon={TicketIcon}
@@ -873,14 +874,26 @@ export function TicketView({
         />
       </Box>
     );
+
+    return phone === undefined ? (
+      failure
+    ) : (
+      <PhonePlaceholder {...phone}>{failure}</PhonePlaceholder>
+    );
   }
 
   const ticket = detail.data?.ticket;
   if (ticket === undefined) {
-    return (
+    const loading = (
       <Box aria-busy="true">
         <TicketViewSkeleton />
       </Box>
+    );
+
+    return phone === undefined ? (
+      loading
+    ) : (
+      <PhonePlaceholder {...phone}>{loading}</PhonePlaceholder>
     );
   }
 

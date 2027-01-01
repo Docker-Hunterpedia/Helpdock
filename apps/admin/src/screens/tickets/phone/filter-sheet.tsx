@@ -2,6 +2,7 @@ import type { CustomFieldDef } from '@helpdock/schemas';
 import { Box, Button } from '@mui/material';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
+import { usePreferences } from '../../../app/providers.tsx';
 import { activeFilterCount, type WorkspaceFilters } from '../../../tickets/views.js';
 import { BottomSheet } from '../../../ui/bottom-sheet.tsx';
 import { useChoiceLayer } from '../../../ui/use-history-layer.js';
@@ -53,6 +54,8 @@ export function FilterSheet({
   onClose(): void;
 }): ReactNode {
   const t = useT();
+  const { locale } = usePreferences();
+  const list = new Intl.ListFormat(locale, { type: 'conjunction' });
   const [draft, setDraft] = useState(filters);
   const { choice, show, hide } = useChoiceLayer('filter');
   const sections = useFilterSections(draft, directory);
@@ -69,7 +72,7 @@ export function FilterSheet({
     const on = section.options.filter(
       (option) => option.on && !(section.id === 'source' && option.key === 'all'),
     );
-    return on.length === 0 ? t('tickets:phone.any') : on.map((option) => option.label).join(', ');
+    return on.length === 0 ? t('tickets:phone.any') : list.format(on.map((option) => option.label));
   };
   const group = (section: FilterSection): ReactNode => (
     <Box key={section.id} component="fieldset" sx={{ border: 0, margin: 0, padding: 0 }}>
@@ -180,10 +183,9 @@ export function FilterSheet({
           opens="other"
           value={
             others.some((section) => summaryOf(section) !== t('tickets:phone.any'))
-              ? others
-                  .map(summaryOf)
-                  .filter((summary) => summary !== t('tickets:phone.any'))
-                  .join(', ')
+              ? list.format(
+                  others.map(summaryOf).filter((summary) => summary !== t('tickets:phone.any')),
+                )
               : draft.toAddress || t('tickets:phone.any')
           }
           onClick={() => {

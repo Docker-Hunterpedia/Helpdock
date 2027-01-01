@@ -207,9 +207,9 @@ export function PhoneDetails({
                 status.id !== ticket.status.id &&
                 emptyRequired.length > 0
                   ? t('tickets:phone.fillFirst', {
-                      fields: emptyRequired
-                        .map((field) => fieldLabelOf(closeFields, field.key, locale))
-                        .join(', '),
+                      fields: new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+                        emptyRequired.map((field) => fieldLabelOf(closeFields, field.key, locale)),
+                      ),
                     })
                   : undefined
               }

@@ -157,7 +157,9 @@ describe('a ticket below 600 px', () => {
     const { user } = await renderPhone({
       entry: { pathname: `/tickets/${MOCK_TICKET_REFUND}`, state: { returnTo: '/notifications' } },
     });
-    await user.click(await screen.findByRole('button', { name: 'Back' }));
+    // The loading screen has a Back of its own, which the ticket's replaces.
+    await screen.findByRole('region', { name: 'Ticket header' });
+    await user.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeVisible();
   });
@@ -339,5 +341,51 @@ describe('a reply that does not go, below 600 px', () => {
     await user.click(screen.getByRole('button', { name: /^Send/ }));
 
     expect((await screen.findAllByRole('button', { name: /Retry/ }))[0]).toBeVisible();
+  });
+});
+
+describe('opening a ticket below 600 px', () => {
+  it('draws Back with the focus on it while the ticket loads', async () => {
+    await renderPhone({
+      entry: `/tickets/${MOCK_TICKET_REFUND}`,
+      arrange: async ({ tickets }) => {
+        vi.spyOn(tickets, 'ticket').mockReturnValue(new Promise(() => {}));
+      },
+    });
+
+    const back = await screen.findByRole('button', { name: 'Back to All tickets' });
+    await waitFor(() => {
+      expect(back).toHaveFocus();
+    });
+  });
+
+  it('keeps the focus on Back once the ticket is drawn', async () => {
+    await openTicket();
+
+    expect(screen.getByRole('button', { name: 'Back to All tickets' })).toHaveFocus();
+  });
+
+  it('draws Back on a ticket that cannot be loaded', async () => {
+    await renderPhone({
+      entry: `/tickets/${MOCK_TICKET_REFUND}`,
+      arrange: async ({ tickets }) => {
+        vi.spyOn(tickets, 'ticket').mockRejectedValue(new Error('gone'));
+      },
+    });
+
+    expect(await screen.findByRole('button', { name: 'Back to All tickets' })).toBeVisible();
+  });
+
+  it('opens no filter sheet before the view it filters is loaded', async () => {
+    const { user } = await renderPhone({
+      entry: '/tickets?view=0192c3f0-0000-7000-8000-000000000000',
+      arrange: async ({ tickets }) => {
+        vi.spyOn(tickets, 'views').mockReturnValue(new Promise(() => {}));
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: /^Filter/ }));
+
+    expect(screen.queryByRole('button', { name: 'Show tickets' })).toBeNull();
   });
 });

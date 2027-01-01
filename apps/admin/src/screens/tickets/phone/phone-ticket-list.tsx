@@ -43,6 +43,8 @@ import { TOUCH_TARGETS } from './touch.js';
  * checkboxes with the bulk actions at the bottom.
  */
 export type PhoneTicketListProps = ComponentProps<typeof TicketList> & {
+  /** The view the address names is loaded, so its filters are known. */
+  readonly viewReady: boolean;
   /** The open view's count, when the api counts it. */
   readonly count: string | undefined;
   /** Writes the sheet's filters over the sheet's history entry. */
@@ -72,6 +74,7 @@ export function PhoneTicketList({
   viewerId,
   changes,
   openFiltersToken,
+  viewReady,
   focusSearchToken = null,
   hasMore,
   loading,
@@ -453,7 +456,7 @@ export function PhoneTicketList({
       </BottomSheet>
 
       <FilterSheet
-        open={filter.open}
+        open={filter.open && viewReady}
         filters={filters}
         directory={{ statuses, departments, tags, staff, mailboxes, viewerId }}
         fields={fields}

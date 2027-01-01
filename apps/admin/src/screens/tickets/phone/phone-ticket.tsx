@@ -1,7 +1,7 @@
 import type { CustomFieldDef, Ticket } from '@helpdock/schemas';
 import { Box, Button, ButtonBase, IconButton, Typography } from '@mui/material';
 import { ChevronDown, ChevronLeft, Clock, Eye, Lock, MoreHorizontal, PenLine } from 'lucide-react';
-import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
 import { useSemanticTokens } from '../../../app/tokens.js';
 import type { ComposerDraft } from '../../../tickets/composer-drafts.js';
@@ -29,10 +29,64 @@ import { WritingScreen } from './writing-screen.tsx';
 export interface PhoneTicketNav {
   /** Where Back goes, which names the button. */
   readonly viewName: string;
-  readonly backRef: Ref<HTMLButtonElement>;
+  readonly backRef: RefObject<HTMLButtonElement | null>;
   /** Back goes to another page the ticket was opened from, not to the view. */
   readonly returning: boolean;
   onBack(): void;
+}
+
+/**
+ * Back, which takes the focus as it appears when nothing else holds it: the row
+ * that opened the ticket has gone, and so has the Back of the loading screen.
+ */
+function BackButton({ viewName, backRef, returning, onBack }: PhoneTicketNav): ReactNode {
+  const t = useT();
+
+  useEffect(() => {
+    if (document.activeElement === document.body || document.activeElement === null) {
+      backRef.current?.focus();
+    }
+  }, [backRef]);
+
+  return (
+    <IconButton
+      ref={backRef}
+      aria-label={
+        returning ? t('tickets:phone.back') : t('tickets:narrow.back', { view: viewName })
+      }
+      onClick={onBack}
+      sx={{ width: 44, height: 44 }}
+    >
+      <ChevronLeft size={22} aria-hidden="true" className="mirror-in-rtl" />
+    </IconButton>
+  );
+}
+
+/** A ticket still loading, or not there: the bottom bar is hidden, so Back is drawn. */
+export function PhonePlaceholder({
+  children,
+  ...nav
+}: PhoneTicketNav & { readonly children: ReactNode }): ReactNode {
+  const tokens = useSemanticTokens();
+
+  return (
+    <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto' }}>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          minHeight: 52,
+          paddingBlockStart: 'env(safe-area-inset-top)',
+          paddingInline: 1,
+          borderBlockEnd: `1px solid ${tokens['border.default']}`,
+          backgroundColor: tokens['bg.surface'],
+        }}
+      >
+        <BackButton {...nav} />
+      </Box>
+      {children}
+    </Box>
+  );
 }
 
 export function PhoneTicket({
@@ -196,16 +250,7 @@ export function PhoneTicket({
             borderBlockEnd: `1px solid ${tokens['border.default']}`,
           }}
         >
-          <IconButton
-            ref={backRef}
-            aria-label={
-              returning ? t('tickets:phone.back') : t('tickets:narrow.back', { view: viewName })
-            }
-            onClick={onBack}
-            sx={{ width: 44, height: 44 }}
-          >
-            <ChevronLeft size={22} aria-hidden="true" className="mirror-in-rtl" />
-          </IconButton>
+          <BackButton viewName={viewName} backRef={backRef} returning={returning} onBack={onBack} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant="body2" component="h2" noWrap dir="auto" sx={{ fontWeight: 600 }}>
               {ticket.subject}

@@ -168,6 +168,11 @@ describe.skipIf(!hasDocker)('the installed app’s name', () => {
 
     expect(page).toContain('<title>Acme "Support"</title>');
 
+    // The rating page is a customer's, who is not told what the staff call the app.
+    const ratingPage = (await get('/csat/some-token')).body;
+    expect(ratingPage).toContain('<title>Helpdock</title>');
+    expect(ratingPage).not.toContain('Acme');
+
     const manifest = await get('/manifest.webmanifest');
     expect(manifest.headers['cache-control']).toBe('no-cache');
     expect(manifest.headers['content-type']).toMatch(/^application\/manifest\+json/);

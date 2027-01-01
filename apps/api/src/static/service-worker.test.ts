@@ -334,13 +334,31 @@ describe('a click on a notification', () => {
     expect(hidden.messages).toEqual([]);
   });
 
-  it('navigates a window that has not answered within a second', async () => {
+  // A phone wakes a sleeping window slowly, and a reload loses an unsent reply (M17-07).
+  it('does not reload a window that answers after three seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const slow = windowAt('/tickets/7', { answers: false });
+    let reply: MessagePort | undefined;
+    slow.postMessage = (_message, [port]) => {
+      reply = port;
+    };
+    const sw = worker({ windows: [slow] });
+
+    const clicked = sw.click('/tickets/42');
+    await vi.advanceTimersByTimeAsync(3000);
+    reply?.postMessage({ type: 'helpdock:opened' });
+    await clicked;
+
+    expect(slow.navigated).toBeUndefined();
+  });
+
+  it('navigates a window that has not answered within five seconds', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const silent = windowAt('/tickets', { answers: false });
     const sw = worker({ windows: [silent] });
 
     const clicked = sw.click('/tickets/42');
-    await vi.advanceTimersByTimeAsync(999);
+    await vi.advanceTimersByTimeAsync(4999);
     expect(silent.navigated).toBeUndefined();
     await vi.advanceTimersByTimeAsync(1);
     await clicked;
@@ -355,10 +373,20 @@ describe('a click on a notification', () => {
     });
 
     const clicked = sw.click('/tickets/42');
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(5000);
     await clicked;
 
     expect(sw.opened).toEqual([`${ORIGIN}/tickets/42`]);
+  });
+
+  it.each(['/search', '/notifications', '/you'])('takes over a window on %s', async (pathname) => {
+    const window = windowAt(pathname);
+    const sw = worker({ windows: [window] });
+
+    await sw.click('/tickets/42');
+
+    expect(window.messages).toEqual([{ type: 'helpdock:open', url: '/tickets/42' }]);
+    expect(sw.opened).toEqual([]);
   });
 
   it.each(['/csat/token', '/unsubscribe/token', '/contact', '/hc/brand/en', '/sign-in/reset'])(

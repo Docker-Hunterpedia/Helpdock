@@ -1,9 +1,10 @@
 import { type EmailSender, repliesByEmail, type TicketMessage } from '@helpdock/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { useT } from '../../app/i18n.js';
 import { useEmailApi, useTicketsApi } from '../../auth/session.tsx';
 import { emailKeys } from '../../email/api.js';
+import type { FromChoice } from '../../tickets/composer-drafts.js';
 import { ticketKeys } from '../../tickets/keys.js';
 import { useToast } from '../../ui/toasts.tsx';
 import { formatSender } from '../admin/channels/sender-format.js';
@@ -33,7 +34,13 @@ export interface TicketEmail {
 
 const senderLabel = (from: EmailSender): string => formatSender(from);
 
-export function useTicketEmail(brandId: string, ticketId: string, channel: string): TicketEmail {
+export function useTicketEmail(
+  brandId: string,
+  ticketId: string,
+  channel: string,
+  /** The sender the agent picked, held with the ticket's draft. */
+  from: { readonly choice: FromChoice | null; choose(choice: FromChoice | null): void },
+): TicketEmail {
   const t = useT();
   const api = useEmailApi();
   const tickets = useTicketsApi();
@@ -54,12 +61,17 @@ export function useTicketEmail(brandId: string, ticketId: string, channel: strin
     enabled,
   });
 
-  const [fromKey, setFromKey] = useState<string | null>(null);
-  const selected = context.data?.selectedKey ?? null;
   // A ticket opened, or moved to another department, starts on its own sender.
+  const selected = context.data?.selectedKey ?? null;
+  const { choice, choose } = from;
+  const stale = context.data !== undefined && choice !== null && choice.over !== selected;
   useEffect(() => {
-    setFromKey(selected);
-  }, [selected]);
+    if (stale) {
+      choose(null);
+    }
+  }, [stale, choose]);
+  // Before the context has been read, the picked sender is still the one to send as.
+  const fromKey = choice === null || stale ? selected : choice.key;
 
   const failed = (): void => {
     toast({ tone: 'danger', message: t('tickets:participants.failed') });
@@ -103,7 +115,9 @@ export function useTicketEmail(brandId: string, ticketId: string, channel: strin
             label: senderLabel(sender.from),
           })),
           fromKey,
-          onFromChange: setFromKey,
+          onFromChange: (key) => {
+            choose({ key, over: selected });
+          },
           to: data.to,
           ccs: (participants.data?.ccs ?? []).flatMap((cc) =>
             cc.address === null ? [] : [{ id: cc.id, address: cc.address }],
@@ -120,7 +134,7 @@ export function useTicketEmail(brandId: string, ticketId: string, channel: strin
 
   return {
     composer,
-    emailFrom: composer === undefined || fromKey === null ? undefined : fromKey,
+    emailFrom: enabled && fromKey !== null ? fromKey : undefined,
     deliveryFooter: (message) => {
       const delivery = data?.deliveries.find((candidate) => candidate.messageId === message.id);
       return delivery === undefined ? null : (

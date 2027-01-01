@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HeldTimer } from '../../tickets/composer-drafts.js';
 import { useTicketTimer } from './use-ticket-timer.js';
 
 /**
@@ -88,5 +89,28 @@ describe('useTicketTimer', () => {
     rerender({ id: 'ticket-2' });
 
     expect(result.current).toMatchObject({ seconds: 0, running: false });
+  });
+});
+
+describe('useTicketTimer kept with a draft', () => {
+  it('goes on from what it had counted, without the time away', () => {
+    let kept: HeldTimer | null = null;
+    const held = {
+      read: () => kept,
+      save: (timer: HeldTimer | null) => {
+        kept = timer;
+      },
+    };
+    const first = renderHook(() => useTicketTimer('one', clock, held));
+    act(() => first.result.current.start());
+    advance(5_000);
+    first.unmount();
+
+    advance(60_000);
+    const back = renderHook(() => useTicketTimer('one', clock, held));
+    advance(2_000);
+
+    expect(back.result.current.running).toBe(true);
+    expect(back.result.current.seconds).toBe(7);
   });
 });

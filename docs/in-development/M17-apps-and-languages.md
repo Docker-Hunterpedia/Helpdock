@@ -127,6 +127,67 @@ M17-06 to M17-08) and docs (M17-09).
 (about 12 weeks for one person; about 6 weeks of calendar time with the two
 tracks in parallel).
 
+## Release 1.13: how it is built
+
+Decided on 2027-01-01, when the screens were approved (D-82). Where this
+section and the older text below disagree, this section wins. Boards:
+`Admin/Mobile-TicketList`, `-Ticket`, `-Composer`, `-Details`, `-Tabs`,
+`-LargeScreenOnly`.
+
+**When it applies**
+
+- Below 600 px (`usePhone`). From 600 px nothing changes. A computer zoomed to
+  250 % or more reports a phone's width, so every action of the wider layout
+  must still be reachable, by keyboard too.
+- Targets are at least 44 px. No action needs a swipe or a long press.
+
+**The frame**
+
+- A bottom bar with Tickets, Search, Notifications and You replaces the top bar
+  and the sidebar drawer. It is hidden while a ticket is open.
+- `/search`, `/notifications` and `/you` are ordinary routes that also draw at
+  wider widths, so turning the phone loses nothing. They are staff areas for
+  the service worker.
+- You holds what the sidebar and the account menu hold.
+
+**Tickets**
+
+- The view's name opens the views; filter and sort share one sheet; the search
+  box moves to the Search tab. "Select tickets" in the list's menu shows the
+  checkboxes, with the bulk actions at the bottom.
+- A ticket shows a two-line header, one line of state that opens the details,
+  the conversation, and a bar with Reply and Note.
+- Writing is a screen of its own. Closing it keeps the draft with its ticket in
+  memory (D-81); the bar then starts with "Draft:".
+- Details is a bottom sheet. A choice opens in the same sheet and saves at once.
+
+**Sheets and the phone's Back**
+
+- A sheet, a choice inside it and the writing screen each add one history entry,
+  so Back closes the topmost one first. An action that goes to another page
+  from a sheet replaces the sheet's entry.
+
+**Larger screen only**
+
+- Settings except your own account, Help center and Reports show "Open this on
+  a larger screen", with the page's link to copy and "Open it here anyway",
+  remembered until the app closes (session storage). Contacts stays open.
+
+**Notifications**
+
+- A phone wakes a sleeping window slowly, and a window that answers a click
+  late is reloaded today, which loses an unsent reply. The worker waits 5
+  seconds instead of 1.
+
+**Tests:** Playwright projects for a phone (Pixel 8 and iPhone 15 sizes, in
+Chromium) in `en` and `ar`. Real devices stay a manual check.
+
+### Progress (1.13)
+
+- [ ] Frame: bottom bar, Search, Notifications, You, larger-screen page
+- [ ] Tickets: list, ticket, writing, details
+- [ ] Guide: `using-helpdock-on-a-phone.md`
+
 ## Release 1.12: how it is built
 
 Decided on 2027-01-01, when the screens were approved (D-81). Where this
@@ -406,7 +467,7 @@ built.
 | `Admin/HelpCenter-ArticleLanguages` | M17-04 | Language panel for four and nine languages, article list chips, an unwritten version |
 | `Admin/Me-Language` | M17-05 | Admin language picker with beta labels |
 | `Admin/Me-InstallApp` and `Admin/Me-Devices` | M17-06, M17-08 | Install instructions per platform; push device list with Remove |
-| `Admin/Mobile-TicketList`, `-Ticket`, `-Composer`, `-Details`, `-Notifications`, `-LargeScreenOnly`, each in **EN and AR** | M17-07 | The mobile agent flows; BottomNav and BottomSheet as new DESIGN §6 components |
+| `Admin/Mobile-TicketList`, `-Ticket`, `-Composer`, `-Details`, `-Tabs` (Notifications, Search, You), `-LargeScreenOnly`, each in **EN and AR** | M17-07 | The mobile agent flows; BottomNav and BottomSheet as new DESIGN §6 components |
 
 ## Tests
 

@@ -1170,6 +1170,48 @@
    "w": 1800,
    "x": 3700,
    "y": 122940
+  },
+  "AdminMobileTicketList.dc.html": {
+   "h": 1920,
+   "title": "Admin/Mobile-TicketList",
+   "w": 1800,
+   "x": 0,
+   "y": 125600
+  },
+  "AdminMobileTicket.dc.html": {
+   "h": 1920,
+   "title": "Admin/Mobile-Ticket",
+   "w": 1800,
+   "x": 1880,
+   "y": 125600
+  },
+  "AdminMobileComposer.dc.html": {
+   "h": 1920,
+   "title": "Admin/Mobile-Composer",
+   "w": 1800,
+   "x": 3760,
+   "y": 125600
+  },
+  "AdminMobileDetails.dc.html": {
+   "h": 1920,
+   "title": "Admin/Mobile-Details",
+   "w": 1800,
+   "x": 0,
+   "y": 127600
+  },
+  "AdminMobileTabs.dc.html": {
+   "h": 2820,
+   "title": "Admin/Mobile-Tabs",
+   "w": 1800,
+   "x": 1880,
+   "y": 127600
+  },
+  "AdminMobileLargeScreenOnly.dc.html": {
+   "h": 1000,
+   "title": "Admin/Mobile-LargeScreenOnly",
+   "w": 1800,
+   "x": 3760,
+   "y": 127600
   }
  },
  "createdOnFiles": {
@@ -1583,7 +1625,13 @@
   "WidgetLocaleFA.dc.html",
   "AdminMeInstallApp.dc.html",
   "AdminMeDevices.dc.html",
-  "AdminInstalledApp.dc.html"
+  "AdminInstalledApp.dc.html",
+  "AdminMobileTicketList.dc.html",
+  "AdminMobileTicket.dc.html",
+  "AdminMobileComposer.dc.html",
+  "AdminMobileDetails.dc.html",
+  "AdminMobileTabs.dc.html",
+  "AdminMobileLargeScreenOnly.dc.html"
  ],
  "pages": [],
  "title": "Helpdock Design System"

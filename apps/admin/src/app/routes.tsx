@@ -4,6 +4,7 @@ import { RequireSession } from '../auth/require-session.tsx';
 import { readPublicInstallInfo } from '../install/public-info.js';
 import { useServiceWorkerNavigation } from '../install/service-worker.js';
 import { UpdateProvider } from '../install/update-strip.tsx';
+import { SearchPage } from '../palette/search-page.tsx';
 import { AcceptInvite } from '../screens/accept-invite.tsx';
 import { YourAccountPage } from '../screens/account/account-page.tsx';
 import { AiPage } from '../screens/admin/ai/ai-page.tsx';
@@ -38,7 +39,9 @@ import { TicketsPage } from '../screens/tickets/tickets-page.tsx';
 import { Totp } from '../screens/totp.tsx';
 import { TotpEnrolment } from '../screens/totp-enrolment.tsx';
 import { AppShell } from '../shell/app-shell.tsx';
+import { NotificationsPage } from '../shell/notifications-page.tsx';
 import { SettingsLanding, SettingsShell } from '../shell/settings-shell.tsx';
+import { YouPage } from '../shell/you-page.tsx';
 import { ROUTES } from './route-paths.js';
 
 /**
@@ -152,6 +155,11 @@ function Screens(): ReactNode {
             <Route path={ROUTES.importRun} element={<BrandPage imports />} />
           </Route>
 
+          {/* M17-07. The phone layout's destinations; they draw at any width, so
+              turning a phone loses nothing. */}
+          <Route path={ROUTES.search} element={<SearchPage />} />
+          <Route path={ROUTES.notifications} element={<NotificationsPage />} />
+          <Route path={ROUTES.you} element={<YouPage />} />
           {/* M8-04. Offered to the roles holding `report:read`; the api refuses anyone else. */}
           <Route path={ROUTES.reports} element={<ReportsPage />} />
           {/* M1-04. `new` and `accounts/:id` are static-first, which React

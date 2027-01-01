@@ -55,6 +55,10 @@ export const ROUTES = {
    */
   helpCenterOpen: '/help-center/open',
   reports: '/reports',
+  /** The phone layout's own destinations (M17-07); they also draw at wider widths. */
+  search: '/search',
+  notifications: '/notifications',
+  you: '/you',
   /**
    * The Settings area (M14-21): one sidebar entry that opens a tree of its groups
    * and pages in the sidebar itself. `/settings` alone opens the first page the reader has.

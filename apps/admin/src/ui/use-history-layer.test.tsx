@@ -1,8 +1,13 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
-import { describe, expect, it } from 'vitest';
-import { useChoiceLayer, useHistoryLayer, useLeaveLayers } from './use-history-layer.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  leaveLoadedLayers,
+  useChoiceLayer,
+  useHistoryLayer,
+  useLeaveLayers,
+} from './use-history-layer.js';
 
 const setup = () =>
   renderHook(
@@ -38,6 +43,7 @@ describe('useHistoryLayer', () => {
     expect(result.current.location.state).toEqual({
       returnTo: '/notifications',
       layers: ['details'],
+      load: performance.timeOrigin,
     });
   });
 
@@ -169,5 +175,57 @@ describe('useLeaveLayers', () => {
     expect(result.current.sheet.open).toBe(false);
     expect(result.current.choices.choice).toBeNull();
     expect(result.current.location.pathname).toBe('/tickets/7');
+  });
+});
+
+describe('layers of an earlier page load', () => {
+  const stale = { layers: ['write'], load: 1 };
+
+  it('draws nothing from them, as what they showed did not survive', () => {
+    const { result } = renderHook(() => useHistoryLayer('write'), {
+      wrapper: ({ children }: { readonly children: ReactNode }) => (
+        <MemoryRouter initialEntries={[{ pathname: '/tickets/7', state: stale }]}>
+          {children}
+        </MemoryRouter>
+      ),
+    });
+
+    expect(result.current.open).toBe(false);
+  });
+
+  const historyWith = (state: unknown) => ({ state, replaceState: vi.fn(), go: vi.fn() });
+
+  it('strips them from the entry and goes back past them', () => {
+    const history = historyWith({
+      idx: 3,
+      key: 'k',
+      usr: { returnTo: '/search', layers: ['details', 'details/status'], load: 1 },
+    });
+
+    leaveLoadedLayers(history);
+
+    expect(history.replaceState).toHaveBeenCalledWith(
+      { idx: 3, key: 'k', usr: { returnTo: '/search' } },
+      '',
+    );
+    expect(history.go).toHaveBeenCalledWith(-2);
+  });
+
+  it('stays put when this history has no entries behind to go back to', () => {
+    const history = historyWith({ idx: 0, usr: { layers: ['write'], load: 1 } });
+
+    leaveLoadedLayers(history);
+
+    expect(history.replaceState).toHaveBeenCalled();
+    expect(history.go).not.toHaveBeenCalled();
+  });
+
+  it('leaves an entry without layers alone', () => {
+    const history = historyWith({ idx: 2, usr: { returnTo: '/search' } });
+
+    leaveLoadedLayers(history);
+
+    expect(history.replaceState).not.toHaveBeenCalled();
+    expect(history.go).not.toHaveBeenCalled();
   });
 });

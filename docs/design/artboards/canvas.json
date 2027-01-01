@@ -1212,6 +1212,13 @@
    "w": 1800,
    "x": 3760,
    "y": 127600
+  },
+  "AdminSystemAppName.dc.html": {
+   "h": 1740,
+   "title": "Admin/System-AppName",
+   "w": 1480,
+   "x": 0,
+   "y": 130600
   }
  },
  "createdOnFiles": {
@@ -1631,7 +1638,8 @@
   "AdminMobileComposer.dc.html",
   "AdminMobileDetails.dc.html",
   "AdminMobileTabs.dc.html",
-  "AdminMobileLargeScreenOnly.dc.html"
+  "AdminMobileLargeScreenOnly.dc.html",
+  "AdminSystemAppName.dc.html"
  ],
  "pages": [],
  "title": "Helpdock Design System"

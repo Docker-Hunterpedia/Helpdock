@@ -20,22 +20,25 @@ An install admin can name the installed app on **Settings › System**, in the
 **Installed app** card, so that somebody who works on two servers can tell them
 apart.
 
-- One name for the whole server, at most 30 characters on one line. Phones show
-  about 12 under the icon.
+- One name for the whole server, at most 30 characters on one line, with at
+  least one visible character. Phones show about 12 under the icon.
 - Empty means "Helpdock".
-- It is the name under the icon, on the app's window, and in the steps that name
-  the browser's **Install** menu item. It does not change the icon, emails or
+- It is the name under the icon, on the app's window, at the end of the title of
+  the app's tabs, and in the steps that name the browser's **Install** menu item.
+  The name Helpdock elsewhere in the app stays. It does not change the icon, emails or
   anything customers see.
 - Anyone who can open the sign-in page can read it, because the browser needs it
   before sign-in.
 - A saved name applies without a restart. Some phones and computers keep the old
   name until the app is removed and installed again.
-- `HD_APP_NAME` sets it from the environment; the card then shows it read-only.
+- `HD_APP_NAME` sets it from the environment; the card then shows it read-only. A
+  value that breaks the rules above stops the server from starting.
 
 The card reads and saves `GET` and `PUT /api/install/settings/app`, both for
 install admins; a save is recorded in the [audit log](audit-log.md). The api
 writes the name into `name` and `short_name` of both web manifests and into the
-page's `apple-mobile-web-app-title`.
+page's `apple-mobile-web-app-title` and `<title>`. If the setting cannot be
+read, it serves the last name it read, or "Helpdock".
 
 Where a step below says **Helpdock** in a menu, your browser shows the app's
 name.
@@ -105,8 +108,15 @@ An installed app belongs to the address it was installed from. When the server
 moves to a new one, each person, on each device:
 
 1. Removes the old app (see [Removing the app](#removing-the-app)).
-2. Opens Helpdock at the new address and installs it again.
+2. Opens Helpdock at the new address, signs in again and installs it again.
 3. Turns notifications on again with **Turn on for this device**.
+4. Removes the old entry under **Your other devices** on the Notifications card,
+   with **Remove**. The list has no address on it, so tell the old entry from the
+   new one by its date. An entry left there may keep receiving notifications.
+
+Passkeys are tied to the old address too and stop working. An install admin moves
+them, and each person then adds theirs again: see
+[passkeys and the server's address](authentication.md#the-rp-id-is-pinned).
 
 ## Limits
 

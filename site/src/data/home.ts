@@ -442,7 +442,7 @@ export const HOME: Record<Locale, HomeCopy> = {
             },
             {
               title: 'Apps and languages.',
-              body: 'More languages, customer-facing first, and phone layouts for the installable admin app.',
+              body: 'More languages, customer-facing first.',
             },
           ],
         },
@@ -809,7 +809,7 @@ export const HOME: Record<Locale, HomeCopy> = {
             },
             {
               title: 'التطبيقات واللغات.',
-              body: 'لغات أكثر، بدءًا بالواجهات الموجّهة للعملاء، وتخطيطات للهاتف لتطبيق الإدارة القابل للتثبيت.',
+              body: 'لغات أكثر، بدءًا بالواجهات الموجّهة للعملاء.',
             },
           ],
         },

@@ -1,5 +1,16 @@
 # @helpdock/api
 
+## 1.13.0
+
+### Minor Changes
+
+- Phone layouts for staff below 600 px (M17-07, [#529](https://github.com/Docker-Hunterpedia/Helpdock/issues/529)): a bottom bar with Tickets, Search, Notifications and You, screens for the ticket list, a ticket, writing and details, and a notice on the areas made for a larger screen. Sheets and the writing screen close with the browser's Back. Nothing changes from 600 px up.
+- The installed app's own name (M17-11, [#530](https://github.com/Docker-Hunterpedia/Helpdock/issues/530)): the setting `app.name` (`HD_APP_NAME`), on Settings › System and at `GET` and `PUT /api/install/settings/app` for install admins. It is written into both web manifests, the page's title and `apple-mobile-web-app-title`, and never into the customer's rating page.
+
+### Patch Changes
+
+- A click on a notification waits up to 5 seconds, instead of 1, for an open window to answer before it is reloaded.
+
 ## 1.12.0
 
 ### Minor Changes

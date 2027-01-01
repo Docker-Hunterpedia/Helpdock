@@ -102,8 +102,13 @@ const setUpBrand = async (admin: Page): Promise<string> => {
 
 const signInToShop = async (page: Page, login: string): Promise<void> => {
   await page.goto(`${SHOP}/wp-login.php`);
+  // WordPress moves the focus to the name shortly after the page loads, and
+  // would take a password being typed with it.
+  await expect(page.locator('#user_login')).toBeFocused();
   await page.locator('#user_login').fill(login);
   await page.locator('#user_pass').fill(PASSWORD);
+  await expect(page.locator('#user_login')).toHaveValue(login);
+  await expect(page.locator('#user_pass')).toHaveValue(PASSWORD);
   await page.locator('#wp-submit').click();
   await page.waitForURL((url) => !url.pathname.endsWith('wp-login.php'));
 };

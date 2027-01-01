@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../app/routes.tsx';
 import { renderApp } from '../test/render.tsx';
@@ -25,6 +26,54 @@ const phoneViewport = (): void => {
   }));
 };
 
+/** A viewport whose width the test changes; the returned function resizes it. */
+const resizableViewport = (initial: number): ((next: number) => void) => {
+  let width = initial;
+  const listeners = new Set<() => void>();
+  const subscribe = (listener: () => void) => void listeners.add(listener);
+  const unsubscribe = (listener: () => void) => void listeners.delete(listener);
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() {
+      const max = /max-width:\s*([\d.]+)px/.exec(query)?.[1];
+      const min = /min-width:\s*([\d.]+)px/.exec(query)?.[1];
+
+      return (
+        (max !== undefined || min !== undefined) &&
+        width <= Number(max ?? Number.POSITIVE_INFINITY) &&
+        width >= Number(min ?? 0)
+      );
+    },
+    media: query,
+    onchange: null,
+    addListener: subscribe,
+    removeListener: unsubscribe,
+    addEventListener: (_type: string, listener: () => void) => subscribe(listener),
+    removeEventListener: (_type: string, listener: () => void) => unsubscribe(listener),
+    dispatchEvent: () => false,
+  }));
+
+  return (next) => {
+    width = next;
+    act(() => {
+      for (const listener of [...listeners]) {
+        listener();
+      }
+    });
+  };
+};
+
+let goBack: () => void = () => {};
+
+/** The phone's Back, which a memory router has no button for. */
+function History(): null {
+  const navigate = useNavigate();
+  goBack = () => {
+    void navigate(-1);
+  };
+
+  return null;
+}
+
 const renderAt = async (path: string, { role }: { role?: 'agent' } = {}) => {
   const apis = await signedInMockApis();
   if (role !== undefined) {
@@ -35,7 +84,13 @@ const renderAt = async (path: string, { role }: { role?: 'agent' } = {}) => {
         : { ...session, user: { ...session.user, role, installAdmin: false } },
     );
   }
-  const rendered = renderApp(<AppRoutes />, {
+  const routes = (
+    <>
+      <AppRoutes />
+      <History />
+    </>
+  );
+  const rendered = renderApp(routes, {
     authApi: apis.auth,
     staffApi: apis.staff,
     contactsApi: apis.contacts,
@@ -43,6 +98,7 @@ const renderAt = async (path: string, { role }: { role?: 'agent' } = {}) => {
     ticketsApi: apis.tickets,
     initialEntries: [path],
   });
+  // At a wider width the same name is the sidebar's.
   await screen.findByRole('navigation', { name: 'Main' });
 
   return rendered;
@@ -164,6 +220,48 @@ describe('the areas made for a computer', () => {
     expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
     // The page's own h1 stays for assistive technology.
     expect(await screen.findByRole('heading', { level: 1, name: 'Profile' })).toBeInTheDocument();
+  });
+});
+
+describe('a window that changes width', () => {
+  it('keeps the page it narrowed on, and asks again after going elsewhere', async () => {
+    const width = resizableViewport(1280);
+    const { user } = await renderAt('/reports');
+    const asking = () => screen.queryByRole('heading', { name: 'Open this on a larger screen' });
+
+    width(390);
+    expect(await screen.findByRole('link', { name: 'You' })).toBeInTheDocument();
+    expect(asking()).toBeNull();
+
+    await user.click(within(bar()).getByRole('link', { name: 'You' }));
+    await user.click(await screen.findByRole('link', { name: /^Reports/ }));
+
+    expect(asking()).toBeVisible();
+  });
+});
+
+describe('Search on a phone', () => {
+  const field = () => screen.getByRole('searchbox');
+
+  it('says nothing was found when only a page matches the words', async () => {
+    const { user } = await renderAt('/search');
+
+    await user.type(field(), 'signature');
+
+    expect(await screen.findByText(/^Nothing matches/)).toBeInTheDocument();
+  });
+
+  it('empties the field when the tab is pressed, and fills it again on Back', async () => {
+    const { user } = await renderAt('/search?q=refund');
+    expect(field()).toHaveValue('refund');
+
+    await user.click(within(bar()).getByRole('link', { name: 'Search' }));
+    expect(field()).toHaveValue('');
+
+    act(() => {
+      goBack();
+    });
+    await waitFor(() => expect(field()).toHaveValue('refund'));
   });
 });
 

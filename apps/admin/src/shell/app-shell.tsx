@@ -92,6 +92,9 @@ function ShellLayout({ flush }: { readonly flush: boolean }): ReactNode {
   const seenWider = useRef<string | null>(null);
   if (!phone) {
     seenWider.current = pathname;
+  } else if (seenWider.current !== pathname) {
+    // Gone elsewhere: coming back is a new visit, which asks again.
+    seenWider.current = null;
   }
   const area = phone ? largeScreenAreaAt(pathname) : null;
   const gated = area !== null && !openAnyway && seenWider.current !== pathname;

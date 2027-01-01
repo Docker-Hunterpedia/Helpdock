@@ -25,6 +25,7 @@ import {
 } from '../notifications/format.js';
 import { useNotificationList } from '../notifications/use-notifications.js';
 import { useNotificationPreferences } from '../notifications/use-preferences.js';
+import { useMinuteClock } from '../screens/tickets/meta/use-minute-clock.js';
 import { visuallyHidden } from '../ui/visually-hidden.js';
 import {
   KIND_LOOK,
@@ -176,7 +177,7 @@ function Rows({
 }): ReactNode {
   const t = useT();
   const tokens = useSemanticTokens();
-  const [now] = useState(() => Date.now());
+  const now = useMinuteClock(true);
 
   return groupByDay(items, now).map(({ group, items: rows }) => (
     <Box key={group} component="section">

@@ -1,7 +1,7 @@
 import { Box, IconButton, Typography } from '@mui/material';
 import { Clock, Compass, FileText, Search, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { useT } from '../app/i18n.js';
 import { ROUTES } from '../app/route-paths.js';
 import { useSemanticTokens } from '../app/tokens.js';
@@ -57,6 +57,17 @@ export function SearchPage(): ReactNode {
     }
   }, [asked]);
 
+  // A new visit to the page (the tab, `/`, Back) shows what its address says.
+  // Typing replaces the entry, and is left alone so the caret is not moved.
+  const navigationType = useNavigationType();
+  const [seenEntry, setSeenEntry] = useState(location.key);
+  if (location.key !== seenEntry) {
+    setSeenEntry(location.key);
+    if (navigationType !== 'REPLACE') {
+      setTyped(params.get('q') ?? '');
+    }
+  }
+
   const type = (next: string): void => {
     setTyped(next);
     setParams(next.trim() === '' ? {} : { q: next }, { replace: true });
@@ -67,6 +78,14 @@ export function SearchPage(): ReactNode {
   const listed = state.options.filter((option) =>
     SECTIONS.some((section) => section === option.group),
   );
+
+  // The palette's own `empty` counts pages and actions, which this page does not list.
+  const nothing =
+    query !== '' &&
+    !state.busy &&
+    !state.searchFailed &&
+    state.failedSections.length === 0 &&
+    listed.length === 0;
 
   const row = (option: PaletteOption): ReactNode => {
     const { effect } = option;
@@ -242,7 +261,7 @@ export function SearchPage(): ReactNode {
 
       {/* With no ticket matched, the way to the list's full search still shows. */}
       {!listed.some((option) => option.group === 'tickets') &&
-      !state.empty &&
+      !nothing &&
       seeAll?.effect.kind === 'go' ? (
         <SeeAll to={seeAll.effect.to} label={seeAll.primary} />
       ) : null}
@@ -253,7 +272,7 @@ export function SearchPage(): ReactNode {
         </Typography>
       ) : null}
 
-      {state.empty ? (
+      {nothing ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, padding: 4 }}>
           <Typography variant="bodyStrong" component="p" sx={{ margin: 0 }}>
             {t('admin:palette.noResults.title', { query })}

@@ -4,7 +4,6 @@ import {
   expectNoSidewaysScroll,
   expectTouchTargets,
   openPhoneTickets,
-  PHONE,
   violations,
 } from './phone-flows.js';
 import { strings } from './strings.js';
@@ -14,7 +13,7 @@ import { strings } from './strings.js';
  * `Mobile-Ticket`, `Mobile-Details`): the ticket screens below 600 px.
  */
 
-test.use({ ...PHONE, reducedMotion: 'reduce' });
+test.use({ reducedMotion: 'reduce' });
 
 test('filters the list from the sheet, with 44 px targets and no sideways scroll', async ({
   page,

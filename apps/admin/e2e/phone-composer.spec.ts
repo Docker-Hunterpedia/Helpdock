@@ -3,14 +3,13 @@ import {
   expectNoSidewaysScroll,
   expectTouchTargets,
   openPhoneTickets,
-  PHONE,
   violations,
 } from './phone-flows.js';
 import { strings } from './strings.js';
 
 /** M17-07: the writing screen below 600 px (`Admin/Mobile-Composer`). */
 
-test.use({ ...PHONE, reducedMotion: 'reduce' });
+test.use({ reducedMotion: 'reduce' });
 
 test('keeps a draft across closing the writing screen, then sends it', async ({
   page,
@@ -31,9 +30,10 @@ test('keeps a draft across closing the writing screen, then sends it', async ({
   const send = screen.getByRole('button', { name: t('tickets:composer.sendNote') });
   await expectTouchTargets(close, send);
   expect(await violations(page)).toEqual([]);
+  const size = page.viewportSize() ?? { width: 390, height: 844 };
   await page.setViewportSize({ width: 320, height: 640 });
   await expectNoSidewaysScroll(page);
-  await page.setViewportSize(PHONE.viewport);
+  await page.setViewportSize(size);
 
   await close.click();
   await expect(screen).toBeHidden();

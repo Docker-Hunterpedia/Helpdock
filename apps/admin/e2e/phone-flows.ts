@@ -5,8 +5,6 @@ import { goInApp, submitPassword, submitTotp } from './flows.js';
 
 /** What the phone specs of the ticket screens share (M17-07). */
 
-export const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
-
 export async function openPhoneTickets(page: Page, locale: Locale): Promise<void> {
   await submitPassword(page, locale);
   await submitTotp(page, locale);

@@ -451,39 +451,62 @@ export function TicketView({
       }
     },
     onError: (error, message) => {
+      // Nothing on screen shows a send that failed for a ticket the agent has left.
+      const elsewhere = !composer.onScreen();
+      const sayElsewhere = (): void => {
+        const reference = detail.data === undefined ? '' : ticketReference(detail.data.ticket);
+        toast({
+          tone: 'danger',
+          message: t('tickets:toast.sendFailedElsewhere', { reference: isolate(reference) }),
+        });
+      };
       // A refused reply goes back into the composer only while the composer is free: nothing
       // typed or attached since, and no note begun (a note must never turn into a reply).
-      const restore = (): boolean => {
+      // One write: a draft blank for a moment would be dropped with its sender and status.
+      const restore = (goneMessageId?: string): boolean => {
         const now = composer.read();
         if (now.body.trim() !== '' || now.attachments.length > 0 || now.mode !== 'reply') {
           dispatch({ type: 'failed', clientId: message.clientId });
           return false;
         }
-        dispatch({ type: 'discarded', clientId: message.clientId });
-        setBody(message.bodyText);
-        setAttachments(() => message.files ?? []);
-        if (message.macro !== undefined) {
-          setStaged(message.macro);
-        }
+        composer.update((held) => ({
+          ...held,
+          pending: pendingReducer(held.pending, { type: 'discarded', clientId: message.clientId }),
+          body: message.bodyText,
+          attachments: message.files ?? [],
+          staged: message.macro ?? held.staged,
+          replyTarget:
+            goneMessageId === undefined
+              ? held.replyTarget
+              : replyTargetReducer(held.replyTarget, { type: 'gone', messageId: goneMessageId }),
+        }));
         return true;
       };
       // M10-06: the reply window closed while the agent was writing. The api
       // wrote nothing, and the strip now says so, so there is nothing to retry.
       if (ticketMeta.refused(error)) {
         restore();
+        if (elsewhere) {
+          sayElsewhere();
+        }
         return;
       }
       // M14-31: the email it answered is gone; nothing was sent. The text goes back
       // into the composer under a strip that says so, to be cleared or moved.
       if (isReplyTargetError(error) && message.replyToMessageId !== undefined) {
-        if (restore()) {
-          dispatchTarget({ type: 'gone', messageId: message.replyToMessageId });
-        } else {
+        const restored = restore(message.replyToMessageId);
+        if (elsewhere) {
+          sayElsewhere();
+        } else if (!restored) {
           toast({ tone: 'danger', message: t('tickets:replyTo.unavailable') });
         }
         return;
       }
       dispatch({ type: 'failed', clientId: message.clientId });
+      if (elsewhere) {
+        sayElsewhere();
+        return;
+      }
       toast({
         tone: 'danger',
         message:

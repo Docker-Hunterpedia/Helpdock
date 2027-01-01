@@ -70,6 +70,7 @@ export interface DraftStore {
   update(key: string, change: (held: ComposerDraft) => ComposerDraft): void;
   /** A composer is on screen for this key. The answer releases it. */
   open(key: string): () => void;
+  isOpen(key: string): boolean;
   subscribe(listener: () => void): () => void;
 }
 
@@ -138,6 +139,8 @@ export function createDraftStore(limit: number = DRAFT_LIMIT): DraftStore {
         }
       };
     },
+
+    isOpen: (key) => onScreen.has(key),
 
     subscribe(listener) {
       listeners.add(listener);

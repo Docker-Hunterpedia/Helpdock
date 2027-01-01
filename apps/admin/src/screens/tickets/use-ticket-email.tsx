@@ -64,7 +64,10 @@ export function useTicketEmail(
   // A ticket opened, or moved to another department, starts on its own sender.
   const selected = context.data?.selectedKey ?? null;
   const { choice, choose } = from;
-  const stale = context.data !== undefined && choice !== null && choice.over !== selected;
+  const stale =
+    context.data !== undefined &&
+    choice !== null &&
+    (choice.over !== selected || !context.data.senders.some((sender) => sender.key === choice.key));
   useEffect(() => {
     if (stale) {
       choose(null);

@@ -36,6 +36,10 @@ export interface ComposerDraftHandle {
   readonly draft: ComposerDraft;
   /** The draft as it is now, for a callback that may run after the agent has left. */
   read(): ComposerDraft;
+  /** Whether a composer for this ticket is showing, this one or a later one. */
+  onScreen(): boolean;
+  /** Writes several fields at once, so the draft is never blank in between. */
+  update(change: (held: ComposerDraft) => ComposerDraft): void;
   /**
    * Writes one field of this ticket's draft. The setter stays bound to its
    * ticket, so a late upload or a late refusal lands here and nowhere else.
@@ -58,6 +62,13 @@ export function useComposerDraft(brandId: string, ticketId: string): ComposerDra
   useEffect(() => store.open(key), [store, key]);
 
   const read = useCallback(() => store.get(key), [store, key]);
+  const onScreen = useCallback(() => store.isOpen(key), [store, key]);
+  const update = useCallback<ComposerDraftHandle['update']>(
+    (change) => {
+      store.update(key, change);
+    },
+    [store, key],
+  );
   const set = useCallback<ComposerDraftHandle['set']>(
     (field, next) => {
       store.update(key, (held) => {
@@ -74,5 +85,5 @@ export function useComposerDraft(brandId: string, ticketId: string): ComposerDra
     [store, key],
   );
 
-  return { draft, read, set };
+  return { draft, read, onScreen, update, set };
 }

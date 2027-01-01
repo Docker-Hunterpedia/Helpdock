@@ -108,10 +108,12 @@ describe('You', () => {
     const { user } = await renderAt('/you');
     const presence = screen.getByRole('switch', { name: 'Online' });
     await waitFor(() => expect(presence).toBeChecked());
+    expect(presence.querySelector('[data-status="online"]')).toBeInTheDocument();
 
     await user.click(presence);
 
     await waitFor(() => expect(presence).not.toBeChecked());
+    expect(presence.querySelector('[data-status="away"]')).toBeInTheDocument();
     expect(presence).toHaveAccessibleDescription(/You are away/);
   });
 

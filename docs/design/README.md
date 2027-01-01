@@ -922,6 +922,7 @@ The customer languages of release 1.11, the installable app of 1.12 and the phon
 | `Admin/Mobile-Details` | M17-07 | [Admin-Mobile-Details.png](screens/m17/Admin-Mobile-Details.png) | [AdminMobileDetails.dc.html](artboards/AdminMobileDetails.dc.html) |
 | `Admin/Mobile-Tabs` | M17-07 | [Admin-Mobile-Tabs.png](screens/m17/Admin-Mobile-Tabs.png) | [AdminMobileTabs.dc.html](artboards/AdminMobileTabs.dc.html) |
 | `Admin/Mobile-LargeScreenOnly` | M17-07 | [Admin-Mobile-LargeScreenOnly.png](screens/m17/Admin-Mobile-LargeScreenOnly.png) | [AdminMobileLargeScreenOnly.dc.html](artboards/AdminMobileLargeScreenOnly.dc.html) |
+| `Admin/System-AppName` | M17-11 | [Admin-System-AppName.png](screens/m17/Admin-System-AppName.png) | [AdminSystemAppName.dc.html](artboards/AdminSystemAppName.dc.html) |
 
 ### M24 Connected systems
 

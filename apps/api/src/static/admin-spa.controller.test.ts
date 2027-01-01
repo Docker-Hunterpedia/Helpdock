@@ -28,6 +28,18 @@ describe('AdminSpaController and a brand’s host (M5-03)', () => {
     expect(pages.serve).toHaveBeenCalledOnce();
   });
 
+  it('leaves a manifest on a help center host to the help center (M17-11)', async () => {
+    const pages: HostPages = {
+      serves: vi.fn(() => Promise.resolve(true)),
+      serve: vi.fn(() => Promise.resolve()),
+    };
+    const controller = new AdminSpaController(undefined, installInfo, env, pages);
+
+    await controller.serve(request('/manifest.webmanifest'), reply);
+
+    expect(pages.serve).toHaveBeenCalledOnce();
+  });
+
   it('keeps an unknown /api path a 404 on every host', async () => {
     const pages: HostPages = {
       serves: vi.fn(() => Promise.resolve(true)),

@@ -138,6 +138,8 @@ export const fakeSystemApi = (overrides: Partial<SystemApi> = {}): SystemApi => 
   deleteBrand: async (brandId) => pendingDeletion(brandId, Date.now()),
   restoreBrand: async (brandId) => activeDeletion(brandId),
   smtpSettings: async () => smtpSettingsFixture(),
+  appSettings: async () => ({ name: '', locked: false }),
+  saveAppSettings: async ({ name }) => ({ name, locked: false }),
   saveSmtpSettings: async (update) => ({ ...smtpSettingsFixture(), ...update }),
   testSmtpSettings: async () => ({ delivered: true, response: '250 2.0.0 Ok: queued' }),
   ...overrides,

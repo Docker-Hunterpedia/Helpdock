@@ -5,7 +5,6 @@ import {
   Building2,
   ChartColumn,
   Check,
-  Circle,
   IdCard,
   Keyboard,
   Languages,
@@ -28,6 +27,7 @@ import { useKeyboard } from '../keyboard/keyboard-provider.tsx';
 import { useRealtime } from '../realtime/realtime-provider.tsx';
 import { BottomSheet } from '../ui/bottom-sheet.tsx';
 import { BrandMark } from '../ui/brand-mark.tsx';
+import { PresenceDot } from '../ui/presence-dot.tsx';
 import { useHistoryLayer } from '../ui/use-history-layer.js';
 import { usePageTitle } from './page-title.js';
 import { PhoneHeader } from './phone-header.tsx';
@@ -134,12 +134,6 @@ function PresenceRow(): ReactNode {
   const hintId = useId();
   const online = status === 'online';
   const name = t('admin:phone.you.online');
-  const color =
-    status === 'online'
-      ? tokens['status.success']
-      : status === 'away'
-        ? tokens['status.warning']
-        : tokens['text.disabled'];
 
   return (
     <PhoneRow
@@ -152,7 +146,14 @@ function PresenceRow(): ReactNode {
       onClick={() => {
         setStatus(online ? 'away' : 'online');
       }}
-      leading={<Circle size={16} aria-hidden="true" color={color} />}
+      leading={
+        <Box
+          component="span"
+          sx={{ width: 16, flexShrink: 0, display: 'inline-flex', justifyContent: 'center' }}
+        >
+          <PresenceDot status={status} />
+        </Box>
+      }
       label={name}
       hint={<span id={hintId}>{t(`admin:phone.you.${status}Hint`)}</span>}
       end={

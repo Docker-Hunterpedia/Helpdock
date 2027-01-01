@@ -1,6 +1,10 @@
 import {
+  type AppSettings,
+  type AppSettingsUpdate,
   type AuditLogPage,
   type AuditLogQuery,
+  appSettingsSchema,
+  appSettingsUpdateSchema,
   auditLogPageSchema,
   type Brand,
   type BrandDeletion,
@@ -121,6 +125,9 @@ export interface SystemApi {
   saveSmtpSettings(update: SmtpSettingsUpdate): Promise<SmtpSettings>;
   /** Sends one test message with the credentials on screen, to the admin's own address. */
   testSmtpSettings(request: SmtpSettingsTestRequest): Promise<SmtpTestResult>;
+  /** M17-11: the installed app's name. */
+  appSettings(): Promise<AppSettings>;
+  saveAppSettings(update: AppSettingsUpdate): Promise<AppSettings>;
 }
 
 export class HttpSystemApi implements SystemApi {
@@ -210,6 +217,19 @@ export class HttpSystemApi implements SystemApi {
     );
   }
 
+  async appSettings(): Promise<AppSettings> {
+    return this.#read('/install/settings/app', appSettingsSchema);
+  }
+
+  async saveAppSettings(update: AppSettingsUpdate): Promise<AppSettings> {
+    return this.#send(
+      'PUT',
+      '/install/settings/app',
+      appSettingsSchema,
+      appSettingsUpdateSchema.parse(update),
+    );
+  }
+
   #deletion(brandId: string): string {
     return `/install/brands/${encodeURIComponent(brandId)}/deletion`;
   }
@@ -260,6 +280,7 @@ export const AUDIT_LOG_QUERY_KEY = ['install', 'audit-log'] as const;
 export const PRODUCT_METRICS_QUERY_KEY = ['install', 'system', 'metrics'] as const;
 export const INSTALL_BRANDS_QUERY_KEY = ['install', 'brands'] as const;
 export const SMTP_SETTINGS_QUERY_KEY = ['install', 'settings', 'smtp'] as const;
+export const APP_SETTINGS_QUERY_KEY = ['install', 'settings', 'app'] as const;
 export const brandDeletionQueryKey = (brandId: string) =>
   ['install', 'brands', brandId, 'deletion'] as const;
 

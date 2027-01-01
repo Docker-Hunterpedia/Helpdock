@@ -264,7 +264,7 @@
           "one": "Open this page in **Safari**.",
           "two": "Tap **Share** [share]. If you don’t see it, tap **•••** first.",
           "three": "Tap **Add to Home Screen**, then **Add**.",
-          "four": "Open Helpdock from its new icon and sign in."
+          "four": "Open [name] from its new icon and sign in."
         },
         "macSafari": {
           "one": "In Safari’s menu bar, open **File**.",
@@ -272,7 +272,7 @@
         },
         "chromium": {
           "one": "Open the browser’s **⋮** or **•••** menu.",
-          "two": "Choose **Install page as app** or **Install Helpdock**."
+          "two": "Choose **Install page as app** or **Install [name]**."
         },
         "android": {
           "one": "Open the address in **Chrome**.",

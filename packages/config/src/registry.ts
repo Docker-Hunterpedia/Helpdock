@@ -1,4 +1,5 @@
 import {
+  appNameSchema,
   MAX_GOOGLE_ALLOWED_DOMAINS,
   MICROSOFT_CONSUMERS_TENANT_ID,
   MICROSOFT_TENANT_ID_PATTERN,
@@ -68,6 +69,15 @@ const COUNT = z.int().min(1).max(1_000);
  * nothing else in the codebase may invent a settings key.
  */
 export const SETTING_DEFINITIONS = [
+  defineSetting({
+    key: 'app.name',
+    schema: appNameSchema,
+    default: '',
+    secret: false,
+    scope: 'install',
+    description:
+      'Name of the installed app: under its icon, on its window and in the install steps. At most 30 characters; empty means Helpdock. Anyone who can open the sign-in page can read it.',
+  }),
   defineSetting({
     key: 'smtp.host',
     schema: TEXT,

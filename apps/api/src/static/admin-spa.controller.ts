@@ -20,6 +20,7 @@ import {
 } from './content-security-policy.js';
 import { InstallInfoService } from './install-info.service.js';
 import { hasCspNonceMeta, rewriteCspNonce, rewriteInstallMeta } from './install-meta.js';
+import { isManifest, renameManifest } from './web-manifest.js';
 
 /** Pages a host other than the install's is answered with (the help center, M5-03). */
 export interface HostPages {
@@ -46,8 +47,9 @@ export class AdminSpaController {
   readonly #installInfo: InstallInfoService;
   readonly #hostPages: HostPages | undefined;
   readonly #mediaOrigin: string;
-  /** The build never changes while the process runs, so the file is read once. */
+  /** The build never changes while the process runs, so each file is read once. */
   #index: string | undefined;
+  readonly #manifests = new Map<string, string>();
 
   constructor(
     @Inject(ADMIN_DIST) root: string | undefined,
@@ -87,6 +89,12 @@ export class AdminSpaController {
       return;
     }
 
+    // After the host check above, so a manifest answers only where it did before.
+    if (isManifest(asset)) {
+      await this.#sendManifest(root, asset, reply);
+      return;
+    }
+
     const policy = assetContentSecurityPolicy(asset);
     if (policy !== undefined) {
       reply.header('content-security-policy', policy);
@@ -98,6 +106,18 @@ export class AdminSpaController {
     await reply
       .header('cache-control', cacheControlFor(asset))
       .sendFile(asset, root, { cacheControl: false });
+  }
+
+  async #sendManifest(root: string, asset: string, reply: FastifyReply): Promise<void> {
+    let built = this.#manifests.get(asset);
+    if (built === undefined) {
+      built = await readFile(path.join(root, asset), 'utf8');
+      this.#manifests.set(asset, built);
+    }
+    await reply
+      .header('cache-control', cacheControlFor(asset))
+      .type(contentTypeFor(asset) as string)
+      .send(renameManifest(built, await this.#installInfo.appName()));
   }
 
   async #sendIndex(root: string, reply: FastifyReply): Promise<void> {

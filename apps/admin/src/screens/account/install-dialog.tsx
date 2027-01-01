@@ -5,8 +5,8 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Tab,
-  Tabs,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 import { Copy } from 'lucide-react';
@@ -31,7 +31,6 @@ export function InstallDialog({
   const tokens = useSemanticTokens();
   const toast = useToast();
   const titleId = useId();
-  const panelId = useId();
   const [tab, setTab] = useState<DeviceTab>('ios');
   const address = window.location.origin;
 
@@ -57,30 +56,23 @@ export function InstallDialog({
         {t('me:notifications.install.dialog.title')}
       </DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <Tabs
+        <ToggleButtonGroup
+          exclusive
+          fullWidth
           value={tab}
-          onChange={(_event, next: DeviceTab) => {
-            setTab(next);
+          onChange={(_event, next: DeviceTab | null) => {
+            // The group answers null for a second press of the choice already made.
+            setTab(next ?? tab);
           }}
-          variant="fullWidth"
           aria-label={t('me:notifications.install.dialog.tabs.label')}
         >
           {TABS.map((name) => (
-            <Tab
-              key={name}
-              value={name}
-              id={`${panelId}-${name}`}
-              aria-controls={panelId}
-              label={t(`me:notifications.install.dialog.tabs.${name}`)}
-            />
+            <ToggleButton key={name} value={name}>
+              {t(`me:notifications.install.dialog.tabs.${name}`)}
+            </ToggleButton>
           ))}
-        </Tabs>
-        <Box
-          role="tabpanel"
-          id={panelId}
-          aria-labelledby={`${panelId}-${tab}`}
-          sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}
-        >
+        </ToggleButtonGroup>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <Typography variant="body2" sx={{ fontWeight: 500 }}>
               {t('me:notifications.install.dialog.address')}

@@ -103,7 +103,7 @@ test.describe('the install card', () => {
     await expect(page.getByText(t('me:notifications.install.dialog.copied'))).toBeVisible();
 
     await dialog
-      .getByRole('tab', { name: t('me:notifications.install.dialog.tabs.computer') })
+      .getByRole('button', { name: t('me:notifications.install.dialog.tabs.computer') })
       .click();
     await expect(
       dialog.getByText(t('me:notifications.install.dialog.macSafari'), { exact: true }),

@@ -346,7 +346,7 @@ describe('the install card', () => {
     await user.click(dialog.getByRole('button', { name: 'Copy' }));
     expect(await navigator.clipboard.readText()).toBe(window.location.origin);
 
-    await user.click(dialog.getByRole('tab', { name: 'Computer' }));
+    await user.click(dialog.getByRole('button', { name: 'Computer' }));
     expect(dialog.getByText('Add to Dock')).toBeInTheDocument();
     expect(dialog.getByText('Install page as app')).toBeInTheDocument();
     expect(dialog.queryByText('Needs iOS 16.4 or later.')).not.toBeInTheDocument();

@@ -14,6 +14,32 @@ steps for the browser you are using, and **Install on another device** gives the
 address and the steps for another one. Helpdock never pops up a question of its
 own.
 
+## The app's name
+
+An install admin can name the installed app on **Settings › System**, in the
+**Installed app** card, so that somebody who works on two servers can tell them
+apart.
+
+- One name for the whole server, at most 30 characters on one line. Phones show
+  about 12 under the icon.
+- Empty means "Helpdock".
+- It is the name under the icon, on the app's window, and in the steps that name
+  the browser's **Install** menu item. It does not change the icon, emails or
+  anything customers see.
+- Anyone who can open the sign-in page can read it, because the browser needs it
+  before sign-in.
+- A saved name applies without a restart. Some phones and computers keep the old
+  name until the app is removed and installed again.
+- `HD_APP_NAME` sets it from the environment; the card then shows it read-only.
+
+The card reads and saves `GET` and `PUT /api/install/settings/app`, both for
+install admins; a save is recorded in the [audit log](audit-log.md). The api
+writes the name into `name` and `short_name` of both web manifests and into the
+page's `apple-mobile-web-app-title`.
+
+Where a step below says **Helpdock** in a menu, your browser shows the app's
+name.
+
 ## Steps, as of 2027-01-01
 
 Browsers rename and move these menus. The iPhone and iPad steps, and the Arabic
@@ -73,6 +99,15 @@ later. These steps have not yet been checked on a device.
 | iPhone or iPad | Hold the icon, then remove it. |
 | Android | Hold the icon, then **Uninstall**. |
 
+## After you change the domain
+
+An installed app belongs to the address it was installed from. When the server
+moves to a new one, each person, on each device:
+
+1. Removes the old app (see [Removing the app](#removing-the-app)).
+2. Opens Helpdock at the new address and installs it again.
+3. Turns notifications on again with **Turn on for this device**.
+
 ## Limits
 
 - Notifications need VAPID keys on the install
@@ -82,5 +117,5 @@ later. These steps have not yet been checked on a device.
   ([ADR 0002](../decisions/0002-web-push-via-vapid.md)).
 - Delivery is best effort: a push service drops messages for a device that stays
   offline too long. The bell and email remain the record.
-- There are no native iOS or Android apps, and phone-sized layouts are not part
-  of this release (M17-07).
+- There are no native iOS or Android apps. For phone screens see
+  [using Helpdock on a phone](using-helpdock-on-a-phone.md).

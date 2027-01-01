@@ -184,7 +184,8 @@ describe('how the api serves them', () => {
         S3_FORCE_PATH_STYLE: false,
       } as Env,
     );
-    app.get('/*', (request, reply) => controller.serve(request, reply));
+    // The SPA's catch-all: whatever no other route answers.
+    app.setNotFoundHandler((request, reply) => controller.serve(request, reply));
   });
 
   afterAll(async () => {

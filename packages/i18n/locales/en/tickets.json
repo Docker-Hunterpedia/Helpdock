@@ -1428,6 +1428,7 @@
     "linkedCount_other": "{{count}} tickets",
     "thenKeep": "Then: leave the status",
     "then": "Then: {{status}}",
-    "tools": "Writing tools"
+    "tools": "Writing tools",
+    "keptInDraft": "Not sent. Your text is kept in the draft."
   }
 }

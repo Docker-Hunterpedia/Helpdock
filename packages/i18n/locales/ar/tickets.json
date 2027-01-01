@@ -1584,6 +1584,7 @@
     "linkedCount_other": "{{count}} تذكرة",
     "thenKeep": "ثم: اترك الحالة",
     "then": "ثم: {{status}}",
-    "tools": "أدوات الكتابة"
+    "tools": "أدوات الكتابة",
+    "keptInDraft": "لم تُرسَل. نصك محفوظ في المسودة."
   }
 }

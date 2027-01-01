@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../../app/routes.tsx';
 import { renderApp } from '../../../test/render.tsx';
 import { signedInMockApis } from '../../../test/signed-in.js';
-import { MOCK_TICKET_REFUND } from '../../../tickets/mock-api.js';
+import { ReplyTargetError } from '../../../tickets/api.js';
+import { MOCK_TICKET_REFUND, MOCK_TICKET_THREE_EMAILS } from '../../../tickets/mock-api.js';
 
 /** M17-07: the ticket list, a ticket, its details and writing, below 600 px. */
 
@@ -303,5 +304,40 @@ describe('a ticket’s other states below 600 px', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /Wake/ })).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('a reply that does not go, below 600 px', () => {
+  it('says a refused reply was not sent and is kept, with the writing screen closed', async () => {
+    const { user } = await renderPhone({
+      entry: `/tickets/${MOCK_TICKET_THREE_EMAILS}?view=all`,
+      arrange: async ({ tickets }) => {
+        vi.spyOn(tickets, 'reply').mockRejectedValue(new ReplyTargetError('gone'));
+      },
+    });
+    const replies = await screen.findAllByRole('button', {
+      name: 'Reply to Mona Khalil’s message',
+    });
+    await user.click(replies[0] as HTMLElement);
+    await user.type(await screen.findByRole('textbox', { name: 'Message' }), 'On its way.');
+    await user.click(screen.getByRole('button', { name: /^Send/ }));
+
+    expect(
+      await screen.findByText('Not sent. Your text is kept in the draft.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Draft: On its way.' })).toBeVisible();
+  });
+
+  it('leaves a failed send in the thread with Retry', async () => {
+    const { user } = await openTicket({
+      arrange: async ({ tickets }) => {
+        vi.spyOn(tickets, 'reply').mockRejectedValue(new Error('offline'));
+      },
+    });
+    await user.click(screen.getByRole('button', { name: /^Reply to/ }));
+    await user.type(await screen.findByRole('textbox', { name: 'Message' }), 'Try this.');
+    await user.click(screen.getByRole('button', { name: /^Send/ }));
+
+    expect((await screen.findAllByRole('button', { name: /Retry/ }))[0]).toBeVisible();
   });
 });

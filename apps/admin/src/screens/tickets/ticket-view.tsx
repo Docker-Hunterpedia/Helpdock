@@ -490,12 +490,20 @@ export function TicketView({
         }));
         return true;
       };
+      // M17-07: below 600 px the strip that explains a refusal is on the writing
+      // screen. With that closed, the text going back into the draft is said here.
+      const unseen = phone !== undefined && !writing.open;
+      const sayKept = (): void => {
+        toast({ tone: 'danger', message: t('tickets:phone.keptInDraft') });
+      };
       // M10-06: the reply window closed while the agent was writing. The api
       // wrote nothing, and the strip now says so, so there is nothing to retry.
       if (ticketMeta.refused(error)) {
-        restore();
+        const restored = restore();
         if (elsewhere) {
           sayElsewhere();
+        } else if (restored && unseen) {
+          sayKept();
         }
         return;
       }
@@ -507,6 +515,8 @@ export function TicketView({
           sayElsewhere();
         } else if (!restored) {
           toast({ tone: 'danger', message: t('tickets:replyTo.unavailable') });
+        } else if (unseen) {
+          sayKept();
         }
         return;
       }

@@ -25,8 +25,8 @@ const notFitLanguages = {
   ar: 'يعمل فريقك بلغة غير العربية والإنجليزية. هاتان هما لغتا لوحة الإدارة، وتُقدَّم الفرنسية للعملاء فقط بنسخة تجريبية.',
 };
 const notFitApps = {
-  en: 'Your agents need native iOS or Android apps. Those are a non-goal; an installable admin app is proposed for 1.3.',
-  ar: 'يحتاج موظفو الدعم إلى تطبيقات أصلية لنظامي iOS أو Android. هذه خارج الأهداف، ويُقترح تطبيق إدارة قابل للتثبيت في الإصدار 1.3.',
+  en: 'Your agents need native iOS or Android apps. Those are a non-goal; the admin installs as a web app instead, and its layouts are made for a computer screen.',
+  ar: 'يحتاج موظفو الدعم إلى تطبيقات أصلية لنظامي iOS أو Android. هذه خارج الأهداف؛ بدلًا منها تُثبَّت لوحة الإدارة كتطبيق ويب، وتخطيطها مصمّم لشاشة الحاسوب.',
 };
 
 const imported = {

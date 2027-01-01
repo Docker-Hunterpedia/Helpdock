@@ -176,6 +176,26 @@ describe('useLeaveLayers', () => {
     expect(result.current.choices.choice).toBeNull();
     expect(result.current.location.pathname).toBe('/tickets/7');
   });
+
+  it('leaves a sheet alone that was opened in a wide window, as on the You page', () => {
+    const { result } = renderHook(
+      () => {
+        useLeaveLayers(true);
+        return useHistoryLayer('you-theme');
+      },
+      {
+        wrapper: ({ children }: { readonly children: ReactNode }) => (
+          <MemoryRouter initialEntries={['/tickets', '/you']} initialIndex={1}>
+            {children}
+          </MemoryRouter>
+        ),
+      },
+    );
+
+    act(() => result.current.show());
+
+    expect(result.current.open).toBe(true);
+  });
 });
 
 describe('layers of an earlier page load', () => {

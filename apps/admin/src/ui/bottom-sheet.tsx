@@ -9,7 +9,7 @@ const REST_HEIGHT = '66.67dvh';
 const GROWN_HEIGHT = 'calc(100dvh - 64px)';
 
 /**
- * DESIGN §6.4 BottomSheet (M17-07), below 600 px only.
+ * DESIGN §6.4 BottomSheet (M17-07), below 600 px and on the You page.
  *
  * `onBack` is set while the sheet shows a choice: `Esc` then leaves the choice
  * before it closes the sheet. A row that opens one names itself with

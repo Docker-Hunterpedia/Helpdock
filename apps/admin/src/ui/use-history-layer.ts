@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 /**
@@ -146,19 +146,29 @@ export function useChoiceLayer(sheet: string): {
 }
 
 /**
- * Leaves every layer once the window is wide enough for the wider layout, which
- * draws no sheet and would otherwise answer Back with presses nothing shows.
+ * Leaves every layer as the window grows wide enough for the wider layout, whose
+ * tickets draw no sheet and would otherwise answer Back with presses nothing
+ * shows. Only as it grows: the You page opens its sheets in a wide window too.
  */
 export function useLeaveLayers(wide: boolean): void {
   const location = useLocation();
   const navigate = useNavigate();
   const count = layersOf(location.state).length;
+  const wasWide = useRef(wide);
+  const leaving = useRef(false);
 
   useEffect(() => {
+    if (wide !== wasWide.current) {
+      wasWide.current = wide;
+      leaving.current = wide;
+    }
     if (movedFrom !== location.key) {
       movedFrom = null;
     }
-    if (wide && count > 0 && movedFrom !== location.key) {
+    if (count === 0) {
+      leaving.current = false;
+    } else if (leaving.current && movedFrom !== location.key) {
+      leaving.current = false;
       movedFrom = location.key;
       void navigate(-count);
     }

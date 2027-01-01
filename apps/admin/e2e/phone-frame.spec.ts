@@ -191,6 +191,15 @@ test('You changes the theme in a sheet that Back closes, and signs out', async (
   await expect(sheet).toBeHidden();
   await expect(theme).toContainText(t('admin:theme.dark'));
 
+  // The phone turned on its side draws the wider layout, where You still works.
+  const upright = page.viewportSize() as { width: number; height: number };
+  await page.setViewportSize({ width: 844, height: 390 });
+  await theme.click();
+  await sheet.getByRole('button', { name: t('admin:theme.light') }).click();
+  await expect(sheet).toBeHidden();
+  await expect(theme).toContainText(t('admin:theme.light'));
+  await page.setViewportSize(upright);
+
   await page.getByRole('button', { name: t('admin:currentUser.signOut') }).click();
   await expect(page).toHaveURL(/\/sign-in/);
 });

@@ -8,6 +8,7 @@ import {
   MOCK_UNANSWERED_EMAIL,
 } from '../src/connections/mock-api.js';
 import { isolate } from '../src/screens/tickets/format.js';
+import { OPEN_ANYWAY_KEY } from '../src/shell/large-screen-choice.js';
 import { expect, test } from './fixtures.js';
 import { goInApp, submitPassword, submitTotp } from './flows.js';
 import { strings } from './strings.js';
@@ -190,6 +191,10 @@ test('lists the systems, edits one and disconnects it', async ({ page, appLocale
 
 test('stops at five systems on a narrow window', async ({ page, appLocale: locale }) => {
   const t = strings(locale);
+  // A phone asks for a larger screen first; this is the page once told to open it there.
+  await page.addInitScript((key) => {
+    window.sessionStorage.setItem(key, '1');
+  }, OPEN_ANYWAY_KEY);
   await open(page, locale, { size: 'limit', width: 390 });
 
   await expect(page.getByRole('button', { name: t('connections:settings.add') })).toBeDisabled();

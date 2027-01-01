@@ -34,7 +34,7 @@ const THEME_OPTIONS = [
   { preference: 'auto', labelKey: 'admin:theme.auto', icon: Monitor },
 ] as const;
 
-const initials = (name: string): string =>
+export const initials = (name: string): string =>
   name
     .split(/\s+/)
     .slice(0, 2)

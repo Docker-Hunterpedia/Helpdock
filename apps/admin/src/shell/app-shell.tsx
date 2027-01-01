@@ -117,11 +117,12 @@ function ShellLayout({ flush }: { readonly flush: boolean }): ReactNode {
     <Box
       component="main"
       ref={mainRef}
-      tabIndex={-1}
+      // Focus is moved here once the larger-screen page has gone.
+      tabIndex={phone ? -1 : undefined}
       sx={{
         flex: 1,
         minWidth: 0,
-        backgroundColor: tokens['bg.canvas'],
+        backgroundColor: tokens[edgeToEdge && !gated ? 'bg.surface' : 'bg.canvas'],
         '&:focus': { outline: 'none' },
         ...(flush
           ? { display: 'flex', minHeight: 0, overflow: 'hidden' }

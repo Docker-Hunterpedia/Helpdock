@@ -36,20 +36,13 @@ import { settingsFor } from './settings-nav.js';
 import { SetupChecklistEntry } from './setup-checklist.tsx';
 import { sectionsFor } from './sidebar-sections.js';
 import { useSignOut } from './use-sign-out.js';
+import { initials } from './user-menu.tsx';
 
 const THEME_OPTIONS = [
   { preference: 'light', labelKey: 'admin:theme.light', icon: Sun },
   { preference: 'dark', labelKey: 'admin:theme.dark', icon: Moon },
   { preference: 'auto', labelKey: 'admin:theme.auto', icon: Monitor },
 ] as const;
-
-const initials = (name: string): string =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.slice(0, 1))
-    .join('')
-    .toUpperCase();
 
 /**
  * The You destination of the phone layout (`Admin/Mobile-Tabs`, M17-07): what

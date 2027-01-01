@@ -186,7 +186,9 @@ test.describe('the Settings area', () => {
     await expect(nav.locator('a[aria-current="page"]')).toHaveText(t('ticketing:tabs.statuses'));
   });
 
-  for (const width of [1280, 390]) {
+  // 800 px is the drawer's narrow window: below 600 px Settings ask for a larger screen
+  // (`phone-frame.spec.ts`).
+  for (const width of [1280, 800]) {
     test(`shows the top of the page after the last page of the tree at ${width} px`, async ({
       page,
       appLocale: locale,

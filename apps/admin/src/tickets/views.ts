@@ -399,6 +399,13 @@ export const withIntent = (search: string, intent: WorkspaceIntent): string => {
   return `?${params.toString()}`;
 };
 
+/** The installed app's shortcuts, as its manifests spell them (M17-06). */
+export const SHORTCUT = 'shortcut';
+
+/** The built-in view a shortcut opens; `null` for `new`, which is a dialog, and for anything else. */
+export const shortcutView = (shortcut: string): 'my_open' | 'unassigned' | null =>
+  shortcut === 'my-open' ? 'my_open' : shortcut === 'unassigned' ? 'unassigned' : null;
+
 /** The query string of a link to a view, optionally with an intent. */
 export const viewSearch = (viewId: string, intent?: WorkspaceIntent): string => {
   const params = new URLSearchParams({ view: viewId });

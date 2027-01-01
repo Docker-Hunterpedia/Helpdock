@@ -197,7 +197,8 @@ export class MockInstallable implements Installable {
     const stored = readMockStatus();
     this.#status =
       status ?? (stored === 'ipad' ? 'ios' : ((stored as InstallStatus | null) ?? 'ready'));
-    this.#system = system ?? (stored === 'ipad' ? 'ipad' : this.#status === 'ios' ? 'iphone' : 'mac');
+    this.#system =
+      system ?? (stored === 'ipad' ? 'ipad' : this.#status === 'ios' ? 'iphone' : 'mac');
     this.#answer = answer;
   }
 

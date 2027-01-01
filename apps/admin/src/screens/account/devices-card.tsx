@@ -65,11 +65,7 @@ export function DevicesCard({ view }: { readonly view: NotificationPreferencesVi
 
 function GroupLabel({ children }: { readonly children: ReactNode }): ReactNode {
   return (
-    <Typography
-      variant="caption"
-      component="h3"
-      sx={{ fontWeight: 500, color: 'text.secondary' }}
-    >
+    <Typography variant="caption" component="h3" sx={{ fontWeight: 500, color: 'text.secondary' }}>
       {children}
     </Typography>
   );
@@ -266,9 +262,7 @@ function OtherDevices({
   });
 
   const nameOf = (device: PushSubscriptionView): string =>
-    device.installed
-      ? t('me:notifications.devices.app', { system: device.label })
-      : device.label;
+    device.installed ? t('me:notifications.devices.app', { system: device.label }) : device.label;
 
   const usedOf = (device: PushSubscriptionView): string => {
     const used = lastUsedOf(device.lastUsedAt);

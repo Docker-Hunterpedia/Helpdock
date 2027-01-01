@@ -13,9 +13,9 @@ export type StepSet = 'ios' | 'macSafari' | 'chromium' | 'android';
 const MARKS = /(\*\*[^*]+\*\*|\[share\])/;
 
 function StepText({ text }: { readonly text: string }): ReactNode {
+  // The parts of one sentence are positional, and never reorder.
   return text.split(MARKS).map((part, index) => {
-    // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one sentence are positional.
-    const key = index;
+    const key = `${index}:${part}`;
     if (part === '[share]') {
       return <Share key={key} size={14} aria-hidden="true" />;
     }

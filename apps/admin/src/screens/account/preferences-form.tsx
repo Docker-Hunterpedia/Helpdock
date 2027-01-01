@@ -41,7 +41,11 @@ const URGENT_KINDS: ReadonlySet<NotificationKind> = new Set([
   'escalated',
 ]);
 
-export function PreferencesForm({ view }: { readonly view: NotificationPreferencesView }): ReactNode {
+export function PreferencesForm({
+  view,
+}: {
+  readonly view: NotificationPreferencesView;
+}): ReactNode {
   const t = useT();
   const api = useNotificationsApi();
   const tokens = useSemanticTokens();

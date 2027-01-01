@@ -21,8 +21,6 @@ import { AiApiProvider } from '../ai/context.tsx';
 import type { AssistApi } from '../assist/api.js';
 import { AssistApiProvider } from '../assist/context.tsx';
 import type { AuthApi } from '../auth/api.js';
-import { InstallProvider } from '../install/context.tsx';
-import type { Installable } from '../install/installable.js';
 import { createApis, exposeMockTickets } from '../auth/select-api.js';
 import { AuthApiProvider } from '../auth/session.tsx';
 import type { AutomationApi } from '../automation/api.js';
@@ -38,6 +36,8 @@ import { DomainsApiProvider } from '../domains/context.tsx';
 import type { EmailApi } from '../email/api.js';
 import type { HelpCenterApi } from '../help-center/api.js';
 import { HelpCenterApiProvider } from '../help-center/context.tsx';
+import { InstallProvider } from '../install/context.tsx';
+import type { Installable } from '../install/installable.js';
 import type { KnowledgeApi } from '../knowledge/api.js';
 import { KnowledgeApiProvider } from '../knowledge/context.tsx';
 import type { AttachmentUploader } from '../media/upload.js';
@@ -307,7 +307,10 @@ export function AppProviders({
   useEffect(() => {
     document
       .querySelector('link[rel="manifest"]')
-      ?.setAttribute('href', locale === 'ar' ? '/manifest.ar.webmanifest' : '/manifest.webmanifest');
+      ?.setAttribute(
+        'href',
+        locale === 'ar' ? '/manifest.ar.webmanifest' : '/manifest.webmanifest',
+      );
   }, [locale]);
 
   const preferences = useMemo<Preferences>(

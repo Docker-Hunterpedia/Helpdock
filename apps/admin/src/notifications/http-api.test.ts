@@ -4,6 +4,7 @@ import {
   type NotificationPreferencesView,
 } from '@helpdock/schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthError } from '../auth/api.js';
 import { HttpTransport } from '../auth/http-transport.js';
 import { HttpNotificationsApi } from './http-api.js';
 
@@ -164,7 +165,11 @@ describe('HttpNotificationsApi', () => {
     fetchMock.mockResolvedValueOnce(json(row)).mockResolvedValueOnce(json({}, 404));
 
     expect(await api.seen(SUBSCRIPTION)).toEqual(row);
-    await expect(api.seen(SUBSCRIPTION)).rejects.toMatchObject({ status: 404 });
-    expect(calls()[0]).toEqual([`/api/me/push-subscriptions/${SUBSCRIPTION}/seen`, 'POST', undefined]);
+    await expect(api.seen(SUBSCRIPTION)).rejects.toBeInstanceOf(AuthError);
+    expect(calls()[0]).toEqual([
+      `/api/me/push-subscriptions/${SUBSCRIPTION}/seen`,
+      'POST',
+      undefined,
+    ]);
   });
 });

@@ -259,9 +259,7 @@ describe('your other devices', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect((await api.preferences()).push.subscriptions).toHaveLength(2);
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Remove Helpdock app · Windows' }),
-    );
+    await user.click(await screen.findByRole('button', { name: 'Remove Helpdock app · Windows' }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }),
     );

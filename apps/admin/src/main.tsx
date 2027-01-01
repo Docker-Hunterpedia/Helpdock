@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { AppProviders } from './app/providers.tsx';
 import { csatTokenFromPath, unsubscribeTokenFromPath } from './app/route-paths.js';
 import { AppRoutes } from './app/routes.tsx';
+import { listenForInstallPrompt } from './install/installable.js';
+import { registerServiceWorker } from './install/service-worker.js';
 import { CsatApp } from './screens/csat/csat-app.tsx';
 import { UnsubscribeApp } from './screens/unsubscribe/unsubscribe-app.tsx';
 
@@ -16,6 +18,13 @@ if (!container) {
 const csatToken = csatTokenFromPath(window.location.pathname);
 // M14-11: the same for the link in a notification email's footer.
 const unsubscribeToken = unsubscribeTokenFromPath(window.location.pathname);
+
+// M17-06: the staff app alone is installable. The browser's install question can
+// arrive before React has mounted, so it is caught here.
+if (csatToken === null && unsubscribeToken === null) {
+  listenForInstallPrompt();
+  registerServiceWorker();
+}
 
 createRoot(container).render(
   <StrictMode>

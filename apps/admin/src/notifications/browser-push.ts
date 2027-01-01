@@ -53,7 +53,10 @@ export const applicationServerKey = (base64url: string): Uint8Array<ArrayBuffer>
 };
 
 /** Browser and system from a user agent, coarse on purpose: it is a label, not a fingerprint. */
-export const deviceOf = (userAgent: string, maxTouchPoints = 0): { browser: string; os: string } => ({
+export const deviceOf = (
+  userAgent: string,
+  maxTouchPoints = 0,
+): { browser: string; os: string } => ({
   browser: browserOf(userAgent),
   os: systemName(systemOf(userAgent, maxTouchPoints)),
 });

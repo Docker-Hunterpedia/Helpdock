@@ -901,9 +901,9 @@ Custom fields on contacts, the Country type, options with codes and a brand's ow
 | `Admin/Contact-Form` | M23-01, M23-03, M23-05 | [Admin-Contact-Form.png](screens/m23/Admin-Contact-Form.png) | [AdminContactForm.dc.html](artboards/AdminContactForm.dc.html) |
 | `Admin/Ticketing-ContactFields` | M23-02, M23-03, M23-04 | [Admin-Ticketing-ContactFields.png](screens/m23/Admin-Ticketing-ContactFields.png) | [AdminTicketingContactFields.dc.html](artboards/AdminTicketingContactFields.dc.html) |
 
-### M17 Languages
+### M17 Languages and the installable app
 
-The customer languages of release 1.11 ([M17 plan](../in-development/M17-apps-and-languages.md)). French and Persian texts on the boards are samples, not reviewed translations.
+The customer languages of release 1.11 and the installable app of 1.12 ([M17 plan](../in-development/M17-apps-and-languages.md)). French and Persian texts on the boards are samples, not reviewed translations.
 
 | Artboard | Deliverables | Screen | Source |
 |---|---|---|---|
@@ -913,6 +913,9 @@ The customer languages of release 1.11 ([M17 plan](../in-development/M17-apps-an
 | `HC/LanguageSwitcher` | M17-01 | [HC-LanguageSwitcher.png](screens/m17/HC-LanguageSwitcher.png) | [HelpCenterLanguageSwitcher.dc.html](artboards/HelpCenterLanguageSwitcher.dc.html) |
 | `HC/Article-FA` | M17-03 | [HC-Article-FA.png](screens/m17/HC-Article-FA.png) | [HelpCenterArticleFA.dc.html](artboards/HelpCenterArticleFA.dc.html) |
 | `Widget/Locale-FA` | M17-01, M17-03 | [Widget-Locale-FA.png](screens/m17/Widget-Locale-FA.png) | [WidgetLocaleFA.dc.html](artboards/WidgetLocaleFA.dc.html) |
+| `Admin/Me-InstallApp` | M17-06 | [Admin-Me-InstallApp.png](screens/m17/Admin-Me-InstallApp.png) | [AdminMeInstallApp.dc.html](artboards/AdminMeInstallApp.dc.html) |
+| `Admin/Me-Devices` | M17-06, M17-08 | [Admin-Me-Devices.png](screens/m17/Admin-Me-Devices.png) | [AdminMeDevices.dc.html](artboards/AdminMeDevices.dc.html) |
+| `Admin/InstalledApp` | M17-06, M17-08 | [Admin-InstalledApp.png](screens/m17/Admin-InstalledApp.png) | [AdminInstalledApp.dc.html](artboards/AdminInstalledApp.dc.html) |
 
 ### M24 Connected systems
 

@@ -1,29 +1,12 @@
-import type { NotificationKind, NotificationView } from '@helpdock/schemas';
-import type { StatusName } from '@helpdock/ui';
+import type { NotificationView } from '@helpdock/schemas';
 import { Box, Button, Popover, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  AlarmClock,
-  AtSign,
-  Bell,
-  CheckCheck,
-  ChevronsUp,
-  CircleAlert,
-  Clock,
-  type LucideIcon,
-  MessageSquare,
-  Settings2,
-  UserPlus,
-} from 'lucide-react';
+import { Bell, CheckCheck, Settings2 } from 'lucide-react';
 import { type MouseEvent, type ReactNode, useId, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { useT } from '../app/i18n.js';
 import { usePreferences } from '../app/providers.tsx';
 import { ROUTES, ticketRoute } from '../app/route-paths.js';
 import { useSemanticTokens } from '../app/tokens.js';
-import { currentBrand, useSession } from '../auth/session.tsx';
-import { useKeyboard } from '../keyboard/keyboard-provider.tsx';
-import { useNotificationsApi } from '../notifications/context.tsx';
 import { EmailStatusLines } from '../notifications/email-status-line.tsx';
 import {
   bulkLine,
@@ -35,11 +18,11 @@ import {
   notificationTitle,
   timeAgo,
 } from '../notifications/format.js';
-import { notificationsKey, useNotificationList } from '../notifications/use-notifications.js';
+import { useNotificationList } from '../notifications/use-notifications.js';
 import { useNotificationPreferences } from '../notifications/use-preferences.js';
-import { useToast } from '../ui/toasts.tsx';
 import { visuallyHidden } from '../ui/visually-hidden.js';
 import { CountBadge } from './count-badge.tsx';
+import { KIND_LOOK, useNotificationActions } from './notification-feed.js';
 
 /**
  * The bell in the sidebar's brand row and the panel it opens (M3-07, artboard
@@ -50,18 +33,6 @@ import { CountBadge } from './count-badge.tsx';
  * label anybody can read (DESIGN §10). Opening a row marks it read and opens the
  * ticket; the panel lists the last 30 days of the brand on screen.
  */
-
-type Tone = StatusName | 'primary' | 'neutral';
-
-const KIND_LOOK: Record<NotificationKind, { readonly icon: LucideIcon; readonly tone: Tone }> = {
-  sla_breached: { icon: CircleAlert, tone: 'danger' },
-  sla_warning: { icon: Clock, tone: 'warning' },
-  escalated: { icon: ChevronsUp, tone: 'escalated' },
-  mentioned: { icon: AtSign, tone: 'primary' },
-  assigned: { icon: UserPlus, tone: 'neutral' },
-  replied: { icon: MessageSquare, tone: 'neutral' },
-  snooze_ended: { icon: AlarmClock, tone: 'warning' },
-};
 
 export function NotificationBell(): ReactNode {
   const t = useT();
@@ -156,42 +127,11 @@ function NotificationPanel({
 }): ReactNode {
   const t = useT();
   const tokens = useSemanticTokens();
-  const api = useNotificationsApi();
-  const brandId = currentBrand(useSession()).id;
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const toast = useToast();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const list = useNotificationList(filter);
   const unread = list.data?.unreadCount ?? 0;
   const preferences = useNotificationPreferences();
-
-  const refresh = (): Promise<void> =>
-    queryClient.invalidateQueries({ queryKey: notificationsKey(brandId) });
-
-  const markAll = useMutation({
-    mutationFn: () => api.markAllRead(brandId),
-    onSuccess: refresh,
-    onError: () => {
-      toast({ tone: 'danger', message: t('admin:notifications.panel.loadFailed') });
-    },
-  });
-
-  const open = useMutation({
-    mutationFn: (item: NotificationView) =>
-      item.readAt === null ? api.markRead(brandId, item.id) : Promise.resolve(),
-    onSettled: refresh,
-  });
-
-  // M14-04: one line for a bulk edit's assignments reads them all at once.
-  const openBulk = useMutation({
-    mutationFn: (items: readonly NotificationView[]) =>
-      Promise.all(
-        items.filter((item) => item.readAt === null).map((item) => api.markRead(brandId, item.id)),
-      ),
-    onSettled: refresh,
-  });
-  const keyboard = useKeyboard();
+  const actions = useNotificationActions({ onOpen: onClose });
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column' }}>
@@ -221,10 +161,8 @@ function NotificationPanel({
           size="small"
           variant="text"
           startIcon={<CheckCheck size={14} aria-hidden="true" />}
-          disabled={unread === 0 || markAll.isPending}
-          onClick={() => {
-            markAll.mutate();
-          }}
+          disabled={unread === 0 || actions.markingAll}
+          onClick={actions.markAll}
           sx={{ marginInlineStart: 'auto' }}
         >
           {t('admin:notifications.panel.markAllRead')}
@@ -264,20 +202,8 @@ function NotificationPanel({
         ) : (
           <NotificationRows
             items={list.data.items}
-            onOpen={(item) => {
-              open.mutate(item);
-              onClose();
-              void navigate(ticketRoute(item.ticketId));
-            }}
-            onOpenBulk={(items) => {
-              openBulk.mutate(items);
-              onClose();
-              // Where the assigned tickets are all in one place; the newest
-              // ticket when the shortcut is not attached (outside the shell).
-              if (!keyboard.run('goTo.myOpen') && items[0] !== undefined) {
-                void navigate(ticketRoute(items[0].ticketId));
-              }
-            }}
+            onOpen={actions.open}
+            onOpenBulk={actions.openBulk}
           />
         )}
       </Box>

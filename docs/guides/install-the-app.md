@@ -3,7 +3,8 @@
 Staff can install Helpdock on a computer or phone (M17-06, M17-08,
 [ADR 0049](../decisions/0049-installable-admin-before-native-agent-apps.md)).
 It gets its own icon and window. It is the same Helpdock, served by your server,
-with nothing to download from a store. Only the staff app installs; the help
+with nothing to download from a store. On a small screen see
+[using Helpdock on a phone](using-helpdock-on-a-phone.md). Only the staff app installs; the help
 center, the widget and the customer portal do not.
 
 Installing needs a secure address (https). `localhost` also counts.

@@ -1,10 +1,11 @@
-import { Box, Drawer, IconButton, Typography, useMediaQuery } from '@mui/material';
+import { Box, Drawer, GlobalStyles, IconButton, Typography, useMediaQuery } from '@mui/material';
 import { Menu as MenuIcon } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
-import { Outlet, useMatch } from 'react-router';
+import { type ReactNode, useRef, useState } from 'react';
+import { Outlet, useLocation, useMatch } from 'react-router';
 import { useT } from '../app/i18n.js';
-import { ROUTES } from '../app/route-paths.js';
+import { ROUTES, ticketIdFromPath } from '../app/route-paths.js';
 import { useSemanticTokens } from '../app/tokens.js';
+import { usePhone } from '../app/use-phone.js';
 import { currentBrand, useSession } from '../auth/session.tsx';
 import { useGlobalShortcuts } from '../keyboard/global-shortcuts.js';
 import { KeyboardProvider, useShortcutHandlers } from '../keyboard/keyboard-provider.tsx';
@@ -13,7 +14,12 @@ import { useNotificationSounds } from '../notifications/sounds/use-notification-
 import { PaletteProvider } from '../palette/palette-provider.tsx';
 import { BulkUndoProvider } from '../tickets/bulk-undo.tsx';
 import { BrandMark } from '../ui/brand-mark.tsx';
+import { BOTTOM_NAV_HEIGHT, BottomNav } from './bottom-nav.tsx';
 import { IdleReturnNotice } from './idle-return-notice.tsx';
+import { readOpenAnyway, storeOpenAnyway } from './large-screen-choice.js';
+import { LargeScreenOnly } from './large-screen-only.tsx';
+import { largeScreenAreaAt, shellHeaderAt } from './phone-areas.js';
+import { PHONE_ICON_BUTTON, PhoneHeader, ShellTitleContext } from './phone-header.tsx';
 import { useRouteScroll } from './route-scroll.js';
 import { SIDEBAR_WIDTH, Sidebar } from './sidebar.tsx';
 import { useSidebarCollapse } from './sidebar-collapse.js';
@@ -25,6 +31,9 @@ const TOP_BAR_HEIGHT = 56;
 
 /** The viewport less the UpdateStrip, which is only there after a server update. */
 const FULL_HEIGHT = 'calc(100dvh - var(--hd-strip, 0px))';
+
+/** The phone layout's destinations, which draw their own header and padding. */
+const EDGE_TO_EDGE: readonly string[] = [ROUTES.search, ROUTES.notifications, ROUTES.you];
 
 /** The shortcuts the shell itself answers; the rest of the global ones are `useGlobalShortcuts`'s. */
 export const SHELL_SHORTCUTS = ['general.sidebar'] as const satisfies readonly ShortcutId[];
@@ -72,21 +81,73 @@ function ShellLayout({ flush }: { readonly flush: boolean }): ReactNode {
   const brand = currentBrand(session);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  // M17-07: the phone layout. It shares the narrow tree below, position for
+  // position, so crossing 600 px does not remount the page and lose its state.
+  const phone = usePhone();
+  const { pathname } = useLocation();
+  const [openAnyway, setOpenAnyway] = useState(readOpenAnyway);
+  const mainRef = useRef<HTMLElement>(null);
+  // A page already on screen at a wider width is not taken away when the window
+  // narrows (a rotation, a zoom): what was typed in it would go with it.
+  const seenWider = useRef<string | null>(null);
+  if (!phone) {
+    seenWider.current = pathname;
+  }
+  const area = phone ? largeScreenAreaAt(pathname) : null;
+  const gated = area !== null && !openAnyway && seenWider.current !== pathname;
+  const header = phone ? shellHeaderAt(pathname) : null;
+  const title = header === null ? null : String(t(header.titleKey as never));
+  const bottomNav = phone && ticketIdFromPath(pathname) === null;
+  const edgeToEdge = phone && (gated || EDGE_TO_EDGE.includes(pathname));
+
+  const openDrawerButton = (label: string, sx?: object): ReactNode => (
+    <IconButton
+      aria-label={label}
+      aria-expanded={drawerOpen}
+      onClick={() => {
+        setDrawerOpen(true);
+      }}
+      sx={sx}
+    >
+      <MenuIcon size={16} aria-hidden="true" />
+    </IconButton>
+  );
+
   const content = (
     <Box
       component="main"
+      ref={mainRef}
+      // Focus is moved here once the larger-screen page has gone.
+      tabIndex={phone ? -1 : undefined}
       sx={{
         flex: 1,
         minWidth: 0,
-        backgroundColor: tokens['bg.canvas'],
+        backgroundColor: tokens[edgeToEdge && !gated ? 'bg.surface' : 'bg.canvas'],
+        '&:focus': { outline: 'none' },
         ...(flush
           ? { display: 'flex', minHeight: 0, overflow: 'hidden' }
-          : bleed
-            ? {}
-            : { padding: 8 }),
+          : gated
+            ? { display: 'flex', flexDirection: 'column' }
+            : bleed || edgeToEdge
+              ? {}
+              : { padding: 8 }),
       }}
     >
-      <Outlet />
+      {area !== null && gated ? (
+        <LargeScreenOnly
+          area={area}
+          onOpenAnyway={() => {
+            storeOpenAnyway();
+            setOpenAnyway(true);
+            // The button that was pressed is about to go.
+            mainRef.current?.focus();
+          }}
+        />
+      ) : (
+        <ShellTitleContext.Provider value={title}>
+          <Outlet />
+        </ShellTitleContext.Provider>
+      )}
     </Box>
   );
 
@@ -116,34 +177,62 @@ function ShellLayout({ flush }: { readonly flush: boolean }): ReactNode {
         backgroundColor: tokens['bg.canvas'],
         ...(flush
           ? { height: FULL_HEIGHT, display: 'flex', flexDirection: 'column', overflow: 'hidden' }
-          : { minHeight: FULL_HEIGHT }),
+          : {
+              minHeight: FULL_HEIGHT,
+              ...(phone ? { display: 'flex', flexDirection: 'column' } : {}),
+            }),
       }}
     >
-      <Box
-        component="header"
-        sx={{
-          height: TOP_BAR_HEIGHT,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 3,
-          paddingInline: 3,
-          borderBlockEnd: `1px solid ${tokens['border.default']}`,
+      <GlobalStyles
+        styles={{
+          // `viewport-fit=cover` (index.html) is for the phone layout; wider, a
+          // notch beside the screen still must not cover the page.
+          '@media (min-width: 600px)': {
+            body: { paddingInline: 'max(env(safe-area-inset-left), env(safe-area-inset-right))' },
+          },
+          // The bottom bar must not cover what focus or a link scrolls to.
+          ...(bottomNav
+            ? {
+                html: {
+                  scrollPaddingBlockEnd: `calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px))`,
+                },
+              }
+            : {}),
         }}
-      >
-        <IconButton
-          aria-label={t('admin:nav.open')}
-          aria-expanded={drawerOpen}
-          onClick={() => {
-            setDrawerOpen(true);
+      />
+      {phone ? (
+        header === null ? null : (
+          <PhoneHeader
+            title={title ?? ''}
+            titleAs={gated ? 'h1' : 'span'}
+            backTo={header.backTo}
+            // Opened anyway, the sidebar tree is how these pages lead to each other.
+            actions={
+              area === null || gated
+                ? undefined
+                : openDrawerButton(t('admin:phone.header.menu'), PHONE_ICON_BUTTON)
+            }
+          />
+        )
+      ) : (
+        <Box
+          component="header"
+          sx={{
+            height: TOP_BAR_HEIGHT,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 3,
+            paddingInline: 3,
+            borderBlockEnd: `1px solid ${tokens['border.default']}`,
           }}
         >
-          <MenuIcon size={16} aria-hidden="true" />
-        </IconButton>
-        <BrandMark initial={brand.name.slice(0, 1)} size={24} />
-        <Typography variant="bodyStrong" component="span" noWrap>
-          {brand.name}
-        </Typography>
-      </Box>
+          {openDrawerButton(t('admin:nav.open'))}
+          <BrandMark initial={brand.name.slice(0, 1)} size={24} />
+          <Typography variant="bodyStrong" component="span" noWrap>
+            {brand.name}
+          </Typography>
+        </Box>
+      )}
 
       <Drawer
         open={drawerOpen}
@@ -162,6 +251,7 @@ function ShellLayout({ flush }: { readonly flush: boolean }): ReactNode {
 
       {content}
       <IdleReturnNotice />
+      {bottomNav ? <BottomNav /> : null}
     </Box>
   );
 }

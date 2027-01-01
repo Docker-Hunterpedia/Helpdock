@@ -13,10 +13,13 @@ import { MockKeyboardApi } from './api.js';
  * doing what the registry says. The rules themselves are `dispatch.test.ts`.
  */
 
-/** Every media query answers yes: the 1440 px artboard, sidebar a column. */
+/**
+ * The 1440 px artboard, sidebar a column: every `min-width` query answers yes,
+ * and a `max-width` one (the phone layout's) no, as a real window that wide would.
+ */
 const wideViewport = (): void => {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: true,
+    matches: !query.includes('max-width'),
     media: query,
     onchange: null,
     addListener: () => {},

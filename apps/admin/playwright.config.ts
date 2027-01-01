@@ -11,6 +11,9 @@ const PORT = 5273;
 const externalBaseUrl = process.env.PLAYWRIGHT_BASE_URL;
 const BASE_URL = externalBaseUrl ?? `http://localhost:${PORT}`;
 
+const NOT_MOCKED = ['**/api/**', '**/shop/**'];
+const PHONE_SPECS = '**/phone-*.spec.ts';
+
 /**
  * Every spec runs twice, once per locale, because an RTL layout is a different
  * layout (DESIGN §7) and half the bugs only appear in one of them.
@@ -26,7 +29,7 @@ export default defineConfig<LocaleOption>({
   // `e2e/api/` and `e2e/shop/` drive a real api and have their own configs:
   // they need containers (and the shop, a built api), so a run of the mock
   // suite must not sweep them up.
-  testIgnore: ['**/api/**', '**/shop/**'],
+  testIgnore: NOT_MOCKED,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -42,8 +45,34 @@ export default defineConfig<LocaleOption>({
     viewport: { width: 1280, height: 800 },
   },
   projects: [
-    { name: 'en', use: { ...devices['Desktop Chrome'], appLocale: 'en', locale: 'en-GB' } },
-    { name: 'ar', use: { ...devices['Desktop Chrome'], appLocale: 'ar', locale: 'ar-SA' } },
+    {
+      name: 'en',
+      // A project's own list replaces the top-level one, so the two are repeated.
+      testIgnore: [...NOT_MOCKED, PHONE_SPECS],
+      use: { ...devices['Desktop Chrome'], appLocale: 'en', locale: 'en-GB' },
+    },
+    {
+      name: 'ar',
+      testIgnore: [...NOT_MOCKED, PHONE_SPECS],
+      use: { ...devices['Desktop Chrome'], appLocale: 'ar', locale: 'ar-SA' },
+    },
+    // M17-07: the phone layouts, at phone sizes and with touch. Chromium, so CI
+    // installs one browser; a real iPhone is a manual check.
+    {
+      name: 'phone-en',
+      testMatch: PHONE_SPECS,
+      use: { ...devices['Pixel 8'], appLocale: 'en', locale: 'en-GB' },
+    },
+    {
+      name: 'phone-ar',
+      testMatch: PHONE_SPECS,
+      use: { ...devices['Pixel 8'], appLocale: 'ar', locale: 'ar-SA' },
+    },
+    {
+      name: 'phone-small-en',
+      testMatch: PHONE_SPECS,
+      use: { ...devices['iPhone 15'], browserName: 'chromium', appLocale: 'en', locale: 'en-GB' },
+    },
   ],
   ...(externalBaseUrl
     ? {}

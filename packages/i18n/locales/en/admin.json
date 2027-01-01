@@ -339,5 +339,51 @@
   "update": {
     "message": "Helpdock was updated. Finish the reply you are writing, then reload.",
     "reload": "Reload"
+  },
+  "phone": {
+    "nav": {
+      "search": "Search",
+      "you": "You"
+    },
+    "header": {
+      "back": "Back",
+      "menu": "Open navigation"
+    },
+    "notifications": {
+      "unreadCount": "Unread · {{count}}"
+    },
+    "search": {
+      "title": "Search",
+      "placeholder": "Tickets, contacts, articles",
+      "clear": "Clear",
+      "empty": "Nothing recent yet. Type to search tickets, contacts and articles.",
+      "contact": "Contact",
+      "article": "Help center · {{status}}",
+      "published": "Published"
+    },
+    "you": {
+      "title": "You",
+      "brands_one": "You work in {{count}} brand",
+      "brands_other": "You work in {{count}} brands",
+      "switchBrand": "Switch brand",
+      "account": "Your account",
+      "notificationsAndApp": "Notifications and this app",
+      "more": "More of Helpdock",
+      "largerScreen": "Larger screen",
+      "online": "Online",
+      "onlineHint": "New tickets can be assigned to you",
+      "awayHint": "You are away. New tickets are not assigned to you",
+      "offlineHint": "You are offline"
+    },
+    "largeScreen": {
+      "title": "Open this on a larger screen",
+      "settings": "Settings have wide tables and forms. Open Helpdock on a computer or tablet to work on them.",
+      "helpCenter": "The help center has a wide editor and lists. Open Helpdock on a computer or tablet to work on it.",
+      "reports": "Reports have wide charts and tables. Open Helpdock on a computer or tablet to read them.",
+      "copy": "Copy the link to this page",
+      "openAnyway": "Open it here anyway",
+      "copied": "Link copied",
+      "copyFailed": "The link could not be copied. Copy it from the address bar."
+    }
   }
 }

@@ -110,6 +110,9 @@ async function stubSystem(page: Page, body: Fixture): Promise<void> {
   await page.route('**/api/install/settings/smtp', (route) =>
     route.fulfill(json(smtpSettingsFixture())),
   );
+  await page.route('**/api/install/settings/app', (route) =>
+    route.fulfill(json({ name: '', locked: false })),
+  );
   await page.route('**/api/install/system/metrics', (route) =>
     route.fulfill(json(productMetrics())),
   );
@@ -317,7 +320,10 @@ test.describe('the System page', () => {
 
     const fromName = page.getByLabel(t('system:smtp.fromName'));
     await fromName.fill('Helpdock Support');
-    await page.getByRole('button', { name: t('system:smtp.save') }).click();
+    await page
+      .getByRole('region', { name: t('system:smtp.regionName') })
+      .getByRole('button', { name: t('system:smtp.save') })
+      .click();
     await expect(
       page.getByText(t('system:smtp.pinnedSaveFailed', { envKey: 'HD_SMTP_HOST' })),
     ).toBeVisible();
@@ -333,7 +339,10 @@ test.describe('the System page', () => {
       },
     };
     await page.getByLabel(t('system:smtp.host')).fill('other.example.com');
-    await page.getByRole('button', { name: t('system:smtp.save') }).click();
+    await page
+      .getByRole('region', { name: t('system:smtp.regionName') })
+      .getByRole('button', { name: t('system:smtp.save') })
+      .click();
     await expect(page.getByText(t('system:smtp.errors.passwordRequired'))).toBeVisible();
     expect(await violations(page)).toEqual([]);
   });

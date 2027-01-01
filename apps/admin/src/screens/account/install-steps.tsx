@@ -3,16 +3,27 @@ import { Share } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { useT } from '../../app/i18n.js';
 import { useSemanticTokens } from '../../app/tokens.js';
+import { readPublicInstallInfo } from '../../install/public-info.js';
 
 export type StepSet = 'ios' | 'macSafari' | 'chromium' | 'android';
 
 /**
  * A catalog step carries two marks, because catalog strings hold no markup:
  * `**Share**` is a menu name, drawn strong, and `[share]` is the Share glyph.
+ * `[name]` is what this install calls the app (M17-11), filled in after the
+ * split so that a name cannot be read as a mark.
  */
 const MARKS = /(\*\*[^*]+\*\*|\[share\])/;
 
-function StepText({ text }: { readonly text: string }): ReactNode {
+function StepText({
+  text,
+  appName,
+}: {
+  readonly text: string;
+  readonly appName: string;
+}): ReactNode {
+  const named = (part: string): string => part.replaceAll('[name]', () => appName);
+
   // The parts of one sentence are positional, and never reorder.
   return text.split(MARKS).map((part, index) => {
     const key = `${index}:${part}`;
@@ -22,18 +33,19 @@ function StepText({ text }: { readonly text: string }): ReactNode {
     if (part.startsWith('**')) {
       return (
         <Box component="strong" key={key} sx={{ fontWeight: 600 }}>
-          <bdi>{part.slice(2, -2)}</bdi>
+          <bdi>{named(part.slice(2, -2))}</bdi>
         </Box>
       );
     }
 
-    return <Fragment key={key}>{part}</Fragment>;
+    return <Fragment key={key}>{named(part)}</Fragment>;
   });
 }
 
 export function InstallSteps({ set }: { readonly set: StepSet }): ReactNode {
   const t = useT();
   const tokens = useSemanticTokens();
+  const { appName } = readPublicInstallInfo();
   const steps: Record<StepSet, readonly string[]> = {
     ios: [
       t('me:notifications.install.steps.ios.one'),
@@ -88,7 +100,7 @@ export function InstallSteps({ set }: { readonly set: StepSet }): ReactNode {
             {index + 1}
           </Box>
           <Typography component="span" variant="body2">
-            <StepText text={step} />
+            <StepText text={step} appName={appName} />
           </Typography>
         </Box>
       ))}

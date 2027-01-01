@@ -1,5 +1,5 @@
 import type { InstallState } from '@helpdock/schemas';
-import { installStateSchema } from '@helpdock/schemas';
+import { DEFAULT_APP_NAME, installStateSchema } from '@helpdock/schemas';
 
 export interface PublicInstallInfo {
   /** Help center host of the install's first brand, shown on the sign-in card. */
@@ -18,6 +18,8 @@ export interface PublicInstallInfo {
    * itself never reaches a browser.
    */
   readonly setupKeyRequired: boolean;
+  /** What the installed app is called (M17-11), for the steps that show it. */
+  readonly appName: string;
 }
 
 const DOMAIN_META = 'helpdock:primary-domain';
@@ -25,6 +27,8 @@ const BRAND_COUNT_META = 'helpdock:brand-count';
 const INSTALL_STATE_META = 'helpdock:install-state';
 const VERSION_META = 'helpdock:version';
 const SETUP_KEY_META = 'helpdock:setup-key-required';
+
+const APP_NAME_META = 'helpdock:app-name';
 
 const metaContent = (doc: Document, name: string): string | undefined =>
   doc.querySelector(`meta[name="${name}"]`)?.getAttribute('content')?.trim() || undefined;
@@ -51,5 +55,13 @@ export function readPublicInstallInfo(doc: Document = document): PublicInstallIn
     installState: state.success ? state.data : 'configured',
     version: metaContent(doc, VERSION_META) ?? '',
     setupKeyRequired: metaContent(doc, SETUP_KEY_META) === 'true',
+    appName: metaContent(doc, APP_NAME_META) ?? DEFAULT_APP_NAME,
   };
+}
+
+/** Keeps this page's own tag in step with a name saved in it, without a reload. */
+export function writeAppName(name: string, doc: Document = document): void {
+  doc
+    .querySelector(`meta[name="${APP_NAME_META}"]`)
+    ?.setAttribute('content', name || DEFAULT_APP_NAME);
 }

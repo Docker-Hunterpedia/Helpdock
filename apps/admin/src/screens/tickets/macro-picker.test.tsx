@@ -241,9 +241,11 @@ describe('the macro picker', () => {
   it('says so when the people cannot be loaded, and tries again on request (M14-15)', async () => {
     const { user, apis } = await openRefund();
     const real = apis.tickets.mentionCandidates.bind(apis.tickets);
-    vi.spyOn(apis.tickets, 'mentionCandidates')
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockImplementation(real);
+    // Down until the retry: on a slow machine each letter typed is a request of its own.
+    let offline = true;
+    vi.spyOn(apis.tickets, 'mentionCandidates').mockImplementation((...args) =>
+      offline ? Promise.reject(new Error('offline')) : real(...args),
+    );
     await user.click(screen.getByRole('button', { name: 'Internal note' }));
 
     await user.type(screen.getByRole('textbox', { name: 'Message' }), '@om');
@@ -251,6 +253,7 @@ describe('the macro picker', () => {
     // A failure is not "nobody matches".
     expect(screen.queryByText('No one who can see this ticket matches.')).not.toBeInTheDocument();
 
+    offline = false;
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('option', { name: /Omar Nasser/ })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

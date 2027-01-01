@@ -38,6 +38,7 @@ writeFileSync(
   '<!doctype html><html><head>' +
     '<meta name="helpdock:app-name" content="Helpdock" />' +
     '<meta name="apple-mobile-web-app-title" content="Helpdock" />' +
+    '<title>Helpdock</title>' +
     '</head><body></body></html>',
 );
 for (const file of MANIFESTS) {
@@ -164,6 +165,8 @@ describe.skipIf(!hasDocker)('the installed app’s name', () => {
     expect(page).toContain(
       '<meta name="apple-mobile-web-app-title" content="Acme &quot;Support&quot;" />',
     );
+
+    expect(page).toContain('<title>Acme "Support"</title>');
 
     const manifest = await get('/manifest.webmanifest');
     expect(manifest.headers['cache-control']).toBe('no-cache');

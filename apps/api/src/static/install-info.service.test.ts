@@ -93,4 +93,16 @@ describe('InstallInfoService', () => {
 
     await expect(service.appName()).resolves.toBe('Helpdock');
   });
+
+  it('keeps the last name it read while the setting cannot be read', async () => {
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce('Acme Support')
+      .mockRejectedValue(new Error('connection refused'));
+    const service = new InstallInfoService({} as Db, env, logger, { get });
+
+    await service.appName();
+
+    await expect(service.appName()).resolves.toBe('Acme Support');
+  });
 });

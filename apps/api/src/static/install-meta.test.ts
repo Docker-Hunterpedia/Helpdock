@@ -64,11 +64,11 @@ describe('rewriteInstallMeta', () => {
 
   it('leaves the rest of the document alone', () => {
     const html = rewriteInstallMeta(
-      page('<title>Helpdock</title><meta name="helpdock:brand-count" content="3" />'),
+      page('<script>a()</script><meta name="helpdock:brand-count" content="3" />'),
       meta(),
     );
 
-    expect(html).toContain('<title>Helpdock</title>');
+    expect(html).toContain('<script>a()</script>');
   });
 
   it('escapes a domain that carries markup, so a row cannot become an element', () => {
@@ -82,7 +82,7 @@ describe('rewriteInstallMeta', () => {
   });
 
   it('returns a document with none of the tags unchanged', () => {
-    const plain = page('<title>Helpdock</title>');
+    const plain = page('<link rel="icon" href="/favicon.svg" />');
 
     // The admin falls back to the host it was served from, to one brand and to
     // a configured install, which is the right answer for a build served from
@@ -118,5 +118,16 @@ describe('rewriteCspNonce', () => {
     expect(rewriteCspNonce(html, 'response-nonce')).toContain(
       '<meta name="helpdock:brand-count" content="3" />',
     );
+  });
+});
+
+describe('the window title (M17-11)', () => {
+  it('is the app’s name, escaped as text', () => {
+    const html = rewriteInstallMeta(
+      page('<title>Helpdock</title>'),
+      meta({ appName: "A&B </title><script> $'" }),
+    );
+
+    expect(html).toBe(page("<title>A&amp;B &lt;/title&gt;&lt;script&gt; $'</title>"));
   });
 });

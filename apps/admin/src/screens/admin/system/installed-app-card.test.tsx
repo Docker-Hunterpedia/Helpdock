@@ -84,4 +84,17 @@ describe('InstalledAppCard (M17-11)', () => {
 
     expect(await screen.findByText('The app name could not be read.')).toBeInTheDocument();
   });
+
+  it('does not save on Enter while the environment sets the name', async () => {
+    const saveAppSettings = vi.fn();
+    const user = render({
+      appSettings: async () => ({ name: 'Pinned', locked: true }),
+      saveAppSettings,
+    });
+
+    await user.type(await input(), '{Enter}');
+
+    expect(saveAppSettings).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
 });

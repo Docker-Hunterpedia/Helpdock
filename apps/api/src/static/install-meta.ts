@@ -41,13 +41,12 @@ export const APP_NAME_META = 'helpdock:app-name';
 /** What iOS calls a Home Screen app; it reads this and not the manifest. */
 export const APPLE_TITLE_META = 'apple-mobile-web-app-title';
 
+/** Escapes a value for HTML text. */
+const escapeText = (value: string): string =>
+  value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
 /** Escapes a value for a double-quoted HTML attribute. */
-const escapeAttribute = (value: string): string =>
-  value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
+const escapeAttribute = (value: string): string => escapeText(value).replaceAll('"', '&quot;');
 
 // The names are module constants, and `:` is not a regular-expression
 // metacharacter, so nothing here interpolates anything a request supplied.
@@ -62,6 +61,10 @@ const replaceMeta = (html: string, name: string, content: string): string =>
     metaPattern(name),
     () => `<meta name="${name}" content="${escapeAttribute(content)}" />`,
   );
+
+/** What a tab and an installed app's window are called before the admin names its page. */
+const replaceTitle = (html: string, title: string): string =>
+  html.replace(/<title>[^<]*<\/title>/i, () => `<title>${escapeText(title)}</title>`);
 
 /** Gives the admin bundle the same per-response nonce its CSP admits for styles. */
 export const rewriteCspNonce = (html: string, nonce: string): string =>
@@ -86,6 +89,6 @@ export const rewriteInstallMeta = (html: string, meta: InstallMeta): string => {
 
   return replacements.reduce(
     (document, [name, content]) => replaceMeta(document, name, content),
-    html,
+    replaceTitle(html, meta.appName),
   );
 };

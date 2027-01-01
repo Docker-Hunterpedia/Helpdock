@@ -3,7 +3,7 @@ import { Share } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { useT } from '../../app/i18n.js';
 import { useSemanticTokens } from '../../app/tokens.js';
-import { readPublicInstallInfo } from '../../install/public-info.js';
+import { useAppName } from '../../install/public-info.js';
 
 export type StepSet = 'ios' | 'macSafari' | 'chromium' | 'android';
 
@@ -22,7 +22,16 @@ function StepText({
   readonly text: string;
   readonly appName: string;
 }): ReactNode {
-  const named = (part: string): string => part.replaceAll('[name]', () => appName);
+  /** The name isolated, so one in the other script does not reorder the sentence. */
+  const named = (part: string): ReactNode =>
+    part.split('[name]').map((piece, index) => (
+      // The pieces of one sentence are positional, and never reorder.
+      // biome-ignore lint/suspicious/noArrayIndexKey: as above.
+      <Fragment key={index}>
+        {index === 0 ? null : <bdi>{appName}</bdi>}
+        {piece}
+      </Fragment>
+    ));
 
   // The parts of one sentence are positional, and never reorder.
   return text.split(MARKS).map((part, index) => {
@@ -45,7 +54,7 @@ function StepText({
 export function InstallSteps({ set }: { readonly set: StepSet }): ReactNode {
   const t = useT();
   const tokens = useSemanticTokens();
-  const { appName } = readPublicInstallInfo();
+  const appName = useAppName();
   const steps: Record<StepSet, readonly string[]> = {
     ios: [
       t('me:notifications.install.steps.ios.one'),

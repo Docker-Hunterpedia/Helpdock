@@ -76,6 +76,10 @@ function AppNameForm({
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
+    // Enter in the read-only field still submits the form.
+    if (settings.locked) {
+      return;
+    }
     const parsed = appNameSchema.safeParse(name);
     if (!parsed.success) {
       setError(

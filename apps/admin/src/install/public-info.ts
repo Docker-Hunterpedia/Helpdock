@@ -1,5 +1,6 @@
 import type { InstallState } from '@helpdock/schemas';
 import { DEFAULT_APP_NAME, installStateSchema } from '@helpdock/schemas';
+import { useSyncExternalStore } from 'react';
 
 export interface PublicInstallInfo {
   /** Help center host of the install's first brand, shown on the sign-in card. */
@@ -59,9 +60,28 @@ export function readPublicInstallInfo(doc: Document = document): PublicInstallIn
   };
 }
 
-/** Keeps this page's own tag in step with a name saved in it, without a reload. */
+const appNameListeners = new Set<() => void>();
+
+/**
+ * Keeps this page's own tags in step with a name saved in it, without a reload.
+ * Apple's tag too: iOS reads it when the page is added to the Home Screen.
+ */
 export function writeAppName(name: string, doc: Document = document): void {
-  doc
-    .querySelector(`meta[name="${APP_NAME_META}"]`)
-    ?.setAttribute('content', name || DEFAULT_APP_NAME);
+  for (const tag of [APP_NAME_META, 'apple-mobile-web-app-title']) {
+    doc.querySelector(`meta[name="${tag}"]`)?.setAttribute('content', name || DEFAULT_APP_NAME);
+  }
+  for (const listener of appNameListeners) {
+    listener();
+  }
+}
+
+const subscribeAppName = (listener: () => void): (() => void) => {
+  appNameListeners.add(listener);
+
+  return () => appNameListeners.delete(listener);
+};
+
+/** The app's name, current after a save on this page. */
+export function useAppName(): string {
+  return useSyncExternalStore(subscribeAppName, () => readPublicInstallInfo().appName);
 }

@@ -29,6 +29,9 @@ export class InstallInfoService {
   readonly #logger: Logger;
   readonly #settings: Pick<Settings, 'get'>;
 
+  /** The name last read, for the moments the setting cannot be. */
+  #lastAppName = DEFAULT_APP_NAME;
+
   constructor(
     @Inject(DB) db: Db,
     @Inject(ENV) env: Env,
@@ -47,16 +50,18 @@ export class InstallInfoService {
   }
 
   /**
-   * `app.name`, or "Helpdock" when none is set or the setting cannot be read:
-   * the page and the manifests are served either way.
+   * `app.name`, or "Helpdock" when none is set. While the setting cannot be
+   * read, the last name this process read: a short outage must not rename
+   * installed apps.
    */
   async appName(): Promise<string> {
     try {
-      return (await this.#settings.get('app.name')) || DEFAULT_APP_NAME;
+      this.#lastAppName = (await this.#settings.get('app.name')) || DEFAULT_APP_NAME;
     } catch (error) {
-      this.#logger.warn({ err: error }, 'Could not read app.name; serving the default name');
-      return DEFAULT_APP_NAME;
+      this.#logger.warn({ err: error }, 'Could not read app.name; serving the last name read');
     }
+
+    return this.#lastAppName;
   }
 
   async read(): Promise<InstallMeta> {

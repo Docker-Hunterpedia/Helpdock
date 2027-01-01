@@ -16,15 +16,17 @@ describe('InstallSteps and the install’s own app name (M17-11)', () => {
     meta.content = '**Acme** [share] $&';
     renderApp(<InstallSteps set="chromium" />);
 
-    expect(screen.getByText('Install **Acme** [share] $&').tagName).toBe('BDI');
+    const name = screen.getByText('**Acme** [share] $&');
+    expect(name.tagName).toBe('BDI');
+    expect(name.closest('strong')).toHaveTextContent('Install **Acme** [share] $&');
   });
 
-  it('names the new icon after it on iOS', () => {
-    meta.content = 'Acme Support';
+  it('isolates the name inside a sentence, so another script does not reorder it', () => {
+    meta.content = 'دعم أكمي';
     renderApp(<InstallSteps set="ios" />);
 
-    expect(
-      screen.getByText('Open Acme Support from its new icon and sign in.'),
-    ).toBeInTheDocument();
+    const name = screen.getByText('دعم أكمي');
+    expect(name.tagName).toBe('BDI');
+    expect(name.parentElement).toHaveTextContent('Open دعم أكمي from its new icon and sign in.');
   });
 });

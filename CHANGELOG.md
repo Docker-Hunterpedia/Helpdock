@@ -14,6 +14,38 @@ is the procedure.
 Versions follow [semantic versioning](https://semver.org). Before 1.0 a minor
 bump may change behaviour; upgrade notes call it out when it does.
 
+## 1.12.0 — 2027-01-01
+
+Staff can install Helpdock as an app on a computer or phone, and see which of
+their devices get notifications. Nobody has to install anything: the browser tab
+works as before.
+
+- **Upgrade note.** One migration runs on start. `0091_installed_app_devices` adds
+  three columns to the list of devices with notifications on. There is no new
+  setting in `.env`. Take a database dump first, as always. Devices that already
+  get notifications keep them. If a proxy or CDN in front of Helpdock overrides
+  cache headers, leave `sw.js`, the two `.webmanifest` files and the `offline.*`
+  files alone.
+- **Install Helpdock.** A card in **Your account › Notifications** has an Install
+  button, or the steps for the browser you are using, and the address and steps
+  for another device. Installing needs https. The iPhone steps need iOS 16.4 or
+  later. See [the guide](docs/guides/install-the-app.md).
+- **The app's icon** shows the unread number of the brand that is open, where the
+  system supports it, and has shortcuts to My open, Unassigned and New ticket.
+- **Your devices.** The same page lists every device that gets your
+  notifications, when Helpdock was last used there, and a Remove button.
+- **Signing out now stops notifications on that device.** So does signing a browser
+  out from Security, changing or resetting a password, and deactivating an
+  account. After signing in again, one press turns them back on.
+- **An unsent reply stays with its ticket** while you open another one, also when a
+  notification takes you there. It is kept until you send it, reload, close the
+  window or sign out, and is never saved on the device.
+- **After a server update** Helpdock shows a message with a Reload button. It never
+  reloads by itself.
+- **Offline**, or while the server is down, people see a short page that says so.
+  No ticket is ever saved on the device.
+- **Not in this release:** screens made for phones. They come next.
+
 ## 1.11.0 — 2026-12-31
 
 A brand can now serve its customers in more languages than English and Arabic.

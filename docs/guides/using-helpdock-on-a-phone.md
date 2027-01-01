@@ -41,15 +41,20 @@ wider screen. On a phone they say **Open this on a larger screen**, with:
 
 ## Tickets
 
-- The view's name at the top opens your views. Filter and sort share one sheet.
-- **Select tickets** in the list's menu shows the checkboxes, with the bulk
-  actions at the bottom.
+- The view's name at the top opens your views, with **New view** and each view's
+  own menu. **Filter** opens one sheet for sorting and filtering; apply it with
+  **Show tickets**.
+- **Select tickets** in **List options** (**⋯**) shows the checkboxes, with the
+  bulk actions at the bottom.
 - A ticket shows its conversation, a line that opens the details, and a bar with
-  **Reply** and **Note**. Writing has a screen of its own; closing it keeps your
-  draft with the ticket until the page is reloaded.
-- The phone's **Back** closes an open sheet or the writing screen first.
+  **Reply** and **Note**. A viewer has no bar. Writing has a screen of its own;
+  closing it keeps your draft with the ticket until the page is reloaded.
+- The details are a sheet. Status, priority, assignee, department and tags save
+  as soon as you choose them.
+- Snooze, merge, split, time logging and spam are under the ticket's **⋯**.
+- The phone's **Back** closes an open choice, sheet or the writing screen first.
 
-More in [tickets](tickets.md#tickets-on-a-narrow-screen-m14-22).
+More in [tickets](tickets.md#below-600-px-m17-07).
 
 ## When you tap a notification
 

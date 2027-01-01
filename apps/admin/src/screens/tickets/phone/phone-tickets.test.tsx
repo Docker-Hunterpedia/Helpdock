@@ -1,0 +1,240 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../../app/routes.tsx';
+import { renderApp } from '../../../test/render.tsx';
+import { signedInMockApis } from '../../../test/signed-in.js';
+import { MOCK_TICKET_REFUND } from '../../../tickets/mock-api.js';
+
+/** M17-07: the ticket list, a ticket, its details and writing, below 600 px. */
+
+const phoneViewport = (): void => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('max-width:599.95px'),
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }));
+};
+
+const renderPhone = async ({
+  entry = '/tickets?view=all',
+  role,
+}: {
+  readonly entry?: string | { pathname: string; state: unknown };
+  readonly role?: 'viewer';
+} = {}) => {
+  const apis = await signedInMockApis();
+  if (role !== undefined) {
+    const session = await apis.auth.me();
+    vi.spyOn(apis.auth, 'me').mockResolvedValue(
+      session === null
+        ? null
+        : { ...session, user: { ...session.user, role, installAdmin: false } },
+    );
+  }
+  const rendered = renderApp(<AppRoutes />, {
+    authApi: apis.auth,
+    staffApi: apis.staff,
+    contactsApi: apis.contacts,
+    ticketingApi: apis.ticketing,
+    ticketsApi: apis.tickets,
+    uploader: apis.uploader,
+    initialEntries: [entry],
+  });
+
+  return { ...rendered, apis };
+};
+
+const openTicket = async (options: Parameters<typeof renderPhone>[0] = {}) => {
+  const rendered = await renderPhone(options);
+  await rendered.user.click(await screen.findByRole('link', { name: /HD-1042/ }));
+  await screen.findByRole('region', { name: 'Ticket header' });
+
+  return rendered;
+};
+
+const dialog = (name: string | RegExp) => screen.findByRole('dialog', { name });
+
+beforeEach(phoneViewport);
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('the ticket list below 600 px', () => {
+  it('opens the views from the view name, and choosing one closes the sheet', async () => {
+    const { user } = await renderPhone();
+    await user.click(await screen.findByRole('button', { name: /All tickets/ }));
+    const sheet = await dialog('Views');
+    await user.click(within(sheet).getByRole('link', { name: /Unassigned/ }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /Unassigned/ })).toBeVisible();
+  });
+
+  it('applies a filter only on "Show tickets", then shows it as a removable chip', async () => {
+    const { user } = await renderPhone();
+    await screen.findByRole('link', { name: /HD-1042/ });
+    await user.click(screen.getByRole('button', { name: 'Filter' }));
+    const sheet = await dialog('Filter and sort');
+    await user.click(within(sheet).getByRole('button', { name: /^Priority/ }));
+    await user.click(await screen.findByRole('button', { name: 'Urgent' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(screen.queryByRole('button', { name: /remove.*Urgent|Urgent.*remove/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show tickets' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeVisible();
+  });
+
+  it('opens the filter sheet for a ?intent=filters link', async () => {
+    await renderPhone({ entry: '/tickets?view=all&intent=filters' });
+
+    expect(await dialog('Filter and sort')).toBeVisible();
+  });
+
+  it('offers a new view and each view’s own menu in the views sheet', async () => {
+    const { user } = await renderPhone();
+    await user.click(await screen.findByRole('button', { name: /All tickets/ }));
+    const sheet = await dialog('Views');
+
+    expect(await within(sheet).findByRole('link', { name: 'New view' })).toBeVisible();
+    await user.click(within(sheet).getAllByRole('button', { name: /actions/i })[0] as HTMLElement);
+    expect(await screen.findByRole('menuitem', { name: /Rename/ })).toBeVisible();
+  });
+
+  it('selects tickets from the ⋯ menu, and ✕ puts the selection away', async () => {
+    const { user } = await renderPhone();
+    await screen.findByRole('link', { name: /HD-1042/ });
+    await user.click(screen.getByRole('button', { name: 'List options' }));
+    await user.click(await screen.findByRole('button', { name: 'Select tickets' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Select HD-1042' }));
+
+    expect(await screen.findByRole('toolbar', { name: 'Bulk actions' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Stop selecting' }));
+
+    expect(screen.queryByRole('toolbar', { name: 'Bulk actions' })).not.toBeInTheDocument();
+  });
+
+  it('shows a search it arrived with as a line that can be removed', async () => {
+    const { user } = await renderPhone({ entry: '/tickets?view=all&q=invoice' });
+    await user.click(await screen.findByRole('button', { name: /invoice/ }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /invoice/ })).not.toBeInTheDocument();
+    });
+    expect(await screen.findByRole('link', { name: /HD-1042/ })).toBeVisible();
+  });
+});
+
+describe('a ticket below 600 px', () => {
+  it('has a two-line header, Back to the view, and Reply and Note', async () => {
+    const { user } = await openTicket();
+
+    expect(screen.getByRole('button', { name: /^Reply to/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Note' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Back to All tickets' }));
+
+    expect(await screen.findByRole('link', { name: /HD-1042/ })).toBeVisible();
+  });
+
+  it('goes back to the page it was opened from, when the entry says so', async () => {
+    const { user } = await renderPhone({
+      entry: { pathname: `/tickets/${MOCK_TICKET_REFUND}`, state: { returnTo: '/notifications' } },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Back' }));
+
+    expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeVisible();
+  });
+
+  it('saves a priority chosen in the details sheet at once', async () => {
+    const { user, apis } = await openTicket();
+    const update = vi.spyOn(apis.tickets, 'update');
+    await user.click(screen.getByRole('button', { name: /Details/ }));
+    const sheet = await dialog('Details');
+    await user.click(within(sheet).getByRole('button', { name: /^Priority/ }));
+    await user.click(await screen.findByRole('button', { name: 'Low' }));
+
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+        priority: 'low',
+      });
+    });
+    expect(await dialog('Details')).toBeVisible();
+  });
+
+  it('opens a part of the details inside the sheet, and comes back from it', async () => {
+    const { user } = await openTicket();
+    await user.click(screen.getByRole('button', { name: /Details/ }));
+    await user.click(
+      within(await dialog('Details')).getByRole('button', { name: /^Participants/ }),
+    );
+
+    const part = await dialog('Participants');
+    await user.click(within(part).getByRole('button', { name: 'Back' }));
+
+    expect(await dialog('Details')).toBeVisible();
+  });
+
+  it('lets a viewer read the details and offers nothing to write with', async () => {
+    const { user } = await openTicket({ role: 'viewer' });
+
+    expect(screen.queryByRole('button', { name: /^Reply/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Note' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Details/ }));
+    const sheet = await dialog('Details');
+
+    expect(within(sheet).queryByRole('button', { name: /^Priority/ })).toBeDisabled();
+  });
+
+  it('keeps the draft when the writing screen is closed, and restores it', async () => {
+    const { user } = await openTicket();
+    await user.click(screen.getByRole('button', { name: /^Reply to/ }));
+    await user.type(await screen.findByRole('textbox', { name: 'Message' }), 'Half a thought');
+    await user.click(screen.getByRole('button', { name: 'Close and keep the draft' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Draft: Half a thought' }));
+
+    expect(await screen.findByRole('textbox', { name: 'Message' })).toHaveValue('Half a thought');
+  });
+
+  it('closes the writing screen on Send and shows the message in the thread', async () => {
+    const { user } = await openTicket();
+    await user.click(screen.getByRole('button', { name: /^Reply to/ }));
+    await user.type(await screen.findByRole('textbox', { name: 'Message' }), 'It is on its way.');
+    await user.click(screen.getByRole('button', { name: /^Send/ }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(await screen.findByText('It is on its way.')).toBeVisible();
+  });
+
+  it('opens the writing screen on a note from Note', async () => {
+    const { user } = await openTicket();
+    await user.click(screen.getByRole('button', { name: 'Note' }));
+
+    expect(await screen.findByRole('button', { name: 'Internal note' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('runs an action of the ⋯ sheet once the sheet has closed', async () => {
+    const { user } = await openTicket();
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    const sheet = await dialog('More actions');
+    await user.click(within(sheet).getByRole('button', { name: /Merge/ }));
+
+    expect(await dialog(/Merge/)).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'More actions' })).not.toBeInTheDocument();
+  });
+});

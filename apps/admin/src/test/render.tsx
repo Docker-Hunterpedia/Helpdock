@@ -1,7 +1,7 @@
 import { type RenderResult, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, StrictMode } from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, type MemoryRouterProps } from 'react-router';
 import type { AiApi } from '../ai/api.js';
 import { MockAiApi } from '../ai/mock-api.js';
 import { AppProviders, createAdminQueryClient } from '../app/providers.tsx';
@@ -92,7 +92,7 @@ export interface RenderAppOptions {
   readonly keyboardApi?: KeyboardApi;
   /** Defaults to a fixture reading the tickets, contacts and help center above. */
   readonly quickSearchApi?: QuickSearchApi;
-  readonly initialEntries?: readonly string[];
+  readonly initialEntries?: NonNullable<MemoryRouterProps['initialEntries']>;
 }
 
 export interface RenderedApp extends RenderResult {

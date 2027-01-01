@@ -204,7 +204,7 @@ const open = async (tickets: AssistedTickets) => {
 describe('auto-reply in the ticket view (M7-06, Admin/Ticket-AI)', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: true,
+      matches: !query.includes('max-width'),
       media: query,
       addEventListener: () => {},
       removeEventListener: () => {},

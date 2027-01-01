@@ -59,3 +59,50 @@ export function useHistoryLayer(key: string): HistoryLayer {
     },
   };
 }
+
+/**
+ * The choice, or part, open inside a sheet: its own history entry, named
+ * `<sheet>/<choice>`, so one hook serves however many the sheet has.
+ */
+export function useChoiceLayer(sheet: string): {
+  readonly choice: string | null;
+  show(choice: string): void;
+  hide(): void;
+} {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const layers = layersOf(location.state);
+  const at = layers.findIndex((layer) => layer.startsWith(`${sheet}/`));
+
+  useEffect(() => {
+    if (movedFrom !== location.key) {
+      movedFrom = null;
+    }
+  }, [location.key]);
+
+  return {
+    choice: at === -1 ? null : (layers[at] as string).slice(sheet.length + 1),
+    show(choice) {
+      if (at !== -1 || movedFrom === location.key) {
+        return;
+      }
+      movedFrom = location.key;
+      void navigate(
+        { pathname: location.pathname, search: location.search, hash: location.hash },
+        {
+          state: {
+            ...(location.state as object | null),
+            layers: [...layers, `${sheet}/${choice}`],
+          },
+        },
+      );
+    },
+    hide() {
+      if (at === -1 || movedFrom === location.key) {
+        return;
+      }
+      movedFrom = location.key;
+      void navigate(at - layers.length);
+    },
+  };
+}

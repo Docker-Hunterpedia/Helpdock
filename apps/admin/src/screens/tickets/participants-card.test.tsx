@@ -13,7 +13,7 @@ import { MOCK_TICKET_REFUND, MockTicketsApi } from '../../tickets/mock-api.js';
 
 const wideViewport = (): void => {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: true,
+    matches: !query.includes('max-width'),
     media: query,
     onchange: null,
     addListener: () => {},

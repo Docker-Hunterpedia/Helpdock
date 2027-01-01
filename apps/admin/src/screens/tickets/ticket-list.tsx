@@ -65,7 +65,7 @@ export interface ListSelection {
   /** The max a bulk edit may name, for the caption. */
   readonly max: number;
   /** The header checkbox, so focus can come back to the list when the bar goes. */
-  readonly headerRef: RefObject<HTMLInputElement | null>;
+  readonly headerRef: RefObject<HTMLElement | null>;
   /** What a screen reader hears when the count changes: "3 tickets selected". */
   readonly announcement: string;
   /** The bulk bar; null while nothing is ticked. */
@@ -74,7 +74,7 @@ export interface ListSelection {
   onSelectPage(): void;
 }
 
-const EMPTY_COPY = {
+export const EMPTY_COPY = {
   search: { heading: 'tickets:empty.searchHeading', body: 'tickets:empty.searchBody' },
   myOpen: { heading: 'tickets:empty.myOpenHeading', body: 'tickets:empty.myOpenBody' },
   unassigned: { heading: 'tickets:empty.unassignedHeading', body: 'tickets:empty.unassignedBody' },
@@ -83,7 +83,7 @@ const EMPTY_COPY = {
   plain: { heading: 'tickets:empty.listHeading', body: 'tickets:empty.listBody' },
 } as const satisfies Record<EmptyKind, { heading: string; body: string }>;
 
-const EMPTY_HINTS = [
+export const EMPTY_HINTS = [
   'general.newTicket',
   'goTo.unassigned',
   'general.shortcuts',
@@ -491,7 +491,7 @@ function SelectionHeader({
   // MUI marks a mixed box with `aria-checked="mixed"` and leaves the native
   // `indeterminate` property alone, which a native checkbox must agree with.
   useEffect(() => {
-    if (selection.headerRef.current !== null) {
+    if (selection.headerRef.current instanceof HTMLInputElement) {
       selection.headerRef.current.indeterminate = selection.header === 'some';
     }
   }, [selection.header, selection.headerRef]);
@@ -513,7 +513,10 @@ function SelectionHeader({
         indeterminate={selection.header === 'some'}
         onChange={selection.onSelectPage}
         slotProps={{
-          input: { ref: selection.headerRef, 'aria-label': t('tickets:bulk.selectAll') },
+          input: {
+            ref: selection.headerRef as RefObject<HTMLInputElement | null>,
+            'aria-label': t('tickets:bulk.selectAll'),
+          },
         }}
         sx={{ padding: 1, marginInlineStart: 2, flexShrink: 0 }}
       />

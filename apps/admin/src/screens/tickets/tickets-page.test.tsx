@@ -23,7 +23,7 @@ import { LIST_SKELETON_ROWS } from './ticket-skeletons.tsx';
  */
 const wideViewport = (): void => {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: true,
+    matches: !query.includes('max-width'),
     media: query,
     onchange: null,
     addListener: () => {},

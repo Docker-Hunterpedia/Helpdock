@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { useHistoryLayer } from './use-history-layer.js';
+import { useChoiceLayer, useHistoryLayer } from './use-history-layer.js';
 
 const setup = () =>
   renderHook(
@@ -98,5 +98,45 @@ describe('useHistoryLayer', () => {
     act(() => result.current.details.show());
 
     expect(result.current.details.open).toBe(true);
+  });
+});
+
+describe('useChoiceLayer', () => {
+  const choosing = () =>
+    renderHook(
+      () => ({
+        sheet: useHistoryLayer('details'),
+        choices: useChoiceLayer('details'),
+        navigate: useNavigate(),
+      }),
+      {
+        wrapper: ({ children }: { readonly children: ReactNode }) => (
+          <MemoryRouter initialEntries={['/tickets/7']}>{children}</MemoryRouter>
+        ),
+      },
+    );
+
+  it('names the choice that is open, and Back leaves it for the sheet', () => {
+    const { result } = choosing();
+    act(() => result.current.sheet.show());
+    act(() => result.current.choices.show('status'));
+
+    expect(result.current.choices.choice).toBe('status');
+
+    act(() => {
+      void result.current.navigate(-1);
+    });
+    expect(result.current.choices.choice).toBeNull();
+    expect(result.current.sheet.open).toBe(true);
+  });
+
+  it('leaves the choice with hide, keeping the sheet', () => {
+    const { result } = choosing();
+    act(() => result.current.sheet.show());
+    act(() => result.current.choices.show('priority'));
+    act(() => result.current.choices.hide());
+
+    expect(result.current.choices.choice).toBeNull();
+    expect(result.current.sheet.open).toBe(true);
   });
 });

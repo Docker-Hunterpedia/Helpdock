@@ -2,6 +2,7 @@ import { Box, useMediaQuery } from '@mui/material';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { TicketIcon } from 'lucide-react';
 import {
+  type ComponentProps,
   type ReactNode,
   useCallback,
   useEffect,
@@ -15,6 +16,7 @@ import { useT } from '../../app/i18n.js';
 import { usePreferences } from '../../app/providers.tsx';
 import { ROUTES, ticketIdFromPath, ticketRoute } from '../../app/route-paths.js';
 import { useSemanticTokens } from '../../app/tokens.js';
+import { usePhone } from '../../app/use-phone.js';
 import {
   currentBrand,
   useContactsApi,
@@ -63,6 +65,7 @@ import { useFilterSummary } from './filter-summary.js';
 import { paragraph, ticketReference } from './format.js';
 import { NarrowBar } from './narrow-bar.tsx';
 import { NewTicketDialog, type NewTicketValue } from './new-ticket-dialog.tsx';
+import { PhoneTicketList } from './phone/phone-ticket-list.tsx';
 import { TicketList } from './ticket-list.tsx';
 import { TicketView } from './ticket-view.tsx';
 import { useDepartmentRooms } from './use-ticket-realtime.js';
@@ -116,7 +119,10 @@ export function TicketsPage(): ReactNode {
   const queryClient = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, state: locationState } = useLocation();
+  // Notifications and Search say where Back goes; only a path of this app is followed.
+  const from = (locationState as { returnTo?: unknown } | null)?.returnTo;
+  const returnTo = typeof from === 'string' && /^\/(?![/\\])/.test(from) ? from : null;
   const [params, setParams] = useSearchParams();
   const ticketId = ticketIdFromPath(pathname);
 
@@ -124,6 +130,8 @@ export function TicketsPage(): ReactNode {
   const wideDetails = useMediaQuery(DETAILS_BREAKPOINT, { noSsr: true });
   const wideList = useMediaQuery(LIST_BREAKPOINT, { noSsr: true });
   const layout = workspaceLayout({ wide: wideList, ticketId });
+  // M17-07: below 600 px the list and the ticket are screens of their own.
+  const phone = usePhone();
 
   const views = useQuery({
     queryKey: ticketKeys.views(brand.id),
@@ -196,7 +204,8 @@ export function TicketsPage(): ReactNode {
   const now = Date.now();
 
   useEffect(() => {
-    if (debounced !== search) {
+    // No search box below 600 px, so the address is the only writer of the term.
+    if (!phone && debounced !== search) {
       setParams(
         (previous) => {
           const next = new URLSearchParams(previous);
@@ -210,7 +219,20 @@ export function TicketsPage(): ReactNode {
         { replace: true },
       );
     }
-  }, [debounced, search, resolved.filters.q, setParams]);
+  }, [phone, debounced, search, resolved.filters.q, setParams]);
+  useEffect(() => {
+    if (phone) {
+      setTyped(search);
+    }
+  }, [phone, search]);
+
+  const viewCounts = useQuery({
+    queryKey: ticketKeys.counts(brand.id),
+    queryFn: () => api.viewCounts(brand.id),
+    staleTime: 30_000,
+    enabled: phone,
+  });
+  const viewCount = viewCounts.data?.counts.find((row) => row.viewId === view?.id);
 
   // An intent from the sidebar is acted on once and dropped from the URL.
   const intent = intentOf(params);
@@ -383,7 +405,7 @@ export function TicketsPage(): ReactNode {
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const [capped, setCapped] = useState(false);
   const [fieldOpen, setFieldOpen] = useState(false);
-  const headerCheckbox = useRef<HTMLInputElement | null>(null);
+  const headerCheckbox = useRef<HTMLElement | null>(null);
   const selectedIds = useMemo(() => new Set(selection.ids), [selection.ids]);
   // In list order, so a preview reads in the order the person sees the rows.
   const selectedInListOrder = useMemo(
@@ -640,85 +662,112 @@ export function TicketsPage(): ReactNode {
 
   // ---------------------------------------------------------------- render
 
-  const listColumn = (
-    <TicketList
-      fill={layout !== 'split'}
-      scrollMemory={listScroll}
-      heading={view === null ? t('tickets:views.all') : viewLabel(view, locale)}
-      tickets={tickets}
-      selectedId={ticketId}
-      now={now}
-      search={search}
-      emptyKind={emptyKindOf(view, search, filters, resolved.changed)}
-      typed={typed}
-      filters={filters}
-      statuses={directory.statuses}
-      departments={directory.departments}
-      tags={directory.tags}
-      staff={directory.staff.map((member) => ({ userId: member.userId, name: member.name }))}
-      fields={filterableFields}
-      mailboxes={directory.mailboxes}
-      pinnedField={directory.fields.find((def) => def.pinned && def.target === 'ticket')}
-      viewerId={session.user.id}
-      changes={changes}
-      openFiltersToken={openFiltersToken}
-      focusSearchToken={focusSearchToken}
-      hasMore={list.hasNextPage}
-      loading={list.isPending || list.isFetchingNextPage}
-      failed={list.isError}
-      linkSearch={linkSearch}
-      selection={
-        canWrite
-          ? {
-              ids: selectedIds,
-              header: headerState(selection, listedIds),
-              capped,
-              max: SELECTION_CAP,
-              headerRef: headerCheckbox,
-              announcement,
-              bar:
-                count === 0 ? null : (
-                  <BulkBar
-                    brandId={brand.id}
-                    count={count}
-                    firstTicketId={selectedInListOrder[0] ?? ''}
-                    departmentIds={[
-                      ...new Set(selectedTickets.map((ticket) => ticket.departmentId)),
-                    ]}
-                    statuses={directory.statuses}
-                    departments={directory.departments}
-                    tags={directory.tags}
-                    busy={bulk.busy}
-                    onChoose={bulk.start}
-                    onMoreField={() => {
-                      setFieldOpen(true);
-                    }}
-                    onClear={() => {
-                      clearSelection(true);
-                    }}
-                  />
-                ),
-              onSelect: (id, extend) => {
-                change(extend ? range(selection, id, listedIds) : toggle(selection, id));
-              },
-              onSelectPage: () => {
-                change(togglePage(selection, listedIds));
-              },
-            }
-          : undefined
+  const listProps: ComponentProps<typeof TicketList> = {
+    fill: layout !== 'split',
+    scrollMemory: listScroll,
+    heading: view === null ? t('tickets:views.all') : viewLabel(view, locale),
+    tickets,
+    selectedId: ticketId,
+    now,
+    search,
+    emptyKind: emptyKindOf(view, search, filters, resolved.changed),
+    typed,
+    filters,
+    statuses: directory.statuses,
+    departments: directory.departments,
+    tags: directory.tags,
+    staff: directory.staff.map((member) => ({ userId: member.userId, name: member.name })),
+    fields: filterableFields,
+    mailboxes: directory.mailboxes,
+    pinnedField: directory.fields.find((def) => def.pinned && def.target === 'ticket'),
+    viewerId: session.user.id,
+    changes,
+    // Below 600 px the filters are a history layer, which can only be added once
+    // the intent has left the address (its replace would drop the layer).
+    openFiltersToken: phone && intent !== null ? null : openFiltersToken,
+    focusSearchToken,
+    hasMore: list.hasNextPage,
+    loading: list.isPending || list.isFetchingNextPage,
+    failed: list.isError,
+    linkSearch,
+    selection: canWrite
+      ? {
+          ids: selectedIds,
+          header: headerState(selection, listedIds),
+          capped,
+          max: SELECTION_CAP,
+          headerRef: headerCheckbox,
+          announcement,
+          bar:
+            count === 0 ? null : (
+              <BulkBar
+                phone={phone}
+                brandId={brand.id}
+                count={count}
+                firstTicketId={selectedInListOrder[0] ?? ''}
+                departmentIds={[...new Set(selectedTickets.map((ticket) => ticket.departmentId))]}
+                statuses={directory.statuses}
+                departments={directory.departments}
+                tags={directory.tags}
+                busy={bulk.busy}
+                onChoose={bulk.start}
+                onMoreField={() => {
+                  setFieldOpen(true);
+                }}
+                onClear={() => {
+                  clearSelection(true);
+                }}
+              />
+            ),
+          onSelect: (id, extend) => {
+            change(extend ? range(selection, id, listedIds) : toggle(selection, id));
+          },
+          onSelectPage: () => {
+            change(togglePage(selection, listedIds));
+          },
+        }
+      : undefined,
+    onTypedChange: setTyped,
+    onFiltersChange: setFilters,
+    onLoadMore: () => {
+      void list.fetchNextPage();
+    },
+    onRetry: () => {
+      void list.refetch();
+    },
+    onNewTicket: () => {
+      setDialogOpen(true);
+    },
+  };
+
+  const listColumn = phone ? (
+    <PhoneTicketList
+      {...listProps}
+      count={
+        viewCount === undefined
+          ? undefined
+          : viewCount.capped
+            ? t('tickets:views.partialCount', { count: viewCount.count })
+            : String(viewCount.count)
       }
-      onTypedChange={setTyped}
-      onFiltersChange={setFilters}
-      onLoadMore={() => {
-        void list.fetchNextPage();
+      onApplyFilters={(next) => {
+        // Over the sheet's own entry, which closes it; Back shows the list as it was.
+        setParams((previous) => withFilters(previous, next), { replace: true });
       }}
-      onRetry={() => {
-        void list.refetch();
+      onClearSearch={() => {
+        setTyped('');
+        setParams((previous) => {
+          const next = new URLSearchParams(previous);
+          next.delete('q');
+          return next;
+        });
       }}
-      onNewTicket={() => {
-        setDialogOpen(true);
+      onClearSelection={() => {
+        clearSelection(false);
       }}
     />
+  ) : (
+    <TicketList {...listProps} />
   );
 
   return (
@@ -741,7 +790,7 @@ export function TicketsPage(): ReactNode {
 
       {layout === 'list' ? null : (
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          {layout === 'ticket' ? (
+          {layout === 'ticket' && !phone ? (
             <NarrowBar
               viewName={view === null ? t('tickets:views.all') : viewLabel(view, locale)}
               backRef={backButton}
@@ -774,6 +823,21 @@ export function TicketsPage(): ReactNode {
               now={now}
               detailsInDrawer={!wideDetails}
               detailsButtonInHeader={layout !== 'ticket'}
+              phone={
+                phone
+                  ? {
+                      viewName: view === null ? t('tickets:views.all') : viewLabel(view, locale),
+                      backRef: backButton,
+                      returning: returnTo !== null,
+                      onBack: () => {
+                        void navigate(
+                          returnTo ?? { pathname: ROUTES.tickets, search: linkSearch },
+                          returnTo === null ? undefined : { replace: true },
+                        );
+                      },
+                    }
+                  : undefined
+              }
               listToggle={
                 layout === 'split'
                   ? {

@@ -17,7 +17,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useQueries } from '@tanstack/react-query';
-import { Ellipsis } from 'lucide-react';
+import { CircleCheck, Clock, Ellipsis, Tag, User } from 'lucide-react';
 import { type ReactNode, useId, useMemo, useState } from 'react';
 import { useT } from '../../../app/i18n.js';
 import { usePreferences } from '../../../app/providers.tsx';
@@ -78,6 +78,8 @@ export interface BulkBarProps {
   onChoose(choice: BulkChoice): void;
   onMoreField(): void;
   onClear(): void;
+  /** M17-07: the five actions as a bar of 44 px targets; the count and ✕ are the list's header. */
+  readonly phone?: boolean | undefined;
 }
 
 export function BulkBar({
@@ -92,6 +94,7 @@ export function BulkBar({
   onChoose,
   onMoreField,
   onClear,
+  phone = false,
 }: BulkBarProps): ReactNode {
   const t = useT();
   const priorityLabel = usePriorityLabel();
@@ -131,55 +134,95 @@ export function BulkBar({
       aria-busy={busy}
       sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-        <Typography component="span" variant="bodyStrong" sx={{ whiteSpace: 'nowrap' }}>
-          {busy ? t('tickets:bulk.bar.working') : t('tickets:bulk.bar.count', { count })}
-        </Typography>
-        <Button
-          size="small"
-          variant="outlined"
-          onClick={onClear}
-          sx={{ marginInlineStart: 'auto' }}
-        >
-          {t('tickets:bulk.bar.clear')}
-        </Button>
-      </Box>
+      {phone ? (
+        <Box sx={{ display: 'flex' }}>
+          {(
+            [
+              ['assignee', 'tickets:bulk.bar.assign', User],
+              ['status', 'tickets:bulk.bar.status', CircleCheck],
+              ['tags', 'tickets:bulk.bar.tags', Tag],
+              ['snooze', 'tickets:bulk.bar.snooze', Clock],
+              ['more', 'tickets:bulk.bar.more', Ellipsis],
+            ] as const
+          ).map(([name, label, Icon]) => (
+            <Button
+              key={name}
+              variant="text"
+              color="inherit"
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                minHeight: 52,
+                height: 'auto',
+                paddingInline: 1,
+                flexDirection: 'column',
+                fontSize: 12,
+              }}
+              {...opener(name)}
+            >
+              <Icon size={20} aria-hidden="true" />
+              {t(label)}
+            </Button>
+          ))}
+        </Box>
+      ) : (
+        <>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Typography component="span" variant="bodyStrong" sx={{ whiteSpace: 'nowrap' }}>
+              {busy ? t('tickets:bulk.bar.working') : t('tickets:bulk.bar.count', { count })}
+            </Typography>
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={onClear}
+              sx={{ marginInlineStart: 'auto' }}
+            >
+              {t('tickets:bulk.bar.clear')}
+            </Button>
+          </Box>
 
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-        <Button size="small" variant="text" color="inherit" sx={ACTION} {...opener('status')}>
-          {t('tickets:bulk.bar.status')}
-        </Button>
-        <Button
-          size="small"
-          variant="text"
-          color="inherit"
-          sx={ACTION}
-          disabled={busy}
-          onClick={() => {
-            onChoose({ kind: 'close' });
-          }}
-        >
-          {t('tickets:bulk.bar.close')}
-        </Button>
-        <Button size="small" variant="text" color="inherit" sx={ACTION} {...opener('assignee')}>
-          {t('tickets:bulk.bar.assign')}
-        </Button>
-        <Button size="small" variant="text" color="inherit" sx={ACTION} {...opener('snooze')}>
-          {t('tickets:bulk.bar.snooze')}
-        </Button>
-        <Button
-          size="small"
-          variant="text"
-          color="inherit"
-          sx={ACTION}
-          startIcon={<Ellipsis size={16} aria-hidden="true" />}
-          {...opener('more')}
-        >
-          {t('tickets:bulk.bar.more')}
-        </Button>
-      </Box>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+            <Button size="small" variant="text" color="inherit" sx={ACTION} {...opener('status')}>
+              {t('tickets:bulk.bar.status')}
+            </Button>
+            <Button
+              size="small"
+              variant="text"
+              color="inherit"
+              sx={ACTION}
+              disabled={busy}
+              onClick={() => {
+                onChoose({ kind: 'close' });
+              }}
+            >
+              {t('tickets:bulk.bar.close')}
+            </Button>
+            <Button size="small" variant="text" color="inherit" sx={ACTION} {...opener('assignee')}>
+              {t('tickets:bulk.bar.assign')}
+            </Button>
+            <Button size="small" variant="text" color="inherit" sx={ACTION} {...opener('snooze')}>
+              {t('tickets:bulk.bar.snooze')}
+            </Button>
+            <Button
+              size="small"
+              variant="text"
+              color="inherit"
+              sx={ACTION}
+              startIcon={<Ellipsis size={16} aria-hidden="true" />}
+              {...opener('more')}
+            >
+              {t('tickets:bulk.bar.more')}
+            </Button>
+          </Box>
+        </>
+      )}
 
-      <ChoiceMenu anchor={anchorOf('status')} label={t('tickets:bulk.menu.status')} onClose={close}>
+      <ChoiceMenu
+        phone={phone}
+        anchor={anchorOf('status')}
+        label={t('tickets:bulk.menu.status')}
+        onClose={close}
+      >
         {statuses
           // Snoozed is entered through Snooze, which asks for a time.
           .filter((status) => status.isSnoozed !== true)
@@ -191,6 +234,7 @@ export function BulkBar({
       </ChoiceMenu>
 
       <ChoiceMenu
+        phone={phone}
         anchor={anchorOf('priority')}
         label={t('tickets:bulk.menu.priority')}
         onClose={close}
@@ -203,6 +247,7 @@ export function BulkBar({
       </ChoiceMenu>
 
       <ChoiceMenu
+        phone={phone}
         anchor={anchorOf('department')}
         label={t('tickets:bulk.menu.department')}
         onClose={close}
@@ -217,7 +262,12 @@ export function BulkBar({
         ))}
       </ChoiceMenu>
 
-      <ChoiceMenu anchor={anchorOf('team')} label={t('tickets:bulk.menu.team')} onClose={close}>
+      <ChoiceMenu
+        phone={phone}
+        anchor={anchorOf('team')}
+        label={t('tickets:bulk.menu.team')}
+        onClose={close}
+      >
         <MenuItem onClick={pick({ kind: 'team', teamId: null })}>
           {t('tickets:bulk.menu.noTeam')}
         </MenuItem>
@@ -233,7 +283,12 @@ export function BulkBar({
         ) : null}
       </ChoiceMenu>
 
-      <ChoiceMenu anchor={anchorOf('tags')} label={t('tickets:bulk.menu.tags')} onClose={close}>
+      <ChoiceMenu
+        phone={phone}
+        anchor={anchorOf('tags')}
+        label={t('tickets:bulk.menu.tags')}
+        onClose={close}
+      >
         {tags.length === 0 ? (
           <MenuItem disabled>{t('tickets:bulk.menu.noTags')}</MenuItem>
         ) : (
@@ -265,9 +320,27 @@ export function BulkBar({
         )}
       </ChoiceMenu>
 
-      <ChoiceMenu anchor={anchorOf('more')} label={t('tickets:bulk.menu.more')} onClose={close}>
+      <ChoiceMenu
+        phone={phone}
+        anchor={anchorOf('more')}
+        label={t('tickets:bulk.menu.more')}
+        onClose={close}
+      >
         {/* The rarer pickers open from here, on the same button. */}
-        {(['priority', 'team', 'department', 'tags'] as const).map((name) => (
+        {phone ? (
+          <MenuItem
+            onClick={() => {
+              close();
+              onChoose({ kind: 'close' });
+            }}
+          >
+            {t('tickets:bulk.bar.close')}
+          </MenuItem>
+        ) : null}
+        {(phone
+          ? (['priority', 'team', 'department'] as const)
+          : (['priority', 'team', 'department', 'tags'] as const)
+        ).map((name) => (
           <MenuItem
             key={name}
             aria-haspopup="menu"
@@ -336,11 +409,13 @@ export function BulkBar({
 }
 
 function ChoiceMenu({
+  phone,
   anchor,
   label,
   onClose,
   children,
 }: {
+  readonly phone: boolean;
   readonly anchor: HTMLElement | null;
   readonly label: string;
   readonly children: MenuProps['children'];
@@ -355,7 +430,11 @@ function ChoiceMenu({
       anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
       transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
       slotProps={{
-        list: { 'aria-label': label, dense: true },
+        list: {
+          'aria-label': label,
+          dense: !phone,
+          ...(phone ? { sx: { '& [role="menuitem"]': { minHeight: 44 } } } : {}),
+        },
         paper: { sx: { minWidth: 200, maxHeight: 360 } },
       }}
     >

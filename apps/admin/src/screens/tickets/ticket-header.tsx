@@ -78,7 +78,6 @@ export function TicketHeader({
   const [first, ...rest] = viewers;
   const subjectRef = useRef<HTMLHeadingElement | null>(null);
   const [subjectTip, setSubjectTip] = useState(false);
-  const importedUrl = importSourceLink(ticket.imported?.url);
   const pinnedValue = pinnedValueOf(ticket, pinnedField);
 
   return (
@@ -153,29 +152,7 @@ export function TicketHeader({
         {pinnedField === undefined || pinnedValue === null ? null : (
           <PinnedFieldChip def={pinnedField} value={pinnedValue} size="header" />
         )}
-        {ticket.imported ? (
-          <Chip
-            size="small"
-            variant="outlined"
-            label={t(
-              ticket.imported.number ? 'tickets:header.importedNumber' : 'tickets:header.imported',
-              {
-                source: t(`imports:sources.${ticket.imported.source}`),
-                number: ticket.imported.number,
-              },
-            )}
-            {...(importedUrl
-              ? {
-                  component: 'a' as const,
-                  href: importedUrl,
-                  target: '_blank',
-                  rel: 'noopener noreferrer',
-                  clickable: true,
-                  icon: <ExternalLink size={14} aria-hidden="true" />,
-                }
-              : {})}
-          />
-        ) : null}
+        <ImportedChip ticket={ticket} />
         <SlaTimer ticket={ticket} now={now} />
         <ChannelLabel
           channel={ticket.channel}
@@ -213,8 +190,45 @@ export function TicketHeader({
   );
 }
 
+/** Where an imported ticket came from, linked to it when the source gave an address. */
+export function ImportedChip({ ticket }: { readonly ticket: Ticket }): ReactNode {
+  const t = useT();
+  if (!ticket.imported) {
+    return null;
+  }
+  const url = importSourceLink(ticket.imported.url);
+
+  return (
+    <Chip
+      size="small"
+      variant="outlined"
+      label={t(
+        ticket.imported.number ? 'tickets:header.importedNumber' : 'tickets:header.imported',
+        {
+          source: t(`imports:sources.${ticket.imported.source}`),
+          number: ticket.imported.number,
+        },
+      )}
+      {...(url
+        ? {
+            component: 'a' as const,
+            href: url,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            clickable: true,
+            icon: <ExternalLink size={14} aria-hidden="true" />,
+          }
+        : {})}
+    />
+  );
+}
+
 /** The pill's sentence: the first person's activity, and how many more are here. */
-const collisionText = (t: ReturnType<typeof useT>, first: HeaderViewer, others: number): string => {
+export const collisionText = (
+  t: ReturnType<typeof useT>,
+  first: HeaderViewer,
+  others: number,
+): string => {
   if (first.activity === 'replying') {
     return others === 0
       ? t('tickets:header.replyingOne', { name: first.name })

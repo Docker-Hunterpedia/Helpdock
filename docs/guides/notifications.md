@@ -355,8 +355,29 @@ the browser asks once; **Send a test** pushes one notification to that browser
 through the same path a real one takes; **Turn off** removes it. A browser that
 answered "block" has to be allowed again in its own site settings.
 
-The admin serves its service worker at `/sw.js`. It caches nothing; it shows
-what is pushed and, on a click, opens the ticket.
+### The service worker
+
+The admin serves its service worker at `/sw.js`. It does three things:
+
+- **Shows what is pushed**, and sets the app icon's number to the unread count
+  of that notification's brand where the browser can.
+- **Opens the ticket on a click.** It asks a Helpdock window that is already
+  open to go there without a reload, so a half-written reply is not lost, and
+  navigates it if it does not answer within a second. With no such window it
+  opens one. It never takes over a customer page: the rating, unsubscribe,
+  web form, help center or a sign-in page.
+- **Keeps one small offline page**, shown when a page load fails on the
+  network: "You’re offline", or "Helpdock can’t be reached" when the internet
+  works and the server does not answer. That page, its style and script and two
+  fonts are all it stores on the device. Tickets, files and `/api` answers are
+  never cached.
+
+The api serves `sw.js`, the manifests (`/manifest.webmanifest` and
+`/manifest.ar.webmanifest`) and the offline files with `Cache-Control:
+no-cache`, so an upgrade reaches people at the next load. A reverse proxy or CDN
+in front of Helpdock must not override that. The icons in
+`apps/admin/public/icons/` are drawn from `favicon.svg` by
+`node apps/admin/scripts/generate-app-icons.ts`.
 
 The worker sends each push through the SSRF-safe client
 ([DOMAIN-RULES §13](../planning/DOMAIN-RULES.md#13-outbound-network-safety)),

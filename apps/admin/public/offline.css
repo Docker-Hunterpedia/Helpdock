@@ -1,0 +1,108 @@
+/*
+ * The installed app's offline page (M17-06, board Admin/InstalledApp). It is
+ * read from the service worker's cache, so it carries the DESIGN §2 tokens it
+ * needs itself.
+ */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/_hd/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Sans Arabic";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/_hd/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+:root {
+  color-scheme: light;
+  --canvas: #f7f5f0;
+  --surface: #ffffff;
+  --muted: #efece5;
+  --text: #16181c;
+  --secondary: #5c564c;
+  --border: #cfc9bd;
+  --focus: #0f766e;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #15171b;
+  --surface: #1c1f24;
+  --muted: #23272e;
+  --text: #ecebe6;
+  --secondary: #a8a196;
+  --border: #3a404a;
+  --focus: #5fb8ac;
+}
+
+body {
+  margin: 0;
+  min-block-size: 100vh;
+  display: flex;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+[lang="ar"] body {
+  font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+main {
+  margin: auto;
+  max-inline-size: 340px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+main > svg {
+  color: var(--secondary);
+}
+
+h1 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+button {
+  block-size: 36px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--muted);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

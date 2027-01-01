@@ -356,7 +356,11 @@ export interface ApiReplica {
  * Stopping the api every other spec uses would fail whichever ran next;
  * stopping a replica only this spec talks to fails nothing.
  */
-export const startApiReplica = async (port: number): Promise<ApiReplica> => {
+export const startApiReplica = async (
+  port: number,
+  /** What this replica does differently, given where it listens: serving the admin build, say. */
+  overrides: (origin: string) => NodeJS.ProcessEnv = () => ({}),
+): Promise<ApiReplica> => {
   const seededEnv = process.env[API_ENV_ENV];
   if (seededEnv === undefined) {
     throw new Error(`${API_ENV_ENV} is not set: the global setup did not start the install.`);
@@ -368,6 +372,7 @@ export const startApiReplica = async (port: number): Promise<ApiReplica> => {
       ...process.env,
       ...(JSON.parse(seededEnv) as NodeJS.ProcessEnv),
       PORT: String(port),
+      ...overrides(origin),
     },
     stdio: ['ignore', 'ignore', 'inherit'],
   });

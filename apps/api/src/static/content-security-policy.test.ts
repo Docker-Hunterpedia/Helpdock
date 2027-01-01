@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { adminContentSecurityPolicy, inlineScriptHashes } from './content-security-policy.js';
+import {
+  adminContentSecurityPolicy,
+  assetContentSecurityPolicy,
+  inlineScriptHashes,
+} from './content-security-policy.js';
 
 const sha256 = (script: string): string =>
   `'sha256-${createHash('sha256').update(script, 'utf8').digest('base64')}'`;
@@ -24,6 +28,44 @@ describe('inlineScriptHashes', () => {
     const html = '<script>one();</script><script src="/a.js"></script><script>two();</script>';
 
     expect(inlineScriptHashes(html)).toEqual([sha256('one();'), sha256('two();')]);
+  });
+});
+
+describe('the installed app’s policies (M17-06)', () => {
+  const directives = (policy: string): string[] => policy.split('; ');
+
+  it('lets the admin register its worker and read its manifest from its own origin', () => {
+    const admin = directives(adminContentSecurityPolicy('<html></html>'));
+
+    expect(admin).toContain("worker-src 'self'");
+    expect(admin).toContain("manifest-src 'self'");
+  });
+
+  it('lets the worker reach its own origin only', () => {
+    expect(directives(assetContentSecurityPolicy('sw.js') ?? '')).toEqual([
+      "default-src 'none'",
+      "connect-src 'self'",
+      "img-src 'self'",
+    ]);
+  });
+
+  it('gives the offline page its own files and no inline code', () => {
+    const policy = assetContentSecurityPolicy('offline.html') ?? '';
+
+    expect(directives(policy)).toEqual(
+      expect.arrayContaining([
+        "default-src 'none'",
+        "script-src 'self'",
+        "style-src 'self'",
+        "font-src 'self'",
+        "frame-ancestors 'none'",
+      ]),
+    );
+    expect(policy).not.toContain('unsafe');
+  });
+
+  it('leaves every other file under the api’s own policy', () => {
+    expect(assetContentSecurityPolicy('favicon.svg')).toBeUndefined();
   });
 });
 

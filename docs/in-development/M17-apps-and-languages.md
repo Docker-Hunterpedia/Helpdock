@@ -181,8 +181,8 @@ section and the older text below disagree, this section wins. Boards:
 
 ### Progress (1.12)
 
-- [ ] Api, database and delivery
-- [ ] Manifest, icons, service worker, offline page
+- [x] Api, database and delivery
+- [x] Manifest, icons, service worker, offline page
 - [ ] Install card, devices card, icon number, update strip
 - [ ] Guides: `install-the-app.md`, `notifications.md`
 - [ ] Push matrix on real devices (M17-08)

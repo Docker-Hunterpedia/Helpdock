@@ -58,8 +58,38 @@ export const adminContentSecurityPolicy = (
     // The api is the admin's own origin (Caddy sends the admin host to it);
     // the bucket takes the presigned upload PUTs.
     `connect-src 'self'${bucket}`,
+    // The installed app (M17-06): its service worker and its manifest.
+    "worker-src 'self'",
+    "manifest-src 'self'",
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",
   ].join('; ');
 };
+
+/**
+ * A worker is held to the policy its own script arrives with, and the api's
+ * `default-src 'none'` would stop every request it makes: the offline files it
+ * stores and the page loads it passes on.
+ */
+const SERVICE_WORKER_POLICY = "default-src 'none'; connect-src 'self'; img-src 'self'";
+
+/** The offline page: its own script, style and fonts, and nothing else. */
+const OFFLINE_PAGE_POLICY = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "font-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+const FILE_POLICIES: ReadonlyMap<string, string> = new Map([
+  ['sw.js', SERVICE_WORKER_POLICY],
+  ['offline.html', OFFLINE_PAGE_POLICY],
+]);
+
+/** The policy a file of the build needs instead of the api's own, if any. */
+export const assetContentSecurityPolicy = (relativePath: string): string | undefined =>
+  FILE_POLICIES.get(relativePath);

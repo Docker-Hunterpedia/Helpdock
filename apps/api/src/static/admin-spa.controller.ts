@@ -7,8 +7,17 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from '../auth/route-declaration.js';
 import { storageOrigin } from '../media/storage.js';
 import { ADMIN_DIST, ENV, HOST_PAGES } from '../runtime/tokens.js';
-import { cacheControlFor, INDEX_FILE, isApiPath, resolveAssetPath } from './admin-assets.js';
-import { adminContentSecurityPolicy } from './content-security-policy.js';
+import {
+  cacheControlFor,
+  contentTypeFor,
+  INDEX_FILE,
+  isApiPath,
+  resolveAssetPath,
+} from './admin-assets.js';
+import {
+  adminContentSecurityPolicy,
+  assetContentSecurityPolicy,
+} from './content-security-policy.js';
 import { InstallInfoService } from './install-info.service.js';
 import { hasCspNonceMeta, rewriteCspNonce, rewriteInstallMeta } from './install-meta.js';
 
@@ -78,6 +87,14 @@ export class AdminSpaController {
       return;
     }
 
+    const policy = assetContentSecurityPolicy(asset);
+    if (policy !== undefined) {
+      reply.header('content-security-policy', policy);
+    }
+    const contentType = contentTypeFor(asset);
+    if (contentType !== undefined) {
+      reply.type(contentType);
+    }
     await reply
       .header('cache-control', cacheControlFor(asset))
       .sendFile(asset, root, { cacheControl: false });

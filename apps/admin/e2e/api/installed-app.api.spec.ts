@@ -57,10 +57,7 @@ test.afterAll(async () => {
 
 test('the worker installs and keeps only the offline files after a signed-in session', async () => {
   await signInAsAdmin(page);
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.register('/sw.js');
-    await navigator.serviceWorker.ready;
-  });
+  // The staff app registers it at start; nothing here does.
   await expect
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
     .toBe(true);

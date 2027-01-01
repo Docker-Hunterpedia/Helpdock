@@ -62,13 +62,33 @@ describe('reporting this device', () => {
   });
 
   it('drops a subscription that is not this person’s', async () => {
-    const { push, api } = await subscribedBrowser();
-    vi.spyOn(api, 'seen').mockRejectedValue(new AuthError('unavailable', { status: 404 }));
+    const { push } = await subscribedBrowser();
 
-    await start({ push, api });
+    // Another person's api: it has never heard of this browser's id.
+    await start({ push });
 
     await waitFor(async () => expect(await push.subscribed()).toBe(false));
     expect(window.localStorage.getItem(PUSH_SUBSCRIPTION_STORAGE)).toBeNull();
+  });
+
+  it('keeps a subscription the api still lists when the route itself is missing', async () => {
+    const { push, api, id } = await subscribedBrowser();
+    const seen = vi
+      .spyOn(api, 'seen')
+      .mockRejectedValue(new AuthError('unavailable', { status: 404 }));
+    const preferences = vi.spyOn(api, 'preferences');
+
+    await start({ push, api });
+
+    // The bell reads the preferences too, so only a read after `seen` is the check.
+    const checked = () =>
+      preferences.mock.invocationCallOrder.findIndex(
+        (order) => order > (seen.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY),
+      );
+    await waitFor(() => expect(checked()).toBeGreaterThanOrEqual(0));
+    await preferences.mock.results[checked()]?.value;
+    expect(await push.subscribed()).toBe(true);
+    expect(window.localStorage.getItem(PUSH_SUBSCRIPTION_STORAGE)).toBe(id);
   });
 
   it('keeps the subscription when the api only fails', async () => {

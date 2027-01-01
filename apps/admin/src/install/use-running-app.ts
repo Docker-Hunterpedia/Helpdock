@@ -54,9 +54,13 @@ export function useReportDevice(): void {
       try {
         await api.seen(id);
       } catch (error) {
-        // Any other failure says nothing about whose subscription this is.
+        // Any other failure says nothing about whose subscription this is, and
+        // nor does a 404 alone: an api mid-upgrade may not have the route yet.
         if (isAuthError(error) && error.status === 404) {
-          await drop();
+          const { push: known } = await api.preferences();
+          if (!known.subscriptions.some((row) => row.id === id)) {
+            await drop();
+          }
         }
       }
     };

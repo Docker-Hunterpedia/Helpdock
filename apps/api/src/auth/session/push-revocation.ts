@@ -3,7 +3,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 
 /**
  * What ending a session does to the push subscriptions made from it
- * (DOMAIN-RULES §12). `end`: somebody ended the session, so its browser goes
+ * (DOMAIN-RULES §20). `end`: somebody ended the session, so its browser goes
  * quiet. `keep`: it ran out, or a role change ended it; the person did not ask
  * for silence, and delivery already checks who may be told.
  *

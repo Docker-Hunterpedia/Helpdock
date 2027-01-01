@@ -179,7 +179,7 @@ export const pushSubscriptions = pgTable(
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
     /**
      * The refresh family of the session that turned push on or last opened the
-     * app there, so ending that session ends the subscription (DOMAIN-RULES §12).
+     * app there, so ending that session ends the subscription (DOMAIN-RULES §20).
      * Null for a subscription made before 1.12.
      */
     sessionFamilyId: uuid('session_family_id'),

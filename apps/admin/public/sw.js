@@ -3,7 +3,7 @@
  * app's offline page (M17-06, ADR 0049).
  *
  * It caches one thing, a small offline page with its own style, script and
- * font, and answers with it only when a page load fails on the network. Hashed
+ * font, and answers with it only when a page load does not reach Helpdock. Hashed
  * bundles are the HTTP cache's job, and `/api` is never touched, so no ticket,
  * customer or file is ever stored on the device.
  *
@@ -49,6 +49,21 @@ const dropOldCaches = async () => {
   await self.clients.claim();
 };
 
+/**
+ * What a reverse proxy (502 to 504) or Cloudflare (520 to 526) answers while
+ * the Helpdock server behind it is down. Helpdock's own errors are not these.
+ */
+const isProxyOutage = ({ status }) =>
+  (status >= 502 && status <= 504) || (status >= 520 && status <= 526);
+
+const openPage = async (request) => {
+  const response = await networkThenCache(request, OFFLINE_PAGE);
+  if (!isProxyOutage(response)) {
+    return response;
+  }
+  return (await caches.match(OFFLINE_PAGE, { cacheName: CACHE })) ?? response;
+};
+
 const networkThenCache = async (request, cachedPath) => {
   try {
     return await fetch(request);
@@ -81,7 +96,7 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     // A redirect (OAuth, SSO) comes back as the browser's own opaque redirect.
-    event.respondWith(networkThenCache(request, OFFLINE_PAGE));
+    event.respondWith(openPage(request));
   } else if (OFFLINE_FILES.includes(url.pathname) || FONT_FILES.includes(url.pathname)) {
     event.respondWith(networkThenCache(request, url.pathname));
   }

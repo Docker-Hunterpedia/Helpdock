@@ -366,9 +366,10 @@ The admin serves its service worker at `/sw.js`. It does three things:
   navigates it if it does not answer within a second. With no such window it
   opens one. It never takes over a customer page: the rating, unsubscribe,
   web form, help center or a sign-in page.
-- **Keeps one small offline page**, shown when a page load fails on the
-  network: "You’re offline", or "Helpdock can’t be reached" when the internet
-  works and the server does not answer. That page, its style and script and two
+- **Keeps one small offline page**, shown when a page load does not reach
+  Helpdock: "You’re offline", or "Helpdock can’t be reached" when the internet
+  works and the server does not answer, or the proxy in front of it says so
+  (502 to 504, or Cloudflare's 520 to 526). That page, its style and script and two
   fonts are all it stores on the device. Tickets, files and `/api` answers are
   never cached.
 

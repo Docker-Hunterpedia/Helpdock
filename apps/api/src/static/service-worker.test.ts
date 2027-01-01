@@ -69,11 +69,13 @@ const windowAt = (
 const worker = ({
   windows = [],
   online = true,
+  status = 200,
   cacheNames = [],
   missingFiles = [],
 }: {
   windows?: FakeClient[];
   online?: boolean;
+  status?: number;
   cacheNames?: string[];
   missingFiles?: string[];
 } = {}) => {
@@ -107,7 +109,7 @@ const worker = ({
       if (!online) {
         throw new TypeError('Failed to fetch');
       }
-      return `network ${keyOf(request)}`;
+      return { status, from: `network ${keyOf(request)}` };
     },
     caches: {
       open: async () => ({
@@ -228,9 +230,31 @@ describe('which requests the worker answers', () => {
   it('passes a page load to the network while there is one', async () => {
     const sw = worker();
 
-    await expect(sw.request('/tickets/42', { mode: 'navigate' })).resolves.toBe(
-      'network /tickets/42',
-    );
+    await expect(sw.request('/tickets/42', { mode: 'navigate' })).resolves.toMatchObject({
+      from: 'network /tickets/42',
+    });
+  });
+
+  it.each([502, 503, 504, 520, 526])(
+    'answers with the offline page when a proxy says the server is down (%i)',
+    async (status) => {
+      const sw = worker({ status });
+      await sw.dispatch('install');
+
+      await expect(sw.request('/tickets/42', { mode: 'navigate' })).resolves.toBe(
+        'stored /offline.html',
+      );
+    },
+  );
+
+  // 0 is the browser's own redirect, which OAuth and SSO come back as.
+  it.each([0, 404, 500, 501, 505])('passes an answer of %i on as it is', async (status) => {
+    const sw = worker({ status });
+    await sw.dispatch('install');
+
+    await expect(sw.request('/tickets/42', { mode: 'navigate' })).resolves.toMatchObject({
+      status,
+    });
   });
 
   it('answers a page load that fails on the network with the offline page', async () => {

@@ -144,7 +144,8 @@ section and the older text below disagree, this section wins. Boards:
 - **It caches one thing: a small offline page** with its own style, script and
   font. Hashed assets are already kept by the browser's HTTP cache for a year,
   and a worker that served bundles could serve stale ones. It answers only page
-  loads that fail on the network; `/api` is never touched.
+  loads that fail on the network or that a proxy answers with 502 to 504 or 520
+  to 526; `/api` is never touched.
 - The offline page has two messages: no internet, and the server not answering.
 
 **Notifications**
@@ -163,8 +164,8 @@ section and the older text below disagree, this section wins. Boards:
   When the staff app starts with push on, it reports the device once, which
   refreshes the last two.
 - A subscription ends with its session when somebody ended that session: sign
-  out, sign out everywhere, a browser signed out from Security, a password or
-  second-factor change, a deactivated or deleted account, a reused refresh
+  out, sign out everywhere, a browser signed out from Security, a password
+  change or reset, a second-factor reset, a deactivated or deleted account, a reused refresh
   token. A session that ran out, or that a role change or SSO sync ended, keeps
   it: the person did not ask for silence, and delivery already checks who may be
   told.

@@ -6,6 +6,7 @@ import { useT } from '../app/i18n.js';
 import { ROUTES } from '../app/route-paths.js';
 import { useSemanticTokens } from '../app/tokens.js';
 import { currentBrand, useSession } from '../auth/session.tsx';
+import { initialsOf } from '../screens/contacts/format.js';
 import { usePageTitle } from '../shell/page-title.js';
 import { HiddenHeading, PHONE_ICON_BUTTON } from '../shell/phone-header.tsx';
 import { PhoneRow, PhoneSectionHeading } from '../shell/phone-row.tsx';
@@ -18,14 +19,6 @@ import { type PaletteOption, usePaletteOptions } from './use-palette-options.js'
 const SEARCH_DEBOUNCE_MS = 150;
 const NO_ACTIONS: readonly PaletteAction[] = [];
 const SECTIONS = ['recent', 'tickets', 'contacts', 'articles'] as const;
-
-const initials = (name: string): string =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.slice(0, 1))
-    .join('')
-    .toUpperCase();
 
 /**
  * The Search destination of the phone layout (`Admin/Mobile-Tabs`, M17-07):
@@ -127,7 +120,7 @@ export function SearchPage(): ReactNode {
                   fontWeight: 600,
                 }}
               >
-                {initials(option.primary)}
+                {initialsOf(option.primary)}
               </Box>
             ) : undefined
           }

@@ -108,6 +108,19 @@ describe('the ticket list below 600 px', () => {
     expect(await dialog('Filter and sort')).toBeVisible();
   });
 
+  it('names the written-to address beside the other filters of its row', async () => {
+    const { user } = await renderPhone({
+      entry: '/tickets?view=all&custom=1&imported=1&to=billing@acme.test',
+    });
+    await screen.findByRole('button', { name: 'Filter (2)' });
+    await user.click(screen.getByRole('button', { name: 'Filter (2)' }));
+    const sheet = await dialog('Filter and sort');
+
+    expect(within(sheet).getByRole('button', { name: /^SLA, mailbox, source/ })).toHaveTextContent(
+      /Imported.*billing@acme\.test/,
+    );
+  });
+
   it('offers a new view and each view’s own menu in the views sheet', async () => {
     const { user } = await renderPhone();
     await user.click(await screen.findByRole('button', { name: /All tickets/ }));

@@ -98,6 +98,10 @@ export function FilterSheet({
 
   const rows = sections.filter((section) => !OTHER.has(section.id));
   const others = sections.filter((section) => OTHER.has(section.id));
+  const othersOn = [
+    ...others.map(summaryOf).filter((summary) => summary !== t('tickets:phone.any')),
+    ...(draft.toAddress === '' ? [] : [draft.toAddress]),
+  ];
   const chosen = rows.find((section) => section.id === choice);
   const title =
     choice === 'sort'
@@ -181,13 +185,7 @@ export function FilterSheet({
         <SheetRow
           label={t('tickets:phone.other')}
           opens="other"
-          value={
-            others.some((section) => summaryOf(section) !== t('tickets:phone.any'))
-              ? list.format(
-                  others.map(summaryOf).filter((summary) => summary !== t('tickets:phone.any')),
-                )
-              : draft.toAddress || t('tickets:phone.any')
-          }
+          value={othersOn.length === 0 ? t('tickets:phone.any') : list.format(othersOn)}
           onClick={() => {
             show('other');
           }}

@@ -184,8 +184,8 @@ section and the older text below disagree, this section wins. Boards:
 
 - [x] Api, database and delivery
 - [x] Manifest, icons, service worker, offline page
-- [ ] Install card, devices card, icon number, update strip
-- [ ] Guides: `install-the-app.md`, `notifications.md`
+- [x] Install card, devices card, icon number, update strip
+- [x] Guides: `install-the-app.md` (iPhone steps and Arabic menu names not yet checked on a device), `notifications.md` screen parts
 - [ ] Push matrix on real devices (M17-08)
 
 ## Release 1.11: how it is built

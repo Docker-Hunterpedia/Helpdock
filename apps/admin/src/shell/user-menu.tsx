@@ -20,6 +20,7 @@ import { usePreferences } from '../app/providers.tsx';
 import { ROUTES } from '../app/route-paths.js';
 import { useSemanticTokens } from '../app/tokens.js';
 import { useAuthApi, useSession, useSetSession } from '../auth/session.tsx';
+import { useForgetDevice } from '../install/forget-device.js';
 import { KeyCombo } from '../keyboard/key-combo.tsx';
 import { useAriaKeyShortcuts, useKeyboard } from '../keyboard/keyboard-provider.tsx';
 import { shortcutById } from '../keyboard/registry.js';
@@ -72,11 +73,14 @@ export function UserMenu({
   const { openSheet } = useKeyboard();
   const sheetKeys = useAriaKeyShortcuts('general.shortcuts');
 
+  const forgetDevice = useForgetDevice();
+
   const signOut = useMutation({
     mutationFn: () => api.signOut(),
     // Settled, not success: a sign-out the server did not hear about still has
     // to clear this browser, or a failed request leaves the session on screen.
     onSettled: () => {
+      forgetDevice();
       setSession(null);
       void navigate(ROUTES.signIn, { replace: true });
     },

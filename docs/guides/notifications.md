@@ -1,7 +1,7 @@
 # Notifications
 
 How staff are told about their work: the bell in the sidebar, the email from
-the install, and browser push (M3-07,
+the install, and notifications on their devices by web push (M3-07, M17-08,
 [REQUIREMENTS §4.9](../planning/REQUIREMENTS.md#49-notifications),
 [ADR 0002](../decisions/0002-web-push-via-vapid.md)). Every send goes through the
 transactional outbox of [DOMAIN-RULES §6](../planning/DOMAIN-RULES.md#6-transactional-outbox).
@@ -10,12 +10,12 @@ transactional outbox of [DOMAIN-RULES §6](../planning/DOMAIN-RULES.md#6-transac
 
 | Event | Who is told | Default channels |
 |---|---|---|
-| **Assigned to me** | The new assignee, whoever chose them: a person (a macro's assign action included), a workflow rule, round-robin or skill-based routing. A pick the rotation makes because a rule asked for it counts as the rule's. Assigning a ticket to yourself tells nobody. | in-app, email, push |
-| **Reply on my tickets** | The assignee, when the *contact* answers. A colleague's reply is not this. | in-app, push |
-| **Mentioned in a note** | Everyone an internal note `@`-mentions (below). | in-app, email, push |
+| **Assigned to me** | The new assignee, whoever chose them: a person (a macro's assign action included), a workflow rule, round-robin or skill-based routing. A pick the rotation makes because a rule asked for it counts as the rule's. Assigning a ticket to yourself tells nobody. | in-app, email, devices |
+| **Reply on my tickets** | The assignee, when the *contact* answers. A colleague's reply is not this. | in-app, devices |
+| **Mentioned in a note** | Everyone an internal note `@`-mentions (below). | in-app, email, devices |
 | **SLA warning** | The people, team members and department Team Leaders the warning step names; if it names none, the assignee. | in-app |
-| **SLA breach** | The assignee; on a ticket nobody holds, the members of its team. | in-app, email, push |
-| **Snooze ended** | The assignee, or the person who snoozed it when nobody holds the ticket, when a snooze wakes by time or because an SLA step is about to run (M14-02, [Snooze](snooze.md)). A reply, a status change or *Wake now* tells nobody. | in-app, push |
+| **SLA breach** | The assignee; on a ticket nobody holds, the members of its team. | in-app, email, devices |
+| **Snooze ended** | The assignee, or the person who snoozed it when nobody holds the ticket, when a snooze wakes by time or because an SLA step is about to run (M14-02, [Snooze](snooze.md)). A reply, a status change or *Wake now* tells nobody. | in-app, devices |
 | **Escalation** | The people, team members and department Team Leaders an SLA escalation step names; if it names none, the assignee and the ticket's team. Also the recipients of a workflow rule's *Notify* action, with the rule's message quoted. | in-app, email |
 
 Three rules hold for all seven:
@@ -91,7 +91,11 @@ signature (`/settings/account/signature`, see [outbound email](outbound-email.md
 `/me/…` addresses redirect there.
 
 The Notifications tab is reached from the account menu or the panel's
-"Notification settings" link. One checkbox per event and channel; nothing is saved until
+"Notification settings" link. It starts with two cards:
+[**Install Helpdock**](install-the-app.md) and **Notifications on your devices**
+(side by side on a wide window, stacked on a narrow one, and in the side column
+on a very wide one). Then one checkbox per event and channel (**In-app**,
+**Email**, **Devices**); nothing is saved until
 **Save changes**, and **Discard** puts the saved state back. Preferences belong
 to the person, not the brand: they are the same in every brand they work in.
 
@@ -325,7 +329,7 @@ other ([configuration](configuration.md#settings-you-can-pin-with-hd_)):
 
 The presence hold (5 minutes away, 15 at most) is fixed.
 
-## Browser push
+## Notifications on devices
 
 Push needs a VAPID key pair on the install, as settings `push.vapidPublicKey` and
 `push.vapidPrivateKey` (the private key is a secret setting, encrypted at rest
@@ -342,18 +346,31 @@ HD_PUSH_VAPID_PUBLIC_KEY=B…
 HD_PUSH_VAPID_PRIVATE_KEY=…
 ```
 
-Without them the push column of the settings page is disabled and the card says
-"Not set up on this install"; no push job is queued. While the person is
-paused, no push job is queued either. Rotating the pair
-invalidates every browser's subscription (ADR 0002); each person turns push on
-again.
+Without them the Devices column of the settings page is disabled and the card
+says "Not set up on this install"; no push job is queued. While the person is
+paused, no push job is queued either. Rotating the pair invalidates every
+browser's subscription (ADR 0002); each person turns notifications on again.
 
 Push also needs HTTPS (or `localhost`) and a browser with a service worker and
 the Push API. On iOS and iPadOS it works only for Helpdock added to the Home
-Screen. Each person turns it on per browser, on the card beside the settings:
-the browser asks once; **Send a test** pushes one notification to that browser
-through the same path a real one takes; **Turn off** removes it. A browser that
-answered "block" has to be allowed again in its own site settings.
+Screen, and a browser tab there says to
+[install it first](install-the-app.md). Each person turns it on per device, on
+the **Notifications on your devices** card:
+
+- **This device** comes first. **Turn on for this device** makes the browser ask
+  once; **Send a test** pushes one notification to it through the same path a
+  real one takes; **Turn off** removes it. A browser that answered "block" has to
+  be allowed again in its own site settings.
+- **Your other devices** lists the rest, as "Helpdock app · Windows" for the
+  installed app and "Chrome · Android" for a browser, with the last day Helpdock
+  was opened there. **Remove** asks first. It stops notifications but does not
+  sign that device out; for a lost device also end its session under Security.
+
+When the staff app starts on a device with notifications on, it reports it, which
+refreshes that date. A subscription that belongs to somebody else, for example on
+a shared computer, is dropped at that point. Signing out also turns this
+browser's notifications off; after signing in again, one press turns them back
+on.
 
 ### The service worker
 
@@ -393,7 +410,7 @@ ticket change, SLA step, rule   →  outbox: ticket.assigned, sla.breached, … 
 worker: fan-out                 →  notifications rows + outbox: notification.created
 worker: notification.created    →  socket frame; notify.email_schedule and notify.push jobs
 worker: notify.email_schedule   →  the row joins the person's pending batch, or waits for a digest
-worker: notify.email_batch      →  at the batch's time: re-check, one email; one push per browser
+worker: notify.email_batch      →  at the batch's time: re-check, one email; one push per device
 worker: notify.digest.tick      →  hourly, per brand: a digest batch for whoever's hour it is
 worker: notify.email_rebuild    →  on boot and hourly: every pending batch's job placed again
 ```
@@ -434,7 +451,7 @@ module owns each event ([`packages/jobs`](../../packages/jobs/README.md#handling
 | `GET`, `PUT /api/me/notification-preferences` | signed in | The matrix, `sounds` (the four events and `waitingChatReminder`, each a boolean, all `false` by default), the email address and language, push status, and `emailDelivery`: `schedule` (`immediate`, `hourly`, `daily`, `off`), `digestHour` (0–23), `pausedUntil` and `unsubscribedAt`. A `PUT` takes any of `preferences`, `sounds` (all five keys; `400` for an unknown or non-boolean one), `emailSchedule`, `digestHour`, `pausedUntil` (an ISO time within a year, or `null` to resume; `400` otherwise) and `emailUnsubscribed: false` ("Turn email back on"; `true` is refused) and keeps the rest. The view also says whether the install can send email (`emailConfigured`) and the zone the digest hour and the pause presets are read in (`digestTimeZone`: the person's own, else the current brand's) |
 | `POST /api/me/push-subscriptions` | signed in | `PushSubscription.toJSON()` plus `label` and `installed` (true from the installed app); `https` endpoints only. The subscription is tied to the caller's session |
 | `POST /api/me/push-subscriptions/:id/seen` | signed in | Helpdock was opened on this device: `lastUsedAt` becomes now and the subscription moves to the caller's session (`200`, the subscription); `404` when it is not the caller's |
-| `DELETE /api/me/push-subscriptions/:id` | signed in | Removes one of the caller's browsers |
+| `DELETE /api/me/push-subscriptions/:id` | signed in | Removes one of the caller's devices |
 
 ## Upgrade and failed batches
 

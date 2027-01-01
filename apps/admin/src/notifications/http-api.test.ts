@@ -4,6 +4,7 @@ import {
   type NotificationPreferencesView,
 } from '@helpdock/schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthError } from '../auth/api.js';
 import { HttpTransport } from '../auth/http-transport.js';
 import { HttpNotificationsApi } from './http-api.js';
 
@@ -129,7 +130,13 @@ describe('HttpNotificationsApi', () => {
   it('adds and removes a browser', async () => {
     fetchMock
       .mockResolvedValueOnce(
-        json({ id: SUBSCRIPTION, label: 'Chrome · macOS', createdAt: '2026-09-20T09:00:00.000Z' }),
+        json({
+          id: SUBSCRIPTION,
+          label: 'Chrome · macOS',
+          installed: false,
+          createdAt: '2026-09-20T09:00:00.000Z',
+          lastUsedAt: '2026-09-20T09:00:00.000Z',
+        }),
       )
       .mockResolvedValueOnce(noContent());
     const subscription = {
@@ -144,6 +151,25 @@ describe('HttpNotificationsApi', () => {
     expect(calls()).toEqual([
       ['/api/me/push-subscriptions', 'POST', subscription],
       [`/api/me/push-subscriptions/${SUBSCRIPTION}`, 'DELETE', undefined],
+    ]);
+  });
+
+  it('reports this device as seen, and passes a 404 on', async () => {
+    const row = {
+      id: SUBSCRIPTION,
+      label: 'Windows',
+      installed: true,
+      createdAt: '2026-09-20T09:00:00.000Z',
+      lastUsedAt: '2026-12-31T09:00:00.000Z',
+    };
+    fetchMock.mockResolvedValueOnce(json(row)).mockResolvedValueOnce(json({}, 404));
+
+    expect(await api.seen(SUBSCRIPTION)).toEqual(row);
+    await expect(api.seen(SUBSCRIPTION)).rejects.toBeInstanceOf(AuthError);
+    expect(calls()[0]).toEqual([
+      `/api/me/push-subscriptions/${SUBSCRIPTION}/seen`,
+      'POST',
+      undefined,
     ]);
   });
 });

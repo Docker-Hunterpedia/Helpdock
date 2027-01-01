@@ -233,7 +233,7 @@ save that would change it.
 ### Once it is finished
 
 Finishing generates the install's web push key pair, unless `.env` pins one
-with `HD_PUSH_VAPID_*` ([notifications](notifications.md#browser-push)). Keep it:
+with `HD_PUSH_VAPID_*` ([notifications](notifications.md#notifications-on-devices)). Keep it:
 a new pair signs every agent's browser out of push.
 
 The wizard is closed for good. `/setup` is no longer a route, and every setup

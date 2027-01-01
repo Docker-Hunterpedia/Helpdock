@@ -23,6 +23,9 @@ const SIDEBAR_BREAKPOINT = '(min-width:1024px)';
 
 const TOP_BAR_HEIGHT = 56;
 
+/** The viewport less the UpdateStrip, which is only there after a server update. */
+const FULL_HEIGHT = 'calc(100dvh - var(--hd-strip, 0px))';
+
 /** The shortcuts the shell itself answers; the rest of the global ones are `useGlobalShortcuts`'s. */
 export const SHELL_SHORTCUTS = ['general.sidebar'] as const satisfies readonly ShortcutId[];
 
@@ -93,10 +96,12 @@ function ShellLayout({ flush }: { readonly flush: boolean }): ReactNode {
         sx={{
           display: 'flex',
           backgroundColor: tokens['bg.canvas'],
-          ...(flush ? { height: '100dvh', overflow: 'hidden' } : { minHeight: '100dvh' }),
+          ...(flush ? { height: FULL_HEIGHT, overflow: 'hidden' } : { minHeight: FULL_HEIGHT }),
         }}
       >
-        <Box sx={{ position: 'sticky', insetBlockStart: 0, height: '100dvh' }}>
+        <Box
+          sx={{ position: 'sticky', insetBlockStart: 'var(--hd-strip, 0px)', height: FULL_HEIGHT }}
+        >
           <Sidebar collapse={{ collapsed, onToggle: toggle }} />
         </Box>
         {content}
@@ -110,8 +115,8 @@ function ShellLayout({ flush }: { readonly flush: boolean }): ReactNode {
       sx={{
         backgroundColor: tokens['bg.canvas'],
         ...(flush
-          ? { height: '100dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }
-          : { minHeight: '100dvh' }),
+          ? { height: FULL_HEIGHT, display: 'flex', flexDirection: 'column', overflow: 'hidden' }
+          : { minHeight: FULL_HEIGHT }),
       }}
     >
       <Box

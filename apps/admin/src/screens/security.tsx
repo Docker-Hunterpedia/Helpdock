@@ -15,6 +15,7 @@ import {
   passkeysSupported,
 } from '../auth/passkey-ceremony.js';
 import { useAuthApi, useSetSession, useStaffApi } from '../auth/session.tsx';
+import { useForgetDevice } from '../install/forget-device.js';
 import { AlertBanner } from '../ui/alert-banner.tsx';
 import { ConfirmDialog } from '../ui/confirm-dialog.tsx';
 import { formatDayTime } from '../ui/format.js';
@@ -168,9 +169,12 @@ export function SecurityScreen(): ReactNode {
     onError: fail,
   });
 
+  const forgetDevice = useForgetDevice();
+
   const signOutEverywhere = useMutation({
     mutationFn: () => authApi.signOutEverywhere(),
     onSettled: () => {
+      forgetDevice();
       setSession(null);
       void navigate(ROUTES.signIn, { replace: true });
     },

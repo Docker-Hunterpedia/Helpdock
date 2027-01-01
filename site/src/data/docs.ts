@@ -49,6 +49,7 @@ export const DOC_GROUPS: { title: string; guides: string[] }[] = [
       'contacts',
       'staff-and-roles',
       'notifications',
+      'install-the-app',
       'keyboard-shortcuts',
       'reports',
       'attachments',

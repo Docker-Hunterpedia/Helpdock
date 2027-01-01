@@ -107,7 +107,7 @@ export const FEATURES: Feature[] = [
         points: [
           'Up to ten steps per policy at a percentage of the target, including after the breach.',
           'Notify Team Leaders, a team or a person; reassign; raise the priority; add a tag; set Escalated.',
-          'SLA warnings in the bell; breaches by bell, email and browser push.',
+          'SLA warnings in the bell; breaches by bell, email and notifications on your devices.',
           'Timers are rebuilt from the database on worker start and every hour, so losing Redis loses no deadline.',
         ],
       },

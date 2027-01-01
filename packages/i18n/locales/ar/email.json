@@ -154,7 +154,7 @@
   "customer": {
     "replyMarker": "##- يُرجى كتابة ردّك أعلى هذا السطر -##",
     "replySubject": "Re: [{{reference}}] {{subject}}",
-    "quoteIntro": "في {{date}}، {{time}} UTC\u200e، كتب {{name}}:",
+    "quoteIntro": "في {{date}}، {{time}} UTC‎، كتب {{name}}:",
     "quoteAnonymous": "العميل",
     "fromVia": "{{agent}} عبر {{sender}}",
     "referenceLabel": "رقم الطلب",
@@ -253,7 +253,7 @@
     "sentTo": "Helpdock · أُرسلت إلى {{email}}",
     "push": {
       "testTitle": "إشعار تجريبي من Helpdock",
-      "testBody": "الإشعارات الفورية تعمل على هذا المتصفح."
+      "testBody": "الإشعارات تعمل على هذا الجهاز."
     }
   },
   "notificationBatch": {

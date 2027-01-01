@@ -379,7 +379,8 @@ The admin serves its service worker at `/sw.js`. It does three things:
 - **Shows what is pushed**, and sets the app icon's number to the unread count
   of that notification's brand where the browser can.
 - **Opens the ticket on a click.** It asks a Helpdock window that is already
-  open to go there without a reload, so a half-written reply is not lost, and
+  open to go there without a reload, so an unsent reply is
+  [still there](tickets.md#replying) when you go back, and
   navigates it if it does not answer within a second. With no such window it
   opens one. It never takes over a customer page: the rating, unsubscribe,
   web form, help center or a sign-in page.

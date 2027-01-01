@@ -55,7 +55,8 @@ session from Security, also ends its notifications.
 ## Updates and offline
 
 - After your server is updated, an open app shows **Helpdock was updated** with a
-  **Reload** button. It never reloads by itself, so a half-written reply is safe.
+  **Reload** button. It never reloads by itself. Reloading discards a reply you have not
+  sent, so send it first.
 - Without a connection you see one small page that says so. No ticket, customer
   or file is saved on the device for offline use.
 

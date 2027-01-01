@@ -893,6 +893,16 @@ describe.skipIf(!hasDocker)('notifications', () => {
       expect((await stored(dana.id)).map((row) => row.id)).toEqual([kept.id]);
     });
 
+    it('a password change that names no browser to keep ends them all', async () => {
+      const dana = await agent();
+      await subscribe(dana);
+      await addLegacyRow(dana.id);
+
+      await app.get(SessionService).revokeEverythingExcept(dana.id, null, 'password-change');
+
+      expect(await stored(dana.id)).toEqual([]);
+    });
+
     it('a push carries the recipient’s unread count of its own brand', async () => {
       const dana = await agent();
       const { id: subscriptionId } = await subscribe(dana);

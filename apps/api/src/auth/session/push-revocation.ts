@@ -34,7 +34,7 @@ export interface SessionPushDevices {
   endFamilies(familyIds: readonly string[]): Promise<void>;
   /** Every subscription of the person, those with no session too. */
   endUser(userId: string): Promise<void>;
-  /** Every subscription of the person but the kept session's. */
+  /** Every subscription of the person but the kept session's; all of them when none is kept. */
   endUserExcept(userId: string, keepFamilyId: string | null): Promise<void>;
 }
 
@@ -57,6 +57,10 @@ export class DbSessionPushDevices implements SessionPushDevices {
   }
 
   async endUserExcept(userId: string, keepFamilyId: string | null): Promise<void> {
+    // Nothing to keep. NULL would match the rows with no session and spare them.
+    if (keepFamilyId === null) {
+      return this.endUser(userId);
+    }
     await this.#db
       .delete(pushSubscriptions)
       .where(

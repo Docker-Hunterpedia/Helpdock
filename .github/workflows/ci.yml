@@ -260,7 +260,7 @@ jobs:
   # partial shard cannot meet a full-suite threshold, so its CLI threshold is
   # zero; the merge job loads the config's real threshold and is required.
   admin-unit:
-    name: admin-unit shard (${{ matrix.shard }}/2)
+    name: admin-unit shard (${{ matrix.shard }}/3)
     needs: scope
     if: needs.scope.outputs.run_admin == 'true'
     runs-on: ubuntu-latest
@@ -268,7 +268,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        # Three, because a slow hosted runner takes 60 % longer, and with two
+        # shards it ran into the limit above.
+        shard: [1, 2, 3]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -300,7 +302,7 @@ jobs:
           --maxWorkers=2
           --reporter=default
           --reporter=blob
-          --shard=${{ matrix.shard }}/2
+          --shard=${{ matrix.shard }}/3
           --outputFile.blob=.vitest/blob/report-${{ matrix.shard }}.json
 
       - name: Upload the coverage shard

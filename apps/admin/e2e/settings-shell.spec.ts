@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { MOCK_ROLE_STORAGE } from '../src/auth/mock-api.js';
+import { OPEN_ANYWAY_KEY } from '../src/shell/large-screen-choice.js';
 import { expect, test } from './fixtures.js';
 import {
   clickSettingsTab,
@@ -186,19 +187,30 @@ test.describe('the Settings area', () => {
     await expect(nav.locator('a[aria-current="page"]')).toHaveText(t('ticketing:tabs.statuses'));
   });
 
-  // 800 px is the drawer's narrow window: below 600 px Settings ask for a larger screen
-  // (`phone-frame.spec.ts`).
-  for (const width of [1280, 800]) {
+  // 800 px is the drawer's narrow window. 390 px is a phone once told to open Settings there;
+  // the page that asks first is `phone-frame.spec.ts`'s.
+  for (const width of [1280, 800, 390]) {
     test(`shows the top of the page after the last page of the tree at ${width} px`, async ({
       page,
       appLocale: locale,
     }) => {
       const t = strings(locale);
       await page.setViewportSize({ width, height: 800 });
+      const phone = width < 600;
+      if (phone) {
+        await page.addInitScript((key) => {
+          window.sessionStorage.setItem(key, '1');
+        }, OPEN_ANYWAY_KEY);
+      }
       await submitPassword(page, locale);
       await submitTotp(page, locale);
       await page.getByRole('main').waitFor();
-      if (width < 1024) {
+      const main = page.getByRole('navigation', { name: t('admin:nav.label') });
+      if (phone) {
+        await main.getByRole('link', { name: t('admin:phone.nav.you') }).click();
+        await page.getByRole('link', { name: new RegExp(`^${t('admin:nav.settings')}`) }).click();
+        await page.getByRole('button', { name: t('admin:phone.header.menu') }).click();
+      } else if (width < 1024) {
         await page.getByRole('button', { name: t('admin:nav.open') }).click();
       }
 
@@ -209,8 +221,11 @@ test.describe('the Settings area', () => {
       await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
       // Choosing a page closed the narrow drawer.
-      if (width < 1024) {
-        await expect(page.getByRole('navigation', { name: t('admin:nav.label') })).toBeHidden();
+      if (phone) {
+        // The bottom bar shares the drawer's name, and is what is left.
+        await expect(main).toHaveCount(1);
+      } else if (width < 1024) {
+        await expect(main).toBeHidden();
       }
     });
   }

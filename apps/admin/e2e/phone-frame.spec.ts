@@ -278,3 +278,53 @@ test('an Agent is not offered Reports, and contacts keep a way back', async ({
   await page.getByRole('button', { name: t('admin:phone.header.back') }).click();
   await expect(page).toHaveURL(/\/you$/);
 });
+
+test('search says so when nothing matches', async ({ page, appLocale: locale }) => {
+  const t = strings(locale);
+  await signIn(page, locale);
+  await tab(page, t, 'admin:phone.nav.search').click();
+
+  await page.getByRole('searchbox', { name: t('admin:phone.search.placeholder') }).fill('zzzqqq');
+
+  // The words are isolated where they are quoted, so they read in their own direction.
+  await expect(
+    page.getByText(t('admin:palette.noResults.title', { query: 'zzzqqq' })),
+  ).toBeVisible();
+  const everything = page.getByRole('link', { name: t('admin:palette.noResults.action') });
+  await isTouchSized(everything);
+  expect(await violations(page)).toEqual([]);
+  await fitsAt320(page);
+});
+
+test('You switches the brand, opens the shortcuts and changes the language', async ({
+  page,
+  appLocale: locale,
+}) => {
+  const t = strings(locale);
+  await signIn(page, locale);
+  await tab(page, t, 'admin:phone.nav.you').click();
+
+  const brand = page.getByRole('button', { name: new RegExp(t('admin:phone.you.switchBrand')) });
+  await isTouchSized(brand);
+  await brand.click();
+  const brands = page.getByRole('dialog', { name: t('admin:phone.you.switchBrand') });
+  await brands.getByRole('button', { name: 'Helpdock EU' }).click();
+  await expect(brands).toBeHidden();
+  await expect(brand).toContainText('Helpdock EU');
+
+  await page.getByRole('button', { name: t('tickets:keyboard.label') }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  const other = locale === 'en' ? 'ar' : 'en';
+  await page
+    .getByRole('button', {
+      name: t('common:language.switchTo', { language: t(`common:language.${other}`) }),
+    })
+    .click();
+  await expect(page.locator('html')).toHaveAttribute('dir', other === 'ar' ? 'rtl' : 'ltr');
+  await expect(
+    page.getByRole('heading', { level: 1, name: strings(other)('admin:phone.you.title') }),
+  ).toBeVisible();
+});

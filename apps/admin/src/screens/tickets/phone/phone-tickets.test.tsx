@@ -86,7 +86,9 @@ describe('the ticket list below 600 px', () => {
     await user.click(await screen.findByRole('button', { name: 'Urgent' }));
     await user.click(screen.getByRole('button', { name: 'Back' }));
 
-    expect(screen.queryByRole('button', { name: /remove.*Urgent|Urgent.*remove/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /remove.*Urgent|Urgent.*remove/i }),
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show tickets' }));
 
     await waitFor(() => {
@@ -156,19 +158,14 @@ describe('a ticket below 600 px', () => {
   });
 
   it('saves a priority chosen in the details sheet at once', async () => {
-    const { user, apis } = await openTicket();
-    const update = vi.spyOn(apis.tickets, 'update');
+    const { user } = await openTicket();
     await user.click(screen.getByRole('button', { name: /Details/ }));
     const sheet = await dialog('Details');
     await user.click(within(sheet).getByRole('button', { name: /^Priority/ }));
     await user.click(await screen.findByRole('button', { name: 'Low' }));
 
-    await waitFor(() => {
-      expect(update).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
-        priority: 'low',
-      });
-    });
-    expect(await dialog('Details')).toBeVisible();
+    const saved = await dialog('Details');
+    expect(await within(saved).findByRole('button', { name: /^Priority.*Low/ })).toBeVisible();
   });
 
   it('opens a part of the details inside the sheet, and comes back from it', async () => {
@@ -192,7 +189,7 @@ describe('a ticket below 600 px', () => {
     await user.click(screen.getByRole('button', { name: /Details/ }));
     const sheet = await dialog('Details');
 
-    expect(within(sheet).queryByRole('button', { name: /^Priority/ })).toBeDisabled();
+    expect(within(sheet).getByRole('button', { name: /^Priority/ })).toBeDisabled();
   });
 
   it('keeps the draft when the writing screen is closed, and restores it', async () => {

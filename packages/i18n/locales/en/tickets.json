@@ -1425,7 +1425,6 @@
     "requiredCount_other": "{{count}} required to close",
     "fillFirst": "Fill in “{{fields}}” first",
     "linkedCount_one": "{{count}} ticket",
-    "linkedCount_other": "{{count}} tickets",
-    "subject": "Subject"
+    "linkedCount_other": "{{count}} tickets"
   }
 }

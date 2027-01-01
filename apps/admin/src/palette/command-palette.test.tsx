@@ -20,7 +20,7 @@ import { readRecents, recentsKey, remember } from './recents.js';
 
 const wideViewport = (): void => {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: true,
+    matches: !query.includes('max-width'),
     media: query,
     onchange: null,
     addListener: () => {},

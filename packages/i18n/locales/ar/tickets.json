@@ -1581,7 +1581,6 @@
     "linkedCount_two": "تذكرتان",
     "linkedCount_few": "{{count}} تذاكر",
     "linkedCount_many": "{{count}} تذكرة",
-    "linkedCount_other": "{{count}} تذكرة",
-    "subject": "الموضوع"
+    "linkedCount_other": "{{count}} تذكرة"
   }
 }

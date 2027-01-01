@@ -11,7 +11,11 @@ import {
 } from '@helpdock/jobs';
 import { notificationDetailSchema } from '@helpdock/schemas';
 import { type Job, UnrecoverableError } from 'bullmq';
-import type { DeliveryFacts, NotificationsRepository } from './notifications.repository.js';
+import {
+  type DeliveryFacts,
+  type NotificationsRepository,
+  panelSince,
+} from './notifications.repository.js';
 import type { PushPayload, PushSender, VapidKeys } from './push.js';
 
 /**
@@ -86,7 +90,7 @@ export const testPushPayload = (locale: Locale, testId: string): PushPayload => 
 
 export const createPushHandler =
   ({ repository, settings, push }: DeliveryWorkerDeps): JobHandler<NotifyPushPayload> =>
-  async ({ payload, tx, log }) => {
+  async ({ payload, brandId, tx, log }) => {
     const subscription = await repository.subscription(tx, payload.subscriptionId);
     if (subscription === undefined) {
       return;
@@ -101,7 +105,7 @@ export const createPushHandler =
       return;
     }
 
-    const content = await pushContent(repository, tx, payload, subscription.userId);
+    const content = await pushContent(repository, tx, brandId, payload, subscription.userId);
     if (content === null) {
       return;
     }
@@ -117,6 +121,7 @@ export const createPushHandler =
 const pushContent = async (
   repository: NotificationsRepository,
   tx: Parameters<NotificationsRepository['delivery']>[0],
+  brandId: string,
   payload: NotifyPushPayload,
   subscriberId: string,
 ): Promise<PushPayload | null> => {
@@ -138,7 +143,33 @@ const pushContent = async (
   }
 
   const ticket = await repository.ticket(tx, notification.ticketId);
-  return ticket === undefined ? null : pushPayloadFor(notification, ticket);
+  if (ticket === undefined) {
+    return null;
+  }
+
+  const badge = await unreadBadge(repository, tx, brandId, subscriberId);
+  const content = pushPayloadFor(notification, ticket);
+  return badge === undefined ? content : { ...content, badge };
+};
+
+/** The bell's number for that person in that brand, which the app's icon shows. */
+const unreadBadge = async (
+  repository: NotificationsRepository,
+  tx: Parameters<NotificationsRepository['delivery']>[0],
+  brandId: string,
+  userId: string,
+): Promise<number | undefined> => {
+  const departmentIds = await repository.departmentsOf(tx, brandId, userId);
+  if (departmentIds === undefined) {
+    return undefined;
+  }
+
+  return repository.unreadCount(tx, {
+    brandId,
+    userId,
+    since: panelSince(new Date()),
+    departmentIds,
+  });
 };
 
 /**

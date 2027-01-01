@@ -1,11 +1,14 @@
 import { decodeMasterKey, type Env } from '@helpdock/config';
 import {
+  brands,
   createDb,
   type Db,
   type DbHandle,
   departments,
   notifications,
   outbox,
+  pushSubscriptions,
+  seedBrandStatuses,
   ticketMessages,
   userBrandRoles,
   users,
@@ -30,15 +33,22 @@ import {
 } from '@helpdock/schemas';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
+import type { Job } from 'bullmq';
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PasswordHasher } from '../auth/password.js';
+import {
+  PUSH_EFFECT_OF_REVOCATION,
+  type RevocationReason,
+} from '../auth/session/push-revocation.js';
+import { SessionService } from '../auth/session/session.service.js';
 import { type ApiApp, createApiApp, createRuntime, type Runtime } from '../bootstrap.js';
 import { createLogger } from '../logging/logger.js';
 import type { RealtimeBroadcastInput } from '../realtime/broadcast.js';
 import { type SeededInstall, seedDevInstall } from '../seed/dev-seed.js';
 import { dockerAvailable } from '../testing/docker-available.js';
-import { signInForTest } from '../testing/staff-sign-in.js';
+import { signInForTest, signInResponseForTest } from '../testing/staff-sign-in.js';
+import { createPushHandler } from './delivery.js';
 import {
   CONSUMED_EVENTS,
   createFanOutHandler,
@@ -130,7 +140,7 @@ describe.skipIf(!hasDocker)('notifications', () => {
     }) as Env;
 
   const call = <T>(
-    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
     who: Person,
     payload?: unknown,
@@ -192,7 +202,7 @@ describe.skipIf(!hasDocker)('notifications', () => {
    * `notification.created` through delivery. The relay and BullMQ are M0's and
    * proved there.
    */
-  const drain = async (): Promise<void> => {
+  const drain = async (brandId = seeded.brandId): Promise<void> => {
     const fanOut = createFanOutHandler({ repository, pushConfigured: async () => false });
     const created = createNotificationCreatedHandler({
       repository,
@@ -205,7 +215,7 @@ describe.skipIf(!hasDocker)('notifications', () => {
     });
 
     for (const events of [[...CONSUMED_EVENTS], [NOTIFICATION_EVENTS.created]]) {
-      const rows = await withSystem(runtime.db, seeded.brandId, (tx) =>
+      const rows = await withSystem(runtime.db, brandId, (tx) =>
         tx
           .select()
           .from(outbox)
@@ -214,7 +224,7 @@ describe.skipIf(!hasDocker)('notifications', () => {
       );
       for (const row of rows.filter((candidate) => !handled.has(candidate.id))) {
         handled.add(row.id);
-        await withSystem(runtime.db, seeded.brandId, (tx) =>
+        await withSystem(runtime.db, brandId, (tx) =>
           (row.event === NOTIFICATION_EVENTS.created ? created : fanOut)({
             outboxId: row.id,
             brandId: row.brandId,
@@ -700,6 +710,257 @@ describe.skipIf(!hasDocker)('notifications', () => {
           })
         ).status,
       ).toBe(409);
+    });
+  });
+
+  describe('push devices (M17-08)', () => {
+    const subscriptionBody = (overrides: Record<string, unknown> = {}) => ({
+      endpoint: `https://push.example.com/${uuidv7()}`,
+      keys: { p256dh: 'BPublicKey', auth: 'AuthSecret' },
+      label: 'Chrome · Windows',
+      ...overrides,
+    });
+
+    /** The `fam` claim of an access token. */
+    const familyOf = (token: string): string =>
+      (
+        JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()) as {
+          fam: string;
+        }
+      ).fam;
+
+    const stored = async (userId: string) =>
+      runtime.db
+        .select()
+        .from(pushSubscriptions)
+        .where(eq(pushSubscriptions.userId, userId))
+        .orderBy(asc(pushSubscriptions.createdAt), asc(pushSubscriptions.id));
+
+    /** A fresh Agent of Support, so a revocation cannot end another test's session. */
+    const agent = async (): Promise<Person> => {
+      const person = await addPerson(runtime.db, 'Dana');
+      await withSystem(runtime.db, seeded.brandId, (tx) =>
+        tx.insert(userBrandRoles).values({
+          userId: person.id,
+          brandId: seeded.brandId,
+          role: 'agent',
+          departmentIds: [support],
+        }),
+      );
+      person.token = await signIn(person.email, PASSWORD);
+      return person;
+    };
+
+    const subscribe = async (who: Person, overrides: Record<string, unknown> = {}) => {
+      const response = await call<PushSubscriptionView>(
+        'POST',
+        '/api/me/push-subscriptions',
+        who,
+        subscriptionBody(overrides),
+      );
+      expect(response.status).toBe(201);
+      return response.body;
+    };
+
+    /** A row made before 1.12: no session. */
+    const addLegacyRow = (userId: string) =>
+      runtime.db.insert(pushSubscriptions).values({
+        userId,
+        endpoint: `https://push.example.com/${uuidv7()}`,
+        p256dh: 'k',
+        auth: 'a',
+      });
+
+    it('stores whether it is the installed app and the session it was made from', async () => {
+      const dana = await agent();
+
+      const view = await subscribe(dana, { installed: true, label: 'Windows' });
+
+      expect(view).toMatchObject({ installed: true, label: 'Windows' });
+      expect((await stored(dana.id)).map((row) => row.sessionFamilyId)).toEqual([
+        familyOf(dana.token),
+      ]);
+    });
+
+    it('marks a device seen with the caller’s session, and 404s for anybody else', async () => {
+      const dana = await agent();
+      const { id } = await subscribe(dana);
+      await runtime.db
+        .update(pushSubscriptions)
+        .set({ lastUsedAt: new Date('2026-01-01T00:00:00.000Z'), sessionFamilyId: null })
+        .where(eq(pushSubscriptions.id, id));
+      const path = `/api/me/push-subscriptions/${id}/seen`;
+
+      expect((await call('POST', path, bo)).status).toBe(404);
+      const seen = await call<PushSubscriptionView>('POST', path, dana);
+
+      expect(seen.status).toBe(200);
+      expect(Date.parse(seen.body.lastUsedAt)).toBeGreaterThan(Date.parse('2026-06-01'));
+      expect((await stored(dana.id)).map((row) => row.sessionFamilyId)).toEqual([
+        familyOf(dana.token),
+      ]);
+    });
+
+    it('replaces the session, the kind and the last use when a browser changes hands', async () => {
+      const first = await agent();
+      const second = await agent();
+      const body = subscriptionBody({ installed: true });
+      await call('POST', '/api/me/push-subscriptions', first, body);
+      await runtime.db
+        .update(pushSubscriptions)
+        .set({ lastUsedAt: new Date('2026-01-01T00:00:00.000Z') })
+        .where(eq(pushSubscriptions.userId, first.id));
+
+      await call('POST', '/api/me/push-subscriptions', second, { ...body, installed: false });
+
+      expect(await stored(first.id)).toEqual([]);
+      const [row] = await stored(second.id);
+      expect(row).toMatchObject({ installed: false, sessionFamilyId: familyOf(second.token) });
+      expect(row?.lastUsedAt.getTime()).toBeGreaterThan(Date.parse('2026-06-01'));
+    });
+
+    it('signing out ends that browser’s subscription and no other', async () => {
+      const dana = await agent();
+      const browser = await signInResponseForTest(app, { email: dana.email, password: PASSWORD });
+      const token = (browser.json() as { accessToken: string }).accessToken;
+      await subscribe({ ...dana, token });
+      const kept = await subscribe(dana);
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/auth/sign-out',
+        headers: {
+          authorization: `Bearer ${token}`,
+          cookie: browser.cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join('; '),
+        },
+      });
+
+      expect(response.statusCode).toBe(204);
+      expect((await stored(dana.id)).map((row) => row.id)).toEqual([kept.id]);
+    });
+
+    it('signing a browser out from Security ends its subscription', async () => {
+      const dana = await agent();
+      const elsewhere = await signIn(dana.email, PASSWORD);
+      await subscribe({ ...dana, token: elsewhere });
+
+      const response = await call('DELETE', `/api/me/sessions/${familyOf(elsewhere)}`, dana);
+
+      expect(response.status).toBe(204);
+      expect(await stored(dana.id)).toEqual([]);
+    });
+
+    it.each([
+      [
+        'sign out everywhere',
+        (dana: Person) => call('POST', '/api/auth/sign-out-everywhere', dana),
+      ],
+      [
+        'deactivation',
+        (dana: Person) => call('POST', `${brandPath()}/staff/${dana.id}/deactivate`, ada),
+      ],
+    ])('%s ends every subscription, those with no session too', async (_name, end) => {
+      const dana = await agent();
+      await subscribe(dana);
+      await addLegacyRow(dana.id);
+
+      expect((await end(dana)).status).toBeLessThan(300);
+
+      expect(await stored(dana.id)).toEqual([]);
+    });
+
+    it.each(Object.entries(PUSH_EFFECT_OF_REVOCATION))('%s: %s', async (reason, effect) => {
+      const dana = await agent();
+      await subscribe(dana);
+      await addLegacyRow(dana.id);
+
+      await app.get(SessionService).revokeEverything(dana.id, reason as RevocationReason);
+
+      expect(await stored(dana.id)).toHaveLength(effect === 'end' ? 0 : 2);
+    });
+
+    it('a password change keeps the browser it was made in and ends the others', async () => {
+      const dana = await agent();
+      const kept = await subscribe(dana);
+      await addLegacyRow(dana.id);
+      const elsewhere = await signIn(dana.email, PASSWORD);
+      await subscribe({ ...dana, token: elsewhere });
+
+      await app
+        .get(SessionService)
+        .revokeEverythingExcept(dana.id, familyOf(dana.token), 'password-change');
+
+      expect((await stored(dana.id)).map((row) => row.id)).toEqual([kept.id]);
+    });
+
+    it('a push carries the recipient’s unread count of its own brand', async () => {
+      const dana = await agent();
+      const { id: subscriptionId } = await subscribe(dana);
+      // A second brand with a ticket of its own, which must not be counted in the first.
+      const otherBrand = uuidv7();
+      await runtime.db.insert(brands).values({ id: otherBrand, name: 'Other', prefix: 'OTH' });
+      const otherDepartment = await withSystem(runtime.db, otherBrand, async (tx) => {
+        await seedBrandStatuses(tx, otherBrand);
+        await tx.insert(userBrandRoles).values([
+          { userId: ada.id, brandId: otherBrand, role: 'admin' },
+          { userId: dana.id, brandId: otherBrand, role: 'agent' },
+        ]);
+        const [row] = await tx
+          .insert(departments)
+          .values({ brandId: otherBrand, name: 'Sales' })
+          .returning({ id: departments.id });
+        return row?.id ?? '';
+      });
+      ada.token = await signIn(seeded.email, seeded.password);
+      await createTicket({ assigneeId: dana.id });
+      await createTicket({ assigneeId: dana.id });
+      await drain();
+      await call('POST', `/api/brands/${otherBrand}/tickets`, ada, {
+        subject: 'A question',
+        bodyHtml: '<p>Hello</p>',
+        departmentId: otherDepartment,
+        assigneeId: dana.id,
+      });
+      await drain(otherBrand);
+
+      const badgeFor = async (brandId: string): Promise<number | undefined> => {
+        const sent: (number | undefined)[] = [];
+        await withSystem(runtime.db, brandId, async (tx) => {
+          const [row] = await tx
+            .update(notifications)
+            .set({ push: true })
+            .where(eq(notifications.userId, dana.id))
+            .returning({ id: notifications.id });
+          await createPushHandler({
+            repository,
+            settings: { vapidKeys: async () => ({ publicKey: 'p', privateKey: 's' }) },
+            push: {
+              send: async (_target, payload) => {
+                sent.push(payload.badge);
+                return 'sent';
+              },
+            },
+          })({
+            payload: { brandId, subscriptionId, notificationId: row?.id ?? '' },
+            brandId,
+            tx,
+            job: {} as Job,
+            log: silentLogger,
+          });
+        });
+        return sent[0];
+      };
+
+      expect(await badgeFor(seeded.brandId)).toBe(2);
+      expect(await badgeFor(otherBrand)).toBe(1);
+
+      // A ticket that moved out of the recipient's departments leaves the count, as it leaves the bell.
+      const [first] = (await panelOf(dana)).items;
+      await call('PATCH', `${brandPath()}/tickets/${first?.ticketId}`, ada, {
+        departmentId: billing,
+      });
+      expect((await panelOf(dana)).unreadCount).toBe(1);
+      expect(await badgeFor(seeded.brandId)).toBe(1);
     });
   });
 });

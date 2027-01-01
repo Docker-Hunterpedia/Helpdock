@@ -32,6 +32,8 @@ export interface PushPayload {
   readonly url: string;
   /** Replaces an earlier push with the same tag rather than stacking. */
   readonly tag: string;
+  /** The brand's unread count for the app's icon (M17-06). A test push has none. */
+  readonly badge?: number;
 }
 
 /**

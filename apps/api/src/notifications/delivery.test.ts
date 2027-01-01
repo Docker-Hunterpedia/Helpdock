@@ -67,7 +67,10 @@ const subscription: SubscriptionRow = {
   p256dh: 'k',
   auth: 'a',
   label: '',
+  installed: false,
   createdAt: new Date(),
+  lastUsedAt: new Date(),
+  sessionFamilyId: null,
 };
 
 const message: MessageFacts = {
@@ -93,12 +96,15 @@ const harness = ({
   outcome = 'sent',
   subscriptionRow = subscription,
   ticketRow = ticket,
+  departments = 'all',
 }: {
   delivery?: DeliveryFacts | null;
   vapid?: boolean;
   outcome?: 'sent' | 'gone';
   subscriptionRow?: SubscriptionRow | null;
   ticketRow?: TicketFacts | null;
+  /** The recipient's scope in the brand; null for nobody with a role there. */
+  departments?: string[] | 'all' | null;
 } = {}): Harness => {
   const pushed: PushPayload[] = [];
   const deleted: string[] = [];
@@ -114,6 +120,8 @@ const harness = ({
       return true;
     },
     account: async () => ({ email: 'omar@x.test', locale: 'ar' as const }),
+    departmentsOf: async () => departments ?? undefined,
+    unreadCount: async () => 4,
   } as unknown as NotificationsRepository;
   const push: PushSender = {
     send: async (_target, payload) => {
@@ -161,6 +169,7 @@ describe('the notify.push handler', () => {
         body: 'Refund not received',
         url: `/tickets/${TICKET}`,
         tag: NOTIFICATION,
+        badge: 4,
       },
     ]);
   });
@@ -192,6 +201,36 @@ describe('the notify.push handler', () => {
     await createPushHandler(h.deps)(context(payload));
 
     expect(h.pushed).toEqual([]);
+  });
+});
+
+describe('the unread count a push carries (M17-06)', () => {
+  const payload = { brandId: BRAND, subscriptionId: SUBSCRIPTION, notificationId: NOTIFICATION };
+
+  it('sends the recipient’s count for that brand', async () => {
+    const h = harness();
+
+    await createPushHandler(h.deps)(context(payload));
+
+    expect(h.pushed.map((sent) => sent.badge)).toEqual([4]);
+  });
+
+  it('sends none for somebody who holds no role in the brand', async () => {
+    const h = harness({ departments: null });
+
+    await createPushHandler(h.deps)(context(payload));
+
+    expect(h.pushed).toEqual([expect.not.objectContaining({ badge: expect.anything() })]);
+  });
+
+  it('sends none with a test push', async () => {
+    const h = harness();
+
+    await createPushHandler(h.deps)(
+      context({ brandId: BRAND, subscriptionId: SUBSCRIPTION, testId: TEST }),
+    );
+
+    expect(h.pushed).toEqual([expect.not.objectContaining({ badge: expect.anything() })]);
   });
 });
 

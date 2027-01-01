@@ -59,6 +59,7 @@ import {
   STEP_UP_RULE,
 } from './rate-limit.js';
 import type { SecurityChange } from './security-notice-email.js';
+import type { RevocationReason } from './session/push-revocation.js';
 import type { IssuedSession, SessionService } from './session/session.service.js';
 import type { Queryable, StaffRepository, StaffUser } from './staff.repository.js';
 import type { TotpChallengeStore } from './totp/challenge-store.js';
@@ -2074,7 +2075,7 @@ export class AuthService {
    * reasoning applies with more force — a deactivated person must not keep a
    * browser that skips the second factor (DOMAIN-RULES §12).
    */
-  async revokeAllAccess(userId: string, reason: string): Promise<number> {
+  async revokeAllAccess(userId: string, reason: RevocationReason): Promise<number> {
     await this.#parts.trustedDevices.revokeAll(userId);
     const revoked = await this.#parts.sessions.revokeEverything(userId, reason);
 

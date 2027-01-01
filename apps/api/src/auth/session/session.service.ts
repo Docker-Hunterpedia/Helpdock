@@ -13,6 +13,11 @@ import {
 import { buildSession, toClaimBrands } from '../session-view.js';
 import type { Queryable, StaffMembership, StaffRepository } from '../staff.repository.js';
 import { issueAccessToken } from './access-token.js';
+import {
+  PUSH_EFFECT_OF_REVOCATION,
+  type RevocationReason,
+  type SessionPushDevices,
+} from './push-revocation.js';
 import type { RefreshFamily, RefreshStore } from './refresh-store.js';
 import type { SigningKeys } from './signing-keys.js';
 
@@ -43,6 +48,7 @@ export class SessionService {
   readonly #appUrl: string;
   readonly #settings: Settings;
   readonly #audit: AuthAuditTrail | undefined;
+  readonly #pushDevices: SessionPushDevices | undefined;
 
   constructor({
     staff,
@@ -53,6 +59,7 @@ export class SessionService {
     appUrl,
     settings,
     audit,
+    pushDevices,
   }: {
     readonly staff: StaffRepository;
     readonly refresh: RefreshStore;
@@ -63,6 +70,8 @@ export class SessionService {
     readonly settings: Settings;
     /** Where a reused refresh token is recorded. `createAuthRuntime` always passes one. */
     readonly audit?: AuthAuditTrail;
+    /** Push subscriptions to end with their session. `createAuthRuntime` always passes one. */
+    readonly pushDevices?: SessionPushDevices;
   }) {
     this.#staff = staff;
     this.#refresh = refresh;
@@ -72,6 +81,7 @@ export class SessionService {
     this.#appUrl = appUrl;
     this.#settings = settings;
     this.#audit = audit;
+    this.#pushDevices = pushDevices;
   }
 
   /**
@@ -165,6 +175,7 @@ export class SessionService {
         'A rotated refresh token was presented again; the session family was revoked',
       );
       await this.#announceRevocation(outcome.userId, 'refresh-token-reuse', [familyId]);
+      await this.#endPush('refresh-token-reuse', (devices) => devices.endFamilies([familyId]));
       await this.#audit?.record({
         action: 'auth.refresh_token.reused',
         userId: outcome.userId,
@@ -210,7 +221,11 @@ export class SessionService {
    * throwing for a family that is not theirs, so the route cannot be used to
    * find out which family ids exist.
    */
-  async revokeOwnFamily(userId: string, familyId: string, reason: string): Promise<boolean> {
+  async revokeOwnFamily(
+    userId: string,
+    familyId: string,
+    reason: RevocationReason,
+  ): Promise<boolean> {
     if ((await this.#refresh.userOfFamily(familyId)) !== userId) {
       return false;
     }
@@ -220,17 +235,20 @@ export class SessionService {
   }
 
   /** One browser. The other families this user holds keep working. */
-  async revokeFamily(familyId: string, reason: string): Promise<void> {
+  async revokeFamily(familyId: string, reason: RevocationReason): Promise<void> {
     const userId = await this.#refresh.revokeFamily(familyId);
     if (userId !== null) {
       await this.#announceRevocation(userId, reason, [familyId]);
     }
+    // Also for a family Redis has already forgotten: its subscription is still there.
+    await this.#endPush(reason, (devices) => devices.endFamilies([familyId]));
   }
 
   /** "Log out everywhere", a password reset, a deactivation (DOMAIN-RULES §12). */
-  async revokeEverything(userId: string, reason: string): Promise<number> {
+  async revokeEverything(userId: string, reason: RevocationReason): Promise<number> {
     const revoked = await this.#refresh.revokeAllForUser(userId);
     await this.#announceRevocation(userId, reason);
+    await this.#endPush(reason, (devices) => devices.endUser(userId));
 
     return revoked;
   }
@@ -244,7 +262,7 @@ export class SessionService {
   async revokeEverythingExcept(
     userId: string,
     keepFamilyId: string | null,
-    reason: string,
+    reason: RevocationReason,
   ): Promise<number> {
     const families = await this.#refresh.familiesOf(userId);
     const revoked: string[] = [];
@@ -260,6 +278,7 @@ export class SessionService {
     if (revoked.length > 0) {
       await this.#announceRevocation(userId, reason, revoked);
     }
+    await this.#endPush(reason, (devices) => devices.endUserExcept(userId, keepFamilyId));
 
     return revoked.length;
   }
@@ -356,6 +375,28 @@ export class SessionService {
   }
 
   /**
+   * Runs after the revocation itself. A database that cannot be reached is
+   * logged and never blocks or undoes the sign-out that caused it.
+   */
+  async #endPush(
+    reason: RevocationReason,
+    end: (devices: SessionPushDevices) => Promise<void>,
+  ): Promise<void> {
+    if (this.#pushDevices === undefined || PUSH_EFFECT_OF_REVOCATION[reason] === 'keep') {
+      return;
+    }
+
+    try {
+      await end(this.#pushDevices);
+    } catch (error) {
+      this.#logger.error(
+        { err: error, reason },
+        'Could not end the push subscriptions of a revoked session',
+      );
+    }
+  }
+
+  /**
    * "The server publishes `principal.revoked` over Redis and every replica
    * disconnects that principal's sockets within 5 seconds" (DOMAIN-RULES §1.4).
    * M0-13 is the subscriber; publishing without one costs nothing and means the
@@ -371,7 +412,7 @@ export class SessionService {
    */
   async #announceRevocation(
     userId: string,
-    reason: string,
+    reason: RevocationReason,
     familyIds?: readonly string[],
   ): Promise<void> {
     const message: PrincipalRevokedMessage = {

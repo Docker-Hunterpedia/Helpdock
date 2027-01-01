@@ -11,6 +11,7 @@ import { MockDomainsApi } from '../domains/mock-api.js';
 import { MockEmailApi } from '../email/mock-api.js';
 import { MockHelpCenterApi } from '../help-center/mock-api.js';
 import { MockImportsApi } from '../imports/mock-api.js';
+import { MockInstallable } from '../install/installable.js';
 import { MockKeyboardApi } from '../keyboard/api.js';
 import { MockKnowledgeApi } from '../knowledge/mock-api.js';
 import { MockAttachmentUploader } from '../media/mock-uploader.js';
@@ -72,6 +73,7 @@ export async function signedInMockApis(): Promise<AdminApis> {
     helpCenter,
     notifications: new MockNotificationsApi(),
     browserPush: new MockBrowserPush(),
+    installable: new MockInstallable(),
     domains: new MockDomainsApi(),
     ai: new MockAiApi(),
     knowledge: new MockKnowledgeApi(),

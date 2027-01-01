@@ -80,7 +80,12 @@ describe('pushSubscriptionCreateSchema', () => {
         endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
         keys: KEYS,
       }),
-    ).toEqual({ endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: KEYS, label: '' });
+    ).toEqual({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+      keys: KEYS,
+      label: '',
+      installed: false,
+    });
   });
 
   it.each([

@@ -4,18 +4,14 @@ import type {
   TagSummary,
   TicketMailbox,
   TicketStatus,
-  TicketSystemState,
 } from '@helpdock/schemas';
-import { ticketPrioritySchema, ticketSystemStateSchema } from '@helpdock/schemas';
 import { Box, Button, Chip, Popover, Typography } from '@mui/material';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useT } from '../../app/i18n.js';
-import { usePreferences } from '../../app/providers.tsx';
-import { usePriorityLabel } from '../../ticketing/priority-labels.tsx';
-import { activeFilterCount, EMPTY_FILTERS, type WorkspaceFilters } from '../../tickets/views.js';
+import { activeFilterCount, type WorkspaceFilters } from '../../tickets/views.js';
 import { WrittenToField } from './arrival-filters.tsx';
 import { FieldFilterEditor } from './field-filter-editor.tsx';
-import { statusName } from './format.js';
+import { cleared, useFilterSections } from './filter-sections.js';
 
 /**
  * The Filter button's popover: state, status, priority, assignee, department,
@@ -34,17 +30,6 @@ import { statusName } from './format.js';
  * the api reads as whoever is asking — so a view saved from it means the same
  * to everybody who opens it.
  */
-
-/** Clearing keeps the order: it is not a filter, and the list header shows it. */
-const cleared = (filters: WorkspaceFilters): WorkspaceFilters => ({
-  ...EMPTY_FILTERS,
-  q: filters.q,
-  sort: filters.sort,
-  direction: filters.direction,
-});
-
-const toggle = <T,>(values: readonly T[], value: T): readonly T[] =>
-  values.includes(value) ? values.filter((member) => member !== value) : [...values, value];
 
 function Group({
   label,
@@ -114,8 +99,14 @@ export function FilterPopover({
   onClose(): void;
 }): ReactNode {
   const t = useT();
-  const priorityLabel = usePriorityLabel();
-  const { locale } = usePreferences();
+  const sections = useFilterSections(filters, {
+    statuses,
+    departments,
+    tags,
+    staff,
+    mailboxes,
+    viewerId,
+  });
 
   return (
     <Popover
@@ -133,160 +124,30 @@ export function FilterPopover({
         aria-label={t('tickets:filters.title')}
         sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}
       >
-        <Group label={t('tickets:filters.state')}>
-          {ticketSystemStateSchema.options.map((state: TicketSystemState) => (
-            <FilterChip
-              key={state}
-              label={t(`tickets:filters.states.${state}`)}
-              on={filters.systemState.includes(state)}
-              onToggle={() => {
-                onChange({ ...filters, systemState: toggle(filters.systemState, state) });
-              }}
-            />
-          ))}
-        </Group>
-
-        <Group label={t('tickets:filters.status')}>
-          {statuses.map((status) => (
-            <FilterChip
-              key={status.id}
-              label={statusName(status, locale)}
-              on={filters.statusId.includes(status.id)}
-              onToggle={() => {
-                onChange({ ...filters, statusId: toggle(filters.statusId, status.id) });
-              }}
-            />
-          ))}
-        </Group>
-
-        <Group label={t('tickets:filters.priority')}>
-          {ticketPrioritySchema.options.map((priority) => (
-            <FilterChip
-              key={priority}
-              label={priorityLabel(priority)}
-              on={filters.priority.includes(priority)}
-              onToggle={() => {
-                onChange({ ...filters, priority: toggle(filters.priority, priority) });
-              }}
-            />
-          ))}
-        </Group>
-
-        <Group label={t('tickets:filters.assignee')}>
-          <FilterChip
-            label={t('tickets:filters.me')}
-            on={filters.assigneeId.includes('me')}
-            onToggle={() => {
-              onChange({ ...filters, assigneeId: toggle(filters.assigneeId, 'me') });
-            }}
-          />
-          <FilterChip
-            label={t('tickets:filters.unassigned')}
-            on={filters.assigneeId.includes('unassigned')}
-            onToggle={() => {
-              onChange({ ...filters, assigneeId: toggle(filters.assigneeId, 'unassigned') });
-            }}
-          />
-          {staff
-            .filter((member) => member.userId !== viewerId)
-            .map((member) => (
-              <FilterChip
-                key={member.userId}
-                label={member.name}
-                on={filters.assigneeId.includes(member.userId)}
-                onToggle={() => {
-                  onChange({ ...filters, assigneeId: toggle(filters.assigneeId, member.userId) });
+        {sections.map((section) => (
+          <Fragment key={section.id}>
+            <Group label={section.label}>
+              {section.options.map((option) => (
+                <FilterChip
+                  key={option.key}
+                  label={option.label}
+                  on={option.on}
+                  onToggle={() => {
+                    onChange(option.next);
+                  }}
+                />
+              ))}
+            </Group>
+            {section.id === 'mailbox' ? (
+              <WrittenToField
+                value={filters.toAddress}
+                onChange={(toAddress) => {
+                  onChange({ ...filters, toAddress });
                 }}
               />
-            ))}
-        </Group>
-
-        {departments.length === 0 ? null : (
-          <Group label={t('tickets:filters.department')}>
-            {departments.map((department) => (
-              <FilterChip
-                key={department.id}
-                label={department.name}
-                on={filters.departmentId.includes(department.id)}
-                onToggle={() => {
-                  onChange({
-                    ...filters,
-                    departmentId: toggle(filters.departmentId, department.id),
-                  });
-                }}
-              />
-            ))}
-          </Group>
-        )}
-
-        {tags.length === 0 ? null : (
-          <Group label={t('tickets:filters.tags')}>
-            {tags.map((tag) => (
-              <FilterChip
-                key={tag.id}
-                label={locale === 'ar' && tag.nameAr !== null ? tag.nameAr : tag.name}
-                on={filters.tagIds.includes(tag.id)}
-                onToggle={() => {
-                  onChange({ ...filters, tagIds: toggle(filters.tagIds, tag.id) });
-                }}
-              />
-            ))}
-          </Group>
-        )}
-
-        {mailboxes.length === 0 ? null : (
-          <Group label={t('tickets:filters.mailbox')}>
-            {mailboxes.map((mailbox) => (
-              <FilterChip
-                key={mailbox.id}
-                label={mailbox.address}
-                on={filters.mailboxId.includes(mailbox.id)}
-                onToggle={() => {
-                  onChange({ ...filters, mailboxId: toggle(filters.mailboxId, mailbox.id) });
-                }}
-              />
-            ))}
-          </Group>
-        )}
-        {mailboxes.length === 0 ? null : (
-          <WrittenToField
-            value={filters.toAddress}
-            onChange={(toAddress) => {
-              onChange({ ...filters, toAddress });
-            }}
-          />
-        )}
-
-        <Group label={t('tickets:filters.sla')}>
-          <FilterChip
-            label={t('tickets:filters.overdue')}
-            on={filters.overdue}
-            onToggle={() => {
-              onChange({ ...filters, overdue: !filters.overdue });
-            }}
-          />
-        </Group>
-        <Group label={t('tickets:filters.source')}>
-          <FilterChip
-            label={t('tickets:filters.allSources')}
-            on={filters.imported === undefined}
-            onToggle={() => onChange({ ...filters, imported: undefined })}
-          />
-          <FilterChip
-            label={t('tickets:filters.imported')}
-            on={filters.imported === true}
-            onToggle={() =>
-              onChange({ ...filters, imported: filters.imported === true ? undefined : true })
-            }
-          />
-          <FilterChip
-            label={t('tickets:filters.native')}
-            on={filters.imported === false}
-            onToggle={() =>
-              onChange({ ...filters, imported: filters.imported === false ? undefined : false })
-            }
-          />
-        </Group>
+            ) : null}
+          </Fragment>
+        ))}
 
         {fields.length === 0 ? null : (
           <Box component="fieldset" sx={{ border: 0, margin: 0, padding: 0 }}>

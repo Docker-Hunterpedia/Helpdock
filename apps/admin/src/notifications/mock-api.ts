@@ -153,6 +153,36 @@ const fixture = (now: number): NotificationView[] => [
 export const MOCK_SOUNDS_FAIL_STORAGE = 'helpdock.mock.sounds';
 export const MOCK_EMAIL_STATE_STORAGE = 'helpdock.mock.email';
 
+/**
+ * A browser test presets the person's other devices here: a JSON array of
+ * `{ label, installed, daysAgo }`.
+ */
+export const MOCK_DEVICES_STORAGE = 'helpdock.mock.devices';
+
+interface MockDevicePreset {
+  readonly label: string;
+  readonly installed?: boolean;
+  readonly daysAgo?: number;
+}
+
+const presetDevices = (now: number): (PushSubscriptionView & { endpoint: string })[] => {
+  const preset = readStorage(MOCK_DEVICES_STORAGE);
+  if (preset === null) return [];
+
+  return (JSON.parse(preset) as MockDevicePreset[]).map((device, index) => {
+    const at = new Date(now - (device.daysAgo ?? 0) * 86_400_000).toISOString();
+
+    return {
+      id: `0192c3f0-1a2b-7c3d-8e4f-0000000d${String(index + 1).padStart(4, '0')}`,
+      endpoint: `https://push.example.com/other-${index}`,
+      label: device.label,
+      installed: device.installed ?? false,
+      createdAt: at,
+      lastUsedAt: at,
+    };
+  });
+};
+
 const readStorage = (key: string): string | null => {
   try {
     return globalThis.localStorage?.getItem(key) ?? null;
@@ -165,7 +195,7 @@ export class MockNotificationsApi implements NotificationsApi {
   readonly #items: NotificationView[];
   #preferences: NotificationPreferences = NOTIFICATION_PREFERENCE_DEFAULTS;
   #sounds: NotificationSounds = NOTIFICATION_SOUND_DEFAULTS;
-  readonly #subscriptions: (PushSubscriptionView & { endpoint: string })[] = [];
+  readonly #subscriptions: (PushSubscriptionView & { endpoint: string })[];
   readonly #pushConfigured: boolean;
   /** Test pushes "sent", for a unit test to read. */
   readonly testPushes: string[] = [];
@@ -186,6 +216,7 @@ export class MockNotificationsApi implements NotificationsApi {
     items,
   }: { now?: number; pushConfigured?: boolean; items?: NotificationView[] } = {}) {
     this.#items = items ?? fixture(now);
+    this.#subscriptions = presetDevices(now);
     this.#pushConfigured = pushConfigured;
     const preset = readStorage(MOCK_EMAIL_STATE_STORAGE);
     if (preset !== null) {
@@ -284,20 +315,33 @@ export class MockNotificationsApi implements NotificationsApi {
   }
 
   async subscribe(subscription: PushSubscriptionCreate): Promise<PushSubscriptionView> {
-    const existing = this.#subscriptions.find((row) => row.endpoint === subscription.endpoint);
-    if (existing !== undefined) {
-      return { id: existing.id, label: existing.label, createdAt: existing.createdAt };
+    let row = this.#subscriptions.find((candidate) => candidate.endpoint === subscription.endpoint);
+    if (row === undefined) {
+      const at = new Date().toISOString();
+      row = {
+        id: `0192c3f0-1a2b-7c3d-8e4f-0000000b${String(this.#nextId++).padStart(4, '0')}`,
+        endpoint: subscription.endpoint,
+        label: subscription.label?.trim() ?? '',
+        installed: subscription.installed ?? false,
+        createdAt: at,
+        lastUsedAt: at,
+      };
+      this.#subscriptions.push(row);
     }
+    const { endpoint: _endpoint, ...view } = row;
 
-    const row = {
-      id: `0192c3f0-1a2b-7c3d-8e4f-0000000b${String(this.#nextId++).padStart(4, '0')}`,
-      endpoint: subscription.endpoint,
-      label: subscription.label?.trim() ?? '',
-      createdAt: new Date().toISOString(),
-    };
-    this.#subscriptions.push(row);
+    return view;
+  }
 
-    return { id: row.id, label: row.label, createdAt: row.createdAt };
+  async seen(subscriptionId: string): Promise<PushSubscriptionView> {
+    const row = this.#subscriptions.find((candidate) => candidate.id === subscriptionId);
+    if (row === undefined) {
+      throw new AuthError('unavailable', { status: 404 });
+    }
+    row.lastUsedAt = new Date().toISOString();
+    const { endpoint: _endpoint, ...view } = row;
+
+    return view;
   }
 
   async unsubscribe(subscriptionId: string): Promise<void> {

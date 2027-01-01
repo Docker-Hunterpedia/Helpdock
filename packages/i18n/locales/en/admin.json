@@ -335,5 +335,9 @@
     "title": "Page not found",
     "body": "This address does not lead anywhere in Helpdock. It may have moved.",
     "action": "Go to tickets"
+  },
+  "update": {
+    "message": "Helpdock was updated. Finish the reply you are writing, then reload.",
+    "reload": "Reload"
   }
 }

@@ -1,4 +1,5 @@
 import type { PushSubscriptionCreate } from '@helpdock/schemas';
+import { browserOf, systemName, systemOf } from '../install/platform.js';
 
 /**
  * This browser's half of web push (ADR 0002): whether it may, the permission
@@ -25,9 +26,12 @@ export interface BrowserPush {
   /** Whether this browser holds a push subscription now. */
   subscribed(): Promise<boolean>;
   /** Asks for permission if it has to, subscribes, and returns what the api stores. */
-  subscribe(publicKey: string): Promise<PushSubscriptionCreate>;
+  subscribe(
+    publicKey: string,
+    options?: { readonly installed: boolean },
+  ): Promise<PushSubscriptionCreate>;
   unsubscribe(): Promise<void>;
-  /** "Chrome" and "macOS", for "Chrome on macOS". Names, so never translated. */
+  /** "Chrome" and "Mac", for "Chrome on Mac". Names, so never translated. */
   device(): { readonly browser: string; readonly os: string };
 }
 
@@ -48,31 +52,17 @@ export const applicationServerKey = (base64url: string): Uint8Array<ArrayBuffer>
   return bytes;
 };
 
-/** Browser and OS from a user agent, coarse on purpose: it is a label, not a fingerprint. */
-export const deviceOf = (userAgent: string): { browser: string; os: string } => {
-  const browser = /Edg\//.test(userAgent)
-    ? 'Edge'
-    : /Firefox\//.test(userAgent)
-      ? 'Firefox'
-      : /Chrome\//.test(userAgent)
-        ? 'Chrome'
-        : /Safari\//.test(userAgent)
-          ? 'Safari'
-          : 'Browser';
-  const os = /Android/.test(userAgent)
-    ? 'Android'
-    : /iPhone|iPad/.test(userAgent)
-      ? 'iOS'
-      : /Mac OS X/.test(userAgent)
-        ? 'macOS'
-        : /Windows/.test(userAgent)
-          ? 'Windows'
-          : /Linux/.test(userAgent)
-            ? 'Linux'
-            : 'this device';
+/** Browser and system from a user agent, coarse on purpose: it is a label, not a fingerprint. */
+export const deviceOf = (userAgent: string, maxTouchPoints = 0): { browser: string; os: string } => ({
+  browser: browserOf(userAgent),
+  os: systemName(systemOf(userAgent, maxTouchPoints)),
+});
 
-  return { browser, os };
-};
+/** What the api stores as the device's name: the installed app is named by its system alone. */
+export const deviceLabel = (
+  { browser, os }: { readonly browser: string; readonly os: string },
+  installed: boolean,
+): string => (installed ? os : `${browser} · ${os}`);
 
 /* c8 ignore start -- the real browser half: a test browser has no push service to subscribe to. */
 export class NavigatorBrowserPush implements BrowserPush {
@@ -99,7 +89,10 @@ export class NavigatorBrowserPush implements BrowserPush {
     return (await registration?.pushManager.getSubscription()) != null;
   }
 
-  async subscribe(publicKey: string): Promise<PushSubscriptionCreate> {
+  async subscribe(
+    publicKey: string,
+    { installed } = { installed: false },
+  ): Promise<PushSubscriptionCreate> {
     if ((await Notification.requestPermission()) !== 'granted') {
       throw new PushDeniedError();
     }
@@ -111,12 +104,12 @@ export class NavigatorBrowserPush implements BrowserPush {
       applicationServerKey: applicationServerKey(publicKey),
     });
     const json = subscription.toJSON();
-    const { browser, os } = this.device();
 
     return {
       endpoint: json.endpoint ?? subscription.endpoint,
       keys: { p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' },
-      label: `${browser} · ${os}`,
+      label: deviceLabel(this.device(), installed),
+      installed,
     };
   }
 
@@ -126,7 +119,7 @@ export class NavigatorBrowserPush implements BrowserPush {
   }
 
   device(): { browser: string; os: string } {
-    return deviceOf(navigator.userAgent);
+    return deviceOf(navigator.userAgent, navigator.maxTouchPoints);
   }
 }
 /* c8 ignore stop */
@@ -159,7 +152,10 @@ export class MockBrowserPush implements BrowserPush {
     return this.#subscribed;
   }
 
-  async subscribe(_publicKey: string): Promise<PushSubscriptionCreate> {
+  async subscribe(
+    _publicKey: string,
+    { installed } = { installed: false },
+  ): Promise<PushSubscriptionCreate> {
     if (this.#permission === 'default') {
       this.#permission = this.#answer;
     }
@@ -172,7 +168,8 @@ export class MockBrowserPush implements BrowserPush {
     return {
       endpoint: 'https://push.example.com/mock-browser',
       keys: { p256dh: 'BMockPublicKey', auth: 'MockAuthSecret' },
-      label: 'Chrome · macOS',
+      label: deviceLabel(this.device(), installed),
+      installed,
     };
   }
 
@@ -181,7 +178,7 @@ export class MockBrowserPush implements BrowserPush {
   }
 
   device(): { browser: string; os: string } {
-    return { browser: 'Chrome', os: 'macOS' };
+    return { browser: 'Chrome', os: 'Mac' };
   }
 }
 

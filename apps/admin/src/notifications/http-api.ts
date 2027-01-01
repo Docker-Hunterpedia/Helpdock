@@ -82,6 +82,15 @@ export class HttpNotificationsApi implements NotificationsApi {
     );
   }
 
+  async seen(subscriptionId: string): Promise<PushSubscriptionView> {
+    return pushSubscriptionSchema.parse(
+      await this.#transport.request(
+        'POST',
+        `/me/push-subscriptions/${encodeURIComponent(subscriptionId)}/seen`,
+      ),
+    );
+  }
+
   #brand(brandId: string): string {
     return `/brands/${encodeURIComponent(brandId)}/notifications`;
   }

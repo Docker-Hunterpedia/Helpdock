@@ -263,6 +263,7 @@ describe('appNameSchema (M17-11)', () => {
     ['Arabic', 'دعم أكمي', 'دعم أكمي'],
     ['quotes and markup, which are escaped where written', '"A" </script>', '"A" </script>'],
     ['an emoji built with a joiner', 'Help 👩‍💻', 'Help 👩‍💻'],
+    ['a non-joiner inside visible letters', 'می\u200Cشود', 'می\u200Cشود'],
     ['30 characters', 'a'.repeat(30), 'a'.repeat(30)],
     ['30 emoji, counted as characters and not code units', '🙂'.repeat(30), '🙂'.repeat(30)],
   ])('accepts %s', (_case, input, stored) => {
@@ -277,6 +278,12 @@ describe('appNameSchema (M17-11)', () => {
     ['a right-to-left override', 'Acme \u202Etroppus'],
     ['a direction isolate', '\u2067Acme'],
     ['half a surrogate pair', 'Acme \ud83d'],
+    ['a zero-width space alone', '\u200B'],
+    ['a word joiner alone', '\u2060'],
+    ['a soft hyphen alone', '\u00AD'],
+    ['a left-to-right mark alone', '\u200E'],
+    ['a Hangul filler alone', '\u3164'],
+    ['a blank Braille pattern alone', '\u2800 \u2800'],
   ])('refuses %s', (_case, input) => {
     expect(appNameSchema.safeParse(input).success).toBe(false);
   });

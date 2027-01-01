@@ -200,6 +200,9 @@ export const DEFAULT_APP_NAME = 'Helpdock';
  */
 const FORBIDDEN_IN_APP_NAME = /[\p{Cc}\p{Cs}\u2028\u2029\u202A-\u202E\u2066-\u2069]/u;
 
+/** Anything that is not blank, default-ignorable, a format mark or the empty Braille cell. */
+const VISIBLE_CHARACTER = /[^\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cf}\u2800]/u;
+
 /** Characters as a person counts them, so an emoji is one and not two. */
 export const appNameLength = (name: string): number => [...name].length;
 
@@ -212,6 +215,10 @@ export const appNameSchema = z
   })
   .refine((name) => !FORBIDDEN_IN_APP_NAME.test(name), {
     message: 'One line, without control or text-direction override characters',
+  })
+  // A name nobody can see would not fall back to the default, and shows as nothing.
+  .refine((name) => name === '' || VISIBLE_CHARACTER.test(name), {
+    message: 'At least one visible character',
   });
 
 export const appSettingsSchema = z.strictObject({

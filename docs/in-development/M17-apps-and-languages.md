@@ -1,6 +1,6 @@
 # M17 Apps and languages
 
-Status: in progress. Release 1.11.0 (M17-01 to M17-04, M17-10) shipped on 2026-12-31, with French in beta. Release 1.12.0 (M17-06, M17-08) shipped on 2027-01-01; its push matrix on real devices has not been run. The French catalogs of M17-03 were contributed in [#492](https://github.com/Docker-Hunterpedia/Helpdock/pull/492).
+Status: in progress. Release 1.11.0 (M17-01 to M17-04, M17-10) shipped on 2026-12-31, with French in beta. Release 1.12.0 (M17-06, M17-08) shipped on 2027-01-01; its push matrix on real devices has not been run. Release 1.13.0 (M17-07, M17-11) shipped on 2027-01-02; its phone layouts have not been tried on a real device. The French catalogs of M17-03 were contributed in [#492](https://github.com/Docker-Hunterpedia/Helpdock/pull/492).
 Owner: @Docker-Hunterpedia
 Phase: 5 — 1.x. Releases: 1.11 to 1.13 (owner decision D-79)
 Depends on: M4 (widget protocol), M3-07 (web push), M5 (help center)
